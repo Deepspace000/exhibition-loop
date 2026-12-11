@@ -1,0 +1,7 @@
+node_modules/
+dist/
+data/overture_buildings.geojson
+data/overture_buildings.geojson.state
+data/bcc_railway_lines.geojson
+__pycache__/
+data/buildings.json

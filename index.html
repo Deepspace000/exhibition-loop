@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Exhibition Loop</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./lib/build/three.module.min.js", "three/addons/": "./lib/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="labels"></div>
+<div id="loading">Loading the Exhibition loop…</div>
+<div id="hud">
+  <div id="clock">--:--</div>
+  <input id="time" type="range" min="0" max="1439" step="1" value="960" title="Time of day">
+  <div id="buttons"></div>
+  <div id="info"></div>
+  <div id="credits">Drag to orbit, right-drag to pan, wheel to zoom.<br>Map data &copy; OpenStreetMap contributors (ODbL). Buildings: Overture Maps. Track check: Queensland Government (CC BY 4.0). Terrain: Mapzen terrain tiles. Not affiliated with Queensland Rail or TransLink.</div>
+</div>
+<div id="panel" hidden></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+// River traffic: CityCat ferries calling at their terminals, cross-river ferries, powerboats, yachts under way and at moorings.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { W, rng } from './world.js';
+
+const WATER_Y = 0.25, CELL = 8;
+// terminals inside the modelled area (lat, lon)
+export const TERMINALS = [      // Brisbane City Council open data
+  ['North Quay', -27.47280, 153.02254], ['Riverside', -27.46707, 153.03126], ['Holman Street', -27.46571, 153.03350],
+  ['Howard Smith Wharves', -27.46324, 153.03756], ['Dockside', -27.47239, 153.03919], ['South Bank', -27.47586, 153.02234], ['Sydney Street', -27.47479, 153.04219],
+];
+const MARINAS = [[-27.4725, 153.0385, 18], [-27.4680, 153.0312, 5], [-27.4634, 153.0372, 6]];   // Dockside marina, Riverside pontoons, Howard Smith Wharves berths
+
+const prep = (g, hex) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); const c = new THREE.Color(hex), a = new Float32Array(n.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } n.setAttribute('color', new THREE.BufferAttribute(a, 3)); n.computeVertexNormals(); return n; };
+const box = (cx, cy, cz, sx, sy, sz, hex) => { const g = new THREE.BoxGeometry(sx, sy, sz); g.translate(cx, cy, cz); return prep(g, hex); };
+function hull(outline, y0, y1, hex, cx = 0) {       // outline [[x, forward], ...] seen from above
+  const sh = new THREE.Shape(); outline.forEach((q, i) => i ? sh.lineTo(q[0], -q[1]) : sh.moveTo(q[0], -q[1]));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: y1 - y0, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(cx, y0, 0); return prep(g, hex);
+}
+const boatShape = (w, L, bow = 0.3) => [[-w / 2, -L / 2], [w / 2, -L / 2], [w / 2, L / 2 - L * bow], [w * 0.2, L / 2 - L * bow * 0.35], [0, L / 2], [-w * 0.2, L / 2 - L * bow * 0.35], [-w / 2, L / 2 - L * bow]];
+const tri = (pts, hex) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); return prep(g, hex); };
+
+function cityCat(deck2) {      // twin-hull ferry: white hulls and cabin, blue band, dark glass
+  const WH = 0xf4f5f6, BL = 0x0b4f9e, GL = 0x10161c, YL = 0xf2b90f, L = deck2 ? 27 : 25, B = 7.6, parts = [];
+  for (const s of [-1, 1]) { parts.push(hull(boatShape(2.1, L, 0.22), -0.5, 1.5, WH, s * (B / 2 - 1.05))); parts.push(hull(boatShape(2.14, L - 0.4, 0.22), 0.55, 0.85, BL, s * (B / 2 - 1.05))); }
+  parts.push(box(0, 1.6, -0.6, B, 0.3, L - 4.5, WH));                                   // bridge deck
+  parts.push(box(0, 2.9, -1.2, B - 0.6, 2.3, L - 9.5, WH));                             // cabin
+  parts.push(box(0, 3.0, -1.2, B - 0.56, 1.05, L - 10.3, GL));                          // window band
+  parts.push(box(0, 3.0, L / 2 - 5.9, B - 1.6, 1.05, 0.5, GL));                         // forward windows
+  parts.push(box(0, 4.12, -1.2, B - 0.3, 0.14, L - 9, deck2 ? WH : BL));                // roof
+  for (const s of [-1, 1]) parts.push(box(s * (B / 2 - 0.2), 2.15, L / 2 - 4.2, 0.06, 0.9, 3.2, 0x9aa0a4), box(s * (B / 2 - 0.2), 2.15, -L / 2 + 2.6, 0.06, 0.9, 3.2, 0x9aa0a4));   // rails
+  if (deck2) {
+    parts.push(box(0, 5.0, 2.6, 4.2, 1.7, 3.6, WH), box(0, 5.2, 2.75, 4.26, 0.85, 3.5, GL));          // wheelhouse
+    parts.push(box(0, 6.35, -3.8, B - 1.0, 0.12, 9.5, BL));                                             // upper deck canopy
+    for (const s of [-1, 1]) for (const z of [-8.2, -3.8, 0.6]) parts.push(box(s * (B / 2 - 0.7), 5.25, z, 0.1, 2.1, 0.1, 0x9aa0a4));
+    for (const s of [-1, 1]) parts.push(box(s * (B / 2 - 0.45), 4.75, -3.8, 0.05, 1.0, 9.6, 0x9aa0a4));
+  } else {
+    parts.push(box(0, 5.0, 3.4, 3.4, 1.6, 3.0, WH), box(0, 5.15, 3.5, 3.46, 0.8, 2.9, GL), box(0, 5.86, 3.4, 3.7, 0.12, 3.4, BL));
+  }
+  parts.push(box(0, 2.35, L / 2 - 6.4, B - 0.7, 0.16, 0.1, YL));
+  return mergeGeometries(parts);
+}
+function crossRiver() {         // small cross-river ferry
+  const WH = 0xf4f5f6, RD = 0x0b4f9e, GL = 0x10161c, parts = [];
+  for (const s of [-1, 1]) parts.push(hull(boatShape(1.5, 12, 0.25), -0.4, 1.0, WH, s * 1.6), hull(boatShape(1.54, 11.8, 0.25), 0.4, 0.65, RD, s * 1.6));
+  parts.push(box(0, 1.1, -0.2, 4.7, 0.24, 9.6, WH), box(0, 2.1, -0.6, 4.2, 1.8, 6, WH), box(0, 2.25, -0.6, 4.24, 0.85, 5.6, GL), box(0, 3.06, -0.6, 4.5, 0.12, 6.6, 0xf2b90f));
+  return mergeGeometries(parts);
+}
+function powerboat(big) {
+  const WH = 0xf6f6f4, GL = 0x10161c, L = big ? 12.5 : 7, Bm = big ? 3.9 : 2.5, parts = [hull(boatShape(Bm, L, 0.42), -0.3, big ? 1.5 : 0.95, WH), hull(boatShape(Bm + 0.04, L - 0.2, 0.42), 0.25, 0.42, big ? 0x1d2f4f : 0xb3261e)];
+  if (big) parts.push(box(0, 2.2, -0.9, Bm - 0.7, 1.4, L * 0.45, WH), box(0, 2.3, -0.9, Bm - 0.66, 0.7, L * 0.42, GL), box(0, 3.0, -1.6, Bm - 0.5, 0.12, L * 0.42, WH), box(0, 3.5, -1.4, 1.8, 0.8, 1.6, WH), box(0, 3.6, -1.3, 1.84, 0.4, 1.5, GL));
+  else parts.push(box(0, 1.25, 0.5, Bm - 0.5, 0.6, 0.12, GL), box(0, 1.0, -0.8, Bm - 0.6, 0.12, 1.4, 0x2b3a4a), box(0, 1.15, -L / 2 + 0.25, 0.5, 0.7, 0.45, 0x1c1c1e));
+  return mergeGeometries(parts);
+}
+function yacht(sails) {
+  const WH = 0xf6f6f4, parts = [hull(boatShape(3.5, 11.5, 0.5), -0.3, 1.05, WH), hull(boatShape(3.54, 11.3, 0.5), 0.2, 0.36, 0x1d2f4f), box(0, 1.35, 0.3, 2.0, 0.6, 4.2, WH), box(0, 1.4, 0.3, 2.04, 0.25, 3.6, 0x10161c)];
+  const mast = new THREE.CylinderGeometry(0.07, 0.09, 14.5, 6); mast.translate(0, 8.3, 1.2); parts.push(prep(mast, 0xc9ccce));
+  const boom = new THREE.CylinderGeometry(0.06, 0.06, 4.6, 5); boom.rotateX(Math.PI / 2); boom.translate(0, 2.5, -1.1); parts.push(prep(boom, 0xc9ccce));
+  if (sails) {
+    parts.push(tri([[0.02, 2.6, 1.1], [0.02, 2.6, -3.3], [0.02, 15.2, 1.1], [-0.02, 2.6, 1.1], [-0.02, 15.2, 1.1], [-0.02, 2.6, -3.3]], 0xf2f1ea));
+    parts.push(tri([[0.02, 1.4, 5.6], [0.02, 1.6, 1.5], [0.02, 13.2, 1.25], [-0.02, 1.4, 5.6], [-0.02, 13.2, 1.25], [-0.02, 1.6, 1.5]], 0xe9e7df));
+  } else parts.push(box(0, 2.66, -1.1, 0.22, 0.24, 4.3, 0x2f5f9e));      // sail cover
+  return mergeGeometries(parts);
+}
+
+export function buildBoats(scene, S) {
+  const m = W.meta, r = rng(8088), nx = Math.ceil((m.xmax - m.xmin) / CELL), nz = Math.ceil((m.zmax - m.zmin) / CELL);
+  // river mask and distance from the bank, in cells
+  const c = document.createElement('canvas'); c.width = nx; c.height = nz; const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#000'; g.fillRect(0, 0, nx, nz); g.fillStyle = '#fff';
+  for (const a of S.areas) if (a.k === 'water' && a.wy === WATER_Y && /River/.test(a.n || '')) { g.beginPath(); a.p.forEach((q, i) => { const x = (q[0] - m.xmin) / CELL, z = (q[1] - m.zmin) / CELL; i ? g.lineTo(x, z) : g.moveTo(x, z); }); g.closePath(); g.fill(); }
+  const D = g.getImageData(0, 0, nx, nz).data, dist = new Float32Array(nx * nz);
+  for (let i = 0; i < nx * nz; i++) dist[i] = D[i * 4] > 128 ? 99 : 0;
+  for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const o = j * nx + i; if (dist[o]) dist[o] = Math.min(dist[o], dist[o - 1] + 1, dist[o - nx] + 1, dist[o - nx - 1] + 1.4, dist[o - nx + 1] + 1.4); }
+  for (let j = nz - 2; j > 0; j--) for (let i = nx - 2; i > 0; i--) { const o = j * nx + i; if (dist[o]) dist[o] = Math.min(dist[o], dist[o + 1] + 1, dist[o + nx] + 1, dist[o + nx + 1] + 1.4, dist[o + nx - 1] + 1.4); }
+  const clr = (x, z) => { const i = Math.floor((x - m.xmin) / CELL), j = Math.floor((z - m.zmin) / CELL); return (i < 2 || j < 2 || i >= nx - 2 || j >= nz - 2) ? 0 : dist[j * nx + i]; };
+  const cells = []; for (let j = 2; j < nz - 2; j++) for (let i = 2; i < nx - 2; i++) if (dist[j * nx + i] >= 1) cells.push([m.xmin + (i + 0.5) * CELL, m.zmin + (j + 0.5) * CELL, dist[j * nx + i]]);
+  if (cells.length < 50) return { update() {}, count: 0 };
+  const ll = (lat, lon) => [(lon - m.lon0) * 111320 * Math.cos(m.lat0 * Math.PI / 180), -(lat - m.lat0) * 110750];
+  const nearestCell = (x, z, lo, hi) => { let b = null, bd = 1e12; for (const q of cells) if (q[2] >= lo && q[2] <= hi) { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) { bd = d; b = q; } } return b && bd < 200 * 200 ? b : null; };
+  const stops = TERMINALS.map(t => { const p = ll(t[1], t[2]), q = nearestCell(p[0], p[1], 2, 4); return q ? { n: t[0], x: q[0], z: q[1] } : null; }).filter(Boolean);
+  const flow = (x, z) => { const gx = clr(x + CELL, z) - clr(x - CELL, z), gz = clr(x, z + CELL) - clr(x, z - CELL); return Math.atan2(-gz, gx) + (Math.hypot(gx, gz) < 0.01 ? r() * 6.28 : 0); };   // heading along the bank
+
+  const KIND = {
+    cat1: { geo: cityCat(false), n: 4, v: 9.5, clr: 3, ferry: true, wake: 1 }, cat2: { geo: cityCat(true), n: 3, v: 9.5, clr: 3, ferry: true, wake: 1 },
+    cross: { geo: crossRiver(), n: 2, v: 4.5, clr: 2, wake: 0.5 }, power: { geo: powerboat(false), n: 8, v: 8, clr: 2, wake: 0.55 }, cruiser: { geo: powerboat(true), n: 4, v: 5.5, clr: 2.5, wake: 0.7 },
+    sail: { geo: yacht(true), n: 5, v: 2.6, clr: 2.5, wake: 0.3 }, yachtM: { geo: yacht(false), n: 0, v: 0 }, powerM: { geo: powerboat(false), n: 0, v: 0 }, cruiserM: { geo: powerboat(true), n: 0, v: 0 },
+  };
+  const boats = [], deep = cells.filter(q => q[2] >= 4);
+  for (const k in KIND) for (let i = 0; i < KIND[k].n; i++) { const q = deep[(r() * deep.length) | 0]; boats.push({ K: KIND[k], k, x: q[0], z: q[1], hd: flow(q[0], q[1]) + (r() < 0.5 ? Math.PI : 0), v: KIND[k].v * (0.85 + r() * 0.3), tx: null, tz: null, dock: 0, cool: 20 + r() * 60, ph: r() * 6.28 }); }
+  // moorings
+  const moor = (x, z, kind) => boats.push({ K: KIND[kind], k: kind, x, z, hd: flow(x, z) + (r() < 0.5 ? Math.PI : 0) + (r() - 0.5) * 0.25, v: 0, moored: true, ph: r() * 6.28 });
+  for (const M of MARINAS) { const p = ll(M[0], M[1]); for (let i = 0, t = 0; i < M[2] && t < 400; t++) { const x = p[0] + (r() - 0.5) * 150, z = p[1] + (r() - 0.5) * 150, d = clr(x, z); if (d >= 1.2 && d <= 4.5 && !boats.some(b => b.moored && Math.hypot(b.x - x, b.z - z) < 13)) { moor(x, z, r() < 0.7 ? 'yachtM' : r() < 0.5 ? 'powerM' : 'cruiserM'); i++; } } }
+  const edge = cells.filter(q => q[2] >= 1.3 && q[2] <= 2.6);
+  for (let i = 0, t = 0; i < 26 && t < 600; t++) { const q = edge[(r() * edge.length) | 0]; if (!boats.some(b => b.moored && Math.hypot(b.x - q[0], b.z - q[1]) < 30) && !stops.some(s => Math.hypot(s.x - q[0], s.z - q[1]) < 90)) { moor(q[0], q[1], r() < 0.6 ? 'yachtM' : r() < 0.6 ? 'powerM' : 'cruiserM'); i++; } }
+
+  const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.1, clearcoat: 0.7, clearcoatRoughness: 0.2, side: THREE.DoubleSide });
+  const per = {}; boats.forEach(b => { b.i = per[b.k] = (per[b.k] || 0) + 1; b.i--; });
+  const mesh = {}; for (const k in per) { const im = new THREE.InstancedMesh(KIND[k].geo, mat, per[k]); im.castShadow = true; im.frustumCulled = false; scene.add(im); mesh[k] = im; }
+  const movers = boats.filter(b => !b.moored);
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.5, -1, 0, -1, 1, 0, -1, 0, 0, 0.5, -0.45, 0, -0.75, 0.45, 0, -0.75], 3));
+  const wake = new THREE.InstancedMesh(wg, new THREE.MeshBasicMaterial({ color: 0xdfeaf0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }), movers.length); wake.frustumCulled = false; scene.add(wake);
+
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Sc = new THREE.Vector3(1, 1, 1);
+  const los = (x, z, a, c, max) => { let d = 0; const sx = Math.sin(a), sz = Math.cos(a); while (d < max) { d += CELL; if (clr(x + sx * d, z + sz * d) < c) break; } return d - CELL * 1.5; };
+  function retarget(b) {
+    let best = null, bs = 0;
+    for (let k = 0; k < 22; k++) { const a = b.hd + (k < 16 ? (r() - 0.5) * 1.7 : r() * 6.283), d = los(b.x, b.z, a, b.K.clr, 520), s = d * (0.55 + 0.45 * Math.cos(a - b.hd)); if (d > 40 && s > bs) { bs = s; best = [a, d]; } }
+    if (!best) { b.hd += Math.PI; const q = nearestCell(b.x, b.z, b.K.clr + 0.5, 99); if (q) { b.tx = q[0]; b.tz = q[1]; } return; }
+    b.tx = b.x + Math.sin(best[0]) * best[1] * 0.8; b.tz = b.z + Math.cos(best[0]) * best[1] * 0.8;
+  }
+  function update(dt, t) {
+    movers.forEach((b, wi) => {
+      let sp = b.v;
+      if (b.dock > 0) { b.dock -= dt; sp = 0; if (b.dock <= 0) { b.cool = 90; b.tx = null; } }
+      else {
+        b.cool -= dt;
+        if (b.K.ferry && b.cool <= 0 && !b.stop) for (const s of stops) { const d = Math.hypot(s.x - b.x, s.z - b.z); if (d < 260 && d > 30) { const a = Math.atan2(s.x - b.x, s.z - b.z); if (los(b.x, b.z, a, 1.5, d) >= d - CELL * 3) { b.stop = s; b.tx = s.x; b.tz = s.z; break; } } }
+        if (b.tx === null || Math.hypot(b.tx - b.x, b.tz - b.z) < (b.stop ? 6 : 28)) { if (b.stop) { b.dock = 28 + r() * 12; b.stop = null; sp = 0; } else retarget(b); }
+        if (b.stop) sp = Math.min(sp, 1.2 + Math.hypot(b.tx - b.x, b.tz - b.z) * 0.09);
+        if (clr(b.x + Math.sin(b.hd) * 14, b.z + Math.cos(b.hd) * 14) < (b.stop ? 0.8 : 1) && !b.stop) retarget(b);
+        let da = Math.atan2(b.tx - b.x, b.tz - b.z) - b.hd; da = Math.atan2(Math.sin(da), Math.cos(da));
+        const tr = (b.K.ferry ? 0.22 : 0.35) * dt; b.hd += Math.max(-tr, Math.min(tr, da)); sp *= 1 - 0.55 * Math.min(1, Math.abs(da));
+        b.x += Math.sin(b.hd) * sp * dt; b.z += Math.cos(b.hd) * sp * dt;
+      }
+      b.sp = sp;
+      const s = sp > 0.4 ? b.K.wake * (0.5 + sp / b.K.v) : 0.0001; P.set(b.x - Math.sin(b.hd) * 9 * b.K.wake, WATER_Y + 0.06, b.z - Math.cos(b.hd) * 9 * b.K.wake);
+      Q.setFromEuler(E.set(0, b.hd, 0)); M.compose(P, Q, Sc.set(3.4 * s, 1, 20 * s)); wake.setMatrixAt(wi, M);
+    });
+    for (const b of boats) {
+      E.set(Math.sin(t * 0.9 + b.ph) * 0.012, b.hd, Math.sin(t * 0.7 + b.ph * 2) * (b.k === 'sail' ? 0.07 : 0.02), 'YXZ'); Q.setFromEuler(E);
+      M.compose(P.set(b.x, WATER_Y + Math.sin(t * 1.1 + b.ph) * 0.05, b.z), Q, Sc.set(1, 1, 1)); mesh[b.k].setMatrixAt(b.i, M);
+    }
+    for (const k in mesh) mesh[k].instanceMatrix.needsUpdate = true; wake.instanceMatrix.needsUpdate = true;
+  }
+  update(0, 0);
+  return { update, count: boats.length, stops: stops.map(s => s.n), boats };
+}

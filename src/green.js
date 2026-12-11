@@ -1,0 +1,160 @@
+// Greenery: trees by species, shrubs, flower beds, birds, and where people gather in parks.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { W, hAt, rng, resample } from './world.js';
+
+const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+const polyArea = p => { let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(A) / 2; };
+
+function blob(seed, detail = 1, sy = 0.85) {
+  const g = new THREE.IcosahedronGeometry(1, detail).toNonIndexed(), p = g.attributes.position, r = rng(seed), memo = new Map();
+  for (let i = 0; i < p.count; i++) {   // same bump for coincident corners, so the blob stays closed
+    const k = p.getX(i).toFixed(3) + p.getY(i).toFixed(3) + p.getZ(i).toFixed(3); let s = memo.get(k); if (!s) memo.set(k, s = 0.78 + r() * 0.44);
+    p.setXYZ(i, p.getX(i) * s, p.getY(i) * s * sy, p.getZ(i) * s);
+  }
+  g.deleteAttribute('uv'); g.computeVertexNormals(); return g;
+}
+function cluster(seed, parts) {   // parts: [x, y, z, scale, sy]
+  return mergeGeometries(parts.map((q, i) => { const g = blob(seed + i * 17, 1, q[4] || 0.85); g.scale(q[3], q[3], q[3]); g.translate(q[0], q[1], q[2]); return g; }));
+}
+function palmCrown() {
+  const pos = [], N = 10;
+  for (let k = 0; k < N; k++) {
+    const a = k / N * Math.PI * 2 + (k % 2) * 0.2, ca = Math.cos(a), sa = Math.sin(a), tilt = k % 2 ? 0.1 : -0.06;
+    const pts = [[0, 0, 0.1], [0.42, 0.24 + tilt, 0.17], [0.8, 0.14 + tilt, 0.14], [1.08, -0.2 + tilt, 0.03]];
+    for (let j = 0; j < 3; j++) {
+      const p = pts[j], q = pts[j + 1], P = (t, s) => [t[0] * ca - s * t[2] * sa, t[1], t[0] * sa + s * t[2] * ca];
+      const a1 = P(p, -1), a2 = P(p, 1), b1 = P(q, -1), b2 = P(q, 1); pos.push(...a1, ...a2, ...b2, ...a1, ...b2, ...b1);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+function birdGeo() {
+  const pos = [0, 0, 0.28, 0, 0, -0.2, -1, 1, -0.08, 0, 0, -0.2, 0, 0, 0.28, 1, 1, -0.08,     // wings
+    0, 0.05, 0.5, -0.09, 0, -0.1, 0.09, 0, -0.1, 0, 0.05, 0.5, 0.09, 0, -0.1, 0, -0.02, -0.55, 0, 0.05, 0.5, 0, -0.02, -0.55, -0.09, 0, -0.1];
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+
+export function buildGreen(scene, S) {
+  const m = W.meta, r = rng(2026), SZ = 2048;
+  // ---- mask: red = blocked (building, road, track, water), green = park
+  const c = document.createElement('canvas'); c.width = c.height = SZ; const g = c.getContext('2d', { willReadFrequently: true });
+  const sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin), X = x => (x - m.xmin) * sx, Z = z => (z - m.zmin) * sz;
+  const path = (p, close) => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[1])) : g.moveTo(X(q[0]), Z(q[1]))); if (close) g.closePath(); };
+  g.fillStyle = '#000'; g.fillRect(0, 0, SZ, SZ); g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
+  g.fillStyle = '#00ff00'; for (const a of S.areas) if (a.k === 'park') { path(a.p, true); g.fill(); }
+  g.fillStyle = g.strokeStyle = '#ff0000';
+  for (const a of S.areas) if (a.k === 'water' || a.k === 'pitch' || a.k === 'pool' || a.k === 'construction' || a.k === 'railway') { path(a.p, true); g.fill(); }
+  g.lineWidth = 3 * sx; for (const b of S.buildings) { path(b.p, true); g.fill(); g.stroke(); }
+  for (const pl of S.platforms) { path(pl.p, true); g.fill(); }
+  for (const rd of S.roads) { if (rd.layer < 0) continue; g.lineWidth = (rd.w + (rd.w > 4 ? 1.6 : 0.8)) * sx; path(rd.p); g.stroke(); }
+  g.lineWidth = 15 * sx; for (const rl of S.rails) if (rl.kind !== 'tunnel') { g.beginPath(); rl.pts.forEach((q, i) => i ? g.lineTo(X(q.x), Z(q.z)) : g.moveTo(X(q.x), Z(q.z))); g.stroke(); }
+  const D = g.getImageData(0, 0, SZ, SZ).data;
+  const at = (x, z) => { const i = Math.floor(X(x)), j = Math.floor(Z(z)); return (i < 3 || j < 3 || i >= SZ - 3 || j >= SZ - 3) ? -1 : (j * SZ + i) * 4; };
+  const blocked = (x, z) => { const o = at(x, z); return o < 0 || D[o] > 60; };
+  const inPark = (x, z) => { const o = at(x, z); return o >= 0 && D[o + 1] > 128 && D[o] < 60; };
+
+  // ---- placement
+  const T = { broad: [], fig: [], gum: [], palm: [], poin: [], shrub: [], flower: [] };
+  const put = (x, z, sp, k = 1, col) => { if (!blocked(x, z)) T[sp].push([x, z, k, col]); };
+  const pick = (w) => { let t = r(); for (const k in w) { t -= w[k]; if (t <= 0) return k; } return 'broad'; };
+  const STREET = { broad: 0.42, poin: 0.22, palm: 0.14, gum: 0.1, fig: 0.12 }, PARK = { broad: 0.45, fig: 0.14, palm: 0.12, poin: 0.12, gum: 0.17 }, BUSH = { gum: 0.55, broad: 0.45 };
+  for (const t of S.trees) put(t[0], t[1], pick(STREET));
+  const scatter = (a, n, fn) => {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of a.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+    for (let i = 0, tries = 0; i < n && tries < n * 6; tries++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (inPoly(a.p, x, z)) { fn(x, z); i++; } }
+  };
+  const spots = [], flocks = [], FLOWERS = [0xe0312c, 0xf6c21a, 0xd9368b, 0xf4f1e6, 0xf07d1a, 0x7d4fc4, 0xf48fb1, 0xc2185b];
+  for (const a of S.areas) {
+    const A = polyArea(a.p), roma = /Roma Street/.test(a.n || ''), garden = roma || /Botanic|South Bank/.test(a.n || '');
+    if (a.k === 'wood') { scatter(a, Math.min(3000, A / 55), (x, z) => put(x, z, pick(BUSH))); scatter(a, Math.min(1500, A / 90), (x, z) => put(x, z, 'shrub')); }
+    else if (a.k === 'scrub') { scatter(a, Math.min(2000, A / 60), (x, z) => put(x, z, 'shrub')); scatter(a, Math.min(600, A / 260), (x, z) => put(x, z, pick(BUSH), 0.75)); }
+    else if (a.k === 'grass') scatter(a, Math.min(300, A / 520), (x, z) => put(x, z, pick(PARK)));
+    else if (a.k === 'park') {
+      scatter(a, Math.min(4200, A / (garden ? 95 : 150)), (x, z) => put(x, z, pick(PARK), garden ? 1.1 : 1));
+      scatter(a, Math.min(1400, A / (garden ? 160 : 320)), (x, z) => put(x, z, 'shrub'));
+      scatter(a, Math.min(roma ? 260 : garden ? 120 : 16, A / (garden ? 600 : 1500)), (x, z) => {         // flower beds
+        const n = 12 + (r() * 14 | 0), R = 1.4 + r() * 2.8, c1 = FLOWERS[r() * 8 | 0], c2 = r() < 0.5 ? c1 : FLOWERS[r() * 8 | 0];
+        for (let i = 0; i < n; i++) { const q = Math.sqrt(r()) * R, t = r() * 6.283; put(x + Math.cos(t) * q, z + Math.sin(t) * q, 'flower', 1, r() < 0.5 ? c1 : c2); }
+      });
+      scatter(a, Math.min(roma ? 110 : garden ? 70 : 26, A / (garden ? 700 : 1400)), (x, z) => {              // little groups of people
+        if (blocked(x, z)) return; const n = 1 + (r() * 4 | 0); for (let i = 0; i < n; i++) spots.push([x + (r() - 0.5) * 2.2, z + (r() - 0.5) * 2.2]);
+      });
+      if (A > 14000) scatter(a, Math.min(4, 1 + A / 90000) | 0, (x, z) => flocks.push({ x, z, park: true }));
+    }
+  }
+  // street trees: one species per street
+  const LEAFY = { residential: 0.62, tertiary: 0.55, secondary: 0.5, primary: 0.42, unclassified: 0.5, living_street: 0.6, trunk: 0.25 };
+  for (const rd of S.roads) {
+    const pr = LEAFY[rd.k]; if (!pr || rd.br || rd.layer < 0) continue;
+    const pts = resample(rd.p, 8), sp = pick(STREET), off = rd.w / 2 + 2.6;
+    for (let i = 1; i < pts.length - 1; i += 2) {
+      const a = pts[i - 1], b = pts[i + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+      for (const s of [-1, 1]) if (r() < pr) { const j = (r() - 0.5) * 5; put(pts[i][0] - tz * off * s + tx * j, pts[i][1] + tx * off * s + tz * j, sp, 0.85); }
+    }
+  }
+  // back yards
+  for (const b of S.buildings) {
+    if (b.h > 10.5 || b.c === 'roof' || b.c === 'industrial' || b.c === 'retail' || b.c === 'commercial' || polyArea(b.p) > 420) continue;
+    let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length;
+    for (let i = 0; i < 3; i++) { const t = r() * 6.283, q = 8 + r() * 7; put(cx + Math.cos(t) * q, cz + Math.sin(t) * q, pick(STREET), 0.8); }
+    for (let i = 0; i < 4; i++) { const t = r() * 6.283, q = 6.5 + r() * 6; put(cx + Math.cos(t) * q, cz + Math.sin(t) * q, 'shrub', 0.8); }
+  }
+
+  // ---- meshes
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), col = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
+  const leaf = () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
+  const GEO = {
+    broad: blob(11), fig: cluster(21, [[0, 0, 0, 0.8], [0.55, -0.1, 0.2, 0.6], [-0.5, -0.05, 0.3, 0.62], [0.05, -0.1, -0.6, 0.6], [0, 0.35, 0, 0.55]]),
+    gum: cluster(31, [[0, 0.35, 0, 0.62, 1.1], [0.35, -0.25, 0.1, 0.5, 1], [-0.3, -0.4, -0.2, 0.45, 1]]), poin: cluster(41, [[0, 0, 0, 0.85, 0.36], [0.45, -0.06, 0.25, 0.55, 0.34], [-0.45, -0.05, -0.2, 0.58, 0.34]]),
+    palm: palmCrown(), shrub: blob(51, 0, 0.75), flower: blob(61, 0, 0.6),
+  };
+  const nTrunk = T.broad.length + T.fig.length + T.gum.length + T.palm.length + T.poin.length;
+  const tg = new THREE.CylinderGeometry(0.72, 1, 1, 6); tg.translate(0, 0.5, 0);
+  const trunk = new THREE.InstancedMesh(tg, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), nTrunk); let ti = 0;
+  const counts = {};
+  for (const sp of Object.keys(T)) {
+    const list = T[sp]; counts[sp] = list.length; if (!list.length) continue;
+    const mat = leaf(); if (sp === 'palm') mat.side = THREE.DoubleSide;
+    const mesh = new THREE.InstancedMesh(GEO[sp], mat, list.length);
+    list.forEach((t, i) => {
+      const x = t[0], z = t[1], k = t[2], y = hAt(x, z); let h, w, th = 0, tr = 0.25, tc = 0x4a3b2e, cy, sy;
+      if (sp === 'broad') { h = (7 + r() * 6) * k; w = (5.5 + r() * 3.5) * k; th = h * 0.55; cy = h * 0.68; sy = h * 0.36; col.setHSL(0.28 + r() * 0.07, 0.5 + r() * 0.2, 0.06 + r() * 0.05); }
+      else if (sp === 'fig') { h = (12 + r() * 5) * k; w = (12 + r() * 6) * k; th = h * 0.5; tr = 0.75; cy = h * 0.62; sy = h * 0.42; col.setHSL(0.31 + r() * 0.05, 0.55 + r() * 0.15, 0.045 + r() * 0.03); }
+      else if (sp === 'gum') { h = (13 + r() * 9) * k; w = (5 + r() * 2.5) * k; th = h * 0.7; tr = 0.24; tc = 0xb9b1a0; cy = h * 0.72; sy = h * 0.3; col.setHSL(0.25 + r() * 0.05, 0.3 + r() * 0.14, 0.08 + r() * 0.05); }
+      else if (sp === 'palm') { h = (7 + r() * 8) * k; w = 5.6 + r() * 1.6; th = h; tr = 0.2; tc = 0x7c7265; cy = h; sy = w / 2; col.setHSL(0.27 + r() * 0.05, 0.55, 0.08 + r() * 0.05); }
+      else if (sp === 'poin') { h = (6 + r() * 2.5) * k; w = (10 + r() * 4) * k; th = h * 0.75; tr = 0.3; cy = h * 0.86; sy = w / 2; if (r() < 0.6) col.setHSL(0.015 + r() * 0.035, 0.85, 0.3 + r() * 0.1); else col.setHSL(0.29 + r() * 0.05, 0.55, 0.07 + r() * 0.04); }
+      else if (sp === 'shrub') { h = (0.9 + r() * 1.1) * k; w = (1.3 + r() * 1.6) * k; cy = h * 0.45; sy = h * 0.6; col.setHSL(0.27 + r() * 0.09, 0.45 + r() * 0.25, 0.055 + r() * 0.05); }
+      else { h = 0.5; w = 0.7 + r() * 0.5; cy = 0.22; sy = 0.3; col.setHex(t[3]); }
+      Q.setFromAxisAngle(UP, r() * 6.283);
+      M.compose(P.set(x, y + cy, z), Q, Sc.set(w / 2, sy, w / 2)); mesh.setMatrixAt(i, M); mesh.setColorAt(i, col);
+      if (th) { M.compose(P.set(x, y - 0.3, z), Q, Sc.set(tr, th + 0.3, tr)); trunk.setMatrixAt(ti, M); trunk.setColorAt(ti++, col.setHex(tc)); }
+    });
+    mesh.castShadow = sp !== 'flower' && sp !== 'shrub'; mesh.receiveShadow = true; mesh.userData.cuttable = true; mesh.name = 'green-' + sp; scene.add(mesh);
+  }
+  trunk.castShadow = true; trunk.userData.cuttable = true; scene.add(trunk);
+
+  // ---- birds: flocks circling over the parks and the river
+  for (let i = 0; i < 6; i++) flocks.push({ x: m.xmin + 300 + r() * (m.xmax - m.xmin - 600), z: m.zmin + 300 + r() * (m.zmax - m.zmin - 600) });
+  const KINDS = [[0xf4f2ea, 1.5, 5, 0.9], [0x2f9d4a, 0.75, 13, 1.7], [0x17181a, 1.05, 7, 1.1], [0xe9e9e4, 0.9, 8, 1.2]];   // ibis, lorikeet, crow, corella: colour, size, flap rate, speed
+  const birds = [];
+  flocks.forEach((f, fi) => {
+    const K = KINDS[f.park ? (r() * 4 | 0) : (r() < 0.5 ? 0 : 2)], n = 5 + (r() * 12 | 0); f.R = 25 + r() * 70; f.w = (r() < 0.5 ? -1 : 1) * K[3] * 11 / f.R; f.y = hAt(f.x, f.z) + 16 + r() * 30; f.th = r() * 6.283;
+    for (let i = 0; i < n; i++) birds.push({ f, K, ph: (r() - 0.5) * 0.7, dr: (r() - 0.5) * 12, dy: (r() - 0.5) * 6, s: r() * 6.283 });
+  });
+  const bm = new THREE.InstancedMesh(birdGeo(), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide }), birds.length);
+  birds.forEach((b, i) => bm.setColorAt(i, col.setHex(b.K[0]))); bm.frustumCulled = false; scene.add(bm);
+  function update(dt, t) {
+    for (const f of flocks) { f.th += f.w * dt; }
+    birds.forEach((b, i) => {
+      const f = b.f, a = f.th + b.ph, R = f.R + b.dr + Math.sin(t * 0.3 + b.s) * 4, s = b.K[1];
+      P.set(f.x + Math.cos(a) * R, f.y + b.dy + Math.sin(t * 0.6 + b.s) * 1.8, f.z + Math.sin(a) * R);
+      Q.setFromAxisAngle(UP, Math.atan2(-Math.sin(a) * f.w, Math.cos(a) * f.w));
+      M.compose(P, Q, Sc.set(s, s * (0.15 + 0.75 * Math.sin(t * b.K[2] + b.s)), s)); bm.setMatrixAt(i, M);
+    });
+    bm.instanceMatrix.needsUpdate = true;
+  }
+  update(0, 0);
+  counts.birds = birds.length; counts.trees = nTrunk;
+  return { update, counts, inPark, blocked, spots };
+}

@@ -1,0 +1,308 @@
+// Buildings: real footprints and heights, with drawn-in-shader facades (weatherboard, brick, precast, curtain wall),
+// pitched iron and tile roofs, verandahs, stilts, awnings and rooftop plant.
+import * as THREE from 'three';
+import { hAt, rng, resample } from './world.js';
+
+export const buildingUniforms = { uNight: { value: 0 } };
+const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+
+const BOARD = [0xf1eee6, 0xe9e4d8, 0xdfe6e8, 0xe8dcc4, 0xc3cfc0, 0xf0e6b8, 0xcdd6dc, 0xb9c7cf, 0xe6d3c4, 0xf4f1ea];
+const BRICK = [0x9a4a36, 0x7d4a38, 0xb98a62, 0x6b3a30, 0xa8603f, 0x8a5a48, 0xc09a78];
+const RENDER = [0xe6dfd0, 0xcfc8ba, 0xd8d2c6, 0xb9b3a8, 0xe9e2c9, 0xc4b59c, 0xdcd8d0, 0xa9a39a];
+const IRON = [0xb9bcbe, 0x9a9ea1, 0x5a5f64, 0x7a2f28, 0x47584a, 0xd8d3c2, 0x3c4045, 0x8b3f33, 0xaeb2b4];
+const TILE = [0x9c4a32, 0x7e3b2a, 0x4a4643, 0x6a5a4c, 0xa85a3c];
+const GLASS = [0x4e6b82, 0x3d5a70, 0x5f7f8f, 0x2f4353, 0x6b8a94, 0x54606e, 0x7a6a55, 0x3f5560];
+const CONC = [0xc9c2b4, 0xb8b2a6, 0xd6cfc2, 0xa8a49b, 0xbfae98, 0xcdbfa8, 0x9e9a94, 0xd9d4cb];
+const SHED = [0xc4c7c8, 0xa9adb0, 0xd8d4c6, 0x8f9aa0, 0xb9c2b4, 0x7f8a8f];
+const AWN = [0x2f3336, 0x7a1f1c, 0x1f3f5c, 0x254a36, 0x3a3c3f, 0xe9e4d8];
+
+class Buf {
+  constructor() { this.v = new Float32Array(1 << 22); this.n = 0; this.i = new Uint32Array(1 << 21); this.m = 0; }
+  vert(x, y, z, nx, ny, nz, r, g, b, u, v, st, seed, bh) {
+    if (this.n + 14 > this.v.length) { const t = new Float32Array(this.v.length * 2); t.set(this.v); this.v = t; }
+    const a = this.v, o = this.n; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = nx; a[o + 4] = ny; a[o + 5] = nz; a[o + 6] = r; a[o + 7] = g; a[o + 8] = b; a[o + 9] = u; a[o + 10] = v; a[o + 11] = st; a[o + 12] = seed; a[o + 13] = bh;
+    this.n += 14; return o / 14;
+  }
+  tri(a, b, c) { if (this.m + 3 > this.i.length) { const t = new Uint32Array(this.i.length * 2); t.set(this.i); this.i = t; } this.i[this.m++] = a; this.i[this.m++] = b; this.i[this.m++] = c; }
+}
+
+function obbOf(p) {
+  let best = 0, ax = 1, az = 0;
+  for (let i = 0; i < p.length; i++) { const a = p[i], q = p[(i + 1) % p.length], dx = q[0] - a[0], dz = q[1] - a[1], L = Math.hypot(dx, dz); if (L > best) { best = L; ax = dx / L; az = dz / L; } }
+  const bx = -az, bz = ax; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
+  for (const q of p) { const a = q[0] * ax + q[1] * az, b = q[0] * bx + q[1] * bz; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
+  return { ax, az, bx, bz, a0, a1, b0, b1 };
+}
+
+export function buildBuildings(scene, S) {
+  const sets = { main: new Buf(), over: new Buf() }, col = new THREE.Color();
+  // roads, to find which side of a building faces the street
+  const RH = new Map(), RC = 16, DRIVE = { residential: 1, tertiary: 1, secondary: 1, primary: 1, unclassified: 1, living_street: 1, pedestrian: 1, trunk: 1, service: 1 };
+  for (const rd of S.roads) { if (!DRIVE[rd.k] || rd.layer < 0) continue; for (const q of resample(rd.p, 8)) { const k = Math.floor(q[0] / RC) + ',' + Math.floor(q[1] / RC); let a = RH.get(k); if (!a) RH.set(k, a = []); a.push(q); } }
+  const nearRoad = (x, z, rad) => {
+    let best = null, bd = rad * rad; const n = Math.ceil(rad / RC), ci = Math.floor(x / RC), cj = Math.floor(z / RC);
+    for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) { const a = RH.get(i + ',' + j); if (a) for (const q of a) { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) { bd = d; best = q; } } }
+    return best;
+  };
+  let T, seed = 0, bh = 0, base = 0;
+  const poly = (pts, hex, st = 0, uvs = null) => {
+    const a = pts[0], b = pts[1], c = pts[2], e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let nx = e1[1] * e2[2] - e1[2] * e2[1], ny = e1[2] * e2[0] - e1[0] * e2[2], nz = e1[0] * e2[1] - e1[1] * e2[0]; const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L;
+    col.setHex(hex); let o = 0;
+    pts.forEach((p, i) => { const k = T.vert(p[0], p[1], p[2], nx, ny, nz, col.r, col.g, col.b, uvs ? uvs[i][0] : 0, uvs ? uvs[i][1] : 0, st, seed, bh); if (!i) o = k; });
+    for (let i = 1; i < pts.length - 1; i++) T.tri(o, o + i, o + i + 1);
+  };
+  const box = (cx, cz, tx, tz, ht, hn, y0, y1, hex, st = 0, top = true) => {
+    const nx = -tz, nz = tx, c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(k => [cx + tx * ht * k[0] + nx * hn * k[1], cz + tz * ht * k[0] + nz * hn * k[1]]);
+    for (let i = 0; i < 4; i++) { const a = c[i], q = c[(i + 1) % 4]; poly([[a[0], y0, a[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [a[0], y1, a[1]]], hex, st); }
+    if (top) poly(c.map(q => [q[0], y1, q[1]]), hex, st);
+  };
+  const walls = (p, y0, y1, hex, st, cellW) => {
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], q = p[(i + 1) % p.length], L = Math.hypot(q[0] - a[0], q[1] - a[1]); if (L < 0.05) continue;
+      let s = st, u0 = i * (st === 1 ? 112 : 96), u1 = u0 + Math.max(1, Math.round(L / cellW)) * cellW;
+      if (L < cellW * 0.55) { if (st === 1) { s = 7; u1 = u0 + L; } else { u0 += cellW * 0.03; u1 = u0; } }
+      poly([[a[0], y0, a[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [a[0], y1, a[1]]], hex, s, [[u0, y0 - base], [u1, y0 - base], [u1, y1 - base], [u0, y1 - base]]);
+    }
+  };
+  // pitched roof over the bounding rectangle
+  const pitched = (o, yE, rise, over, hex, st, gable, gHex, gSt) => {
+    const la = (o.a1 - o.a0) >= (o.b1 - o.b0), l0 = (la ? o.a0 : o.b0) - over, l1 = (la ? o.a1 : o.b1) + over, s0 = (la ? o.b0 : o.a0) - over, s1 = (la ? o.b1 : o.a1) + over;
+    const Lp = (l, s, y) => la ? [o.ax * l + o.bx * s, y, o.az * l + o.bz * s] : [o.ax * s + o.bx * l, y, o.az * s + o.bz * l];
+    const sm = (s0 + s1) / 2, hs = (s1 - s0) / 2, sl = Math.hypot(hs, rise), y0 = yE - 0.1, yr = y0 + rise;
+    if (gable) {
+      poly([Lp(l0, s0, y0), Lp(l1, s0, y0), Lp(l1, sm, yr), Lp(l0, sm, yr)], hex, st, [[l0, 0], [l1, 0], [l1, sl], [l0, sl]]);
+      poly([Lp(l1, s1, y0), Lp(l0, s1, y0), Lp(l0, sm, yr), Lp(l1, sm, yr)], hex, st, [[l1, 0], [l0, 0], [l0, sl], [l1, sl]]);
+      const yt = y0 + rise * (hs - over) / hs;
+      for (const lg of [l0 + over, l1 - over]) poly([Lp(lg, s0 + over, yE - 0.1), Lp(lg, s1 - over, yE - 0.1), Lp(lg, sm, yt)], gHex, gSt, [[s0 * 0 + 0.1, yE - base], [0.1, yE - base], [0.1, yt - base]]);
+    } else {
+      const ins = Math.min(hs, (l1 - l0) / 2 - 0.01), r0 = l0 + ins, r1 = l1 - ins, se = Math.hypot(ins, rise);
+      poly([Lp(l0, s0, y0), Lp(l1, s0, y0), Lp(r1, sm, yr), Lp(r0, sm, yr)], hex, st, [[l0, 0], [l1, 0], [r1, sl], [r0, sl]]);
+      poly([Lp(l1, s1, y0), Lp(l0, s1, y0), Lp(r0, sm, yr), Lp(r1, sm, yr)], hex, st, [[l1, 0], [l0, 0], [r0, sl], [r1, sl]]);
+      poly([Lp(l0, s1, y0), Lp(l0, s0, y0), Lp(r0, sm, yr)], hex, st, [[s1, 0], [s0, 0], [sm, se]]);
+      poly([Lp(l1, s0, y0), Lp(l1, s1, y0), Lp(r1, sm, yr)], hex, st, [[s0, 0], [s1, 0], [sm, se]]);
+    }
+  };
+
+  let nHouse = 0, nVer = 0;
+  for (let bi = 0; bi < S.buildings.length; bi++) {
+    const b = S.buildings[bi]; let p = b.p; if (p.length < 3) continue;
+    if (p.length > 3 && p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p = p.slice(0, -1);
+    let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; }
+    if (A < 0) p = p.slice().reverse();
+    const area = Math.abs(A) / 2; if (area < 6) continue;
+    const r = rng(bi * 7919 + 13);
+    let ymin = 1e9, ysum = 0, cx = 0, cz = 0; for (const q of p) { const h = hAt(q[0], q[1]); ymin = Math.min(ymin, h); ysum += h; cx += q[0]; cz += q[1]; }
+    cx /= p.length; cz /= p.length; base = ysum / p.length;
+    const roofOnly = b.c === 'roof' || b.c === 'carport' || b.c === 'shelter';
+    const small = !roofOnly && b.h < 10.5 && area < 420 && b.c !== 'industrial' && b.c !== 'warehouse' && b.c !== 'retail' && b.c !== 'commercial';
+    const hgt = Math.max(small ? 3.7 : 2.6, b.h), yt = base + hgt, yb = ymin - 1.2, o = obbOf(p), rectish = area / ((o.a1 - o.a0) * (o.b1 - o.b0)) > 0.74;
+    T = b.over ? sets.over : sets.main;
+    const P2 = (a, bb) => [o.ax * a + o.bx * bb, o.az * a + o.bz * bb];
+
+    if (roofOnly) {        // canopies and shelters: a slab on posts
+      seed = r() * 9; bh = hgt; const hex = Math.hypot(cx + 800, cz - 1130) < 330 ? 0x7d2a26 : 0xb9bcbd;
+      walls(p, yt - 0.35, yt, 0x8d9092, 0, 1e9);
+      const tris = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), []);
+      for (const t of tris) poly([t[0], t[2], t[1]].map(k => [p[k][0], yt, p[k][1]]), hex, 4, [t[0], t[2], t[1]].map(k => [p[k][0] * o.ax + p[k][1] * o.az, 0]));
+      if (hgt > 2.4 && !b.mh) for (const k of [[0.12, 0.2], [0.88, 0.2], [0.88, 0.8], [0.12, 0.8], [0.5, 0.2], [0.5, 0.8]]) {
+        const q = P2(o.a0 + (o.a1 - o.a0) * k[0], o.b0 + (o.b1 - o.b0) * k[1]); if (inPoly(p, q[0], q[1])) box(q[0], q[1], o.ax, o.az, 0.11, 0.11, hAt(q[0], q[1]) - 0.3, yt - 0.3, 0x74787b, 0, false);
+      }
+      continue;
+    }
+
+    if (small) {           // ------------------------------------------------ houses
+      nHouse++;
+      const v = r(), variant = v < 0.56 ? 0 : v < 0.8 ? 1 : 2, wall = variant === 0 ? BOARD[(r() * BOARD.length) | 0] : variant === 1 ? BRICK[(r() * BRICK.length) | 0] : RENDER[(r() * RENDER.length) | 0];
+      const tile = variant === 1 && r() < 0.6, roof = tile ? TILE[(r() * TILE.length) | 0] : IRON[(r() * IRON.length) | 0], rst = tile ? 5 : 4;
+      const hsHalf = Math.min(o.a1 - o.a0, o.b1 - o.b0) / 2, rise = Math.max(0.7, Math.min(2.6, hsHalf * 0.55, hgt - 2.7)), eave = yt - rise;
+      let stilt = variant === 0 && r() < 0.62 ? 0.7 + r() * 1.5 : 0; stilt = Math.max(0, Math.min(stilt, eave - base - 2.5));
+      const Hw = eave - base - stilt; seed = variant * 10 + 0.5 + r() * 9; bh = Math.floor(Hw * 10) * 10 + stilt + 2;
+      walls(p, yb, eave, wall, 1, 2.8);
+      if (rectish) pitched(o, eave, rise, 0.45, roof, rst, r() < 0.38, wall, 7);
+      else for (let i = 0; i < p.length; i++) { const a = p[i], q = p[(i + 1) % p.length], L = Math.hypot(q[0] - a[0], q[1] - a[1]), mx = (a[0] + q[0]) / 2, mz = (a[1] + q[1]) / 2; poly([[a[0], eave, a[1]], [q[0], eave, q[1]], [cx, yt, cz]], roof, rst, [[0, 0], [L, 0], [L / 2, Math.hypot(mx - cx, mz - cz, rise)]]); }
+      // verandah on the street side
+      if (rectish && variant !== 1 && r() < 0.72 && Hw > 2.4) {
+        const rp = nearRoad(cx, cz, 45), sides = [[P2(o.a0, o.b1), [o.ax, o.az], o.a1 - o.a0, [o.bx, o.bz]], [P2(o.a0, o.b0), [o.ax, o.az], o.a1 - o.a0, [-o.bx, -o.bz]], [P2(o.a1, o.b0), [o.bx, o.bz], o.b1 - o.b0, [o.ax, o.az]], [P2(o.a0, o.b0), [o.bx, o.bz], o.b1 - o.b0, [-o.ax, -o.az]]];
+        let sd = sides[0], bs = -9; if (rp) for (const s of sides) { const d = (rp[0] - cx) * s[3][0] + (rp[1] - cz) * s[3][1]; if (d > bs && s[2] > 3.5) { bs = d; sd = s; } }
+        const [O, t, Ls, n] = sd, dv = 2.0, yF = base + Math.max(stilt, 0.3), yR1 = eave - 0.15, yR0 = Math.max(yF + 2.05, yR1 - 0.6), trim = 0xf1eee6;
+        const at = (s, d, y) => [O[0] + t[0] * s + n[0] * d, y, O[1] + t[1] * s + n[1] * d];
+        nVer++;
+        poly([at(0, 0, yF), at(Ls, 0, yF), at(Ls, dv, yF), at(0, dv, yF)], 0x8a7a66, 9, [[0, 0], [Ls, 0], [Ls, 0.6], [0, 0.6]]);
+        poly([at(0, dv, yF - 0.2), at(Ls, dv, yF - 0.2), at(Ls, dv, yF), at(0, dv, yF)], trim, 0);
+        poly([at(-0.2, 0, yR1), at(Ls + 0.2, 0, yR1), at(Ls + 0.2, dv + 0.35, yR0), at(-0.2, dv + 0.35, yR0)], roof, 4, [[0, 0], [Ls, 0], [Ls, 2.4], [0, 2.4]]);
+        const np = Math.max(2, Math.round(Ls / 2.6) + 1);
+        for (let i = 0; i < np; i++) { const q = at(0.1 + (Ls - 0.2) * i / (np - 1), dv - 0.08, 0); box(q[0], q[2], t[0], t[1], 0.06, 0.06, yF, yR0 + 0.12, trim, 0, false); }
+        for (const y of [yF + 0.12, yF + 0.92]) poly([at(0, dv - 0.08, y), at(Ls, dv - 0.08, y), at(Ls, dv - 0.08, y + 0.09), at(0, dv - 0.08, y + 0.09)], trim, 0);
+        poly([at(0, dv - 0.08, yF + 0.12), at(Ls, dv - 0.08, yF + 0.12), at(Ls, dv - 0.08, yF + 0.92), at(0, dv - 0.08, yF + 0.92)], trim, 10, [[0, 0], [Ls, 0], [Ls, 1], [0, 1]]);
+        if (stilt > 0.5) {
+          poly([at(0, dv, yb), at(Ls, dv, yb), at(Ls, dv, yF - 0.2), at(0, dv, yF - 0.2)], wall, 8, [[0, 0], [Ls, 0], [Ls, 1], [0, 1]]);
+          const run = stilt * 1.5, s0 = Ls / 2 - 0.6, s1 = Ls / 2 + 0.6;
+          poly([at(s0, dv, yF), at(s1, dv, yF), at(s1, dv + run, base), at(s0, dv + run, base)], 0x8a7a66, 9, [[0, stilt * 1.8], [1, stilt * 1.8], [1, 0], [0, 0]]);
+        }
+      }
+      continue;
+    }
+
+    // ------------------------------------------------ larger buildings
+    const tall = hgt > 34, cc = b.c || '';
+    let style = 3, variant, wall, cellW = 3.2;
+    const shed = cc === 'industrial' || cc === 'warehouse' || (cc === '' && hgt < 9.5 && area > 600);
+    if (tall && r() < 0.7) { style = 2; variant = (r() * 3) | 0; wall = GLASS[(r() * 8) | 0]; cellW = 1.6; }
+    else if (shed) { variant = 3; wall = SHED[(r() * SHED.length) | 0]; cellW = 8; }
+    else if (cc === 'apartments' || cc === 'residential' || cc === 'hotel' || (cc === '' && hgt > 12 && r() < 0.3)) { variant = 4; wall = RENDER[(r() * RENDER.length) | 0]; }
+    else if (hgt < 24 && r() < 0.5) { variant = 1; wall = BRICK[(r() * BRICK.length) | 0]; }
+    else if (r() < 0.5) { variant = 0; wall = CONC[(r() * 8) | 0]; } else { variant = 2; wall = RENDER[(r() * RENDER.length) | 0]; }
+    seed = variant * 10 + 0.5 + r() * 9; bh = hgt;
+    const wb = b.mh ? base + b.mh : yb;
+    if (shed && rectish && !b.mh && !(b.holes && b.holes.length)) {      // low-pitch iron roof
+      const rise = Math.min(2.4, Math.min(o.a1 - o.a0, o.b1 - o.b0) * 0.11), eave = yt - rise;
+      walls(p, wb, eave, wall, 3, cellW); pitched(o, eave, rise, 0.3, IRON[(r() * 3) | 0], 4, true, wall, 0);
+      continue;
+    }
+    walls(p, wb, yt, wall, style, cellW);
+    for (const h of (b.holes || [])) walls(h, wb, yt, wall, style, cellW);
+    const par = hgt > 7 ? 0.55 : 0.12, yr = yt - par, roofc = [0x8f8f8c, 0xa9a7a1, 0x77797b, 0x9c9891][(r() * 4) | 0];
+    const all = p.concat(...(b.holes || [])), tris = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), (b.holes || []).map(h => h.map(q => new THREE.Vector2(q[0], q[1]))));
+    for (const t of tris) poly([t[0], t[2], t[1]].map(k => [all[k][0], yr, all[k][1]]), roofc, 6, [t[0], t[2], t[1]].map(k => [all[k][0], all[k][1]]));
+    // rooftop plant
+    if (hgt > 30 && area > 300) {
+      const s = Math.sqrt(area) * 0.22, ph = 3 + r() * 3;
+      if ([[-s, -s * .7], [s, -s * .7], [s, s * .7], [-s, s * .7]].every(k => inPoly(p, cx + o.ax * k[0] + o.bx * k[1], cz + o.az * k[0] + o.bz * k[1]))) box(cx, cz, o.ax, o.az, s, s * 0.7, yr, yr + ph, 0x8d9092, 11);
+    }
+    if (area > 180 && hgt > 7) for (let i = 0, n = 1 + (r() * 4 | 0); i < n; i++) {
+      const x = cx + (r() - 0.5) * (o.a1 - o.a0) * 0.6 * o.ax + (r() - 0.5) * (o.b1 - o.b0) * 0.6 * o.bx, z = cz + (r() - 0.5) * (o.a1 - o.a0) * 0.6 * o.az + (r() - 0.5) * (o.b1 - o.b0) * 0.6 * o.bz;
+      if (inPoly(p, x, z) && !(b.holes || []).some(h => inPoly(h, x, z))) box(x, z, o.ax, o.az, 0.9 + r() * 0.8, 0.6 + r() * 0.4, yr, yr + 0.9 + r() * 0.7, 0xa7aaab, 11);
+    }
+    // street awnings on shops
+    if (style === 3 && variant < 3 && hgt < 42 && !b.mh && (cc === 'retail' || cc === 'commercial' || b.n)) {
+      const ac = AWN[(r() * AWN.length) | 0];
+      for (let i = 0; i < p.length; i++) {
+        const a = p[i], q = p[(i + 1) % p.length], dx = q[0] - a[0], dz = q[1] - a[1], L = Math.hypot(dx, dz); if (L < 6) continue;
+        let nx = dz / L, nz = -dx / L; const mx = (a[0] + q[0]) / 2, mz = (a[1] + q[1]) / 2; if (inPoly(p, mx + nx * 0.6, mz + nz * 0.6)) { nx = -nx; nz = -nz; }
+        if (!nearRoad(mx + nx * 5, mz + nz * 5, 9)) continue;
+        const y = base + 3.42, d = 2.3, A1 = [a[0] + nx * d, y, a[1] + nz * d], Q1 = [q[0] + nx * d, y, q[1] + nz * d];
+        poly([[a[0], y, a[1]], [q[0], y, q[1]], Q1, A1], 0x3a3c3f, 0);
+        poly([[A1[0], y - 0.32, A1[2]], [Q1[0], y - 0.32, Q1[2]], Q1, A1], ac, 0);
+      }
+    }
+  }
+
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uNight = buildingUniforms.uNight;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 info; attribute float bh; varying vec4 vInfo; flat varying float vBh; flat varying float vSeed; flat varying float vSt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo = info; vBh = bh; vSeed = info.w; vSt = info.z;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec4 vInfo; flat varying float vBh; flat varying float vSeed; flat varying float vSt; uniform float uNight; float bGlass; float bLit; float bRo; float bMe; float bGm;
+      float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float aa(float period, float coord){ return 1.0 - smoothstep(0.3 * period, 0.9 * period, fwidth(coord)); }
+      vec3 brick(vec3 c, float u, float v, float seed){
+        vec2 b = vec2(u / 0.46, v / 0.172); b.x += 0.5 * mod(floor(b.y), 2.0); vec2 f = fract(b);
+        float mortar = 1.0 - step(0.05, f.x) * step(0.14, f.y), tone = 0.8 + 0.4 * h21(floor(b) + seed);
+        return mix(c * 0.96, mix(c * tone, vec3(0.74, 0.71, 0.66), mortar), aa(0.172, v));
+      }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      bGlass = 0.0; bLit = 0.0; bRo = -1.0; bMe = -1.0; bGm = 0.0;
+      {
+        float st = floor(vSt + 0.5), seed = vSeed, variant = floor(seed / 10.0), u = vInfo.x, v = vInfo.y;
+        vec3 base = diffuseColor.rgb; vec2 cell = vec2(0.0);
+        if (st == 1.0 || st == 7.0) {                                   // house walls
+          float stilt = max(0.0, mod(vBh, 10.0) - 2.0), Hw = floor(vBh / 10.0) / 10.0, y = v - stilt; vec3 wallc = base;
+          if (variant < 0.5) base *= mix(0.93, 0.72 + 0.28 * smoothstep(0.0, 0.3, fract(v / 0.2)), aa(0.2, v));
+          else if (variant < 1.5) base = brick(base, u, v, seed);
+          else base *= 0.95 + 0.07 * h21(floor(vec2(u, v) * 0.7) + seed);
+          if (st == 1.0 && y > 0.0 && y < Hw) {
+            float n = max(1.0, floor(Hw / 2.8 + 0.5)); vec2 q = vec2(u / 2.8, y * n / Hw); cell = floor(q); q = fract(q);
+            float hh = h21(cell + seed), door = step(0.84, hh) * step(cell.y, 0.5), has = step(hh, 0.76) * (1.0 - door);
+            float fr = step(0.24, q.x) * step(q.x, 0.76) * step(0.31, q.y) * step(q.y, 0.81);
+            float gl = step(0.275, q.x) * step(q.x, 0.725) * step(0.345, q.y) * step(q.y, 0.775) * step(0.014, abs(q.x - 0.5)) * step(0.012, abs(q.y - 0.56));
+            base = mix(base, variant < 1.5 ? vec3(0.9, 0.89, 0.85) : vec3(0.22, 0.23, 0.25), fr * has);
+            bGlass = gl * has;
+            float dr = step(0.34, q.x) * step(q.x, 0.66) * step(q.y, 0.74);
+            base = mix(base, mix(vec3(0.42, 0.11, 0.09), vec3(0.1, 0.22, 0.3), step(0.5, fract(hh * 37.0))), dr * door);
+          }
+          if (v < stilt && variant < 0.5) { float k = aa(0.16, u); base = mix(vec3(0.2, 0.19, 0.17), wallc * 0.78, step(0.3, fract(u / 0.12)) * k + 0.7 * (1.0 - k)); }
+          else if (y < 0.22 && variant > 0.5) base = vec3(0.5, 0.49, 0.47);
+          base = mix(base, vec3(0.06, 0.09, 0.12), bGlass);
+        } else if (st == 3.0) {                                         // masonry and precast
+          float Hb = vBh; bGm = 0.5;
+          if (variant > 2.5 && variant < 3.5) {                         // steel shed
+            base *= mix(0.93, 0.84 + 0.16 * step(0.5, fract(u / 0.3)), aa(0.3, u));
+            float bay = fract(u / 8.0), dr = step(0.18, bay) * step(bay, 0.7) * step(0.0, v) * step(v, min(4.4, Hb - 1.2)) * step(h21(vec2(floor(u / 8.0), seed)), 0.62);
+            base = mix(base, vec3(0.4, 0.42, 0.44) * (0.82 + 0.18 * step(0.5, fract(v / 0.28))), dr);
+            cell = vec2(floor(u / 8.0), 1.0);
+          } else {
+            vec2 q = vec2(u / 3.2, v / 3.4); cell = floor(q); q = fract(q);
+            float upper = step(3.4, v) * step(v, Hb - 0.9);
+            if (variant > 3.5) {                                        // apartments with balconies
+              float open = step(0.07, q.x) * step(q.x, 0.93);
+              base = mix(base, base * 0.5, step(0.07, q.y) * step(q.y, 0.86) * open * upper);
+              bGlass = step(0.38, q.y) * step(q.y, 0.82) * step(0.13, q.x) * step(q.x, 0.87) * step(0.012, abs(q.x - 0.5)) * upper;
+              base = mix(base, vec3(0.62, 0.68, 0.72), step(0.07, q.y) * step(q.y, 0.34) * open * upper * 0.8);
+              base = mix(base, vec3(0.84, 0.84, 0.82), step(q.y, 0.07) * upper);
+            } else {
+              if (variant > 0.5 && variant < 1.5) { base = brick(base, u, v, seed); base = mix(base, vec3(0.72, 0.7, 0.66), step(q.y, 0.06) * step(3.4, v)); }
+              else if (variant < 0.5) base *= (0.92 + 0.12 * h21(cell + seed)) * (1.0 - 0.28 * (1.0 - step(0.012, q.x) * step(0.014, q.y)) * aa(0.16, u));
+              else base = mix(base, base * 0.7, step(q.y, 0.13) * step(3.4, v));
+              float fr = step(0.16, q.x) * step(q.x, 0.84) * step(0.28, q.y) * step(q.y, 0.82);
+              float gl = step(0.185, q.x) * step(q.x, 0.815) * step(0.305, q.y) * step(q.y, 0.795) * step(0.01, abs(q.x - 0.5));
+              base = mix(base, vec3(0.17, 0.18, 0.2), fr * upper); bGlass = gl * upper;
+            }
+            float bay = fract(u / 6.4), bid = floor(u / 6.4);          // street level: shopfronts and fascia
+            float shop = step(0.45, v) * step(v, 2.95) * step(0.05, bay) * step(bay, 0.95) * step(0.012, abs(fract(u / 1.6) - 0.5));
+            vec3 fc = fract(seed) < 0.55 ? 0.18 + 0.62 * vec3(h21(vec2(bid, seed)), h21(vec2(bid, seed + 3.1)), h21(vec2(bid, seed + 7.7))) : vec3(0.2, 0.21, 0.22);
+            base = mix(base, fc, step(2.95, v) * step(v, 3.4));
+            bGlass = max(bGlass, shop * 0.9);
+            if (v < 3.4) cell = vec2(bid, 0.0);
+          }
+          base = mix(base, vec3(0.07, 0.10, 0.13), bGlass);
+        } else if (st == 2.0) {                                         // curtain wall
+          float Hb = vBh; vec2 f = fract(vec2(u / 1.6, v / 3.8)); bGm = 0.85;
+          float mull = step(0.045, f.x) * step(0.03, f.y), spandrel = step(f.y, 0.24), crown = step(Hb - 3.2, v);
+          bGlass = mull * (1.0 - 0.5 * spandrel) * (1.0 - crown) * step(0.4, v);
+          base = mix(base * 0.5, base, mull); base = mix(base, base * 0.72 + 0.03, spandrel);
+          if (variant > 0.5 && variant < 1.5) base = mix(base, vec3(0.82, 0.83, 0.82), step(f.y, 0.07) * (1.0 - crown));
+          if (variant > 1.5) base = mix(base, vec3(0.76, 0.77, 0.76), step(abs(fract(u / 3.2) - 0.5), 0.035));
+          base = mix(base, vec3(0.5, 0.52, 0.53) * (0.78 + 0.22 * step(0.5, fract(v / 0.35))), crown);
+          base = mix(base, vec3(0.1, 0.12, 0.14), step(v, 0.4));
+          cell = floor(vec2(u / 3.2, v / 3.8));
+        } else if (st == 4.0) {                                         // corrugated iron
+          base *= mix(0.93, 0.8 + 0.2 * abs(sin(u * 3.14159 / 0.24)), aa(0.24, u)); base *= 0.92 + 0.12 * h21(vec2(floor(u / 0.84), seed)); bRo = 0.42; bMe = 0.5;
+        } else if (st == 5.0) {                                         // roof tiles
+          vec2 t = vec2(u / 0.34, v / 0.38); t.x += 0.5 * mod(floor(t.y), 2.0);
+          base *= mix(0.9, (0.7 + 0.3 * fract(t.y)) * (0.88 + 0.22 * h21(floor(t) + seed)), aa(0.38, v)); bRo = 0.7;
+        } else if (st == 6.0) {                                         // flat roof
+          base *= (0.9 + 0.13 * h21(floor(vec2(u, v) * 0.45) + seed)) * (0.93 + 0.07 * step(0.04, fract(u / 4.0)));
+        } else if (st == 8.0) {                                         // battens under a verandah
+          float k = aa(0.12, u); base = mix(vec3(0.2, 0.19, 0.17), base * 0.8, step(0.3, fract(u / 0.12)) * k + 0.7 * (1.0 - k));
+        } else if (st == 9.0) {                                         // deck boards and steps
+          base *= mix(0.85, 0.62 + 0.38 * step(0.3, fract(v / 0.19)), aa(0.19, v));
+        } else if (st == 10.0) {                                        // balustrade
+          float k = aa(0.14, u); base = mix(vec3(0.3, 0.29, 0.27), base, step(0.45, fract(u / 0.14)) * k + 0.6 * (1.0 - k));
+        } else if (st == 11.0) {                                        // louvred plant
+          base *= 0.8 + 0.2 * step(0.5, fract(v / 0.3 + 0.01)); bRo = 0.5; bMe = 0.4;
+        }
+        diffuseColor.rgb = base;
+        bLit = bGlass * step(h21(cell + seed * 3.7), 0.42 * uNight) * (0.5 + 0.5 * h21(cell.yx + seed));
+      }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (bRo >= 0.0) roughnessFactor = bRo; roughnessFactor = mix(roughnessFactor, 0.07, bGlass);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (bMe >= 0.0) metalnessFactor = bMe; metalnessFactor = mix(metalnessFactor, bGm, bGlass);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.8, 0.52) * bLit * 1.25;');
+  };
+  const out = { houses: nHouse, verandahs: nVer };
+  for (const k of ['main', 'over']) {
+    const B = sets[k]; if (!B.n) continue;
+    const ib = new THREE.InterleavedBuffer(B.v.slice(0, B.n), 14), geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0));
+    geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 3));
+    geo.setAttribute('color', new THREE.InterleavedBufferAttribute(ib, 3, 6));
+    geo.setAttribute('info', new THREE.InterleavedBufferAttribute(ib, 4, 9));
+    geo.setAttribute('bh', new THREE.InterleavedBufferAttribute(ib, 1, 13));
+    geo.setIndex(new THREE.BufferAttribute(B.i.slice(0, B.m), 1));
+    const mesh = new THREE.Mesh(geo, k === 'over' ? mat.clone() : mat);
+    if (k === 'over') mesh.material.onBeforeCompile = mat.onBeforeCompile;
+    mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'buildings-' + k; scene.add(mesh); out[k] = mesh;
+  }
+  return out;
+}

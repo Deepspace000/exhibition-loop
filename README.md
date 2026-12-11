@@ -1,0 +1,55 @@
+# Exhibition Loop
+
+A living 3D diorama of Brisbane's inner-city railway: Roma Street, Central, Fortitude Valley, Bowen Hills and the Exhibition loop, with the city around it at real size.
+
+**Play it:** open the GitHub Pages link for this repository in Chrome or Edge on a PC with a decent graphics card.
+
+## What it shows
+
+- Every track in the area from map data, with elevations solved so tunnels, bridges and cuttings sit correctly. Track positions were checked against the Queensland Government rail centrelines: the median difference is about 1 m.
+- NGR (700 series) and IMU/SMU trains running to a timetable on the Suburban, Main and Ferny Grove lines, plus an Exhibition loop service (Roma Street, Central, Fortitude Valley, Mayne Fork, Exhibition, Normanby, Roma Street).
+- Four-aspect signals with route locking, platform starters, AWS magnets, speed boards and stop marks. Run numbers follow the Queensland Rail pattern.
+- A signaller's panel, signal IDs, run-number tags, a tunnel cutaway, a day-night clock and a tilt-shift lens.
+- About 9,600 buildings from their real footprints, 24,000 trees, street traffic, pedestrians, birds, CityCats and other boats on the river.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| Drag / right-drag / wheel | Orbit / pan / zoom |
+| F | Follow the next train |
+| L | Follow the loop train |
+| S / R / N | Signal IDs / run numbers / station names |
+| P | Signaller's panel |
+| X | Tunnel cutaway |
+| T | Tilt-shift |
+| Esc | Stop following |
+
+## What is real and what is assumed
+
+- Track layout, platforms, roads, parks and building footprints come from OpenStreetMap and Overture Maps.
+- Building heights use OpenStreetMap storey counts where tagged, otherwise machine-estimated heights from Overture, otherwise a default for the building type. A few Kelvin Grove Urban Village heights are estimates.
+- Only two signal names come from map data. All other signals are placed by rule (starters, homes, and automatics roughly every 400 m) and marked with `*`.
+- The loop service is shown running all day. In reality Exhibition station only opens for events.
+- Shop and building names are real names on plain signs. No logos are copied.
+
+## Run it locally
+
+```
+python tools/serve.py 8079
+```
+
+then open http://localhost:8079/. For the Windows app: `npm install`, then `npm start`, or `npm run pack` to build `dist/Exhibition Loop-win32-x64/`.
+
+To rebuild the scene from source data: `python tools/build_scene.py` (needs numpy, scipy, Pillow; the Overture buildings file is fetched with the `overturemaps` tool, see `tools/`).
+
+## Credits and licences
+
+- Map data © OpenStreetMap contributors, Open Database Licence.
+- Building footprints and heights: Overture Maps Foundation (includes OpenStreetMap and Microsoft ML Buildings data).
+- Rail centrelines used for checking: Transport features, Queensland series, © State of Queensland, CC BY 4.0.
+- Terrain: Mapzen terrain tiles on AWS Open Data.
+- Rendering: three.js (MIT).
+- Code in this repository: MIT.
+
+This is a fan project. It is not affiliated with or endorsed by Queensland Rail, TransLink or Brisbane City Council.
