@@ -16,6 +16,10 @@ const CONC = [0xc9c2b4, 0xb8b2a6, 0xd6cfc2, 0xa8a49b, 0xbfae98, 0xcdbfa8, 0x9e9a
 const SHED = [0xc4c7c8, 0xa9adb0, 0xd8d4c6, 0x8f9aa0, 0xb9c2b4, 0x7f8a8f];
 const AWN = [0x2f3336, 0x7a1f1c, 0x1f3f5c, 0x254a36, 0x3a3c3f, 0xe9e4d8];
 
+const GABLED = { gabled: 1, gabled_height_moved: 1, 'half-hipped': 1, 'hipped-and-gabled': 1, gambrel: 1, saltbox: 1 }, HIPPED = { hipped: 1, pyramidal: 1, side_hipped: 1, round: 1, dome: 1 };
+const hexOf = c => parseInt(c.slice(1), 16);
+const roofMode = (rs, fallback) => rs === 'skillion' ? 'skillion' : GABLED[rs] ? true : HIPPED[rs] ? false : fallback;   // tagged roof shape from OpenStreetMap, else a guess
+
 class Buf {
   constructor() { this.v = new Float32Array(1 << 22); this.n = 0; this.i = new Uint32Array(1 << 21); this.m = 0; }
   vert(x, y, z, nx, ny, nz, r, g, b, u, v, st, seed, bh) {
@@ -70,7 +74,12 @@ export function buildBuildings(scene, S) {
     const la = (o.a1 - o.a0) >= (o.b1 - o.b0), l0 = (la ? o.a0 : o.b0) - over, l1 = (la ? o.a1 : o.b1) + over, s0 = (la ? o.b0 : o.a0) - over, s1 = (la ? o.b1 : o.a1) + over;
     const Lp = (l, s, y) => la ? [o.ax * l + o.bx * s, y, o.az * l + o.bz * s] : [o.ax * s + o.bx * l, y, o.az * s + o.bz * l];
     const sm = (s0 + s1) / 2, hs = (s1 - s0) / 2, sl = Math.hypot(hs, rise), y0 = yE - 0.1, yr = y0 + rise;
-    if (gable) {
+    if (gable === 'skillion') {       // one plane, low on one long side
+      const w = s1 - s0, top = y0 + rise, yw = yE + rise * (w - 2 * over) / w;
+      poly([Lp(l0, s0, y0), Lp(l1, s0, y0), Lp(l1, s1, top), Lp(l0, s1, top)], hex, st, [[l0, 0], [l1, 0], [l1, Math.hypot(w, rise)], [l0, Math.hypot(w, rise)]]);
+      poly([Lp(l0 + over, s1 - over, yE - 0.1), Lp(l1 - over, s1 - over, yE - 0.1), Lp(l1 - over, s1 - over, yw), Lp(l0 + over, s1 - over, yw)], gHex, gSt, [[0.1, yE - base], [0.1, yE - base], [0.1, yw - base], [0.1, yw - base]]);
+      for (const lg of [l0 + over, l1 - over]) poly([Lp(lg, s0 + over, yE - 0.1), Lp(lg, s1 - over, yE - 0.1), Lp(lg, s1 - over, yw)], gHex, gSt, [[0.1, yE - base], [0.1, yE - base], [0.1, yw - base]]);
+    } else if (gable) {
       poly([Lp(l0, s0, y0), Lp(l1, s0, y0), Lp(l1, sm, yr), Lp(l0, sm, yr)], hex, st, [[l0, 0], [l1, 0], [l1, sl], [l0, sl]]);
       poly([Lp(l1, s1, y0), Lp(l0, s1, y0), Lp(l0, sm, yr), Lp(l1, sm, yr)], hex, st, [[l1, 0], [l0, 0], [l0, sl], [l1, sl]]);
       const yt = y0 + rise * (hs - over) / hs;
@@ -113,13 +122,13 @@ export function buildBuildings(scene, S) {
 
     if (small) {           // ------------------------------------------------ houses
       nHouse++;
-      const v = r(), variant = v < 0.56 ? 0 : v < 0.8 ? 1 : 2, wall = variant === 0 ? BOARD[(r() * BOARD.length) | 0] : variant === 1 ? BRICK[(r() * BRICK.length) | 0] : RENDER[(r() * RENDER.length) | 0];
-      const tile = variant === 1 && r() < 0.6, roof = tile ? TILE[(r() * TILE.length) | 0] : IRON[(r() * IRON.length) | 0], rst = tile ? 5 : 4;
-      const hsHalf = Math.min(o.a1 - o.a0, o.b1 - o.b0) / 2, rise = Math.max(0.7, Math.min(2.6, hsHalf * 0.55, hgt - 2.7)), eave = yt - rise;
+      const v = r(), bm = b.bm, variant = bm === 'brick' ? 1 : bm === 'wood' ? 0 : bm ? 2 : v < 0.56 ? 0 : v < 0.8 ? 1 : 2, wall = b.wc ? hexOf(b.wc) : variant === 0 ? BOARD[(r() * BOARD.length) | 0] : variant === 1 ? BRICK[(r() * BRICK.length) | 0] : RENDER[(r() * RENDER.length) | 0];
+      const rm = b.rm, tile = rm ? (rm === 'roof_tiles' || rm === 'tiles' || rm === 'slate') : variant === 1 && r() < 0.6, roof = b.rc ? hexOf(b.rc) : rm === 'copper' ? 0x5f8f7a : tile ? TILE[(r() * TILE.length) | 0] : IRON[(r() * IRON.length) | 0], rst = tile ? 5 : 4;
+      const hsHalf = Math.min(o.a1 - o.a0, o.b1 - o.b0) / 2, rise = b.rs === 'flat' ? 0.3 : Math.max(0.7, Math.min(b.rs === 'skillion' ? 1.6 : 2.6, hsHalf * 0.55, hgt - 2.7)), eave = yt - rise;
       let stilt = variant === 0 && r() < 0.62 ? 0.7 + r() * 1.5 : 0; stilt = Math.max(0, Math.min(stilt, eave - base - 2.5));
       const Hw = eave - base - stilt; seed = variant * 10 + 0.5 + r() * 9; bh = Math.floor(Hw * 10) * 10 + stilt + 2;
       walls(p, yb, eave, wall, 1, 2.8);
-      if (rectish) pitched(o, eave, rise, 0.45, roof, rst, r() < 0.38, wall, 7);
+      if (rectish) pitched(o, eave, rise, 0.45, roof, rst, roofMode(b.rs, r() < 0.38), wall, 7);
       else for (let i = 0; i < p.length; i++) { const a = p[i], q = p[(i + 1) % p.length], L = Math.hypot(q[0] - a[0], q[1] - a[1]), mx = (a[0] + q[0]) / 2, mz = (a[1] + q[1]) / 2; poly([[a[0], eave, a[1]], [q[0], eave, q[1]], [cx, yt, cz]], roof, rst, [[0, 0], [L, 0], [L / 2, Math.hypot(mx - cx, mz - cz, rise)]]); }
       // verandah on the street side
       if (rectish && variant !== 1 && r() < 0.72 && Hw > 2.4) {
@@ -148,21 +157,27 @@ export function buildBuildings(scene, S) {
     const tall = hgt > 34, cc = b.c || '';
     let style = 3, variant, wall, cellW = 3.2;
     const shed = cc === 'industrial' || cc === 'warehouse' || (cc === '' && hgt < 9.5 && area > 600);
-    if (tall && r() < 0.7) { style = 2; variant = (r() * 3) | 0; wall = GLASS[(r() * 8) | 0]; cellW = 1.6; }
-    else if (shed) { variant = 3; wall = SHED[(r() * SHED.length) | 0]; cellW = 8; }
+    if ((tall && r() < 0.7 && b.bm !== 'brick' && b.bm !== 'concrete') || b.bm === 'glass') { style = 2; variant = (r() * 3) | 0; wall = GLASS[(r() * 8) | 0]; cellW = 1.6; }
+    else if (shed || b.bm === 'metal') { variant = 3; wall = SHED[(r() * SHED.length) | 0]; cellW = 8; }
     else if (cc === 'apartments' || cc === 'residential' || cc === 'hotel' || (cc === '' && hgt > 12 && r() < 0.3)) { variant = 4; wall = RENDER[(r() * RENDER.length) | 0]; }
-    else if (hgt < 24 && r() < 0.5) { variant = 1; wall = BRICK[(r() * BRICK.length) | 0]; }
+    else if (b.bm === 'brick' || (!b.bm && hgt < 24 && r() < 0.5)) { variant = 1; wall = BRICK[(r() * BRICK.length) | 0]; }
     else if (r() < 0.5) { variant = 0; wall = CONC[(r() * 8) | 0]; } else { variant = 2; wall = RENDER[(r() * RENDER.length) | 0]; }
+    if (b.wc && style === 3) wall = hexOf(b.wc);
     seed = variant * 10 + 0.5 + r() * 9; bh = hgt;
     const wb = b.mh ? base + b.mh : yb;
+    if (!shed && style === 3 && rectish && hgt < 22 && !b.mh && !(b.holes && b.holes.length) && (GABLED[b.rs] || HIPPED[b.rs] || b.rs === 'skillion')) {   // tagged pitched roof on a hall, church or shop
+      const rise = Math.min(b.rs === 'skillion' ? 2 : 4.5, Math.min(o.a1 - o.a0, o.b1 - o.b0) * 0.28, hgt * 0.4), eave = yt - rise, tile = b.rm === 'roof_tiles' || b.rm === 'tiles' || b.rm === 'slate';
+      walls(p, wb, eave, wall, 3, cellW); pitched(o, eave, rise, 0.4, b.rc ? hexOf(b.rc) : tile ? TILE[(r() * TILE.length) | 0] : IRON[(r() * IRON.length) | 0], tile ? 5 : 4, roofMode(b.rs, false), wall, 0);
+      continue;
+    }
     if (shed && rectish && !b.mh && !(b.holes && b.holes.length)) {      // low-pitch iron roof
       const rise = Math.min(2.4, Math.min(o.a1 - o.a0, o.b1 - o.b0) * 0.11), eave = yt - rise;
-      walls(p, wb, eave, wall, 3, cellW); pitched(o, eave, rise, 0.3, IRON[(r() * 3) | 0], 4, true, wall, 0);
+      walls(p, wb, eave, wall, 3, cellW); pitched(o, eave, rise, 0.3, b.rc ? hexOf(b.rc) : IRON[(r() * 3) | 0], 4, roofMode(b.rs, true), wall, 0);
       continue;
     }
     walls(p, wb, yt, wall, style, cellW);
     for (const h of (b.holes || [])) walls(h, wb, yt, wall, style, cellW);
-    const par = hgt > 7 ? 0.55 : 0.12, yr = yt - par, roofc = [0x8f8f8c, 0xa9a7a1, 0x77797b, 0x9c9891][(r() * 4) | 0];
+    const par = hgt > 7 ? 0.55 : 0.12, yr = yt - par, roofc = b.rc ? hexOf(b.rc) : [0x8f8f8c, 0xa9a7a1, 0x77797b, 0x9c9891][(r() * 4) | 0];
     const all = p.concat(...(b.holes || [])), tris = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), (b.holes || []).map(h => h.map(q => new THREE.Vector2(q[0], q[1]))));
     for (const t of tris) poly([t[0], t[2], t[1]].map(k => [all[k][0], yr, all[k][1]]), roofc, 6, [t[0], t[2], t[1]].map(k => [all[k][0], all[k][1]]));
     // rooftop plant

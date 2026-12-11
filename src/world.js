@@ -71,7 +71,8 @@ function paintGround(scene, S) {
 function lowerWater(S) {
   const m = W.meta;
   for (const a of S.areas) if (a.k === 'water' || a.k === 'pool') {      // rivers sit at sea level, ponds at the level of their lowest bank
-    let lo = 1e9; for (const q of a.p) lo = Math.min(lo, hAt0(q[0], q[1])); a.wy = lo < 2.5 ? 0.25 : lo - 0.25;
+    let lo = 1e9, hi = -1e9; for (const q of a.p) { const h = hAt0(q[0], q[1]); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    a.wy = a.k === 'pool' ? hi + 0.1 : lo < 2.5 ? 0.25 : lo - 0.25;      // swimming pools are too small for the terrain grid: lay them on the ground
   }
   for (const a of S.areas) if (a.k === 'water') {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;

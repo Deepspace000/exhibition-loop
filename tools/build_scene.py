@@ -270,25 +270,26 @@ STOREYS = {'Skyview': (12, 'r'), 'Vista': (6, 'r'), 'Quest Kelvin Grove': (9, 'r
 KG = (xz(-27.4495, 153.0095), xz(-27.4560, 153.0175))     # village box: (xmin, zmin) .. (xmax, zmax)
 nfix = 0
 # storey counts and heights tagged in OpenStreetMap beat the machine estimates ('o')
-_osm = [e for e in json.load(open(os.path.join(D, 'osm_heights.json'), encoding='utf-8'))['elements'] if 'building' in e['tags'] and 'center' in e]
+_osm = json.load(open(os.path.join(D, 'osm_building_tags.json'), encoding='utf-8'))      # made by tools/osm_tags.py
 _g = collections.defaultdict(list)
 for i, b in enumerate(blds):
     xs = [q[0] for q in b['p']]; zs = [q[1] for q in b['p']]
     for gx in range(int(min(xs) // 40), int(max(xs) // 40) + 1):
         for gz in range(int(min(zs) // 40), int(max(zs) // 40) + 1): _g[(gx, gz)].append(i)
-def _num(v):
-    try: return float(str(v).replace('m', '').strip())
-    except Exception: return None
-nosm = 0
+nosm = 0; nlook = 0
 for e in _osm:
-    x, z = xz(e['center']['lat'], e['center']['lon']); t = e['tags']; hh = _num(t.get('height')); lv = _num(t.get('building:levels'))
+    x, z = xz(e['lat'], e['lon'])
     for i in _g[(int(x // 40), int(z // 40))]:
         b = blds[i]
         if _inpoly(b['p'], x, z):
-            if hh and hh > 2: b['h'] = r1(hh); b['s'] = 'o'; nosm += 1
-            elif lv and lv >= 1: b['h'] = r1(lv * (3.1 if b['c'] in ('apartments', 'residential', 'house', 'detached', 'hotel', 'terrace') else 3.6) + 1.5); b['s'] = 'o'; nosm += 1
+            if e.get('h'): b['h'] = r1(e['h']); b['s'] = 'o'; nosm += 1
+            elif e.get('lv'):
+                per = 3.1 if b['c'] in ('apartments', 'residential', 'house', 'detached', 'hotel', 'terrace') else 3.6
+                b['h'] = r1((e['lv'] + 0.5 * e.get('rl', 0)) * per + 1.5); b['s'] = 'o'; nosm += 1
+            for k in ('rs', 'rc', 'wc', 'bm', 'rm'):
+                if e.get(k): b[k] = e[k]; nlook += 1
             break
-print('heights from OpenStreetMap tags', nosm)
+print('heights from OpenStreetMap tags', nosm, 'roof/wall look tags', nlook)
 for b in blds:
     cx = sum(q[0] for q in b['p']) / len(b['p']); cz = sum(q[1] for q in b['p']) / len(b['p']); b['_c'] = (cx, cz); b['_a'] = _area(b['p'])
     st = STOREYS.get(b.get('n', ''))
