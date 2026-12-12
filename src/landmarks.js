@@ -158,10 +158,7 @@ export function buildLandmarks(kit) {
     plants(p, y0, y1, fh, out) { p = ccw(p); const n = p.length; let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; setKind(-1, 0); for (let y = y0; y < y1; y += fh) for (let i = 0; i < n; i++) if (r() < .42) { const a = p[i], b = p[(i + 1) % n], t = r(), ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez) || 1, x = a[0] + ex * t + ez / l * out, z = a[1] + ez * t - ex / l * out; kit.box(x, z, ex / l, ez / l, .7 + r() * 1.3, .4, base + y, base + y + .7 + r() * .9, [0x3f6b34, 0x54803f, 0x2f5a30][r() * 3 | 0]); } },
   };
   for (const L of LANDMARKS) {
-    if (!L.p) continue; let h = 0; const g = L.foot || L.p; for (const q of g) h += hAt(q[0], Math.min(q[1], 2100)); base = h / g.length; kit.setBase(base);
-    if (L.isNew) { // a small piece of ground past the edge of the map
-      const pad = [[-215, 2104], [35, 2104], [35, 2262], [-215, 2262]]; kit.flat(pad.map(q => [q[0], base - .25, q[1]]), 0x8d8b84); setKind(-1, 0); kit.box(-90, 2183, 1, 0, 125, 79, -61, base - .3, 0x2a2622);
-    }
+    if (!L.p) continue; let h = 0; const g = L.foot || L.p; for (const q of g) h += hAt(q[0], q[1]); base = h / g.length; kit.setBase(base);
     K.loft(g, [[-4], [0]], 0x77736b, -1, false); L.build(K, L.p, L.foot);
   }
 }

@@ -1,7 +1,7 @@
 // Red aviation lights on the tall towers: steady on the corners, a slow flash on the tallest.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hAt } from './world.js';
+import { hAt, inMap } from './world.js';
 
 export function buildNightFx(scene, S) {
   const steady = [], flash = [], masts = [];
@@ -18,7 +18,7 @@ export function buildNightFx(scene, S) {
   // lamps along the riverbank: warm, with a few coloured, every 16 m or so
   const bank = [[], [], []], posts = []; let k = 0;
   for (const a of S.areas) if (a.k === 'water' && /River/.test(a.n || '')) for (let i = 0; i < a.p.length; i++) {
-    const p = a.p[i], q = a.p[(i + 1) % a.p.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L > 400 || Math.abs(p[0]) > 1860 || Math.abs(p[1]) > 2090) continue;
+    const p = a.p[i], q = a.p[(i + 1) % a.p.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L > 400 || !inMap(p[0], p[1], 12) || !inMap(q[0], q[1], 12)) continue;
     for (let d = (k % 3) * 4; d < L; d += 13) {
       const x = p[0] + (q[0] - p[0]) * d / L, z = p[1] + (q[1] - p[1]) * d / L, nx = -(q[1] - p[1]) / L, nz = (q[0] - p[0]) / L;
       const s = hAt(x + nx * 7, z + nz * 7) > hAt(x - nx * 7, z - nz * 7) ? 1 : -1, lx = x + nx * 6 * s, lz = z + nz * 6 * s, y = hAt(lx, lz); if (y < 0.6 || y > 16) continue;

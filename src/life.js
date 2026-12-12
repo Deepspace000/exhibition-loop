@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { pick, settle } from './device.js';
 import { figureBody, figureHead, lampLit } from './figure.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { W, deckAt, hAt, hAt0, rng, resample, roadLift, kerbOf, KERB } from './world.js';
+import { W, deckAt, hAt, deckLine, rng, resample, roadLift, kerbOf, KERB } from './world.js';
 
 // ---------------------------------------------------------------- signs (real names, original lettering)
 const SIGN_STYLES = [
@@ -115,8 +115,8 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     ri++; const acc = S.accessRoads?.get(ri) || 0, v = CLS[rd.k] || (acc ? 8 : 0); if (!v || rd.layer < 0) continue;
     const pts = resample(rd.p, 5), n = pts.length; if (n < 3) continue;        // the same points as the drawn road
     const D = [0]; for (let i = 1; i < n; i++) D.push(D[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    let y0 = 0, y1 = 0; if (rd.br) { y0 = rd.ye?.[0] ?? hAt0(pts[0][0], pts[0][1]); y1 = rd.ye?.[1] ?? hAt0(pts[n - 1][0], pts[n - 1][1]); }
-    const Y = pts.map((p, i) => rd.br ? Math.max(y0 + (y1 - y0) * D[i] / D[n - 1], hAt(p[0], p[1])) + 0.52 : hAt(p[0], p[1]) + roadLift(rd.k, ri) + 0.02);
+    const YL = rd.br ? deckLine(rd, pts) : null;
+    const Y = pts.map((p, i) => rd.br ? Math.max(YL[i], hAt(p[0], p[1])) + 0.52 : hAt(p[0], p[1]) + roadLift(rd.k, ri) + 0.02);
     const loop = Math.hypot(rd.p[0][0] - rd.p[rd.p.length - 1][0], rd.p[0][1] - rd.p[rd.p.length - 1][1]) < 0.5;
     const R = { pts, D, Y, L: D[n - 1], v: loop ? Math.min(v, 7) : v, w: rd.w, k: rd.k, ow: rd.ow || loop, loop, x: [], sg: [], id: roads.length, ri, wgt: D[n - 1] * (rd.k === 'residential' || rd.k === 'unclassified' ? 0.22 : rd.k === 'busway' ? 0.35 : rd.k.startsWith('motorway') || rd.k === 'trunk' ? 2.3 : rd.k === 'primary' ? 2.2 : rd.k === 'secondary' ? 1.6 : 1.1) };
     R.rank = /^(motorway|trunk|primary)/.test(rd.k) ? 3.2 : rd.k.startsWith('secondary') ? 2.2 : rd.k.startsWith('tertiary') ? 1.5 : 0.35;

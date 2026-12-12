@@ -2,6 +2,7 @@
 import { poleCheck } from './railclear.js';
 import * as THREE from 'three';
 import { W, hAt0, hAt, resample, kerbOf, KERB, onCarriageway } from './world.js';
+import { tunnelPlan } from './tunnels.js';
 
 export const cut = { uCut: { value: 1 }, cutMask: { value: null }, cutMin: { value: new THREE.Vector2() }, cutSize: { value: new THREE.Vector2(1, 1) } };
 
@@ -11,15 +12,15 @@ export function applyCut(mat) {
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev(sh, r);
     Object.assign(sh.uniforms, cut);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCutUv; uniform vec2 cutMin; uniform vec2 cutSize;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCutUv; varying float vCutY; uniform vec2 cutMin; uniform vec2 cutSize;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 cw = vec4(transformed, 1.0);
           #ifdef USE_INSTANCING
           cw = instanceMatrix * cw;
           #endif
-          cw = modelMatrix * cw; vCutUv = (cw.xz - cutMin) / cutSize; }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCutUv; uniform sampler2D cutMask; uniform float uCut;')
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uCut > 0.5 && texture2D(cutMask, vCutUv).r > 0.5) discard;');
+          cw = modelMatrix * cw; vCutUv = (cw.xz - cutMin) / cutSize; vCutY = cw.y; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCutUv; varying float vCutY; uniform sampler2D cutMask; uniform float uCut;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ vec4 cm = texture2D(cutMask, vCutUv); if (uCut > 0.5 && cm.r > 0.5 || cm.g > 0.5 && vCutY < cm.b / cm.g * 80.0 - 20.0) discard; }');
   };
   const key = 'cut|' + (mat.customProgramCacheKey ? mat.customProgramCacheKey() : '') + (prev ? prev.toString() : '');      // without this every wrapped material would share one program
   mat.customProgramCacheKey = () => key;
@@ -37,38 +38,26 @@ class Hash {
 }
 
 export function buildCutaway(scene, S) {
-  const m = W.meta, SZ = 2048, c = document.createElement('canvas'); c.width = c.height = SZ; const g = c.getContext('2d');
+  const m = W.meta, SZ = 4096, c = document.createElement('canvas'); c.width = c.height = SZ; const g = c.getContext('2d');
   const sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin), X = x => (x - m.xmin) * sx, Z = z => (z - m.zmin) * sz;
   g.fillStyle = '#000'; g.fillRect(0, 0, SZ, SZ); g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 13 * sx;
   for (const r of S.rails) if (r.kind === 'tunnel') { g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(X(p.x), Z(p.z)) : g.moveTo(X(p.x), Z(p.z))); g.stroke(); }
   for (const pl of S.platforms) if (pl.layer < 0) { g.beginPath(); pl.p.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[1])) : g.moveTo(X(q[0]), Z(q[1]))); g.closePath(); g.fill(); g.lineWidth = 6 * sx; g.stroke(); g.lineWidth = 13 * sx; }
+  // the first 40 m of every tunnel keep their ground, so the mouth is a real opening
+  g.strokeStyle = '#000'; g.lineWidth = 20 * sx; g.lineCap = 'butt'; for (const { P } of tunnelPlan(S).lines) for (let i = 0; i < P.length - 1; i++) if (P[i].day > 0 && P[i + 1].day > 0) { const a = P[i], b = P[i + 1]; g.beginPath(); g.moveTo(X(a.x - a.tx), Z(a.z - a.tz)); g.lineTo(X(b.x + b.tx), Z(b.z + b.tz)); g.stroke(); }
+  // green: ground, road and walls that hang into a tunnel are always taken out, up to the height in blue
+  g.globalCompositeOperation = 'lighter'; g.lineJoin = 'miter'; const done = document.createElement('canvas'); done.width = done.height = SZ; const dg = done.getContext('2d');
+  for (const q of S.tunnelLow || []) { dg.fillStyle = `rgb(0,255,${Math.round((q[4] + 20) / 80 * 255)})`; dg.strokeStyle = dg.fillStyle; dg.lineWidth = 1; dg.beginPath(); for (let i = 0; i < 4; i++) i ? dg.lineTo(X(q[i][0]), Z(q[i][2])) : dg.moveTo(X(q[i][0]), Z(q[i][2])); dg.closePath(); dg.fill(); dg.stroke(); }
+  g.drawImage(done, 0, 0);
   const tex = new THREE.CanvasTexture(c); tex.flipY = false; tex.colorSpace = THREE.NoColorSpace; tex.magFilter = THREE.LinearFilter;
   cut.cutMask.value = tex; cut.cutMin.value.set(m.xmin, m.zmin); cut.cutSize.value.set(m.xmax - m.xmin, m.zmax - m.zmin);
-  // trench floor and walls under the cut
-  const hash = new Hash(8);
-  S.rails.forEach((r, ri) => { if (r.kind === 'tunnel') for (const p of r.pts) hash.add(p.x, p.z, ri); });
-  const V = [], I = [];
+  // earth walls from the top of the tunnel lining up to the street, seen when the ground is cut away
+  const V = [], I = [], WALL = [0.36, 0.35, 0.33];
   const quad = (a, b, c2, d, col) => { const o = V.length / 6; for (const p of [a, b, c2, d]) V.push(p[0], p[1], p[2], col[0], col[1], col[2]); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
-  const FLOOR = [0.2, 0.2, 0.21], WALL = [0.36, 0.35, 0.33];
-  // a floor stops short of a lower track beside it, with a small wall down to that track's floor
-  const low = new Map(); S.rails.forEach((r, ri) => { if (r.kind === 'tunnel') for (const p of r.pts) { const k = Math.floor(p.x / 10) + ',' + Math.floor(p.z / 10); let l = low.get(k); if (!l) low.set(k, l = []); l.push([p.x, p.y, p.z, ri]); } });
-  const reach = (p, tx, tz, s, ri) => { let w = 6.4, y = null; const i0 = Math.floor(p.x / 10), j0 = Math.floor(p.z / 10); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const q of low.get(i + ',' + j) || []) { if (q[3] === ri) continue; const dx = q[0] - p.x, dz = q[2] - p.z, lat = (-dx * tz + dz * tx) * s; if (Math.abs(dx * tx + dz * tz) > 2.6 || lat < 1 || lat > 8.8 || q[1] > p.y - 0.12 || q[1] < p.y - 7) continue; const v = Math.max(2.2, lat - 2.3); if (v < w) { w = v; y = q[1]; } } return [w, y]; };
-  S.rails.forEach((r, ri) => {
-    if (r.kind !== 'tunnel') return; const pts = r.pts;
-    for (let i = 0; i < pts.length - 1; i += 2) {
-      const a = pts[i], b = pts[Math.min(pts.length - 1, i + 2)]; let tx = b.x - a.x, tz = b.z - a.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
-      const P = (p, off, y) => [p.x - tz * off, y, p.z + tx * off];
-      const al = reach(a, tx, tz, -1, ri), ar = reach(a, tx, tz, 1, ri), bl = reach(b, tx, tz, -1, ri), br = reach(b, tx, tz, 1, ri);
-      quad(P(a, -al[0], a.y - 0.66), P(a, ar[0], a.y - 0.66), P(b, br[0], b.y - 0.66), P(b, -bl[0], b.y - 0.66), FLOOR);
-      for (const [s, u, w] of [[-1, al, bl], [1, ar, br]]) if (u[1] !== null || w[1] !== null) quad(P(a, s * u[0], a.y - 0.66), P(b, s * w[0], b.y - 0.66), P(b, s * w[0], (w[1] ?? u[1]) - 0.7), P(a, s * u[0], (u[1] ?? w[1]) - 0.7), WALL);
-      for (const s of [-1, 1]) {
-        const ma = P(a, s * 6.2, 0), mb = P(b, s * 6.2, 0);
-        if (hash.near((ma[0] + mb[0]) / 2, (ma[2] + mb[2]) / 2, 5.6, ri)) continue;       // another road beside us: no wall between
-        const ta = Math.max(hAt0(ma[0], ma[2]), a.y + 5), tb = Math.max(hAt0(mb[0], mb[2]), b.y + 5);
-        quad(P(a, s * 6.2, a.y - 0.66), P(b, s * 6.2, b.y - 0.66), [mb[0], tb, mb[2]], [ma[0], ta, ma[2]], WALL);
-      }
-    }
-  });
+  for (const { P } of tunnelPlan(S).lines) for (let i = 0; i < P.length - 1; i += 2) {
+    const a = P[i], b = P[Math.min(P.length - 1, i + 2)], at = (p, off) => [p.x - p.tz * off, 0, p.z + p.tx * off];
+    for (const s of [-1, 1]) if (a.side[s].wall && b.side[s].wall && !(a.day && b.day)) { const p = at(a, s * (a.side[s].w + 0.04)), q = at(b, s * (b.side[s].w + 0.04)), ta = hAt(p[0], p[2]), tb = hAt(q[0], q[2]); if (ta > a.y + 6 && tb > b.y + 6) quad([p[0], a.y - 0.7, p[2]], [q[0], b.y - 0.7, q[2]], [q[0], tb, q[2]], [p[0], ta, p[2]], WALL); }
+  }
   const geo = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(new Float32Array(V), 6);
   geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); geo.setAttribute('color', new THREE.InterleavedBufferAttribute(ib, 3, 3)); geo.setIndex(I); geo.computeVertexNormals();
   const trench = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })); trench.receiveShadow = true; trench.name = 'trench'; scene.add(trench);
@@ -86,8 +75,8 @@ export function buildOverhead(scene, S) {
   const WIRE = 5.3, SPAN = 54;
   // steel never stands in, or hangs across, the space a train passes through on any line, and never stands on a road
   const G = new Map(), gk = (x, z) => Math.floor(x / 5) * 100003 + Math.floor(z / 5), put = (x, z, v) => { const k = gk(x, z); let L = G.get(k); if (!L) G.set(k, L = []); L.push([x, z, v]); };
-  S.rails.forEach(r => r.pts.forEach((p, i) => { const b = r.pts[i + 1] || p, n = Math.max(1, Math.ceil(Math.hypot(b.x - p.x, b.z - p.z) / 1.5)); for (let j = 0; j < n; j++) put(p.x + (b.x - p.x) * j / n, p.z + (b.z - p.z) * j / n, p.y + (b.y - p.y) * j / n); })); for (const rd of S.roads) if (rd.w > 3 && !rd.br && !(rd.layer < 0)) for (const q of resample(rd.p, 2.5)) put(q[0], q[1], { w: rd.w / 2 + 0.5 });
-  const foul = (x, y0, y1, z, foot) => { const i0 = Math.floor(x / 5), j0 = Math.floor(z / 5); for (let i = i0 - 2; i <= i0 + 2; i++) for (let j = j0 - 2; j <= j0 + 2; j++) for (const q of G.get(i * 100003 + j) || []) { const d = Math.hypot(q[0] - x, q[1] - z); if (typeof q[2] === 'number' ? d < 2.2 && y1 > q[2] + 0.2 && y0 < q[2] + 4.9 : foot && d < q[2].w) return true; } return false; };
+  S.rails.forEach(r => r.pts.forEach((p, i) => { const b = r.pts[i + 1] || p, n = Math.max(1, Math.ceil(Math.hypot(b.x - p.x, b.z - p.z) / 1.5)); for (let j = 0; j < n; j++) put(p.x + (b.x - p.x) * j / n, p.z + (b.z - p.z) * j / n, p.y + (b.y - p.y) * j / n); })); for (const rd of S.roads) if (rd.w > 3 && !rd.br && !(rd.layer < 0)) for (const q of resample(rd.p, 2.5)) put(q[0], q[1], { w: rd.w / 2 + 0.5 }); S.rails.forEach(r => { if (r.kind === 'tunnel') for (const p of r.pts) put(p.x, p.z, { w: 9, y: p.y }); });      // and never in a tunnel mouth
+  const foul = (x, y0, y1, z, foot) => { const i0 = Math.floor(x / 5), j0 = Math.floor(z / 5); for (let i = i0 - 2; i <= i0 + 2; i++) for (let j = j0 - 2; j <= j0 + 2; j++) for (const q of G.get(i * 100003 + j) || []) { const d = Math.hypot(q[0] - x, q[1] - z); if (typeof q[2] === 'number' ? d < 2.2 && y1 > q[2] + 0.2 && y0 < q[2] + 4.9 : foot && d < q[2].w && (q[2].y === undefined || Math.abs(q[2].y - y0) < 4)) return true; } return false; };
   const across = (x1, y, z1, x2, z2) => { const n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 1.2); for (let i = 0; i <= n; i++) if (foul(x1 + (x2 - x1) * i / n, y - 0.2, y + 0.2, z1 + (z2 - z1) * i / n)) return true; return false; };
   S.rails.forEach((r, ri) => {
     if (!r.elec || r.kind === 'tunnel') return; const pts = r.pts; let d = 0, next = SPAN * 0.5;

@@ -4,6 +4,7 @@ import { prepareCrossings } from './crossings.js';
 import * as THREE from 'three';
 import { pick, settle, soften, slim } from './device.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { prepTip } from './tip.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
 export { buildingUniforms };
 
@@ -34,11 +35,26 @@ function inPoly(p, x, z) {
   return c;
 }
 
+// the edge of the model: a rectangle, plus the southern tip of the city (meta.tip)
+export function inMap(x, z, pad = 0) {
+  const m = W.meta, e = m.edge ?? m.zmax, T = m.tip; if (x < m.xmin + pad || x > m.xmax - pad || z < m.zmin + pad) return false;
+  const over = T && x > T[0][0] + pad && x < T[T.length - 1][0] - pad; if (z < e - (over ? 0 : pad)) return true; if (!over || !inPoly(T, x, z)) return false;
+  if (pad) for (let i = 0; i < T.length - 1; i++) { const a = T[i], dx = T[i + 1][0] - a[0], dz = T[i + 1][1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); if (Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < pad) return false; }
+  return true;
+}
+// the height of an elevated road at each of the points made by resample(road.p, 5), without the ground and the 0.5 m of the deck
+export function deckLine(r, pts) {
+  const D = [0]; for (let i = 1; i < pts.length; i++) D.push(D[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  if (!r.hy) { const n = pts.length, y0 = r.ye?.[0] ?? hAt0(pts[0][0], pts[0][1]), y1 = r.ye?.[1] ?? hAt0(pts[n - 1][0], pts[n - 1][1]); return D.map(d => y0 + (y1 - y0) * (D[n - 1] ? d / D[n - 1] : 0)); }
+  const E = [0]; for (let i = 1; i < r.p.length; i++) E.push(E[i - 1] + Math.hypot(r.p[i][0] - r.p[i - 1][0], r.p[i][1] - r.p[i - 1][1])); let k = 0;
+  return D.map(d => { while (k < E.length - 2 && E[k + 1] < d) k++; const f = Math.max(0, Math.min(1, (d - E[k]) / (E[k + 1] - E[k] || 1))); return r.hy[k] + (r.hy[k + 1] - r.hy[k]) * f; });
+}
+
 // ------------------------------------------------------------------ ground paint
-const AREA_COL = { park: '#4c7238', grass: '#587c3c', pitch: '#4f8a40', wood: '#3e6a34', scrub: '#58764a', water: '#2c5568', pool: '#4fb2d4', railway: '#6b655d', construction: '#a8926f' };
+const AREA_COL = { park: '#4c7238', grass: '#587c3c', pitch: '#4f8a40', wood: '#3e6a34', scrub: '#58764a', water: '#6f6b60', pool: '#4fb2d4', railway: '#6b655d', construction: '#a8926f' };
 function paintGround(scene, S) {
-  const m = W.meta, SZ = 4096, c = document.createElement('canvas'), fine = pick(1, 0.75, 0.5); c.width = c.height = SZ * fine;
-  const g = c.getContext('2d'); g.scale(fine, fine); const sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin);
+  const m = W.meta, SZ = 4096, c = document.createElement('canvas'), fine = pick(1, 0.75, 0.5), tall = m.edge ? 1.25 : 1; c.width = SZ * fine; c.height = SZ * fine * tall;
+  const g = c.getContext('2d'); g.scale(fine, fine * tall); const sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin);
   const X = x => (x - m.xmin) * sx, Z = z => (z - m.zmin) * sz;
   g.fillStyle = '#7d796f'; g.fillRect(0, 0, SZ, SZ);
   const poly = p => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[1])) : g.moveTo(X(q[0]), Z(q[1]))); g.closePath(); };
@@ -71,6 +87,16 @@ function paintGround(scene, S) {
   return t;
 }
 
+// Story Bridge: both ends of the steel bridge at the same height, and the ground under it and its south approach kept below the road
+function levelStory(S) {
+  const m = W.meta, TOP = 30.6, L = [[4585, TOP, TOP], [4141, TOP, TOP], [3955, null, TOP], [3957, TOP, null]], H = [];
+  for (const [i, a, b] of L) { const r = S.roads[i]; if (!/Bradfield/.test(r?.n || '')) return; const p = r.p, e = p[p.length - 1]; r.ye = [a ?? hAt0(p[0][0], p[0][1]), b ?? hAt0(e[0], e[1])]; }
+  for (const [i] of L) { const r = S.roads[i], P = resample(r.p, 6), Y = deckLine(r, P), n = P.length, A = r.ye[0] < TOP, B = r.ye[1] < TOP; P.forEach((q, k) => { const end = A ? k * 6 : B ? (n - 1 - k) * 6 : 999, north = q[1] < 800 ? (q[1] - 741) * 0.2 : 99; H.push([q[0], q[1], Y[k] - 0.4 - Math.max(0, Math.min(9, end * 0.06, north))]); }); }
+  for (let j = Math.floor((690 - m.zmin) / m.cell); j < (1760 - m.zmin) / m.cell; j++) for (let i = Math.floor((800 - m.xmin) / m.cell); i < (930 - m.xmin) / m.cell; i++) {
+    const x = m.xmin + i * m.cell, z = m.zmin + j * m.cell; let lim = 1e9; for (const q of H) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < 45) lim = Math.min(lim, q[2] + Math.max(0, d - 13) * 0.7); }
+    const k = j * m.nx + i; if (W.H[k] > lim) W.H[k] = lim; if (W.H0 !== W.H && W.H0[k] > lim) W.H0[k] = lim;
+  }
+}
 function lowerWater(S) {
   const m = W.meta;
   for (const a of S.areas) if (a.k === 'water' || a.k === 'pool') {      // rivers sit at sea level, ponds at the level of their lowest bank
@@ -102,6 +128,11 @@ function detailTexture() {        // tiling detail: R = grass blades, G = paving
   ga.putImageData(a, 0, 0);
   const t = new THREE.CanvasTexture(ca); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; return t;
 }
+function cutSquare(m, x0, z0, x1, z1) {       // the part of one ground square that lies inside the model
+  let P = [[m.tip[0][0], m.edge - 60], ...m.tip, [m.tip[m.tip.length - 1][0], m.edge - 60]]; if (z0 < m.edge && (x1 <= m.tip[0][0] || x0 >= m.tip[m.tip.length - 1][0])) return [[x0, z0], [x1, z0], [x1, m.edge], [x0, m.edge]];
+  for (const [ax, v, s] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]]) { const o = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], da = (a[ax] - v) * s, db = (b[ax] - v) * s; if (da >= 0) o.push(a); if ((da >= 0) !== (db >= 0)) { const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } P = o; }
+  return P.filter((q, i) => { const p = P[(i + P.length - 1) % P.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-3; });
+}
 function buildTerrain(scene, S) {
   const m = W.meta, n = m.nx * m.nz;
   const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
@@ -111,14 +142,19 @@ function buildTerrain(scene, S) {
     uv[o * 2] = i / (m.nx - 1); uv[o * 2 + 1] = j / (m.nz - 1);
   }
   const idx = new Uint32Array((m.nx - 1) * (m.nz - 1) * 6); let k = 0;
+  const rim = { p: [], uv: [], i: [] };
   for (let j = 0; j < m.nz - 1; j++) for (let i = 0; i < m.nx - 1; i++) {
+    if (m.tip && m.zmin + j * m.cell > m.edge - m.cell) {        // past the straight edge only the shaped tip is kept; the squares on its outline are cut to it
+      const x0 = m.xmin + i * m.cell, z0 = m.zmin + j * m.cell, x1 = x0 + m.cell, z1 = z0 + m.cell, full = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], c = full.filter(q => inMap(q[0], q[1])).length;
+      if (c < 4) { const q = cutSquare(m, x0, z0, x1, z1); if (q.length > 2) { const o = n + rim.p.length / 3; for (const v of q) { rim.p.push(v[0], hAt(v[0], v[1]), v[1]); rim.uv.push((v[0] - m.xmin) / ((m.nx - 1) * m.cell), (v[1] - m.zmin) / ((m.nz - 1) * m.cell)); } for (const t of THREE.ShapeUtils.triangulateShape(q.map(v => new THREE.Vector2(v[0], v[1])), [])) { const [a, b, c2] = t, ar = (q[b][0] - q[a][0]) * (q[c2][1] - q[a][1]) - (q[b][1] - q[a][1]) * (q[c2][0] - q[a][0]); ar > 0 ? rim.i.push(o + a, o + c2, o + b) : rim.i.push(o + a, o + b, o + c2); } } continue; }
+    }
     const a = j * m.nx + i, b = a + 1, c = a + m.nx, d = c + 1;
     idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d;
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
+  const geo = new THREE.BufferGeometry(), join = (a, b) => { const o = new a.constructor(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+  geo.setAttribute('position', new THREE.BufferAttribute(join(pos, rim.p), 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(join(uv, rim.uv), 2));
+  geo.setIndex(new THREE.BufferAttribute(join(idx.subarray(0, k), rim.i), 1)); geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ map: paintGround(scene, S), roughness: 1, metalness: 0 });
   const uni = { uDetail: { value: detailTexture() }, uSize: { value: new THREE.Vector2(m.xmax - m.xmin, m.zmax - m.zmin) } };
   mat.onBeforeCompile = sh => {        // close-up detail: bladed grass on green ground, slabs and cracks on paved ground
@@ -133,8 +169,13 @@ function buildTerrain(scene, S) {
   const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.name = 'terrain';
   scene.add(mesh);
   // skirt so the diorama reads as a cut block of city
-  const base = new THREE.Mesh(new THREE.BoxGeometry(m.xmax - m.xmin, 60, m.zmax - m.zmin), new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 1 }));
-  base.position.set((m.xmin + m.xmax) / 2, -31.2, (m.zmin + m.zmax) / 2); scene.add(base);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(m.xmax - m.xmin, 60, (m.edge ?? m.zmax) - m.zmin), new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 1 }));
+  base.position.set((m.xmin + m.xmax) / 2, -31.2, (m.zmin + (m.edge ?? m.zmax)) / 2); scene.add(base);
+  if (m.tip) {      // the cut sides of the whole model, from the ground down
+    const e = m.edge, O = [[m.xmin, m.zmin], [m.xmin, e], ...m.tip, [m.xmax, e], [m.xmax, m.zmin], [m.xmin, m.zmin]], P = resample(O, 5), v = [], ix = [];
+    for (const q of P) { v.push(q[0], Math.max(hAt(q[0], q[1]), 0.24), q[1], q[0], -61, q[1]); } for (let i = 0; i < P.length - 1; i++) { const o = i * 2; ix.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); const sk = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x64564a, roughness: 1, side: THREE.DoubleSide })); sk.name = 'cut-side'; scene.add(sk);
+  }
   return mesh;
 }
 
@@ -237,11 +278,7 @@ function buildRoads(scene, S) {
     ri++; if (PATH.has(r.k) && !r.br && r.layer < 0) continue;        // subways are not drawn on the ground
     const grp = PATH.has(r.k) ? groups.path : MARK.has(r.k) ? groups.marked : groups.plain;
     const pts = resample(r.p, 5), n = pts.length, hw = r.w / 2, lift = roadLift(r.k, ri);
-    let y0 = 0, y1 = 0, total = 0;
-    if (r.br) {
-      y0 = r.ye?.[0] ?? hAt0(pts[0][0], pts[0][1]); y1 = r.ye?.[1] ?? hAt0(pts[n - 1][0], pts[n - 1][1]);
-      for (let i = 1; i < n; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-    }
+    const YL = r.br ? deckLine(r, pts) : null;
     let d = 0; const base = grp.length / 8, sk = [[], []]; // 8 floats per vertex
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
@@ -250,7 +287,7 @@ function buildRoads(scene, S) {
       for (const s of [-1, 1]) {
         const x = pts[i][0] - tz * hw * s, z = pts[i][1] + tx * hw * s;
         let y;
-        if (r.br) { const f = total ? d / total : 0; y = Math.max(y0 + (y1 - y0) * f, hAt(x, z)) + 0.5; }
+        if (r.br) { y = Math.max(YL[i], r.hy ? hAt(pts[i][0], pts[i][1]) : hAt(x, z)) + 0.5; }
         else y = Math.max(hAt(x, z), hAt(pts[i][0], pts[i][1])) + lift;
         grp.push(x, y, z, 0, 1, 0, s < 0 ? 0 : 1, d / 12);
         if (!r.br && !PATH.has(r.k)) sk[s < 0 ? 0 : 1].push([x, y, z, hAt(x, z), tz * -s, tx * s]);
@@ -275,7 +312,7 @@ function buildRoads(scene, S) {
   const t1 = roadTexture(false), t2 = roadTexture(true), m1 = new THREE.MeshStandardMaterial({ ...o, map: t1, emissiveMap: t1 }), m2 = new THREE.MeshStandardMaterial({ ...o, map: t2, emissiveMap: t2, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   nightGlow.push([m1, 0.5], [m2, 0.5]);
   addDeck(groups.plain); addDeck(groups.marked);
-  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(SK.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(SK.n, 3)); g.setIndex(SK.i); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x8e8b85, roughness: 0.95, side: THREE.DoubleSide })); m.name = 'road-edge'; m.receiveShadow = true; scene.add(m); }
+  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(SK.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(SK.n, 3)); g.setIndex(SK.i); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x8e8b85, roughness: 0.95, side: THREE.DoubleSide })); m.name = 'road-edge'; m.receiveShadow = true; m.userData.cuttable = true; scene.add(m); }
   mk(groups.plain, m1);
   mk(groups.marked, m2);
   mk(groups.path, new THREE.MeshStandardMaterial({ ...o, color: 0xb9b4a8, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
@@ -289,7 +326,7 @@ export async function buildWorld(scene) {
     await globalThis.btelPaint?.(); return JSON.parse(await new Blob(parts).text());
   })();
   W.meta = S.meta; W.H = decodeGrid(S.height); W.H0 = decodeGrid(S.height0);
-  prepareCrossings(S); lowerWater(S);
+  levelStory(S); prepareCrossings(S); lowerWater(S); prepTip(S);
   const terrain = buildTerrain(scene, S);
   buildWater(scene, S);
   buildRoads(scene, S);

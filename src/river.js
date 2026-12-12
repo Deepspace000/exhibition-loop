@@ -19,8 +19,11 @@ function rippleTexture() {        // tiling: R,G = surface slope, B = height
 
 export function buildRiver(scene, renderer, keep = () => false) {
   const mesh = scene.getObjectByName('water'); if (!mesh) return { update() {}, uniforms: {} };
-  const rt = new THREE.WebGLRenderTarget(pick(1024, 512, 256), pick(512, 256, 128), { type: THREE.HalfFloatType, samples: 0 });
-  const U = { uRefl: { value: rt.texture }, uReflMat: { value: new THREE.Matrix4() }, uRip: { value: rippleTexture() }, uT: { value: 0 }, uChop: { value: 1 }, uReflK: { value: 1 }, uRain: { value: 0 }, uNt: { value: 0 } };
+  const rt = new THREE.WebGLRenderTarget(pick(1536, 768, 512), pick(864, 432, 288), { type: THREE.HalfFloatType, samples: pick(4, 2, 0) });
+  // a copy with the brightest spots capped and smaller versions made of it, so small lights do not sparkle when the view moves
+  const soft = new THREE.WebGLRenderTarget(rt.width, rt.height, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const capCam = new THREE.Camera(), capScene = new THREE.Scene(), capMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: rt.texture } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 v; uniform sampler2D t; void main() { vec3 c = texture2D(t, v).rgb; c = vec3(c.r >= 0.0 ? c.r : 0.0, c.g >= 0.0 ? c.g : 0.0, c.b >= 0.0 ? c.b : 0.0); gl_FragColor = vec4(min(c, vec3(6.0)), 1.0); }' })); capMesh.frustumCulled = false; capScene.add(capMesh);
+  const U = { uRefl: { value: soft.texture }, uReflMat: { value: new THREE.Matrix4() }, uRip: { value: rippleTexture() }, uT: { value: 0 }, uChop: { value: 1 }, uReflK: { value: 1 }, uRain: { value: 0 }, uNt: { value: 0 } };
   const mat = new THREE.MeshPhysicalMaterial({ color: 0x174a86, roughness: 0.09, metalness: 0, ior: 1.33, reflectivity: 1, envMapIntensity: 1.1 });
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -43,7 +46,7 @@ export function buildRiver(scene, renderer, keep = () => false) {
           for (int j = 0; j < 13; j++) {                                              // smear down the screen: lights stretch into streaks
             float fj = float(j) - 6.0, w = 1.0 - abs(fj) / 7.0;
             vec2 o = vec2(wRip.x * 0.022, wRip.y * 0.05 + fj * (0.011 + 0.018 * abs(wRip.y))) * (0.35 + 0.65 * sc);
-            vec3 s = texture2D(uRefl, clamp(ruv + o, 0.002, 0.998)).rgb; w *= 1.0 + 1.2 * max(max(s.r, s.g), s.b); rc += s * w; ws += w;
+            vec3 s = min(texture2D(uRefl, clamp(ruv + o, 0.004, 0.996), 1.9).rgb, vec3(5.0)); w *= 1.0 + 1.2 * max(max(s.r, s.g), s.b); rc += s * w; ws += w;
           }
           rc /= ws;
           float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), fres = (0.3 + 0.7 * pow(1.0 - ndv, 2.2)) * uReflK;
@@ -56,7 +59,8 @@ export function buildRiver(scene, renderer, keep = () => false) {
 
   const vcam = new THREE.PerspectiveCamera(), plane = new THREE.Plane(), cp = new THREE.Vector4(), q = new THREE.Vector4();
   const N = new THREE.Vector3(0, 1, 0), P0 = new THREE.Vector3(0, WATER_Y, 0), cw = new THREE.Vector3(), view = new THREE.Vector3(), look = new THREE.Vector3(), tgt = new THREE.Vector3(), rot = new THREE.Matrix4();
-  const EVERY = pick(2, 3, 6); let skip = 0, hide = null, busy = false, on = true;
+  const EVERY = pick(1, 1, 2), WIDE = 1.22;       // drawn with every picture and wider than the screen, so it never lags behind or runs out at the edges
+  let skip = 0, hide = null, busy = false, on = true;
   mesh.onBeforeRender = (rnd, scn, camera) => {
     if (busy || !on || camera === vcam) return; if (hide && (++skip % EVERY || window.APP?.tunnelDark > 0.5)) return;
     cw.setFromMatrixPosition(camera.matrixWorld); if (cw.y < WATER_Y + 0.2) return;
@@ -65,7 +69,7 @@ export function buildRiver(scene, renderer, keep = () => false) {
     rot.extractRotation(camera.matrixWorld); look.set(0, 0, -1).applyMatrix4(rot).add(cw);
     tgt.subVectors(P0, look).reflect(N).negate().add(P0);
     vcam.position.copy(view); vcam.up.set(0, 1, 0).applyMatrix4(rot).reflect(N); vcam.lookAt(tgt);
-    vcam.near = camera.near; vcam.far = camera.far; vcam.updateMatrixWorld(); vcam.projectionMatrix.copy(camera.projectionMatrix); vcam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    vcam.near = camera.near; vcam.far = camera.far; vcam.updateMatrixWorld(); vcam.projectionMatrix.copy(camera.projectionMatrix); for (const k of [0, 5, 8, 9]) vcam.projectionMatrix.elements[k] /= WIDE; vcam.projectionMatrixInverse.copy(vcam.projectionMatrix).invert();
     U.uReflMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vcam.projectionMatrix).multiply(vcam.matrixWorldInverse);
     plane.setFromNormalAndCoplanarPoint(N, P0).applyMatrix4(vcam.matrixWorldInverse); cp.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
     const pm = vcam.projectionMatrix.elements;                                      // clip everything below the water (oblique near plane)
@@ -73,7 +77,7 @@ export function buildRiver(scene, renderer, keep = () => false) {
     pm[2] = cp.x; pm[6] = cp.y; pm[10] = cp.z + 1 - 0.003; pm[14] = cp.w;
     busy = true; const was = hide.map(o => o.visible); hide.forEach(o => { o.visible = false; }); mesh.visible = false;
     const tgt0 = rnd.getRenderTarget(), sh0 = rnd.shadowMap.autoUpdate, xr = rnd.xr.enabled; rnd.xr.enabled = false; rnd.shadowMap.autoUpdate = false;
-    rnd.setRenderTarget(rt); rnd.state.buffers.depth.setMask(true); if (rnd.autoClear === false) rnd.clear(); rnd.render(scn, vcam);
+    rnd.setRenderTarget(rt); rnd.state.buffers.depth.setMask(true); if (rnd.autoClear === false) rnd.clear(); rnd.render(scn, vcam); rnd.setRenderTarget(soft); rnd.render(capScene, capCam);
     rnd.xr.enabled = xr; rnd.shadowMap.autoUpdate = sh0; rnd.setRenderTarget(tgt0);
     mesh.visible = true; hide.forEach((o, i) => { o.visible = was[i]; }); busy = false;
   };

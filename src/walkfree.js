@@ -1,6 +1,6 @@
 // Walking outside: streets, parks, bridges, platforms and the railway itself. Used by the "Walk freely" view and when leaving a train on foot.
 import * as THREE from 'three';
-import { hAt, deckAt, resample } from './world.js';
+import { hAt, inMap, deckAt, resample } from './world.js';
 
 const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 const edge = (p, x, z) => { let d = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0; d = Math.min(d, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return d; };
@@ -54,7 +54,7 @@ export function buildWalk(APP) {
     const sp = (fast ? 7 : 2.2) / (Math.hypot(kx, kz) || 1), sy = Math.sin(yaw), cy = Math.cos(yaw), k = Math.min(1, dt * 9); W.vx += ((sy * kz - cy * kx) * sp - W.vx) * k; W.vz += ((cy * kz + sy * kx) * sp - W.vz) * k;
     const was = wall(W.x, W.y, W.z), n = Math.max(1, Math.ceil(Math.hypot(W.vx, W.vz) * dt / 0.25));
     for (let i = 0; i < n; i++) for (const ax of [0, 1]) {
-      const nx = W.x + (ax ? 0 : W.vx * dt / n), nz = W.z + (ax ? W.vz * dt / n : 0); if (nx === W.x && nz === W.z) continue; if (Math.abs(nx) > 1860 || Math.abs(nz) > 2090) continue;
+      const nx = W.x + (ax ? 0 : W.vx * dt / n), nz = W.z + (ax ? W.vz * dt / n : 0); if (nx === W.x && nz === W.z) continue; if (!inMap(nx, nz, 14)) continue;
       const px = nx + Math.sign(W.vx) * (ax ? 0 : 0.3), pz = nz + Math.sign(W.vz) * (ax ? 0.3 : 0); if (!was && wall(px, W.y, pz)) continue; if (floor(nx, nz, W.y) === null) continue;
       const h = train(nx, nz); if (h && !train(W.x, W.z)) { if (doorOpen(h.T, h.c, h.x, h.z)) return { board: h }; continue; } W.x = nx; W.z = nz;
     }

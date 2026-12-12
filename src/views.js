@@ -2,7 +2,7 @@
 // Keys: V = next view, 1-9 and 0 = pick a view. Drag looks around, the wheel zooms.
 import * as THREE from 'three';
 import { TOUCH } from './device.js';
-import { hAt } from './world.js';
+import { hAt, inMap } from './world.js';
 import { buildWalk } from './walkfree.js';
 import { cut } from './extras.js';
 
@@ -38,7 +38,7 @@ export function buildViews(APP) {
   let vox = null; const vk = (x, y, z) => (Math.floor(x) + 4096) * 67108864 + (Math.floor(z) + 4096) * 4096 + Math.floor(y) + 512;
   function voxels() {
     vox = new Set(); const A = new V3(), B = new V3(), Cc = new V3(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(); scene.updateMatrixWorld();
-    scene.traverse(o => { if (!o.isMesh || !/^(bridge-|rail-pier|station-solid|trench$)/.test(o.name) || /light$/.test(o.name)) return; const g = o.geometry, p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count;
+    scene.traverse(o => { if (!o.isMesh || !/^(bridge-|rail-pier|station-solid|tunnel-mouths|trench$)/.test(o.name) || /light$/.test(o.name)) return; const g = o.geometry, p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count;
       for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) { M.copy(o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(k, M2); M.multiply(M2); }
         for (let i = 0; i < n; i += 3) { const v = j => ix ? ix.getX(j) : j; A.fromBufferAttribute(p, v(i)).applyMatrix4(M); B.fromBufferAttribute(p, v(i + 1)).applyMatrix4(M); Cc.fromBufferAttribute(p, v(i + 2)).applyMatrix4(M);
           const n1 = Math.min(400, Math.ceil(Math.max(A.distanceTo(B), A.distanceTo(Cc), B.distanceTo(Cc)) / 0.8)) || 1;
@@ -66,16 +66,9 @@ export function buildViews(APP) {
   const hAtTun = (T, d, p) => inTun(T.R, d) ? -1e9 : hAt(p.x, p.z) + 1.3;
   // when a train runs off the edge of the map, the view moves to another train
   const nextRide = T => { const L = sim.trains.filter(o => o !== T && (o.R.loop || (o.d > o.len + 10 && o.d < o.R.L * 0.75))); return L.filter(o => o.R === T.R).sort((a, b) => a.d - b.d)[0] || L.filter(o => !o.R.loop).sort((a, b) => a.d / a.R.L - b.d / b.R.L)[0] || L[0] || null; };
-  // ---- tunnel roof and lamps for the line being ridden: the city is shown with the roof cut away, so this is only visible on board
-  const roofs = new Map(); let roof = null, dark = 0;
-  const roofM = new THREE.MeshStandardMaterial({ color: 0x8d8a84, roughness: 0.95, side: THREE.DoubleSide }), lampM = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 4.4, 3.4), toneMapped: true });
-  function roofFor(R) {
-    let g = roofs.get(R); if (g) return g; g = new THREE.Group(); const P = [], I = [], l = new V3(), r = new V3(), lamps = []; let prev = -1;
-    for (let d = 0; d < R.L; d += 5) { if (!inTun(R, d)) { prev = -1; continue; } const b0 = P.length / 3; for (const [x, y] of [[13, 4.6], [5, 5.9], [-5, 5.9], [-13, 4.6]]) { at(R, d, x, y, l); P.push(l.x, l.y, l.z); } if (prev >= 0) for (let k = 0; k < 3; k++) I.push(prev + k, b0 + k, prev + k + 1, prev + k + 1, b0 + k, b0 + k + 1); prev = b0; if (d % 25 < 5) for (const x of [2.6, -2.6]) { at(R, d, x, 5.7, r); at(R, d + 1, x, 5.7, l); lamps.push([r.clone(), Math.atan2(l.x - r.x, l.z - r.z)]); } }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setIndex(I); geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, roofM));
-    const lm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.06, 1.3), lampM, Math.max(1, lamps.length)), M = new THREE.Matrix4(); lamps.forEach(([p, a], i) => lm.setMatrixAt(i, M.makeRotationY(a).setPosition(p))); lm.count = lamps.length; lm.frustumCulled = false; g.add(lm); g.visible = false; scene.add(g); roofs.set(R, g); return g;
-  }
-  function tunnel(T, riding, dt) { const g = T && riding ? roofFor(T.R) : null; if (g !== roof) { if (roof) roof.visible = false; roof = g; if (g) g.visible = true; } const n = g && inTun(T.R, D(T) - 6) && inTun(T.R, D(T) + 6) ? 1 : 0; dark = g ? dark + (n - dark) * Math.min(1, dt * 1.6) : 0; APP.tunnelDark = dark; }
+  // ---- sunlight fades while riding through a tunnel (the tunnels themselves are in tunnels.js)
+  let dark = 0;
+  function tunnel(T, riding, dt) { const n = T && riding && inTun(T.R, D(T) - 6) && inTun(T.R, D(T) + 6) ? 1 : 0; dark = T && riding ? dark + (n - dark) * Math.min(1, dt * 1.6) : 0; APP.tunnelDark = dark; }
   // ---- interiors are attached to the car and the car's own shell is hidden while the camera is inside
   let cab = null, hidden = [], inside = null;
   const restore = () => { for (const o of hidden) o.visible = true; hidden = []; if (inside) { inside.removeFromParent(); inside = null; } };
@@ -146,7 +139,7 @@ export function buildViews(APP) {
     pass(T, dt) {
       if (st.skip > 0) { st.skip -= dt; return F.lead(T, dt); }
       if (st.d === undefined || D(T) - T.len > st.d + 75 || D(T) < st.d - 460) {
-        let best = null; for (const ah of [150, 120, 190, 95, 230, 280, 70]) { for (const s of [1, -1]) for (const [l, h] of [[7, 1.9], [10, 2.6], [5, 1.5], [14, 5], [18, 12]]) { const d0 = D(T) + ah; if (!T.R.loop && d0 > T.R.L - 20 || inTun(T.R, d0)) continue; at(T.R, d0, s * l, h, pos); pos.y = Math.max(pos.y, hAt(pos.x, pos.z) + 1.6); if (Math.abs(pos.x) > 1860 || Math.abs(pos.z) > 2090 || solid(pos.x, pos.y, pos.z) || near(pos) || h < 7 && APP.life?.people.onTrack(pos.x, pos.y - 1.5, pos.z, 2.8)) continue; let sc = 0; for (const o of [-110, -80, -52, -30, -14, 12, 30, 55]) if (!inTun(T.R, d0 + o) && clear(pos, at(T.R, d0 + o, 0, 2, q))) sc++; if (h < 4) sc += 0.6; if (!best || sc > best.sc) best = { sc, d: d0, p: pos.clone() }; } if (best && best.sc >= 7.6) break; }
+        let best = null; for (const ah of [150, 120, 190, 95, 230, 280, 70]) { for (const s of [1, -1]) for (const [l, h] of [[7, 1.9], [10, 2.6], [5, 1.5], [14, 5], [18, 12]]) { const d0 = D(T) + ah; if (!T.R.loop && d0 > T.R.L - 20 || inTun(T.R, d0)) continue; at(T.R, d0, s * l, h, pos); pos.y = Math.max(pos.y, hAt(pos.x, pos.z) + 1.6); if (!inMap(pos.x, pos.z, -30) || solid(pos.x, pos.y, pos.z) || near(pos) || h < 7 && APP.life?.people.onTrack(pos.x, pos.y - 1.5, pos.z, 2.8)) continue; let sc = 0; for (const o of [-110, -80, -52, -30, -14, 12, 30, 55]) if (!inTun(T.R, d0 + o) && clear(pos, at(T.R, d0 + o, 0, 2, q))) sc++; if (h < 4) sc += 0.6; if (!best || sc > best.sc) best = { sc, d: d0, p: pos.clone() }; } if (best && best.sc >= 7.6) break; }
         if (!best || best.sc < 4) { st = { skip: 5, cut: true }; return F.lead(T, 0); } st.d = best.d; st.p = best.p; st.cut = true; st.ax = null;
       }
       const dn = Math.min(D(T) - 2, Math.max(st.d, D(T) - T.len + 4)); at(T.R, dn, 0, 2.1, look); pos.copy(st.p); st.ck = (st.ck ?? 0.4) - dt; if (st.ck <= 0) { st.ck = 0.4; st.no = sees(pos, look, T) ? 0 : (st.no || 0) + 1; if (st.no > 3) { st.no = 0; st.d = undefined; } } const dist = pos.distanceTo(look); return Math.max(9, Math.min(58, 2 * Math.atan(8.5 / dist) * 57.3));
@@ -182,7 +175,7 @@ export function buildViews(APP) {
     if (V.mode === 'free') { t += dt; freeWalk(dt); return; }
     let T = APP.follow;
     if (!T) { if (V.mode !== 'orbit') set('orbit'); return; }
-    if (V.mode === 'orbit') { if (roof) tunnel(null, false, dt); return; }
+    if (V.mode === 'orbit') { if (dark) tunnel(null, false, dt); return; }
     const leaving = V.mode === 'cine' || V.mode === 'platform' || V.mode === 'pass' || INSIDE.has(V.mode) || V.mode === 'front' || V.mode === 'lead' ? T.R.L - 40 : T.R.L + T.len * 0.5;
     if (!T.R.loop && D(T) > leaving) { const N = nextRide(T); if (N) { T = APP.follow = N; APP.shell?.toast('That train has left the map. You are now with the train to ' + N.dest.replace(/^\S+ /, '') + '.', 5000); } }
     t += dt; if (T !== curT) { curT = T; st = {}; restore(); }

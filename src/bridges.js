@@ -22,7 +22,7 @@
 // roadFn() repeats that formula so everything here sits exactly on those ribbons.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hAt, hAt0, resample } from './world.js';
+import { hAt, resample, deckLine } from './world.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -31,7 +31,7 @@ const BOX = new THREE.BoxGeometry(1, 1, 1);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ------------------------------------------------------------------ geometry bag
-class Bag {
+export class Bag {
   constructor() { this.g = []; }
   box(cx, cy, cz, sx, sy, sz, yaw = 0) {
     const g = BOX.clone(); _m.compose(_p.set(cx, cy, cz), _q.setFromAxisAngle(UP, yaw), _s.set(sx, sy, sz)); g.applyMatrix4(_m); this.g.push(g);
@@ -62,7 +62,7 @@ class Bag {
 }
 
 // ------------------------------------------------------------------ a centre line with a height at every point
-function lineFn(P, w = 2) {     // P = [[x,y,z],...]
+export function lineFn(P, w = 2) {     // P = [[x,y,z],...]
   const n = P.length, D = [0]; for (let i = 1; i < n; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2]));
   const L = D[n - 1];
   const pos = d => {
@@ -76,18 +76,20 @@ function lineFn(P, w = 2) {     // P = [[x,y,z],...]
   };
   return { L, at, w };
 }
-function roadFn(S, idx) {       // same formula as world.js buildRoads / life.js
+export const bridged = new Set();       // roads that get a bridge of their own here
+const mine = (S, i) => { bridged.add(i); return roadFn(S, i); };
+export function roadFn(S, idx) {       // same formula as world.js buildRoads / life.js
   const r = S.roads[idx], pts = resample(r.p, 5), n = pts.length, D = [0];
   for (let i = 1; i < n; i++) D.push(D[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  const L = D[n - 1], y0 = r.ye?.[0] ?? hAt0(pts[0][0], pts[0][1]), y1 = r.ye?.[1] ?? hAt0(pts[n - 1][0], pts[n - 1][1]);
-  return lineFn(pts.map((p, i) => [p[0], Math.max(y0 + (y1 - y0) * (L ? D[i] / L : 0), hAt(p[0], p[1])) + 0.5, p[1]]), r.w);
+  const Y = deckLine(r, pts);
+  return lineFn(pts.map((p, i) => [p[0], Math.max(Y[i], hAt(p[0], p[1])) + 0.5, p[1]]), r.w);
 }
-function waterExt(rf) {         // first and last distance where the terrain is river bed
+export function waterExt(rf) {         // first and last distance where the terrain is river bed
   let a = -1, b = -1; for (let d = 0; d <= rf.L; d += 2) { const p = rf.at(d); if (hAt(p.x, p.z) < 0.6) { if (a < 0) a = d; b = d; } }
   return [a, b];
 }
 function makeGroup(S, ids) {
-  const rfs = ids.map(i => roadFn(S, i));
+  const rfs = ids.map(i => mine(S, i));
   const samples = rfs.map(rf => { const a = []; for (let d = 0; d <= rf.L; d += 2) { const p = rf.at(d); a.push([p.x, p.z, p.y, rf.w / 2]); } return a; });
   const cache = new Map();
   const lat = d => {          // lateral extent (relative to the first road) of everything in the group at station d
@@ -104,7 +106,7 @@ function makeGroup(S, ids) {
 }
 
 // things on the ground that a pier must not land on (streets and railways beneath a viaduct)
-function makeBlocker(S) {
+export function makeBlocker(S) {
   const cell = 8, m = new Map(), add = (x, z) => { const k = Math.floor(x / cell) + ',' + Math.floor(z / cell); (m.get(k) || m.set(k, []).get(k)).push([x, z]); };
   for (const r of S.roads) { if (r.br || (r.layer || 0) < 0 || r.w < 4) continue; for (const q of resample(r.p, 6)) add(q[0], q[1]); }
   for (const r of S.rails) { if (r.kind === 'bridge' || r.kind === 'tunnel') continue; for (let i = 0; i < r.p.length; i++) add(r.p[i][0], r.p[i][2]); }
@@ -113,7 +115,7 @@ function makeBlocker(S) {
 
 // ------------------------------------------------------------------ sweeping a box section along a line
 // lo/hi = lateral offsets, yTop/yBot = heights (numbers or fn(d, p)). skip(d0, d1) true leaves a gap.
-function sweepBox(bag, rf, d0, d1, lo, hi, yTop, yBot, step = 4, skip = null) {
+export function sweepBox(bag, rf, d0, d1, lo, hi, yTop, yBot, step = 4, skip = null) {
   const f = v => typeof v === 'function' ? v : () => v; lo = f(lo); hi = f(hi); yTop = f(yTop); yBot = f(yBot);
   const n = Math.max(1, Math.ceil((d1 - d0) / step)), R = [];
   for (let i = 0; i <= n; i++) {
@@ -145,7 +147,7 @@ const WORLD = (p, off, y) => [p.x + p.nx * off, y, p.z + p.nz * off];
 
 // ------------------------------------------------------------------ Story Bridge
 function storyBridge(S, K) {
-  const a = roadFn(S, 4585), b = roadFn(S, 4141), L = a.L;
+  const a = mine(S, 4585), b = mine(S, 4141), L = a.L;
   const C = s => { const p = a.at(s), q = b.at(L - s); return { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, y: (p.y + q.y) / 2, ymin: Math.min(p.y, q.y) }; };
   const c0 = C(0), c1 = C(L), Lc = Math.hypot(c1.x - c0.x, c1.z - c0.z), t = [(c1.x - c0.x) / Lc, (c1.z - c0.z) / Lc], n = [-t[1], t[0]];
   const kk = L / 446, s1 = 82.1 * kk, J1 = s1 + 93.9 * kk, J2 = J1 + 93.9 * kk, s2 = J2 + 93.9 * kk;
@@ -190,7 +192,7 @@ function storyBridge(S, K) {
   // deck (between the trusses) and the cantilevered footways
   sweepBox(steel, cen, 0, Lc, -TO, TO, s => yMin(s) - 0.25, s => yMin(s) - 2.0, 5);
   for (const id of [4066, 4067]) {
-    const rf = roadFn(S, id), end = Math.min(rf.L, Lc + 6);
+    const rf = mine(S, id), end = Math.min(rf.L, Lc + 6);
     sweepBox(steel, rf, 0, end, -1.9, 1.9, (d, p) => p.y - 0.25, (d, p) => p.y - 1.1, 5);
   }
   // piers: main piers carry the trusses, lighter piers under the anchor arms where there is a gap to the ground
@@ -276,7 +278,7 @@ function merivale(S) {
 
 // ------------------------------------------------------------------ Kurilpa Bridge
 function kurilpa(S) {
-  const rf = roadFn(S, 587), [w0, w1] = waterExt(rf), white = new Bag(), deck = new Bag(), conc = new Bag(), light = new Bag();
+  const rf = mine(S, 587), [w0, w1] = waterExt(rf), white = new Bag(), deck = new Bag(), conc = new Bag(), light = new Bag();
   let seed = 90210; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   sweepBox(deck, rf, 0, rf.L, -2.5, 2.5, (d, p) => p.y - 0.2, (d, p) => p.y - 0.75, 3, (d0, d1) => rf.at(d0).y - hAt(rf.at(d0).x, rf.at(d0).z) < 1.0 && rf.at(d1).y - hAt(rf.at(d1).x, rf.at(d1).z) < 1.0);
   for (const sd of [-1, 1]) sweepBox(light, rf, 0, rf.L, sd * 2.4 - 0.07, sd * 2.4 + 0.07, (d, p) => p.y + 0.05, (d, p) => p.y - 0.12, 4, (d0, d1) => rf.at(d0).y - hAt(rf.at(d0).x, rf.at(d0).z) < 1.0 && rf.at(d1).y - hAt(rf.at(d1).x, rf.at(d1).z) < 1.0);

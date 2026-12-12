@@ -91,8 +91,8 @@ export function buildGreen(scene, S) {
   const T = { broad: [], fig: [], gum: [], palm: [], poin: [], shrub: [], flower: [], bed: [] };
   const put = (x, z, sp, k = 1, col) => { if (!blocked(x, z)) T[sp].push([x, z, k, col]); };
   const pick = (w) => { let t = r(); for (const k in w) { t -= w[k]; if (t <= 0) return k; } return 'broad'; };
-  const STREET = { broad: 0.42, poin: 0.22, palm: 0.14, gum: 0.1, fig: 0.12 }, PARK = { broad: 0.45, fig: 0.14, palm: 0.12, poin: 0.12, gum: 0.17 }, BUSH = { gum: 0.55, broad: 0.45 };
-  for (const t of S.trees) put(t[0], t[1], pick(STREET));
+  const STREET = { broad: 0.42, poin: 0.22, palm: 0.14, gum: 0.1, fig: 0.12 }, PARK = { broad: 0.45, fig: 0.14, palm: 0.12, poin: 0.12, gum: 0.17 }, BUSH = { gum: 0.55, broad: 0.45 }, GARDEN = { broad: 0.4, fig: 0.24, palm: 0.2, poin: 0.12, gum: 0.04 }, tipz = m.edge ?? 1e9;
+  for (const t of S.trees) put(t[0], t[1], t[2] || pick(STREET), t[3] || 1); for (const t of S.wet || []) T[t[2]].push([t[0], t[1], t[3]]);
   const scatter = (a, n, fn) => {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of a.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
     for (let i = 0, tries = 0; i < n && tries < n * 6; tries++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (inPoly(a.p, x, z)) { fn(x, z); i++; } }
@@ -100,11 +100,11 @@ export function buildGreen(scene, S) {
   const spots = [], flocks = [], FLOWERS = [0xe0312c, 0xf6c21a, 0xd9368b, 0xf4f1e6, 0xf07d1a, 0x7d4fc4, 0xf48fb1, 0xc2185b];
   for (const a of S.areas) {
     const A = polyArea(a.p), roma = /Roma Street/.test(a.n || ''), garden = roma || /Botanic|South Bank/.test(a.n || '');
-    if (a.k === 'wood') { scatter(a, Math.min(3000, A / 55), (x, z) => put(x, z, pick(BUSH))); scatter(a, Math.min(1500, A / 90), (x, z) => put(x, z, 'shrub')); }
+    if (a.k === 'wood') { scatter(a, Math.min(3000, A / 55), (x, z) => put(x, z, pick(z > tipz ? GARDEN : BUSH))); scatter(a, Math.min(1500, A / 90), (x, z) => put(x, z, 'shrub')); }
     else if (a.k === 'scrub') { scatter(a, Math.min(2000, A / 60), (x, z) => put(x, z, 'shrub')); scatter(a, Math.min(600, A / 260), (x, z) => put(x, z, pick(BUSH), 0.75)); }
     else if (a.k === 'grass') scatter(a, Math.min(300, A / 520), (x, z) => put(x, z, pick(PARK)));
     else if (a.k === 'park') {
-      scatter(a, Math.min(4200, A / (roma ? 50 : garden ? 95 : 150)), (x, z) => put(x, z, pick(PARK), garden ? 1.1 : 1));
+      scatter(a, Math.min(4200, A / (roma ? 50 : garden ? (a.p[0][1] > tipz ? 125 : 95) : 150)), (x, z) => put(x, z, pick(garden && !roma ? GARDEN : PARK), garden ? 1.1 : 1));
       scatter(a, Math.min(1400, A / (garden ? 160 : 320)), (x, z) => put(x, z, 'shrub'));
       scatter(a, Math.min(roma ? 260 : garden ? 120 : 16, A / (garden ? 600 : 1500)), (x, z) => {         // flower beds
         const n = 12 + (r() * 14 | 0), R = 1.4 + r() * 2.8, c1 = FLOWERS[r() * 8 | 0], c2 = r() < 0.5 ? c1 : FLOWERS[r() * 8 | 0];

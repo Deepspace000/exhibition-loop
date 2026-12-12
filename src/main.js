@@ -191,8 +191,9 @@ async function boot() {
   await loader.step('Street details', 0.91);
   APP.kerb = buildKerbside(scene, world.S);
   APP.bridges = buildBridges(scene, world.S); hooks.tick.push(() => APP.bridges.update(env.night, env.minutes));
+  try { const m = await import('./tip.js'), tp = APP.tip = m.buildTip(scene, world.S); hooks.tick.push(() => tp.update(env.night)); } catch (e) { console.error('southern tip not built', e); }
   await loader.step('Boats and river', 0.94);
-  const boats = APP.boats = buildBoats(scene, world.S);
+  const boats = APP.boats = buildBoats(scene, world.S, APP.tip);
   const pk = APP.parkland = buildParkland(scene, world.S); hooks.tick.push((sdt, dt) => pk.update(dt, env.night));
   const fx = APP.nightfx = buildNightFx(scene, world.S); hooks.tick.push((sdt, dt) => fx.update(dt, env.night));
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
@@ -204,6 +205,7 @@ async function boot() {
     APP.life.traffic.setLevel(level('road', env.minutes, d), camera.position, jump); APP.life.people.setLevels(k => level(k, env.minutes, d)); if (jump) APP.service?.repack?.(); };
   let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt, camera); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); boats.update(sdt, lifeT); });
   await loader.step('Cutaway view', 0.96);
+  try { const m = await import('./tunnels.js'); APP.tunnels = m.buildTunnels(scene, world.S); } catch (e) { console.error('tunnels not built', e); }
   buildCutaway(scene, world.S);
   const tiles = APP.tiles = tileWorld(scene, green.LOW); tiles.detail = pick(1, 0.55, 0.35);
   addButton('Cutaway', () => (APP.views?.cutWas ?? cut.uCut.value) > 0.5, v => { if (APP.views?.cutWas != null) APP.views.cutWas = v ? 1 : 0; else cut.uCut.value = v ? 1 : 0; }, 'x');      // on foot the ground is always closed
@@ -255,7 +257,7 @@ async function boot() {
     const gy = hAt(camera.position.x, camera.position.z) + 3; if (!lock && camera.position.y < gy) camera.position.y = gy;
     const nearWant = THREE.MathUtils.clamp(Math.min(camera.position.y - gy + 3, camera.position.distanceTo(controls.target) * 0.25) * 0.2, 0.4, 40);
     if (!lock && Math.abs(nearWant - camera.near) > camera.near * 0.15) { camera.near = nearWant; camera.updateProjectionMatrix(); }
-    updateSun(); if (APP.tunnelDark > 0.01) { const k = 1 - 0.8 * APP.tunnelDark * (1 - 0.7 * env.night); sun.intensity *= 1 - APP.tunnelDark; hemi.intensity *= k; scene.environmentIntensity *= k; } updateShadow(); tiles.update(camera); hudClock();
+    updateSun(); if (APP.tunnelDark > 0.01) { const k = 1 - 0.62 * APP.tunnelDark * (1 - 0.7 * env.night); sun.intensity *= 1 - APP.tunnelDark; hemi.intensity *= k; scene.environmentIntensity *= k; } updateShadow(); tiles.update(camera); hudClock();
     const dist = camera.position.distanceTo(controls.target);
     tilt.uniforms.strength.value += ((env.tilt && !lock ? pick(15, 10, 8) * innerHeight * renderer.getPixelRatio() / 1080 : 0) - tilt.uniforms.strength.value) * 0.15;
     tilt.uniforms.sat.value = env.tilt && !lock ? 1.22 : 1.06;
