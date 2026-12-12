@@ -97,7 +97,7 @@ export function initShell(APP) {
   function resetAll() {
     APP.views?.set('orbit'); APP.follow = null; APP.panel?.show(false); Object.assign(S, FRESH); env.minutes = DEF.minutes; env.day = DEF.day; setRate(1);
     applyWeather(); applyQuality(); writeToggles(TOG); applyClock(); APP.sim?.reset(); camera.position.fromArray(DEF.cam); controls.target.fromArray(DEF.target); controls.update();
-    S.toggles = readToggles(); saveSettings(); running = true; api.close(); showToast('Everything has been reset.', 4000);
+    S.toggles = readToggles(); saveSettings(); running = true; APP.windows?.reset(); api.close(); showToast('Everything has been reset.', 4000);
   }
   async function catchUp(sec) {
     const sim = APP.sim; if (!sim?.step) return 0;
@@ -151,7 +151,7 @@ export function initShell(APP) {
 
   function resetView() {
     const box = h('div', { class: 'mn-box' }); box.append(h('div', { class: 'mn-title' }, 'Reset everything?'),
-      h('div', { class: 'mn-note' }, 'This puts the trains, signals, clock, speed, weather, camera, buttons and settings back to how they were at the start. Your saved sessions are kept.'),
+      h('div', { class: 'mn-note' }, 'This puts the trains, signals, clock, speed, weather, camera, buttons, panels and settings back to how they were at the start. Your saved sessions are kept.'),
       h('div', { class: 'mn-list' }, h('button', { onclick: () => goto('main') }, 'Cancel'), h('button', { class: 'primary', onclick: resetAll }, 'Reset everything')));
     return box;
   }

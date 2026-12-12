@@ -128,3 +128,33 @@ body.panel-on #tcard, body.panel-on #tlist { max-height: calc(54vh - 124px); }
 #daypick select { flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 4px 6px; color: #e8edf2; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 6px; }
 #daypick option { color: #111; }
 #busy { font-size: 12px; color: #aeb8c2; margin-bottom: 8px; }
+
+/* windows: title bar, corner grips, minimise (src/windows.js) */
+.win { box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }
+.win[hidden] { display: none; }
+.win-bar { cursor: move; touch-action: none; user-select: none; flex: none; }
+.win-bar button { cursor: pointer; }
+.win-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.win .win-min-b { background: #1d2530; color: #dfe4ea; border: 1px solid #3a4656; border-radius: 4px; width: 24px; height: 23px; padding: 0; font: 600 14px/1 "Segoe UI", Arial, sans-serif; cursor: pointer; flex: none; }
+.win .win-min-b:hover { border-color: #f2c200; }
+.win-c { position: absolute; width: 15px; height: 15px; z-index: 3; touch-action: none; opacity: .28; }
+.win:hover > .win-c { opacity: .6; } .win > .win-c:hover { opacity: 1; }
+.win-c::before { content: ''; position: absolute; width: 6px; height: 6px; border: 0 solid #f2c200; }
+.win-nw { left: 0; top: 0; cursor: nwse-resize; } .win-nw::before { left: 3px; top: 3px; border-width: 2px 0 0 2px; }
+.win-ne { right: 0; top: 0; cursor: nesw-resize; } .win-ne::before { right: 3px; top: 3px; border-width: 2px 2px 0 0; }
+.win-sw { left: 0; bottom: 0; cursor: nesw-resize; } .win-sw::before { left: 3px; bottom: 3px; border-width: 0 0 2px 2px; }
+.win-se { right: 0; bottom: 0; cursor: nwse-resize; } .win-se::before { right: 3px; bottom: 3px; border-width: 0 2px 2px 0; }
+.win-min > .win-c, .win-min > .win-body, .win-min > .sp-body, .win-min > .ti-scroll, .win-min > .ti-tabs, .win-min > .ti-body { display: none !important; }
+.win-busy, .win-busy * { user-select: none; } .win-busy { border-color: #f2c200 !important; }
+#hud { width: 276px; max-height: calc(100vh - 60px); }
+#hud .win-bar { display: flex; align-items: center; gap: 5px; } #hud #clock { flex: 1; min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; font-size: 18px; } #hud #menubtn { position: static; flex: none; }
+#views { display: flex; flex-wrap: nowrap; padding: 4px 8px 6px; } #views[hidden] { display: none; }
+#views .win-bar { display: flex; align-items: center; gap: 8px; padding: 0 8px 3px; font-size: 12px; } #views .win-bar b { flex: 1; font-weight: 600; } #views .win-min-b { height: 18px; padding: 0; }
+#views .vw-body { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 4px; } #views.win-min { padding-bottom: 2px; }
+#panel.win-min { height: auto; right: auto; width: max-content; } #panel.win-min .win-bar > :not(b):not(.win-min-b):not([data-act=close]) { display: none; }
+#tlist .ti-scroll, #tcard .ti-body { flex: 1 1 auto; min-height: 0; } .ti-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#readout { flex-direction: row; font-size: clamp(12px, calc(var(--roh, 28px) * .46), 40px); line-height: var(--roh, 27px); }
+#readout .win-bar { display: flex; align-items: center; gap: 6px; padding: 0 8px 0 14px; background: #12100a; border-right: 1px solid #3a3208; font: 600 12px "Segoe UI", Arial, sans-serif; color: #c9bf9c; } #readout .win-min-b { width: 20px; height: 18px; background: #1b1503; border-color: #5a4c12; color: #ffd98a; }
+#readout .ro-body { display: flex; overflow: hidden; } #readout.win-free { border: 1px solid #3a3208; border-radius: 5px; } #readout.win-min { right: auto; }
+.win-body, .win .ti-scroll, .win .ti-body, .win .sp-main, .win .sp-side { scrollbar-width: thin; scrollbar-color: #4a5868 transparent; } .win-body { overflow-x: hidden; }
+#views .vw-body > .sp-open + span { display: none; }

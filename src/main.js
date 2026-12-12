@@ -216,6 +216,7 @@ async function boot() {
     const st = APP.stations, meshes = [scene.getObjectByName('platforms')]; for (const q of st?.P || []) if (q.esc && q.pl.bend) { const b = q.pl.bend, E = q.esc; q.pl.flat = (E.O[0] + E.U[0] * 6.5 - b.cx) * b.ax + (E.O[1] + E.U[1] * 6.5 - b.cz) * b.az; }
     st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift); if (APP.escalators) APP.life.people.clearOut(APP.escalators.blocked);
   } catch (e) { console.error('platform slopes not applied', e); }
+  try { const m = await import('./windows.js'); m.buildWindows(APP); } catch (e) { console.error('windows not loaded', e); }
   initShell(APP);
   // W A S D or the arrow keys slide the map, Shift goes faster
   const held = new Set(), WAY = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0], arrowup: [0, 1], arrowdown: [0, -1], arrowleft: [-1, 0], arrowright: [1, 0] }, vel = new THREE.Vector3(), want = new THREE.Vector3(), fwd = new THREE.Vector3();
