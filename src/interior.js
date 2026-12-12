@@ -150,13 +150,16 @@ export function saloon(type, role) {
   // door leaves: side s, sliding towards d
   const leaves = {}; for (const s of [-1, 1]) for (const d of [-1, 1]) { const a = new Bag(), w = new Bag(), hw = ngr ? 0.78 : 0.8, X = s * 1.33; for (const dz of D) { const p = dz + (d < 0 ? -hw : 0), q = p + hw, m = (p + q) / 2; a.box(X, 1.5, m, 0.035, 0.96, hw, ngr ? 0xd8dcdf : 0xd3cfc4); a.box(X, 2.92, m, 0.035, 0.26, hw, ngr ? 0xd8dcdf : 0xd3cfc4); for (const z of [p + 0.06, q - 0.06]) a.box(X, 2.38, z, 0.035, 0.84, 0.12, ngr ? 0xd8dcdf : 0xd3cfc4); a.box(X - s * 0.02, 2.0, dz + d * 0.03, 0.012, 1.9, 0.06, YEL); w.quad([X, 1.98, p + 0.1], [X, 1.98, q - 0.1], [X, 2.8, q - 0.1], [X, 2.8, p + 0.1], 0xffffff); }
     leaves[s + ',' + d] = [a.build(), w.build()]; }
-  return saloons[key] = { L, cab, D, end, z0, seats, solid: g.build(), glass: gl.build(), glow: lo.build(), pid: (q => { const u = q.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, i % 4 === 1 || i % 4 === 2 ? 1 : 0, i % 4 > 1 ? 1 : 0); return q; })(pid.build()), leaves };
+  // places to stand: the door areas first, then along the aisle
+  const stand = []; for (const [gx, gz] of [[0.85, 0.66], [-0.85, 0.66], [0.85, -0.66], [-0.85, -0.66], [0.45, 0.3], [-0.45, -0.3], [0.5, -0.72], [-0.5, 0.72], [0.9, 0.12], [-0.9, -0.12], [0.02, 0.8], [0.0, -0.85], [0.45, -0.22], [-0.42, 0.24]]) for (const d of D) stand.push([gx, d + gz]);
+  for (let z = z0 + 1.1; z < end - 0.9; z += 0.62) if (!D.some(d => Math.abs(d - z) < 1.25)) stand.push([(stand.length % 2 ? 0.1 : -0.1), z]);
+  return saloons[key] = { stand, L, cab, D, end, z0, seats, solid: g.build(), glass: gl.build(), glow: lo.build(), pid: (q => { const u = q.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, i % 4 === 1 || i % 4 === 2 ? 1 : 0, i % 4 > 1 ? 1 : 0); return q; })(pid.build()), leaves };
 }
 
 // ------------------------------------------------------------------ people: instanced body parts, posed from a few joint angles
 const PART = (() => { const cap = (r, l, y) => { const g = new THREE.CapsuleGeometry(r, l, 3, 8); g.translate(0, y, 0); return g; }; const tor = cap(0.15, 0.3, 0.3); tor.scale(1.22, 1, 0.78); const hair = new THREE.SphereGeometry(0.118, 10, 6, 0, 6.2832, 0, 1.5); hair.rotateX(-0.5); hair.translate(0, 0.02, -0.014); const eye = s => { const e = new THREE.SphereGeometry(0.0125, 6, 5); e.translate(s * 0.036, 0.012, 0.094); return e; }, eyes = mergeGeometries([eye(-1), eye(1)]), neck = new THREE.CylinderGeometry(0.048, 0.055, 0.14, 8); neck.translate(0, -0.13, -0.015); const head = new THREE.SphereGeometry(0.105, 10, 8); head.scale(0.9, 1.12, 1); const nose = new THREE.SphereGeometry(0.016, 6, 5); nose.translate(0, -0.015, 0.104); const shoe = new THREE.BoxGeometry(0.09, 0.08, 0.25); shoe.translate(0, 0, 0.06); const bag = new THREE.BoxGeometry(0.28, 0.38, 0.14);
   return { torso: tor, head: mergeGeometries([head, neck, nose]), hair, eyes, upper: cap(0.047, 0.2, -0.13), fore: cap(0.04, 0.2, -0.12), thigh: cap(0.076, 0.28, -0.2), shin: cap(0.058, 0.3, -0.2), shoe, bag, phone: new THREE.BoxGeometry(0.07, 0.13, 0.012) }; })();
-const PER = { torso: 1, head: 1, hair: 1, eyes: 1, upper: 2, fore: 2, thigh: 2, shin: 2, shoe: 2, bag: 1, phone: 1 }, CAP = 92;
+const PER = { torso: 1, head: 1, hair: 1, eyes: 1, upper: 2, fore: 2, thigh: 2, shin: 2, shoe: 2, bag: 1, phone: 1 }, CAP = 150;
 const SKIN = [0xf0c8a8, 0xe0ac86, 0xc08a66, 0x8d5a3c, 0x5c3a28, 0xd9a07a], HAIR = [0x1d1612, 0x3b2618, 0x6a4526, 0xa98148, 0x8c8c8c, 0x7a2f1c], TOPS = [0x2f4f6f, 0xb5443a, 0xe8e4da, 0x2f6b4f, 0xd9a13a, 0x5a4a7a, 0x3a3f45, 0x7fa8c0, 0xc97a94, 0x8a9a5a, 0xf0f0ee, 0x1f2a3a], LEGS = [0x22262c, 0x2f3f5a, 0x5a5f66, 0x8a7a60, 0x3a2f2a, 0x6f86a0], BAGS = [0x22262c, 0x7a2f2a, 0x2f4f3a, 0x8a6a3a];
 class Crowd {
   constructor() { this.g = new THREE.Group(); this.m = {}; for (const k in PART) { const m = new THREE.InstancedMesh(PART[k], mats().skin, CAP * PER[k]); m.frustumCulled = false; m.castShadow = k === 'torso' || k === 'thigh'; m.receiveShadow = true; m.count = 0; m.setColorAt(0, C1.setHex(0)); this.g.add(m); this.m[k] = m; } }
@@ -178,28 +181,32 @@ class Crowd {
 const RY = new THREE.Matrix4(), BASE = new THREE.Matrix4(), TMP = new THREE.Matrix4(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), C1 = new THREE.Color();
 const person = r => { const pk = a => a[r() * a.length | 0]; return { h: 0.9 + r() * 0.17, skin: pk(SKIN), hair: pk(HAIR), top: pk(TOPS), leg: pk(LEGS), short: r() < 0.28, sleeve: r() < 0.45, shoe: pk([0x1b1d20, 0xe8e8e6, 0x5a3a26]), bag: r() < 0.3, bagc: pk(BAGS), phone: r() < 0.34, look: r() < 0.4, bald: r() < 0.06, turn: (r() - 0.5) * 0.9, rail: r() < 0.7 }; };
 
+const standee = (C, k, p) => { const [x, z] = C.S.stand[k], r = C.r; C.inUse.add(k); return Object.assign(p, { P: p.P || person(r), seat: -1, spot: k, st: 'stand', x: x + (r() - 0.5) * 0.08, z: z + (r() - 0.5) * 0.08, yaw: Math.abs(x) > 0.3 ? -Math.sign(x) * 1.57 + (r() - 0.5) * 1.6 : r() * 6.28, home: true }); };
 // ------------------------------------------------------------------ the people of one car
-let serial = 0;
+const eyeV = new THREE.Vector3(); let serial = 0;
 function fillCar(T, ci) {
-  const car = T.model.cars[ci], S = saloon(T.model.base, car.role), r = rng(7000 + (++serial) * 131), want = Math.min(S.seats.length * 0.88, (T.cars?.[ci] ?? 40) * 0.8) | 0, list = [], order = S.seats.map((s, i) => [r() + (Math.abs(s.x) < 0.8 ? 0.35 : 0), i]).sort((a, b) => a[0] - b[0]);
+  const car = T.model.cars[ci], S = saloon(T.model.base, car.role), r = rng(7000 + (++serial) * 131), all = T.cars?.[ci] ?? 40, full = Math.min(1, all / (T.cap / T.model.cars.length)), want = Math.min(S.seats.length * (full > 0.7 ? 1 : 0.9), all * 0.75) | 0, list = [], order = S.seats.map((s, i) => [r() + (Math.abs(s.x) < 0.8 ? 0.35 : 0), i]).sort((a, b) => a[0] - b[0]);
   const taken = new Set(); for (let k = 0; k < want; k++) { const i = order[k][1], s = S.seats[i]; taken.add(i); list.push({ P: person(r), seat: i, st: 'sit', x: s.x, z: s.z, yaw: s.f > 0 ? 0 : Math.PI }); }
-  for (let k = 0, n = Math.round(1 + r() * 4); k < n; k++) { const dz = S.D[k % 2], s = r() < 0.5 ? -1 : 1; list.push({ P: person(r), seat: -1, st: 'stand', x: s * (0.82 + r() * 0.1), z: dz + (k % 4 < 2 ? -0.66 : 0.66), yaw: -s * 1.57 + (r() - 0.5) * 1.2, home: true }); }
-  return { T, ci, car, S, r, list, taken, crowd: null, leg: -1 };
+  const inUse = new Set(), C = { T, ci, car, S, r, list, taken, inUse, crowd: null, leg: -1, packed: T.packed, full };
+  for (let k = 0, n = Math.min(S.stand.length, Math.round(1 + r() * 3 + Math.max(0, full - 0.45) / 0.55 * S.stand.length)); k < n; k++) list.push(standee(C, k, {}));
+  return C;
 }
 // people leave and join while the doors are open: side = the platform side in body coordinates
 function startExchange(C, side) {
-  const { S, r, list, taken, T } = C, stop = T.R.stop(T.si), busy = stop && /^(C|RS)$/.test(stop.st) ? 1.5 : 1, nOff = Math.min(8, Math.max(2, Math.round(list.length * (0.1 + r() * 0.1) * busy))), free = S.seats.map((_, i) => i).filter(i => !taken.has(i)), nOn = Math.min(free.length, Math.max(2, Math.round((3 + r() * 4) * busy)));
+  const { S, r, list, taken, T } = C, stop = T.R.stop(T.si), busy = stop && /^(C|RS)$/.test(stop.st) ? 1.5 : 1, log = T.log?.get(T.si), nc = T.model.cars.length, nOff = Math.min(22, list.length, Math.max(1, Math.round(log ? log.off / nc * (0.8 + r() * 0.4) : list.length * 0.15 * busy))), free = S.seats.map((_, i) => i).filter(i => !taken.has(i)), rest = S.stand.map((_, i) => i).filter(i => !C.inUse.has(i)), nOn = Math.min(22, free.length + rest.length, Math.max(1, Math.round(log ? log.on / nc * (0.8 + r() * 0.4) : (3 + r() * 4) * busy)));
   const near = z => S.D.reduce((a, b) => Math.abs(b - z) < Math.abs(a - z) ? b : a), q = { [S.D[0]]: 0, [S.D[1]]: 0 };
   const go = list.filter(p => p.st === 'sit' || p.st === 'stand').sort(() => r() - 0.5).slice(0, nOff);
-  for (const p of go) { const dz = near(p.z), k = q[dz]++, j = (r() - 0.5) * 0.5, off = (r() < 0.5 ? -1 : 1) * (3 + r() * 7); p.wait = 0.2 + k * 0.9; if (p.seat >= 0) taken.delete(p.seat); p.st = 'go'; p.path = [...(p.seat >= 0 ? [[(r() - 0.5) * 0.16, p.z + (Math.cos(p.yaw) > 0 ? 0.42 : -0.42)]] : []), [side * 0.25, dz + j * 0.6], [side * 1.2, dz + j], [side * 2.2, dz + j * 2], [side * (2.4 + r() * 0.6), dz + off]]; p.seat = -1; p.gone = true; }
-  for (let k = 0; k < nOn; k++) { const dz = S.D[k % 2], w = q[dz]++, i = free.splice(r() * free.length | 0, 1)[0], s = S.seats[i], sg = k % 4 < 2 ? 1 : -1, f = s.f; taken.add(i);
-    list.push({ P: person(r), seat: i, st: 'queue', wait: 1.2 + w * 0.95, x: side * (2.1 + r() * 0.8), z: dz + sg * (1.1 + r() * 1.5), yaw: -side * 1.57, path: [[side * 1.9, dz + (r() - 0.5) * 0.5], [side * 0.7, dz + (r() - 0.5) * 0.4], [(r() - 0.5) * 0.16, dz + (s.z > dz ? 0.6 : -0.6)], [(r() - 0.5) * 0.16, s.z + f * 0.42], [s.x, s.z + f * 0.3]], sitAt: i }); }
+  for (const p of go) { const dz = near(p.z), k = q[dz]++, j = (r() - 0.5) * 0.5, off = (r() < 0.5 ? -1 : 1) * (3 + r() * 7); p.wait = 0.2 + k * 0.62; if (p.seat >= 0) taken.delete(p.seat); if (p.spot != null) { C.inUse.delete(p.spot); p.spot = null; } p.st = 'go'; p.path = [...(p.seat >= 0 ? [[(r() - 0.5) * 0.16, p.z + (Math.cos(p.yaw) > 0 ? 0.42 : -0.42)]] : []), [side * 0.25, dz + j * 0.6], [side * 1.2, dz + j], [side * 2.2, dz + j * 2], [side * (2.4 + r() * 0.6), dz + off]]; p.seat = -1; p.gone = true; }
+  for (let k = 0; k < nOn; k++) { const dz = S.D[k % 2], w = q[dz]++, sg = k % 4 < 2 ? 1 : -1;
+    if (!free.length) { const i = rest.shift(), [sx, sz] = S.stand[i], ph = 0.2; C.inUse.add(i); list.push({ P: person(r), seat: -1, spot: i, standAt: i, st: 'queue', wait: 1.2 + w * 0.62, x: side * (2.1 + r() * 0.8), z: dz + sg * (0.9 + r() * 2), yaw: -side * 1.57, path: [[side * 1.9, dz + (r() - 0.5) * 0.5], [side * 0.7, dz + (r() - 0.5) * ph], [0, dz + (sz > dz ? 0.3 : -0.3)], [sx, sz]] }); continue; }
+    const i = free.splice(r() * free.length | 0, 1)[0], s = S.seats[i], f = s.f; taken.add(i);
+    list.push({ P: person(r), seat: i, st: 'queue', wait: 1.2 + w * 0.62, x: side * (2.1 + r() * 0.8), z: dz + sg * (1.1 + r() * 1.5), yaw: -side * 1.57, path: [[side * 1.9, dz + (r() - 0.5) * 0.5], [side * 0.7, dz + (r() - 0.5) * 0.4], [(r() - 0.5) * 0.16, dz + (s.z > dz ? 0.6 : -0.6)], [(r() - 0.5) * 0.16, s.z + f * 0.42], [s.x, s.z + f * 0.3]], sitAt: i }); }
 }
 function stepPeople(C, dt, side, open) {
   const { S, list } = C;
   for (let i = list.length - 1; i >= 0; i--) { const p = list[i]; if (p.st === 'sit' || p.st === 'stand') continue;
     if (p.wait > 0) { p.wait -= dt; continue; } const out = Math.abs(p.x) > 1.4;
-    if (!open && p.st === 'queue' && Math.abs(p.x) > 1.25) { if (p.sitAt != null) { C.taken.delete(p.sitAt); p.sitAt = null; } p.seat = -1; p.st = 'go'; p.gone = true; p.path = [[p.x + Math.sign(p.x) * 1.2, p.z + 4]]; }      // too late: the doors are closing
+    if (!open && p.st === 'queue' && Math.abs(p.x) > 1.25) { if (p.sitAt != null) { C.taken.delete(p.sitAt); p.sitAt = null; } if (p.spot != null) { C.inUse.delete(p.spot); p.spot = null; } p.seat = -1; p.st = 'go'; p.gone = true; p.path = [[p.x + Math.sign(p.x) * 1.2, p.z + 4]]; }      // too late: the doors are closing
     if (!open && p.gone && !out && Math.abs(p.x) > 0.3 === false) { p.gone = false; p.st = 'stand'; p.home = true; continue; }          // missed the stop, stays on board
     if (!open && p.gone && !out) { p.path = [[Math.sign(p.x || 1) * 0.6, p.z]]; p.gone = false; p.st = 'go'; p.stay = true; }
     p.st = p.st === 'queue' ? 'queue' : 'go'; let d = 1.25 * dt; p.ph = (p.ph || 0) + dt * 6.6;
@@ -209,7 +216,8 @@ function stepPeople(C, dt, side, open) {
 }
 function drawPeople(C, inside, hide, t) {
   const R = C.crowd; R.begin();
-  for (const p of C.list) { if (!inside && Math.abs(p.x) < 1.42) continue; if (p.seat >= 0 && p.seat === hide && p.st === 'sit') continue; const pose = p.st === 'sit' ? 'sit' : p.st === 'stand' || p.wait > 0 ? 'stand' : 'walk', sway = pose === 'stand' && p.home ? Math.sin(t * 1.3 + p.z * 7) * 0.02 : 0; R.put(p.P, p.x + sway, FLOOR, p.z, p.yaw, pose, p.ph || 0); }
+  for (const p of C.list) { if (!inside && Math.abs(p.x) < 1.42) continue; if (inside && C.eye && Math.abs(p.x - C.eye.x) < 0.5 && Math.abs(p.z - C.eye.z) < 0.5) continue;      // whoever stands where the camera is steps out of the picture
+    if (p.seat >= 0 && p.seat === hide && p.st === 'sit') continue; const pose = p.st === 'sit' ? 'sit' : p.st === 'stand' || p.wait > 0 ? 'stand' : 'walk', sway = pose === 'stand' && p.home ? Math.sin(t * 1.3 + p.z * 7) * 0.02 : 0; R.put(p.P, p.x + sway, FLOOR, p.z, p.yaw, pose, p.ph || 0); }
   R.end();
 }
 
@@ -222,7 +230,7 @@ export function buildInteriors(APP) {
     g.fillText(st ? (dw ? 'This stop: ' : 'Next stop: ') + st.name : 'To ' + T.dest.replace(/^\S+ /, ''), 20, 30, 620); g.textAlign = 'right'; g.font = '28px Arial'; g.fillStyle = '#dfe8ee'; g.fillText(T.door > 0.05 ? 'Doors open' : 'To ' + T.dest.replace(/^\S+ /, ''), 1004, 30, 350);
     g.strokeStyle = '#3f9bd8'; g.lineWidth = 6; g.beginPath(); g.moveTo(60, 72); g.lineTo(964, 72); g.stroke(); const i0 = ((T.si % n) + n) % n; R.stops.forEach((s, i) => { const x = 60 + 904 * (n > 1 ? i / (n - 1) : 0.5); g.fillStyle = i === i0 ? '#ffb52e' : R.loop || i > i0 ? '#fff' : '#5a6872'; g.beginPath(); g.arc(x, 72, i === i0 ? 10 : 7, 0, 7); g.fill(); g.font = (i === i0 ? 'bold ' : '') + '17px Arial'; g.textAlign = i === 0 ? 'left' : i === n - 1 ? 'right' : 'center'; g.fillText(s.name, i === 0 ? 20 : i === n - 1 ? 1004 : x, 98, 904 / Math.max(1, n - 1) - 6); }); ptex.needsUpdate = true;
   }
-  const rec = (T, ci) => { const k = key(T, ci); let C = cars.get(k); if (!C) cars.set(k, C = fillCar(T, ci)); C.seen = t; return C; };
+  const rec = (T, ci) => { const k = key(T, ci); let C = cars.get(k); if (C && C.packed !== T.packed) { drop(k, C); C = null; } if (!C) cars.set(k, C = fillCar(T, ci)); C.seen = t; return C; };
   const show = C => { if (!C.crowd) { C.crowd = new Crowd(); C.holder = new THREE.Group(); C.holder.rotation.y = C.car.flip ? Math.PI : 0; C.holder.add(C.crowd.g); C.car.obj.add(C.holder); } };
   const room = C => {                  // the saloon model itself
     if (C.room) return; show(C); const M = mats(), S = C.S, g = C.room = new THREE.Group(); const add = (geo, m, sh) => { const o = new THREE.Mesh(geo, m); o.castShadow = !!sh; o.receiveShadow = !!sh; o.frustumCulled = false; g.add(o); return o; };
@@ -242,7 +250,7 @@ export function buildInteriors(APP) {
       for (const [k, C] of cars) {
         const T = C.T, inside = !!ride && ride.T === T; if (!keep.has(C)) { if (!sim.trains.includes(T) || t - C.seen > 20) { drop(k, C); continue; } unroom(C); if (C.crowd) { C.crowd.dispose(); C.crowd = null; C.holder.removeFromParent(); C.holder = null; } }
         const side = T.doorSide ? (C.car.flip ? -T.doorSide : T.doorSide) : 0, open = T.state === 'dwell' && T.door > 0.55 && T.dwell > 6; if (open && side && C.leg !== T.si) { C.leg = T.si; startExchange(C, side); } if (dtSim > 0) stepPeople(C, dts, side, open || (T.door > 0.55 && T.state === 'dwell'));
-        if (!C.crowd) continue; drawPeople(C, inside && !!C.room, inside && ride.ci === C.ci ? ride.hide : -1, t);
+        if (!C.crowd) continue; C.eye = inside && ride.hide < 0 && C.room ? C.holder.worldToLocal(eyeV.copy(camera.position)) : null; drawPeople(C, inside && !!C.room, inside && ride.ci === C.ci ? ride.hide : -1, t);
         if (C.room) { const a = T.door || 0, e = a * a * (3 - 2 * a); for (const s of [-1, 1]) for (const d of [-1, 1]) { const q = C.leaf[s + ',' + d], on = side === s ? 1 : 0; q.position.set(s * 0.03 * Math.min(1, a * 5) * on, 0, d * 0.74 * e * on); } }
       }
       ride = null;

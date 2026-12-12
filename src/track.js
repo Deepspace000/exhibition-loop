@@ -77,7 +77,7 @@ export function buildTrack(scene, S) {
     }
   }
   const bm = ballast.mesh(new THREE.MeshStandardMaterial({ map: ballastTexture(), roughness: 1, vertexColors: true, side: THREE.DoubleSide }));
-  bm.receiveShadow = true; scene.add(bm);
+  bm.receiveShadow = true; bm.name = 'ballast'; scene.add(bm);
   const rm = rails.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.85, roughness: 0.42, envMapIntensity: 0.55, side: THREE.DoubleSide }));
   rm.castShadow = false; rm.receiveShadow = true; scene.add(rm);
   if (deck.v.length) {

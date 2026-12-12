@@ -79,13 +79,13 @@ export function initShell(APP) {
   // ---- snapshot / restore
   function capture(name) {
     const W = APP.weather;
-    return { v: 1, name, savedAt: Date.now(), minutes: env.minutes, rate: env.rate, clockMode: S.clockMode,
+    return { v: 1, name, savedAt: Date.now(), minutes: env.minutes, day: env.day, rate: env.rate, clockMode: S.clockMode,
       weatherMode: W?.mode ?? S.weatherMode, weather: W?.state ? { ...W.state } : S.weather,
       cam: camera.position.toArray(), target: controls.target.toArray(), follow: APP.follow?.R.loop ? 'loop' : null, view: APP.views?.mode, toggles: readToggles() };
   }
   function restore(d) {
     APP.views?.set('orbit'); APP.follow = null;
-    env.minutes = d.minutes; S.clockMode = d.clockMode || 'manual'; setRate(S.clockMode === 'real' ? 1 : d.rate || 1);
+    if (d.day != null) env.day = d.day; env.minutes = d.minutes; S.clockMode = d.clockMode || 'manual'; setRate(S.clockMode === 'real' ? 1 : d.rate || 1);
     if (d.weatherMode) { S.weatherMode = d.weatherMode; S.weather = d.weather || S.weather; applyWeather(); }
     camera.position.fromArray(d.cam); controls.target.fromArray(d.target); controls.update();
     if (d.follow === 'loop') APP.follow = APP.sim?.trains.find(t => t.R.loop) || null;

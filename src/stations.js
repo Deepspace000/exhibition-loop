@@ -304,9 +304,9 @@ export function buildStations(APP) {
   for (const e of ER) e.yt += e.moved ? e.dy : 0;
   const inRoof = (x, z, pad = 0) => { for (const e of ER) if (inPoly(e.p, x, z) || (pad && dpoly(e.p, x, z) < pad)) return e; return null; };
   // ---- Roma Street: reserve a straight stretch of platform for an escalator pair (built in escalators.js); the roof slab there gets a hole
-  const LHZ = 12.9;
+  const LHZ = 11.3;
   for (const q of openP) if (q.name === 'Roma Street' && (q.w || 0) >= 5.4 && ['4', '6', '8', '10'].includes(q.ref)) {
-    const r = q.main, n = r.pts.length, cand = []; for (let s0 = 8; s0 < n - 20; s0 += 2) cand.push(s0); cand.sort((x, y) => Math.abs(x - 0.5 * n) - Math.abs(y - 0.5 * n));
+    const r = q.main, n = r.pts.length, cand = []; for (let s0 = 8; s0 < n - 20; s0 += 2) cand.push(s0); const cover = s => { const p = r.pts[s + 5]; return inRoof(p.x + p.nx * 3.3, p.z + p.nz * 3.3, 1) ? 0.6 * n : 0; }; cand.sort((x, y) => Math.abs(x - 0.5 * n) + cover(x) - Math.abs(y - 0.5 * n) - cover(y));      // open-air part of the platform first
     for (const s0 of cand) {
       const a = r.pts[s0], b = r.pts[s0 + 13], L = Math.hypot(b.x - a.x, b.z - a.z); if (L < 12) continue; const ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
       if (a.nx * b.nx + a.nz * b.nz < 0.995 || Math.abs((r.pts[s0 + 6].x - a.x) * uz - (r.pts[s0 + 6].z - a.z) * ux) > 0.35) continue;
@@ -315,7 +315,7 @@ export function buildStations(APP) {
         if (u > -1.5 && u < LHZ + 1.5) { const e = inRoof(x, z); if (e0 === undefined) e0 = e; else if (e !== e0) { ok = false; break; } }
       }
       if (!ok) continue; const c = (u, l) => [a.x + ux * u + a.nx * l, a.z + uz * u + a.nz * l];
-      q.esc = { s0, O: [a.x, a.z], U: [ux, uz], N: [a.nx, a.nz], LH: LHZ, roof: e0 || null, hole: [c(-0.6, 1.4), c(LHZ + 0.6, 1.4), c(LHZ + 0.6, 5.4), c(-0.6, 5.4)] }; break;
+      q.esc = { s0, O: [a.x, a.z], U: [ux, uz], N: [a.nx, a.nz], LH: LHZ, roof: null }; break;
     }
   }
   for (const bn of ['buildings-main', 'buildings-over']) {       // remove the old slab top (and posts) where a hole is cut; the new skin replaces it

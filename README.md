@@ -11,6 +11,7 @@ A living 3D diorama of Brisbane's inner-city railway: Roma Street, Central, Fort
 - Four-aspect signals with route locking, platform starters, AWS magnets, speed boards and stop marks. Run numbers follow the Queensland Rail pattern.
 - A signaller's panel, signal IDs, run-number tags, a tunnel cutaway, a day-night clock and a tilt-shift lens.
 - About 9,600 buildings from their real footprints, 24,000 trees, street traffic, pedestrians, birds, CityCats and other boats on the river.
+- Crowds and traffic that follow the time and day: packed trains and full platforms in the weekday peaks, busy footpaths at lunch, a very busy Friday night in Fortitude Valley, and empty streets at 3 am. Pick the day and jump to a time from the panel.
 
 ## Controls
 

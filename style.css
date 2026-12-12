@@ -123,3 +123,8 @@ body.panel-on #tcard, body.panel-on #tlist { max-height: calc(54vh - 124px); }
 #views { bottom: 36px; } body.menu-open #tlist, body.menu-open #tcard, body.menu-open #readout { visibility: hidden; }
 #info[hidden] { display: none; } body.view-cine::after { bottom: 28px; }
 @media (max-width: 760px) { #tlist { left: 12px; max-width: calc(100vw - 24px); } #readout .ro-now { max-width: 60vw; } }
+
+#daypick { display: flex; gap: 6px; margin: 2px 0 6px; }
+#daypick select { flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 4px 6px; color: #e8edf2; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 6px; }
+#daypick option { color: #111; }
+#busy { font-size: 12px; color: #aeb8c2; margin-bottom: 8px; }

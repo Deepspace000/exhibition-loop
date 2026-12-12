@@ -8,6 +8,8 @@ export const SPECS = {
 };
 const classOf = (T, set) => T.kind === 'NGR' ? 'NGR' : set < 200 ? 'IMU' : 'SMU';
 
+import { trainLoad } from './crowds.js';
+
 export function buildService(APP) {
   const { sim, env, hooks, world } = APP, S = world.S, routes = Object.values(sim.routes).filter(R => R.svc), mod = (a, n) => ((a % n) + n) % n;
   let seed = 4711; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -25,11 +27,7 @@ export function buildService(APP) {
   const status = T => T.state === 'dwell' ? `At ${T.R.stop(T.si).name}, leaves in ${Math.ceil(T.dwell)} s` : T.v < 0.1 ? `Waiting at signal ${nextSig(T)}` : 'Running';
   const next = T => { const i = T.si + (T.state === 'dwell' ? 1 : 0), st = T.R.stopD(i) < Infinity ? T.R.stop(i) : null; return st ? { i, st, t: eta(T, i) } : null; };
   // ---- passengers: a simple model of weekday peaks; trains arrive full in the morning and leave full in the afternoon
-  const bump = (m, c, w) => Math.exp(-((m - c) ** 2) / (2 * w * w));
-  function load(T, out) {
-    const m = env.minutes, we = env.day === 0 || env.day === 6, am = we ? 0 : bump(m, 475, 50), pm = we ? 0 : bump(m, 1030, 65), day = 0.05 + 0.22 * bump(m, 780, 260);
-    return (day + (T.R.loop ? 0.06 * (am + pm) : am * (out ? 0.16 : 0.66) + pm * (out ? 0.66 : 0.2))) * (0.8 + 0.4 * rnd()) * (T.R.loop ? 0.6 : 1);
-  }
+  const load = (T, out) => Math.min(1, trainLoad(env.minutes, env.day ?? 3, out) * (0.86 + 0.28 * rnd()) * (T.R.loop ? 0.7 : 1));
   const spread = T => { const n = T.model.cars.length, w = T.carW ||= Array.from({ length: n }, (_, i) => 1.25 - Math.abs(i - (n - 1) / 2) / n + rnd() * 0.35), s = w.reduce((a, b) => a + b, 0); let left = T.pax; T.cars = w.map((q, i) => { const k = i === n - 1 ? left : Math.min(left, Math.round(T.pax * q / s)); left -= k; return k; }); };
   function init(T, fresh) {
     if (T.log) return;
@@ -54,6 +52,8 @@ export function buildService(APP) {
     else if (kind === 'leave') say(kind, T, `${T.run} to ${T.dest} has left the map`);
   };
   for (const T of sim.trains) init(T, false);
+  // after a jump to another time, the trains already on the map carry the load of that time
+  const repack = () => { for (const T of sim.trains) if (T.cap) { const k = T.R.loop ? 0.5 : Math.min(1, T.d / T.R.L); T.pax = Math.round(T.cap * (load(T, false) * (1 - k) + load(T, true) * k)); spread(T); T.packed = (T.packed || 0) + 1; } };
   // ---- acceleration, for the power reading
   hooks.tick.push(dt => { if (dt > 0) for (const T of sim.trains) { const a = Math.max(-1.3, Math.min(1.3, (T.v - (T.v0 ?? T.v)) / dt)); T.acc = (T.acc || 0) + (a - (T.acc || 0)) * Math.min(1, dt * 1.5); T.v0 = T.v; } });
   function power(T) {                        // at the wheel, from mass, acceleration and rolling and air resistance
@@ -80,5 +80,5 @@ export function buildService(APP) {
     return out;
   }
   const stations = () => { const m = new Map(); for (const R of routes) for (const s of R.stops) m.set(s.st, s.name); return [...m]; };
-  return APP.service = { routes, eta, plan, late, lateText, clock, mins, type, status, next, power, departures, timetable, stations, news, listeners, classOf, SPECS };
+  return APP.service = { repack, routes, eta, plan, late, lateText, clock, mins, type, status, next, power, departures, timetable, stations, news, listeners, classOf, SPECS };
 }

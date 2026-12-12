@@ -9,6 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { buildWorld, hAt, buildingUniforms } from './world.js';
 import { buildTrack } from './track.js';
+import { level, describe, MOMENTS, NAMES as DAYNAMES } from './crowds.js';
 import { fitPlatforms, warpPlatforms } from './platfit.js';
 import { buildCutaway, buildOverhead, dressPlatforms, buildStreetLights, streetLamps, cut, platformLamps } from './extras.js';
 import { nightGlow } from './world.js';
@@ -147,7 +148,11 @@ function addButton(label, get, set, key) {
   return b;
 }
 $('time').oninput = e => { env.minutes = +e.target.value; };
-const DAYNAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+{ // the day of the week, and times worth seeing
+  const opt = (v, t) => Object.assign(document.createElement('option'), { value: v, textContent: t }), manual = () => APP.shell?.manualClock?.();
+  DAYNAMES.forEach((n, i) => $('day').append(opt(i, n))); $('day').onchange = e => { manual(); env.day = +e.target.value; e.target.blur(); };
+  $('moment').append(opt('', 'Go to a time...'), ...MOMENTS.map((m, i) => opt(i, m[0]))); $('moment').onchange = e => { const m = MOMENTS[+e.target.value]; e.target.value = ''; e.target.blur(); if (!m) return; manual(); env.day = m[1]; env.minutes = m[2]; };
+}
 function hudClock() {
   const m = Math.floor(env.minutes), s = Math.floor((env.minutes - m) * 60);
   const real = window.APP && APP.shell && APP.shell.settings && APP.shell.settings.clockMode === 'real', bn = brisbaneNow();
@@ -155,6 +160,7 @@ function hudClock() {
   $('clock').textContent = `${DAYNAMES[env.day]} ${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   if (weather) { weather.setClock(env.minutes, real); const wx = $('wx'); if (wx) { const tx = weather.report(); if (wx._t !== tx) { wx._t = tx; wx.innerHTML = tx; } if (!wx.onclick) wx.onclick = () => APP.shell?.openWeather?.(); } }
   if (document.activeElement !== $('time')) $('time').value = m;
+  if (document.activeElement !== $('day')) $('day').value = env.day; const bz = describe(env.minutes, env.day); if ($('busy')._t !== bz) $('busy').textContent = $('busy')._t = bz;
 }
 
 // ---------------------------------------------------------------- boot
@@ -175,7 +181,7 @@ async function boot() {
   await loader.step('Trees', 0.78);
   const green = APP.green = buildGreen(scene, world.S);
   await loader.step('Traffic and people', 0.86);
-  APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, 900, APP.roadsigns = buildRoadSigns(scene, world.S, green)), people: buildPeople(scene, world.S, stationOf, green) };
+  APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, 4600, APP.roadsigns = buildRoadSigns(scene, world.S, green)), people: buildPeople(scene, world.S, stationOf, green) };
   await loader.step('Street details', 0.91);
   APP.kerb = buildKerbside(scene, world.S);
   APP.bridges = buildBridges(scene, world.S); hooks.tick.push(() => APP.bridges.update(env.night, env.minutes));
@@ -186,7 +192,11 @@ async function boot() {
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
   hooks.tick.push((sdt, dt) => river.update(dt, APP.weather ? APP.weather.state.wind : 0.2, APP.weather ? APP.weather.state.rain : 0, env.night));
   buildStreetLights(scene, world.S);
-  let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); APP.life.traffic.update(sdt); APP.life.people.update(sdt, lifeT); green.update(sdt, lifeT); boats.update(sdt, lifeT); });
+  // the number of cars and people follows the hour and the weekday
+  let crowdMin = null, crowdDay = null, crowdT = 0;
+  const crowd = () => { const d = env.day ?? 3, jump = crowdMin == null || d !== crowdDay && Math.abs(env.minutes - crowdMin) < 1400 || Math.abs(env.minutes - crowdMin) > 25 && Math.abs(env.minutes - crowdMin) < 1415; if (!jump && ++crowdT % 6) return; crowdMin = env.minutes; crowdDay = d;
+    APP.life.traffic.setLevel(level('road', env.minutes, d), camera.position, jump); APP.life.people.setLevels(k => level(k, env.minutes, d)); if (jump) APP.service?.repack?.(); };
+  let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); APP.life.traffic.update(sdt); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); boats.update(sdt, lifeT); });
   await loader.step('Cutaway view', 0.96);
   buildCutaway(scene, world.S);
   const tiles = APP.tiles = tileWorld(scene, green.LOW);
@@ -204,7 +214,7 @@ async function boot() {
   try { const m = await import('./escalators.js'); const es = APP.escalators = m.buildEscalators(APP); hooks.tick.push(es.update); } catch (e) { console.error('escalators not loaded', e); }
   try {                                   // everything on the platforms follows the slope of the track beside them
     const st = APP.stations, meshes = [scene.getObjectByName('platforms')]; for (const q of st?.P || []) if (q.esc && q.pl.bend) { const b = q.pl.bend, E = q.esc; q.pl.flat = (E.O[0] + E.U[0] * 6.5 - b.cx) * b.ax + (E.O[1] + E.U[1] * 6.5 - b.cz) * b.az; }
-    st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift);
+    st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift); if (APP.escalators) APP.life.people.clearOut(APP.escalators.blocked);
   } catch (e) { console.error('platform slopes not applied', e); }
   initShell(APP);
   // W A S D or the arrow keys slide the map, Shift goes faster
