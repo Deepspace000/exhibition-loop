@@ -125,35 +125,7 @@ function nameTexture(text) {
 }
 export const platformLamps = { mat: new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false }) };
 export function dressPlatforms(scene, S, stationOf) {
-  const V = [], I = [], boards = {}, lampPos = [];
-  for (const pl of S.platforms) {
-    let p = pl.p.slice(); if (p.length > 3 && p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p.pop();
-    const n = p.length; if (n < 3) continue;
-    let A = 0; for (let i = 0; i < n; i++) { const q = p[(i + 1) % n]; A += p[i][0] * q[1] - q[0] * p[i][1]; }
-    if (A < 0) p.reverse();
-    const top = pl.y + 1.0 + 0.025, inset = (d) => p.map((q, i) => {
-      const a = p[(i + n - 1) % n], b = p[(i + 1) % n]; let nx = (b[1] - a[1]), nz = -(b[0] - a[0]); const L = Math.hypot(nx, nz) || 1; return [q[0] - nx / L * d, q[1] - nz / L * d];
-    });
-    const r1 = inset(0.55), r2 = inset(0.75), o = V.length / 3;
-    for (let i = 0; i < n; i++) { V.push(r1[i][0], top, r1[i][1], r2[i][0], top, r2[i][1]); }
-    for (let i = 0; i < n; i++) { const a = o + i * 2, b = o + ((i + 1) % n) * 2; I.push(a, b, a + 1, a + 1, b, b + 1); }
-    // name boards and lamp posts down the centre line
-    let cx = 0, cz = 0; p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= n; cz /= n;
-    let far = p[0], fd = 0; for (const q of p) { const d = Math.hypot(q[0] - cx, q[1] - cz); if (d > fd) { fd = d; far = q; } }
-    const ux = (far[0] - cx) / fd, uz = (far[1] - cz) / fd, name = stationOf(cx, cz); if (!name) continue;
-    const mat = boards[name] || (boards[name] = new THREE.MeshStandardMaterial({ map: nameTexture(name), roughness: 0.6, side: THREE.DoubleSide }));
-    for (let t = -fd + 18; t <= fd - 18; t += 36) {
-      const x = cx + ux * t, z = cz + uz * t, grp = new THREE.Group();
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.5), mat); b.position.y = 2.7; grp.add(b);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.4, 6), new THREE.MeshStandardMaterial({ color: 0x6f7377, metalness: 0.6, roughness: 0.5 })); post.position.y = 2.2; grp.add(post);
-      grp.position.set(x, top, z); grp.rotation.y = Math.atan2(ux, uz) + Math.PI / 2; scene.add(grp);
-      lampPos.push([x, top + 4.4, z]);
-    }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setIndex(I); g.computeVertexNormals();
-  const line = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); scene.add(line);
-  const lm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), platformLamps.mat, lampPos.length), M = new THREE.Matrix4();
-  lampPos.forEach((p, i) => { M.makeTranslation(p[0], p[1], p[2]); lm.setMatrixAt(i, M); }); scene.add(lm);
+  // Edge strips, name boards, lamps and the rest of the platform dressing now live in stations.js (the old inset line also drew diagonals across irregular platforms).
 }
 
 // ---------------------------------------------------------------- street lights

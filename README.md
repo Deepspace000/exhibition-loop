@@ -18,7 +18,8 @@ A living 3D diorama of Brisbane's inner-city railway: Roma Street, Central, Fort
 | --- | --- |
 | Drag / right-drag / wheel | Orbit / pan / zoom |
 | L | Follow a loop train and stay on it |
-| S / R / N | Signal IDs / run numbers / station names |
+| W A S D or arrows | Move the map (Shift is faster). In the "Walk inside" view: walk through the train |
+| G / R / N | Signal IDs / run numbers / station names |
 | P | Signal panel: track diagram, trains, departures. Click a signal to hold it at red |
 | F | List of trains on the map |
 | I | Information on the chosen train |

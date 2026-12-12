@@ -41,7 +41,7 @@ function away(sec) { const m = Math.floor(sec / 60), hr = Math.floor(m / 60); re
 // ------------------------------------------------------------------ the shell
 export function initShell(APP) {
   const { camera, controls, env, renderer } = APP;
-  const DEF = { minutes: env.minutes, cam: camera.position.toArray(), target: controls.target.toArray() };
+  const DEF = { minutes: env.minutes, day: env.day, cam: camera.position.toArray(), target: controls.target.toArray() };
   const S = Object.assign({ clockMode: 'manual', weatherMode: null, weather: null, quality: 'high', offline: false, toggles: {} }, read(KEY_SET) || {});
   let running = false, isOpen = false, view = 'main', note = '', orbit = true, toastT = 0, syncT = 0;
   const saveSettings = () => write(KEY_SET, S);
@@ -49,21 +49,16 @@ export function initShell(APP) {
   const inElectron = /Electron/i.test(navigator.userAgent);
 
   // ---- toggles (the HUD buttons)
-  const toggleButtons = () => [...$('buttons').children].filter(b => b.tagName === 'BUTTON' && !/^(Clock|Follow)/.test(b.textContent));
+  const toggleButtons = () => [...$('buttons').children].filter(b => b.tagName === 'BUTTON' && !/^(Reset|Follow)/.test(b.textContent));
   const readToggles = () => Object.fromEntries(toggleButtons().map(b => [b.textContent, b.classList.contains('on')]));
   const writeToggles = t => { for (const b of toggleButtons()) if (t && b.textContent in t && b.classList.contains('on') !== !!t[b.textContent]) b.click(); };
 
   // ---- clock
-  const rateBtn = () => [...$('buttons').children].find(b => /^Clock/.test(b.textContent));
-  function setRate(r) {   // click the HUD button so its own counter stays in step (a disabled button ignores clicks)
-    const b = rateBtn(), was = b?.disabled; if (b) b.disabled = false;
-    for (let i = 0; b && i < 5 && env.rate !== r; i++) b.click();
-    if (b) b.disabled = was; if (env.rate !== r) env.rate = r;
-  }
+  const setRate = r => APP.setRate(r);
   function applyClock() {
-    const real = S.clockMode === 'real', b = rateBtn();
+    const real = S.clockMode === 'real';
     if (real) { setRate(1); env.minutes = brisbaneMinutes(); }
-    $('time').disabled = real; if (b) b.disabled = real;
+    $('time').disabled = real;
   }
 
   // ---- weather (engine may not exist yet)
@@ -97,6 +92,13 @@ export function initShell(APP) {
     if (APP.follow && d.view) APP.views?.set(d.view);
     writeToggles(d.toggles); applyClock(); S.toggles = readToggles(); saveSettings();
   }
+  const FRESH = { clockMode: 'manual', weatherMode: null, weather: null, quality: 'high', offline: false }, TOG = readToggles();
+  // everything back to how it was the first time the app was opened, except the saved sessions
+  function resetAll() {
+    APP.views?.set('orbit'); APP.follow = null; APP.panel?.show(false); Object.assign(S, FRESH); env.minutes = DEF.minutes; env.day = DEF.day; setRate(1);
+    applyWeather(); applyQuality(); writeToggles(TOG); applyClock(); APP.sim?.reset(); camera.position.fromArray(DEF.cam); controls.target.fromArray(DEF.target); controls.update();
+    S.toggles = readToggles(); saveSettings(); running = true; api.close(); showToast('Everything has been reset.', 4000);
+  }
   async function catchUp(sec) {
     const sim = APP.sim; if (!sim?.step) return 0;
     const total = Math.min(sec, CATCHUP_CAP), n = Math.ceil(total / CATCHUP_STEP);
@@ -109,6 +111,8 @@ export function initShell(APP) {
     openWeather() { api.open(); view = 'settings'; render(); syncWeather(); menu.querySelector('input[id^=wx-]')?.scrollIntoView({ block: 'center' }); },
     open() { isOpen = true; view = 'main'; note = ''; S.toggles = readToggles(); saveSettings(); render(); menu.hidden = false; document.body.classList.add('menu-open'); focusFirst(); },
     close() { running = true; isOpen = false; menu.hidden = true; document.body.classList.remove('menu-open'); saveSettings(); },
+    manualClock() { if (S.clockMode === 'real') { S.clockMode = 'manual'; saveSettings(); applyClock(); } },      // the speed buttons also leave real time
+    toast: (t, ms) => showToast(t, ms), resetAll, askReset() { api.open(); view = 'reset'; render(); focusFirst(); },
     newSession() {
       APP.views?.set('orbit'); APP.follow = null; env.minutes = DEF.minutes; setRate(1);
       camera.position.fromArray(DEF.cam); controls.target.fromArray(DEF.target); controls.update(); applyClock();
@@ -145,6 +149,13 @@ export function initShell(APP) {
     ? h('div', { class: 'meta' }, h('b', {}, label ? `${label}: ` : '', d.name || ''), h('br'), `Saved ${when(d.savedAt)}`, h('br'), `Time of day ${hhmm(d.minutes)}`)
     : h('div', { class: 'meta empty' }, h('b', {}, label || 'Slot'), h('br'), 'Empty');
 
+  function resetView() {
+    const box = h('div', { class: 'mn-box' }); box.append(h('div', { class: 'mn-title' }, 'Reset everything?'),
+      h('div', { class: 'mn-note' }, 'This puts the trains, signals, clock, speed, weather, camera, buttons and settings back to how they were at the start. Your saved sessions are kept.'),
+      h('div', { class: 'mn-list' }, h('button', { onclick: () => goto('main') }, 'Cancel'), h('button', { class: 'primary', onclick: resetAll }, 'Reset everything')));
+    return box;
+  }
+
   function mainView() {
     const auto = read(slotKey('auto')), box = h('div', { class: 'mn-box' });
     box.append(h('div', { class: 'mn-title' }, NAME), h('div', { class: 'mn-by' }, STUDIO));
@@ -156,6 +167,7 @@ export function initShell(APP) {
       h('button', { onclick: () => goto('load') }, 'Load'),
       h('button', { onclick: () => goto('save') }, 'Save'),
       h('button', { onclick: () => goto('settings') }, 'Settings'),
+      h('button', { onclick: () => goto('reset') }, 'Reset everything'),
       h('button', { class: S.offline ? 'on' : '', onclick: () => { S.offline = !S.offline; saveSettings(); render(); focusFirst2('Run offline'); } }, 'Run offline: ' + (S.offline ? 'On' : 'Off')),
       h('div', { class: 'mn-note' }, 'When on, the clock and trains keep going in real time while the app is closed. The next time you continue, the time of day and the trains catch up.'));
     if (inElectron) list.append(h('button', { onclick: () => { autosave(); window.close(); } }, 'Exit to desktop'));
@@ -189,7 +201,7 @@ export function initShell(APP) {
     // clock
     box.append(h('div', { class: 'mn-sec' }, 'Clock'),
       choice([['real', 'Real time (Brisbane time now)'], ['manual', 'Set the time yourself']], S.clockMode, v => { S.clockMode = v; saveSettings(); applyClock(); }),
-      h('div', { class: 'mn-note' }, S.clockMode === 'real' ? 'The clock follows the current time in Brisbane (UTC+10, no daylight saving). The time slider and clock speed are locked.' : 'Use the time slider and the Clock button in the top-left panel.'));
+      h('div', { class: 'mn-note' }, S.clockMode === 'real' ? 'The clock follows the current time in Brisbane (UTC+10, no daylight saving). The time slider is locked. Choosing a speed faster than ×1 switches back to setting the time yourself.' : 'Use the time slider and the Speed buttons in the top-left panel.'));
     // weather
     const W = APP.weather, live = W ? (W.mode === 'live') : S.weatherMode !== 'manual';
     box.append(h('div', { class: 'mn-sec' }, 'Weather'),
@@ -222,7 +234,7 @@ export function initShell(APP) {
     }
   }
   function render() {
-    menu.replaceChildren(view === 'load' ? loadView() : view === 'save' ? saveView() : view === 'settings' ? settingsView() : mainView());
+    menu.replaceChildren(view === 'reset' ? resetView() : view === 'load' ? loadView() : view === 'save' ? saveView() : view === 'settings' ? settingsView() : mainView());
   }
 
   // ---- keys, buttons, tick
@@ -232,13 +244,14 @@ export function initShell(APP) {
     else if (!APP.follow) api.open();       // while following a train, Esc first stops following (handled in sim.js)
   }, true);
   $('menubtn').onclick = () => api.open();
+  { const b = document.createElement('button'); b.textContent = 'Reset everything'; b.onclick = () => api.askReset(); $('buttons').appendChild(b); }
   const autosave = () => { if (running) write(slotKey('auto'), capture('Last session')); };
   addEventListener('pagehide', autosave); addEventListener('beforeunload', autosave);
   document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
   setInterval(autosave, 60000);
   setInterval(() => { if (isOpen && view === 'settings') syncWeather(); }, 400);
   APP.hooks.tick.push((dtSim, dt) => {
-    if (S.clockMode === 'real') { env.minutes = brisbaneMinutes(); env.rate = 1; }
+    if (S.clockMode === 'real') { env.minutes = brisbaneMinutes(); if (env.rate !== 1) setRate(1); }
     if (!weatherApplied && APP.weather) weatherApplied = applyWeather();
     if (isOpen && !running && orbit) {          // slow turn behind the title screen
       const o = camera.position.clone().sub(controls.target), a = dt * 0.035, c = Math.cos(a), s = Math.sin(a);

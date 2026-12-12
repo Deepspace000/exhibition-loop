@@ -8,7 +8,7 @@ const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i
 const polyArea = p => { let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(A) / 2; };
 
 function blob(seed, detail = 1, sy = 0.85) {
-  const g = new THREE.IcosahedronGeometry(1, detail).toNonIndexed(), p = g.attributes.position, r = rng(seed), memo = new Map();
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, r = rng(seed), memo = new Map();
   for (let i = 0; i < p.count; i++) {   // same bump for coincident corners, so the blob stays closed
     const k = p.getX(i).toFixed(3) + p.getY(i).toFixed(3) + p.getZ(i).toFixed(3); let s = memo.get(k); if (!s) memo.set(k, s = 0.78 + r() * 0.44);
     p.setXYZ(i, p.getX(i) * s, p.getY(i) * s * sy, p.getZ(i) * s);
@@ -83,7 +83,7 @@ export function buildGreen(scene, S) {
   g.fillStyle = '#00ffff'; for (const a of openLawns(S)) { path(a.p); g.fill(); }      // open lawns and flower gardens: no trees
   const D = g.getImageData(0, 0, SZ, SZ).data;
   const at = (x, z) => { const i = Math.floor(X(x)), j = Math.floor(Z(z)); return (i < 3 || j < 3 || i >= SZ - 3 || j >= SZ - 3) ? -1 : (j * SZ + i) * 4; };
-  const blocked = (x, z) => { const o = at(x, z); return o < 0 || D[o] > 60 || D[o + 2] > 60; };
+  const blocked = (x, z) => { if (Math.hypot(x + 314, z - 1518) < 24) return true; const o = at(x, z); return o < 0 || D[o] > 60 || D[o + 2] > 60; };
   const hard = (x, z) => { const o = at(x, z); return o < 0 || D[o] > 60; };            // buildings, water, track: not just road
   const inPark = (x, z) => { const o = at(x, z); return o >= 0 && D[o + 1] > 128 && D[o] < 60; };
 
@@ -161,6 +161,10 @@ export function buildGreen(scene, S) {
     palm: palmCrown(), shrub: cluster(51, [[0, 0, 0, 0.8, 0.75], [0.5, -0.1, 0.2, 0.5, 0.75], [-0.4, -0.1, -0.3, 0.55, 0.75]], 0), flower: blob(61, 0, 0.6),
     bed: cluster(71, [[0, 0, 0, 0.55, 0.7], [0.55, -0.05, 0.25, 0.42, 0.7], [-0.45, -0.05, -0.3, 0.45, 0.7]], 0),
   };
+  const LOW = {       // far away: two or three plain lobes
+    'green-broad': cluster(12, [[0.05, 0.12, 0, 0.92], [0.45, -0.22, 0.2, 0.6], [-0.42, -0.15, -0.1, 0.66]], 0), 'green-fig': cluster(22, [[0, 0.1, 0, 0.95], [0.5, -0.1, 0.1, 0.68], [-0.45, -0.1, -0.1, 0.7]], 0), 'green-gum': cluster(32, [[0, 0.3, 0, 0.68, 1.1], [0.1, -0.35, 0, 0.62, 1]], 0),
+    'green-poin': cluster(42, [[0.1, 0, 0.05, 0.98, 0.36], [-0.4, -0.05, -0.15, 0.66, 0.34]], 0), 'green-shrub': blob(52, 0, 0.75), 'green-bed': blob(72, 0, 0.5),
+  };
   const nTrunk = T.broad.length + T.fig.length + T.gum.length + T.palm.length + T.poin.length;
   const tg = new THREE.CylinderGeometry(0.72, 1, 1, 6); tg.translate(0, 0.5, 0);
   const trunk = new THREE.InstancedMesh(tg, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), nTrunk); let ti = 0;
@@ -187,13 +191,13 @@ export function buildGreen(scene, S) {
     });
     mesh.castShadow = sp !== 'flower' && sp !== 'shrub' && sp !== 'bed'; mesh.receiveShadow = true; mesh.userData.cuttable = true; mesh.name = 'green-' + sp; scene.add(mesh);
   }
-  trunk.castShadow = true; trunk.userData.cuttable = true; scene.add(trunk);
+  trunk.name = 'green-trunk'; trunk.castShadow = true; trunk.userData.cuttable = true; scene.add(trunk);
   // front hedges and fences
   const bx = new THREE.BoxGeometry(1, 1, 1), hedges = fronts.filter(f => f[4] === 0), fences = fronts.filter(f => f[4] !== 0);
   const hm = new THREE.InstancedMesh(bx, leaf(false), hedges.length), fm = new THREE.InstancedMesh(bx, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), fences.length);
   hedges.forEach((f, i) => { Q.setFromAxisAngle(UP, f[2]); const hh = 0.8 + r() * 0.6; M.compose(P.set(f[0], hAt(f[0], f[1]) + hh / 2 - 0.05, f[1]), Q, Sc.set(0.75 + r() * 0.3, hh, f[3])); hm.setMatrixAt(i, M); hm.setColorAt(i, col.setHSL(0.28 + r() * 0.06, 0.5, 0.06 + r() * 0.04)); });
   fences.forEach((f, i) => { Q.setFromAxisAngle(UP, f[2]); const hh = f[4] === 1 ? 0.95 : 1.25; M.compose(P.set(f[0], hAt(f[0], f[1]) + hh / 2 - 0.05, f[1]), Q, Sc.set(0.07, hh, f[3])); fm.setMatrixAt(i, M); fm.setColorAt(i, col.setHex(f[4] === 1 ? [0xf2efe6, 0xe9e2cf, 0xdfe6e2][i % 3] : [0x8a6a4a, 0x6f5a45, 0x9a8b78][i % 3])); });
-  for (const mm of [hm, fm]) { mm.receiveShadow = true; mm.userData.cuttable = true; scene.add(mm); }
+  hm.name = 'green-hedge'; fm.name = 'green-fence'; for (const mm of [hm, fm]) { mm.receiveShadow = true; mm.userData.cuttable = true; scene.add(mm); }
   counts.hedges = hedges.length; counts.fences = fences.length;
 
   // ---- birds: flocks circling over the parks and the river
@@ -218,5 +222,5 @@ export function buildGreen(scene, S) {
   }
   update(0, 0);
   counts.birds = birds.length; counts.trees = nTrunk;
-  return { update, counts, inPark, blocked, spots };
+  return { update, counts, LOW, inPark, blocked, spots };
 }

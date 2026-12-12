@@ -1,0 +1,252 @@
+// Inside the trains: a walkable saloon for every car (seats, windows, posters, maps, emergency equipment, moving doors)
+// and the passengers, who sit, stand, get off and get on while the doors are open.
+// Coordinates are those of the car body: +z towards the cab end of the model, floor at y = 1.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { SPEC } from './trains.js';
+import { rng } from './world.js';
+
+const FLOOR = 1.0, WX = 1.3, HIP = 0.47, uInt = { value: 0.4 };
+const doorsOf = (L, cab) => cab ? [-L / 2 + 5.6, L / 2 - 8.4] : [-L / 2 + 5.8, L / 2 - 5.8];
+
+// ------------------------------------------------------------------ one picture with every surface pattern, poster, map and label
+const AT = 2048, CELL = {};
+let atlasTex = null;
+function atlas() {
+  if (atlasTex) return atlasTex; const c = document.createElement('canvas'); c.width = c.height = AT; const g = c.getContext('2d'), r = rng(4711);
+  const cell = (n, x, y, w, h, fn) => { CELL[n] = [x, y, w, h]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); fn(w, h); g.restore(); };
+  const T = (s, x, y, px, col, o = {}) => { g.font = `${o.w || 'bold'} ${px}px Arial`; g.textAlign = o.a || 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(s, x, y, o.max); };
+  const fill = (col, w, h) => { g.fillStyle = col; g.fillRect(0, 0, w, h); };
+  cell('white', 0, 0, 64, 64, (w, h) => fill('#fff', w, h));
+  cell('floor', 64, 0, 256, 256, (w, h) => { fill('#59616a', w, h); for (let i = 0; i < 5200; i++) { g.fillStyle = ['#6f7882', '#474e56', '#8b949c', '#3c434a', '#7d8fa0'][r() * 5 | 0]; g.fillRect(r() * w, r() * h, 1 + r() * 2.4, 1 + r() * 2.4); } });
+  const weave = (w, h) => { for (let y = 0; y < h; y += 2) { g.fillStyle = y % 4 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.1)'; g.fillRect(0, y, w, 1); } for (let x = 0; x < w; x += 3) { g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(x, 0, 1, h); } };
+  cell('IMU', 320, 0, 256, 256, (w, h) => { fill('#1c3f6e', w, h); for (let i = 0; i < 150; i++) { const x = r() * w, y = r() * h, l = 10 + r() * 22; g.strokeStyle = ['#2f9aa0', '#e0a62a', '#5d8fc9', '#b23a3f', '#7fb7d8'][r() * 5 | 0]; g.lineWidth = 3 + r() * 3; for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + l, y + oy - l * 0.7); g.stroke(); } } weave(w, h); });
+  cell('NGR', 576, 0, 256, 256, (w, h) => { fill('#26365f', w, h); for (let y = 16; y < h; y += 32) for (let x = 16; x < w; x += 32) { const o = (y / 32 | 0) % 2 * 16; g.fillStyle = ['#4aa3b8', '#7f5fa8', '#3f64a6', '#5fb08a'][r() * 4 | 0]; g.beginPath(); g.ellipse((x + o) % w, y, 11, 6, 0.6, 0, 7); g.fill(); g.fillStyle = '#16213f'; g.beginPath(); g.ellipse((x + o) % w, y, 4, 2.5, 0.6, 0, 7); g.fill(); } weave(w, h); });
+  cell('prio', 832, 0, 256, 256, (w, h) => { fill('#a3302f', w, h); for (let i = 0; i < 90; i++) { g.fillStyle = ['#c9514a', '#7f2224', '#e0a08a'][r() * 3 | 0]; g.beginPath(); g.arc(r() * w, r() * h, 3 + r() * 6, 0, 7); g.fill(); } weave(w, h); });
+  // the network map: a plain line diagram
+  cell('map', 1088, 0, 960, 480, (w, h) => {
+    fill('#f7f8f6', w, h); g.fillStyle = '#17324f'; g.fillRect(0, 0, w, 44); T('South East Queensland train network', w / 2, 23, 25, '#fff');
+    const line = (col, pts, names, side = 1) => { g.strokeStyle = col; g.lineWidth = 9; g.lineJoin = g.lineCap = 'round'; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); const D = [0]; for (let i = 1; i < pts.length; i++) D.push(D[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); names.forEach((n, i) => { const d = D.at(-1) * (names.length > 1 ? i / (names.length - 1) : 1); let k = 1; while (k < pts.length - 1 && D[k] < d) k++; const t = (d - D[k - 1]) / (D[k] - D[k - 1]), x = pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, y = pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t; g.fillStyle = '#fff'; g.strokeStyle = '#222'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.stroke(); if (n) T(n, x + 9 * side, y - 9, 13, '#1a1d20', { a: side > 0 ? 'left' : 'right', w: 'normal' }); }); };
+    const y0 = 260; for (let i = 0; i < 4; i++) { g.strokeStyle = ['#2f9a4a', '#d3202f', '#1d3f94', '#e5b21f'][i]; g.lineWidth = 8; g.beginPath(); g.moveTo(360, y0 + i * 9); g.lineTo(610, y0 + i * 9); g.stroke(); }
+    line('#2f9a4a', [[610, y0], [690, 180], [690, 70]], ['', 'Northgate', 'Petrie', 'Caboolture', 'Nambour']); line('#4aa5d8', [[690, 118], [810, 118], [880, 70]], ['', 'Murrumba Downs', 'Kippa-Ring']); line('#d3202f', [[610, y0 + 9], [560, 170], [440, 80]], ['', 'Newmarket', 'Mitchelton', 'Ferny Grove'], -1);
+    line('#1d3f94', [[610, y0 + 18], [760, 220], [880, 170]], ['', 'Nudgee', 'Sandgate', 'Shorncliffe']); line('#e5b21f', [[610, y0 + 27], [730, 290], [890, 290]], ['', 'International', 'Domestic Airport']); line('#8a4fa0', [[610, y0 + 27], [690, 350], [800, 350]], ['', 'Ascot', 'Doomben']);
+    line('#2f9a4a', [[360, y0], [210, 190], [40, 190]], ['', 'Darra', 'Ipswich', 'Rosewood'], 1); line('#4aa5d8', [[190, 190], [130, 270], [60, 270]], ['', 'Springfield Central']); line('#1d3f94', [[360, y0 + 18], [330, 400], [560, 440]], ['', 'Park Road', 'Manly', 'Cleveland']); line('#d3202f', [[360, y0 + 9], [250, 360], [170, 420]], ['', 'Yeerongpilly', 'Beenleigh'], 1); line('#e5b21f', [[170, 420], [40, 455]], ['', 'Varsity Lakes'], 1);
+    g.fillStyle = '#fff'; g.strokeStyle = '#222'; g.lineWidth = 2; for (const [n, x] of [['Roma Street', 385], ['Central', 455], ['Fortitude Valley', 525], ['Bowen Hills', 590]]) { g.beginPath(); g.roundRect(x - 6, y0 - 7, 12, 41, 6); g.fillStyle = '#fff'; g.fill(); g.stroke(); g.save(); g.translate(x + 2, y0 + 44); g.rotate(0.6); T(n, 0, 0, 14, '#1a1d20', { a: 'left' }); g.restore(); }
+    line('#e87a1c', [[590, y0 - 6], [520, 205], [400, 215], [385, y0 - 6]], ['', 'Exhibition', ''], -1);
+  });
+  // posters, all invented
+  const P = [['#0f6f78', '#fff', 'Keep left', 'on the escalators', '➜'], ['#f0c22e', '#222', 'Mind the gap', 'between the train and the platform', '↔'], ['#23415f', '#fff', 'Quiet carriage', 'Please keep calls and music low', '♪'], ['#8d2b3a', '#fff', 'Bickering Goat', 'Cheese. Loudly good.', '🐐'],
+    ['#2e7d46', '#fff', 'Plant a street tree', 'Ask your council for a free one', '🌳'], ['#e0662a', '#fff', 'Show Week', 'Take the Exhibition line to the showgrounds', '🎡'], ['#35307a', '#fff', 'Planetarium nights', 'Saturdays from 6 pm', '★'], ['#f4efe4', '#233', 'Lost something?', 'Ask staff at any station', '☂']];
+  P.forEach((p, i) => cell('poster' + i, i * 256, 480, 256, 384, (w, h) => { fill(p[0], w, h); g.fillStyle = 'rgba(255,255,255,.13)'; g.beginPath(); g.arc(w / 2, 150, 92, 0, 7); g.fill(); T(p[4], w / 2, 155, 108, p[1]); T(p[2], w / 2, 275, 33, p[1], { max: w - 24 }); const ws = p[3].split(' '), ls = ['']; for (const q of ws) (ls.at(-1) + q).length > 20 ? ls.push(q + ' ') : ls[ls.length - 1] += q + ' '; ls.forEach((l, k) => T(l.trim(), w / 2, 315 + k * 24, 19, p[1], { w: 'normal' })); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 6; g.strokeRect(0, 0, w, h); }));
+  P.forEach((p, i) => cell('card' + i, (i % 4) * 512, 1160 + (i >> 2) * 136, 512, 128, (w, h) => { fill(p[0], w, h); g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill(); T(p[4], 64, 68, 70, p[1]); T(p[2], 134, 46, 42, p[1], { a: 'left', max: 365 }); T(p[3], 134, 92, 23, p[1], { a: 'left', w: 'normal', max: 365 }); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 4; g.strokeRect(0, 0, w, h); }));
+  const lab = (n, i, bg, fg, sym, a, b = '') => cell(n, (i % 8) * 256, 880 + (i >> 3) * 136, 256, 128, (w, h) => { fill(bg, w, h); T(sym, 50, 64, 62, fg); T(a, 96, b ? 45 : 64, 25, fg, { a: 'left', max: 152 }); if (b) T(b, 96, 80, 20, fg, { a: 'left', w: 'normal', max: 152 }); g.strokeStyle = fg; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10); });
+  lab('exting', 0, '#c4161c', '#fff', '🧯', 'Fire', 'extinguisher'); lab('release', 1, '#0f7f3f', '#fff', '↺', 'Emergency', 'door release'); lab('help', 2, '#f2c200', '#111', '☎', 'Help point', 'Press to talk to the guard'); lab('aid', 3, '#0f7f3f', '#fff', '✚', 'First aid kit');
+  lab('tools', 4, '#c4161c', '#fff', '⚒', 'Emergency', 'tools: break glass'); lab('prio2', 5, '#1d4f9f', '#fff', '♿', 'Priority', 'seats'); lab('nosmoke', 6, '#fff', '#c4161c', '⊘', 'No smoking', 'on trains'); lab('cctv', 7, '#22303c', '#fff', '◉', 'Cameras', 'operate here');
+  lab('staff', 8, '#e8eaec', '#b01418', '⛔', 'Train crew only'); lab('exitw', 9, '#0f7f3f', '#fff', '⇥', 'Emergency', 'exit window'); lab('call', 10, '#1d4f9f', '#fff', '↔', 'Doors', 'Press to open');
+  atlasTex = new THREE.CanvasTexture(c); atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.anisotropy = 8; return atlasTex;
+}
+
+// ------------------------------------------------------------------ geometry collector (colour x picture, all in one draw)
+class Bag {
+  constructor() { this.p = []; this.n = []; this.c = []; this.t = []; this.i = []; }
+  quad(a, b, c, d, col, cell = 'white', k = null) {           // corners counter-clockwise from bottom left; k = part of the cell [u0, v0, u1, v1]
+    const o = this.p.length / 3, e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n) || 1, [x, y, w, h] = CELL[cell], [u0, v0, u1, v1] = cell === 'white' ? [.4, .4, .6, .6] : k || [0.005, 0.005, 0.995, 0.995], C = this.col(col);
+    for (const [q, u, v] of [[a, u0, v0], [b, u1, v0], [c, u1, v1], [d, u0, v1]]) { this.p.push(...q); this.n.push(n[0] / l, n[1] / l, n[2] / l); this.c.push(C.r, C.g, C.b); this.t.push((x + w * u) / AT, 1 - (y + h * (1 - v)) / AT); }
+    this.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  col(h) { return (Bag.m[h] ||= new THREE.Color(h)); }
+  box(x, y, z, w, h, d, col, rx = 0) {
+    const s = Math.sin(rx), c = Math.cos(rx), v = (a, b, e) => { const py = b * h / 2, pz = e * d / 2; return [x + a * w / 2, y + py * c - pz * s, z + py * s + pz * c]; };
+    const q = (a, b, e, f) => this.quad(v(...a), v(...b), v(...e), v(...f), col);
+    q([-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]); q([1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]); q([1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]); q([-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]); q([-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]); q([-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]);
+  }
+  rod(a, b, r, col) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d), u = Math.abs(d[1]) > L * .9 ? [1, 0, 0] : [0, 1, 0], X = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]], lx = Math.hypot(...X); X.forEach((_, i) => X[i] /= lx); const Y = [(d[1] * X[2] - d[2] * X[1]) / L, (d[2] * X[0] - d[0] * X[2]) / L, (d[0] * X[1] - d[1] * X[0]) / L]; const P = (q, t) => [0, 1, 2].map(i => q[i] + (X[i] * Math.cos(t) + Y[i] * Math.sin(t)) * r); for (let i = 0; i < 6; i++) { const t = i / 6 * 6.2832, s = (i + 1) / 6 * 6.2832; this.quad(P(a, t), P(a, s), P(b, s), P(b, t), col); } }
+  // flat picture on a wall facing x (s = side of the car it hangs on) or facing z (f = +1 / -1)
+  wall(s, y, z, w, h, cell, off = 0.012, x = WX) { const X = s * (x - off), a = s > 0 ? z + w / 2 : z - w / 2, b = s > 0 ? z - w / 2 : z + w / 2; this.quad([X, y - h / 2, b], [X, y - h / 2, a], [X, y + h / 2, a], [X, y + h / 2, b], 0xffffff, cell); }
+  end(f, x, y, z, w, h, cell) { this.quad([x - f * w / 2, y - h / 2, z], [x + f * w / 2, y - h / 2, z], [x + f * w / 2, y + h / 2, z], [x - f * w / 2, y + h / 2, z], 0xffffff, cell); }
+  build() { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['uv', this.t, 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(this.i); return g; }
+}
+Bag.m = {};
+
+let MAT = null;
+function mats() {
+  if (MAT) return MAT; const map = atlas();
+  const lit = m => { m.onBeforeCompile = s => { s.uniforms.uInt = uInt; s.fragmentShader = 'uniform float uInt;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uInt * (0.75 + 0.25 * normalize(vNormal).y);'); }; return m; };
+  return MAT = { solid: lit(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.72, side: THREE.DoubleSide })), glass: new THREE.MeshStandardMaterial({ color: 0x9fb4bc, transparent: true, opacity: 0.13, roughness: 0.08, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide }), glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.15, 1.12, 1.04), side: THREE.DoubleSide }), skin: lit(new THREE.MeshStandardMaterial({ roughness: 0.85 })) };
+}
+
+// ------------------------------------------------------------------ one saloon per kind of car, shared by every train
+const saloons = {};
+export function saloon(type, role) {
+  const key = type + role; if (saloons[key]) return saloons[key]; mats();
+  const sp = SPEC[type], L = sp.len[role], cab = role === 'dm', ngr = type === 'NGR', H = L / 2, D = doorsOf(L, cab), end = cab ? H - sp.nose - 2.35 : H - 0.12, g = new Bag(), gl = new Bag(), lo = new Bag(), pid = new Bag(), seats = [], r = rng(key.length * 31 + L * 10 | 0);
+  const WALL = ngr ? 0xc9cdd0 : 0xcac5b8, DADO = ngr ? 0x8f9ba4 : 0x98937f, YEL = 0xf2b01a, STEEL = 0xb9bec2, DK = 0x2b3036, z0 = -H + 0.12;
+  // floor, ceiling, lights
+  for (let z = z0; z < end - 0.01; z += 1.3) { const b = Math.min(end, z + 1.3), k = (b - z) / 1.3; for (const s of [-1, 0]) g.quad([s * WX, FLOOR, b], [(s + 1) * WX, FLOOR, b], [(s + 1) * WX, FLOOR, z], [s * WX, FLOOR, z], 0xffffff, 'floor', [0.01, 0.01, 0.99, 0.01 + 0.98 * k]); }
+  const cell = (a, b, y0, y1, s, col) => g.quad([s * WX, y0, s > 0 ? b : a], [s * WX, y0, s > 0 ? a : b], [s * WX, y1, s > 0 ? a : b], [s * WX, y1, s > 0 ? b : a], col);      // piece of side wall
+  g.quad([-0.95, 3.2, z0], [0.95, 3.2, z0], [0.95, 3.2, end], [-0.95, 3.2, end], 0xc4c8c9);
+  for (const s of [-1, 1]) {
+    g.quad([s * 1.2, 3.12, z0], [s * 0.95, 3.2, z0], [s * 0.95, 3.2, end], [s * 1.2, 3.12, end], 0xbcc1c3); g.quad([s * WX, 2.92, z0], [s * 1.2, 3.12, z0], [s * 1.2, 3.12, end], [s * WX, 2.92, end], 0xb3b9bc);
+    lo.quad([s * 0.62 - 0.09, 3.19, z0 + 0.5], [s * 0.62 + 0.09, 3.19, z0 + 0.5], [s * 0.62 + 0.09, 3.19, end - 0.4], [s * 0.62 - 0.09, 3.19, end - 0.4], 0xffffff);
+    for (let z = z0 + 1; z < end - 1; z += 2.4) for (let i = 0; i < 4; i++) g.box(s * 0.2, 3.195, z + i * 0.07, 0.3, 0.006, 0.03, 0x6f777d);      // air vents
+  }
+  // side walls: doorways left open, windows between
+  const spans = [[z0, D[0] - 0.8], [D[0] + 0.8, D[1] - 0.8], [D[1] + 0.8, end]];
+  const win = ngr ? [1.9, 2.74] : [1.9, 2.76];
+  for (const s of [-1, 1]) {
+    spans.forEach(([a, b], si) => {
+      cell(a, b, FLOOR, 1.14, s, 0x3b4248); cell(a, b, 1.14, win[0] - 0.02, s, DADO); cell(a, b, win[1] + 0.02, 2.92, s, WALL);
+      const wa = si ? a + 0.42 : a + 0.55, wb = si === 2 ? b - (cab ? 0.35 : 0.55) : b - 0.42, n = Math.max(1, Math.round((wb - wa) / (ngr ? 1.75 : 2))), w = (wb - wa) / n; cell(a, wa + 0.09, win[0] - 0.02, win[1] + 0.02, s, WALL); cell(wb - 0.09, b, win[0] - 0.02, win[1] + 0.02, s, WALL);
+      for (let i = 0; i < n; i++) { const p = wa + i * w + 0.09, q = wa + (i + 1) * w - 0.09, m = (p + q) / 2; if (i) cell(p - 0.18, p, win[0] - 0.02, win[1] + 0.02, s, WALL);
+        gl.quad([s * 1.315, win[0], p], [s * 1.315, win[0], q], [s * 1.315, win[1], q], [s * 1.315, win[1], p], 0xffffff); for (const [y, h] of [[win[0], 0.05], [win[1], 0.05]]) g.box(s * 1.305, y, m, 0.05, h, q - p + 0.06, DK); for (const z of [p, q]) g.box(s * 1.305, (win[0] + win[1]) / 2, z, 0.05, win[1] - win[0], 0.04, DK);
+        if (si === 1 && i === (s > 0 ? 0 : n - 1)) g.wall(s, 1.98, m, 0.3, 0.12, 'exitw', 0.03); }
+    });
+    for (const dz of D) {
+      // doorway: header with the door gear cover, posts, sill, the strip map and labels
+      cell(dz - 0.8, dz + 0.8, 3.03, 3.12, s, WALL); g.box(s * 1.2, 3.0, dz, 0.22, 0.2, 2.1, ngr ? 0xdadfe2 : 0xd9d4c8); pid.quad([s * 1.083, 2.92, dz - s * 0.72], [s * 1.083, 2.92, dz + s * 0.72], [s * 1.083, 3.08, dz + s * 0.72], [s * 1.083, 3.08, dz - s * 0.72], 0xffffff);
+      for (const q of [-1, 1]) { g.box(s * 1.28, 2.06, dz + q * 0.85, 0.09, 2.1, 0.1, YEL); g.rod([s * 0.98, FLOOR, dz + q * 1.0], [s * 0.98, 3.17, dz + q * 1.0], 0.018, YEL); g.box(s * 1.14, 1.5, dz + q * 1.03, 0.34, 0.95, 0.035, ngr ? 0x4f6f8c : 0x6b7f74); gl.quad([s * 0.98, 1.98, dz + q * 1.03], [s * 1.29, 1.98, dz + q * 1.03], [s * 1.29, 2.7, dz + q * 1.03], [s * 0.98, 2.7, dz + q * 1.03], 0xffffff); }      // draught screens
+      g.box(s * 1.2, FLOOR + 0.004, dz, 0.2, 0.008, 1.56, YEL); for (let i = -7; i < 8; i++) g.box(s * 1.2, FLOOR + 0.009, dz + i * 0.1, 0.17, 0.006, 0.03, 0x2a2c2e);
+      g.wall(s, 2.42, dz + s * 1.16, 0.26, 0.13, 'release', 0.012); g.box(s * 1.275, 2.24, dz + s * 1.16, 0.05, 0.14, 0.2, 0x0f7f3f); g.box(s * 1.245, 2.24, dz + s * 1.16, 0.02, 0.05, 0.13, 0xc4161c);      // green door release box with a red handle
+      g.wall(s, 1.72, dz - s * 1.16, 0.24, 0.12, 'call', 0.012); g.box(s * 1.28, 1.58, dz - s * 1.16, 0.04, 0.09, 0.09, 0x21a04f);
+    }
+  }
+  g.rod([0, FLOOR, D[0]], [0, 3.2, D[0]], 0.02, YEL); if (!cab) g.rod([0, FLOOR, D[1]], [0, 3.2, D[1]], 0.02, YEL);
+  for (const s of [-1, 1]) { g.rod([s * 0.42, 2.98, z0 + 0.7], [s * 0.42, 2.98, end - 0.6], 0.016, YEL); for (let z = z0 + 1.4; z < end - 0.8; z += 1.9) g.rod([s * 0.42, 2.98, z], [s * 0.42, 3.2, z], 0.011, YEL); for (let z = z0 + 1.0; z < end - 0.8; z += 0.95) if (D.some(d => Math.abs(d - z) < 1.7)) { g.rod([s * 0.42, 2.97, z], [s * 0.42, 2.86, z], 0.008, 0x23272b); { const X = s * 0.42, t = [X, 2.87, z], u = [X, 2.78, z - 0.06], v = [X, 2.78, z + 0.06]; g.rod(t, u, 0.007, YEL); g.rod(t, v, 0.007, YEL); g.rod(u, v, 0.009, 0x23272b); } } }
+  // seats, two and two
+  const fabric = ngr ? 'NGR' : 'IMU';
+  const seat = (x, z, f, prio) => {       // f = the way it faces
+    const cel = prio ? 'prio' : fabric, w = 0.43, P = (y, d) => [y, z + f * d], strip = (a, b, t0, t1, c = 'fab') => { const A = [x - f * w / 2, a[0], a[1]], B = [x + f * w / 2, a[0], a[1]], C = [x + f * w / 2, b[0], b[1]], E = [x - f * w / 2, b[0], b[1]]; c === 'fab' ? g.quad(A, B, C, E, 0xffffff, cel, [0.02, t0, 0.8, t1]) : g.quad(A, B, C, E, c); };
+    const SH = ngr ? 0x7d858c : 0x9aa0a3, y = FLOOR;
+    strip(P(y + 0.36, 0.43), P(y + 0.43, 0.44), 0, 0.12); strip(P(y + 0.43, 0.44), P(y + 0.47, 0.38), 0.12, 0.25); strip(P(y + 0.47, 0.38), P(y + 0.44, 0.02), 0.25, 0.95);                     // cushion
+    strip(P(y + 0.44, 0.04), P(y + 0.62, -0.02), 0, 0.3); strip(P(y + 0.62, -0.02), P(y + 0.95, -0.07), 0.3, 0.72); strip(P(y + 0.95, -0.07), P(y + 1.12, -0.13), 0.72, 0.95); strip(P(y + 1.12, -0.13), P(y + 1.15, -0.17), 0.95, 1);      // back
+    strip(P(y + 1.15, -0.17), P(y + 0.95, -0.155), 0, 0, SH); strip(P(y + 0.95, -0.155), P(y + 0.36, -0.07), 0, 0, SH); strip(P(y + 0.36, -0.07), P(y + 0.34, 0.43), 0, 0, SH); strip(P(y + 0.34, 0.43), P(y + 0.36, 0.43), 0, 0, SH);
+    for (const s of [-1, 1]) { const X = x + s * w / 2, q = (a, b, c, d) => g.quad([X, ...a], [X, ...b], [X, ...c], [X, ...d], SH); q(P(y + 0.34, -0.06), P(y + 0.34, 0.43), P(y + 0.46, 0.42), P(y + 0.45, 0.02)); q(P(y + 0.42, -0.08), P(y + 0.44, 0.03), P(y + 0.95, -0.07), P(y + 0.95, -0.155)); q(P(y + 0.95, -0.155), P(y + 0.95, -0.07), P(y + 1.14, -0.14), P(y + 1.14, -0.17)); }
+    seats.push({ x, z: z + f * 0.07, f, prio });
+  };
+  const PITCH = 0.84;
+  spans.forEach(([a, b], si) => {
+    const lo2 = a + (si ? 0.36 : 0.62), hi = b - (si === 2 ? (cab ? 0.5 : 0.62) : 0.36), n = Math.floor((hi - lo2 + 0.1) / PITCH); if (n < 1) return; const pad = (hi - lo2 - n * PITCH) / 2;
+    for (let i = 0; i < n; i++) { const f = si === 0 ? 1 : si === 2 ? -1 : i < n / 2 ? -1 : 1, z = lo2 + pad + i * PITCH + (f > 0 ? 0.2 : PITCH - 0.2), prio = si === 1 && (i === 0 || i === n - 1);
+      for (const s of [-1, 1]) { if (role === 'mid' && si === 1 && i === 0 && s > 0) continue; for (const x of [0.62, 1.06]) seat(s * x, z, f, prio); g.box(s * 0.84, FLOOR + 0.17, z + f * 0.2, 0.5, 0.34, 0.07, STEEL); g.box(s * 0.84, FLOOR + 0.02, z + f * 0.2, 0.62, 0.04, 0.3, STEEL); g.rod([s * 0.42, FLOOR + 1.0, z - f * 0.16], [s * 0.42, FLOOR + 1.18, z - f * 0.15], 0.016, YEL); g.rod([s * 0.42, FLOOR + 1.18, z - f * 0.15], [s * 0.62, FLOOR + 1.2, z - f * 0.15], 0.016, YEL); }
+      if (prio) for (const s of [-1, 1]) if (seats.length) g.wall(s, 2.84, z, 0.26, 0.12, 'prio2'); }
+  });
+  if (role === 'mid') { const z = D[0] + 1.5; g.quad([0.5, FLOOR + 0.006, z + 0.5], [1.2, FLOOR + 0.006, z + 0.5], [1.2, FLOOR + 0.006, z - 0.3], [0.5, FLOOR + 0.006, z - 0.3], 0xffffff, 'prio2', [0.02, 0.15, 0.37, 0.85]); }        // wheelchair space
+  // posters above and between the windows
+  let pi = (key.length * 3 + (cab ? 2 : 0)) % 8; for (const s of [-1, 1]) spans.forEach(([a, b], si) => { if (b - a < 2.5) return; for (const z of si === 1 ? [a + 2.3, (a + b) / 2, b - 2.3] : [(a + b) / 2]) { g.quad([s * 1.285, 2.8, z - s * 0.6], [s * 1.285, 2.8, z + s * 0.6], [s * 1.2, 3.1, z + s * 0.6], [s * 1.2, 3.1, z - s * 0.6], 0xffffff, 'card' + (pi++ % 8)); } });
+  // car ends
+  const ending = (f, z, gang) => {       // f = the way the wall faces
+    if (gang) {
+      for (const s of [-1, 1]) g.box(s * 0.88, 2.1, z - f * 0.03, 0.86, 2.24, 0.06, WALL); g.box(0, 3.1, z - f * 0.03, 0.92, 0.24, 0.06, WALL); for (const s of [-1, 1]) { g.box(s * 0.47, 2.0, z - f * 0.02, 0.05, 2.0, 0.1, DK); g.box(s * 0.5, 2.0, z - f * 0.32, 0.05, 2.05, 0.6, 0x23272b); } g.box(0, 3.0, z - f * 0.32, 1.0, 0.05, 0.6, 0x23272b); g.box(0, FLOOR - 0.012, z - f * 0.32, 0.95, 0.03, 0.62, 0x777d82);
+    } else { g.box(0, 2.1, z - f * 0.03, 2.6, 2.24, 0.06, WALL); g.box(0, 2.0, z + f * 0.012, 0.78, 1.98, 0.02, ngr ? 0xc9d0d5 : 0xcfcabd); for (const s of [-1, 1]) g.box(s * 0.41, 2.0, z + f * 0.02, 0.04, 2.02, 0.03, DK); g.box(0, 3.0, z + f * 0.02, 0.86, 0.04, 0.03, DK); g.box(0.28, 1.95, z + f * 0.04, 0.12, 0.03, 0.03, STEEL); g.end(f, 0, 2.5, z + f * 0.026, 0.5, 0.25, 'staff'); }
+    g.end(f, f * -0.9, 2.28, z + f * 0.004, 0.62, 0.31, 'map'); g.end(f, f * -0.9, 1.78, z + f * 0.004, 0.36, 0.54, 'poster' + (f > 0 ? 6 : 1));
+    // emergency equipment on the other side
+    const x = f * 0.88; g.box(x, 1.62, z + f * 0.05, 0.36, 0.72, 0.1, 0xd9dde0); g.box(x, 1.62, z + f * 0.102, 0.3, 0.64, 0.006, 0x8f989e); g.rod([x - 0.06, 1.36, z + f * 0.16], [x - 0.06, 1.82, z + f * 0.16], 0.062, 0xc4161c); g.rod([x - 0.06, 1.82, z + f * 0.16], [x - 0.06, 1.9, z + f * 0.16], 0.025, 0x1b1d1f); g.rod([x - 0.06, 1.88, z + f * 0.16], [x + 0.05, 1.7, z + f * 0.17], 0.012, 0x1b1d1f); g.end(f, x, 2.08, z + f * 0.004, 0.36, 0.18, 'exting');
+    g.box(x - 0.14, 2.36, z + f * 0.05, 0.28, 0.2, 0.1, 0x0f7f3f); g.end(f, x - 0.14, 2.36, z + f * 0.102, 0.27, 0.15, 'aid'); g.box(x + 0.17, 2.38, z + f * 0.04, 0.24, 0.26, 0.07, 0xc4161c); gl.quad([x + 0.06, 2.27, z + f * 0.09], [x + 0.28, 2.27, z + f * 0.09], [x + 0.28, 2.49, z + f * 0.09], [x + 0.06, 2.49, z + f * 0.09], 0xffffff); g.rod([x + 0.1, 2.3, z + f * 0.082], [x + 0.2, 2.46, z + f * 0.082], 0.01, 0x8a5a2c); g.box(x + 0.21, 2.46, z + f * 0.082, 0.1, 0.03, 0.02, 0xb9bec2); g.end(f, x + 0.17, 2.6, z + f * 0.004, 0.26, 0.13, 'tools');
+    g.end(f, f * -0.9, 2.62, z + f * 0.004, 0.24, 0.12, 'cctv');
+  };
+  ending(1, z0, true); ending(-1, end, !cab);
+  for (const [s, dz] of [[1, D[0]], [-1, D[1]]]) { const z = dz - s * 1.3; g.box(s * 1.275, 1.6, z, 0.05, 0.26, 0.18, YEL); g.wall(s, 1.79, z, 0.26, 0.13, 'help'); g.box(s * 1.243, 1.63, z, 0.02, 0.06, 0.06, 0xc4161c); for (let i = 0; i < 4; i++) g.box(s * 1.247, 1.56 - i * 0.018, z, 0.01, 0.006, 0.1, 0x222222); g.wall(-s, 2.84, dz + 1.0, 0.24, 0.12, 'nosmoke'); }      // help point
+  for (const z of [D[0] + 2, D[1] - 2]) { g.box(0, 3.17, z, 0.16, 0.05, 0.16, 0x2b3036); }
+  // door leaves: side s, sliding towards d
+  const leaves = {}; for (const s of [-1, 1]) for (const d of [-1, 1]) { const a = new Bag(), w = new Bag(), hw = ngr ? 0.78 : 0.8, X = s * 1.33; for (const dz of D) { const p = dz + (d < 0 ? -hw : 0), q = p + hw, m = (p + q) / 2; a.box(X, 1.5, m, 0.035, 0.96, hw, ngr ? 0xd8dcdf : 0xd3cfc4); a.box(X, 2.92, m, 0.035, 0.26, hw, ngr ? 0xd8dcdf : 0xd3cfc4); for (const z of [p + 0.06, q - 0.06]) a.box(X, 2.38, z, 0.035, 0.84, 0.12, ngr ? 0xd8dcdf : 0xd3cfc4); a.box(X - s * 0.02, 2.0, dz + d * 0.03, 0.012, 1.9, 0.06, YEL); w.quad([X, 1.98, p + 0.1], [X, 1.98, q - 0.1], [X, 2.8, q - 0.1], [X, 2.8, p + 0.1], 0xffffff); }
+    leaves[s + ',' + d] = [a.build(), w.build()]; }
+  return saloons[key] = { L, cab, D, end, z0, seats, solid: g.build(), glass: gl.build(), glow: lo.build(), pid: (q => { const u = q.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, i % 4 === 1 || i % 4 === 2 ? 1 : 0, i % 4 > 1 ? 1 : 0); return q; })(pid.build()), leaves };
+}
+
+// ------------------------------------------------------------------ people: instanced body parts, posed from a few joint angles
+const PART = (() => { const cap = (r, l, y) => { const g = new THREE.CapsuleGeometry(r, l, 3, 8); g.translate(0, y, 0); return g; }; const tor = cap(0.15, 0.3, 0.3); tor.scale(1.22, 1, 0.78); const hair = new THREE.SphereGeometry(0.118, 10, 6, 0, 6.2832, 0, 1.5); hair.rotateX(-0.5); hair.translate(0, 0.02, -0.014); const eye = s => { const e = new THREE.SphereGeometry(0.0125, 6, 5); e.translate(s * 0.036, 0.012, 0.094); return e; }, eyes = mergeGeometries([eye(-1), eye(1)]), neck = new THREE.CylinderGeometry(0.048, 0.055, 0.14, 8); neck.translate(0, -0.13, -0.015); const head = new THREE.SphereGeometry(0.105, 10, 8); head.scale(0.9, 1.12, 1); const nose = new THREE.SphereGeometry(0.016, 6, 5); nose.translate(0, -0.015, 0.104); const shoe = new THREE.BoxGeometry(0.09, 0.08, 0.25); shoe.translate(0, 0, 0.06); const bag = new THREE.BoxGeometry(0.28, 0.38, 0.14);
+  return { torso: tor, head: mergeGeometries([head, neck, nose]), hair, eyes, upper: cap(0.047, 0.2, -0.13), fore: cap(0.04, 0.2, -0.12), thigh: cap(0.076, 0.28, -0.2), shin: cap(0.058, 0.3, -0.2), shoe, bag, phone: new THREE.BoxGeometry(0.07, 0.13, 0.012) }; })();
+const PER = { torso: 1, head: 1, hair: 1, eyes: 1, upper: 2, fore: 2, thigh: 2, shin: 2, shoe: 2, bag: 1, phone: 1 }, CAP = 92;
+const SKIN = [0xf0c8a8, 0xe0ac86, 0xc08a66, 0x8d5a3c, 0x5c3a28, 0xd9a07a], HAIR = [0x1d1612, 0x3b2618, 0x6a4526, 0xa98148, 0x8c8c8c, 0x7a2f1c], TOPS = [0x2f4f6f, 0xb5443a, 0xe8e4da, 0x2f6b4f, 0xd9a13a, 0x5a4a7a, 0x3a3f45, 0x7fa8c0, 0xc97a94, 0x8a9a5a, 0xf0f0ee, 0x1f2a3a], LEGS = [0x22262c, 0x2f3f5a, 0x5a5f66, 0x8a7a60, 0x3a2f2a, 0x6f86a0], BAGS = [0x22262c, 0x7a2f2a, 0x2f4f3a, 0x8a6a3a];
+class Crowd {
+  constructor() { this.g = new THREE.Group(); this.m = {}; for (const k in PART) { const m = new THREE.InstancedMesh(PART[k], mats().skin, CAP * PER[k]); m.frustumCulled = false; m.castShadow = k === 'torso' || k === 'thigh'; m.receiveShadow = true; m.count = 0; m.setColorAt(0, C1.setHex(0)); this.g.add(m); this.m[k] = m; } }
+  begin() { this.n = 0; }
+  // one person: feet at (x, y, z), turned to yaw; pose 'sit' | 'stand' | 'walk' with phase
+  put(P, x, y, z, yaw, pose, ph) {
+    if (this.n >= CAP) return; const i = this.n++, h = P.h, sit = pose === 'sit', sw = pose === 'walk' ? Math.sin(ph) * 0.5 : 0, B = this.m;
+    RY.makeRotationY(yaw); BASE.makeTranslation(x, y, z).multiply(RY).multiply(TMP.makeScale(h, h, h)); const hip = sit ? HIP + 0.09 : 0.88 + Math.abs(Math.cos(ph)) * (pose === 'walk' ? 0.02 : 0), lean = sit ? -0.1 : pose === 'walk' ? 0.05 : 0;
+    const J = (m, k, M) => B[k].setMatrixAt(i * PER[k] + m, M), limb = (px, py, pz, rx, rz = 0) => new THREE.Matrix4().multiplyMatrices(BASE, TMP.makeTranslation(px, py, pz)).multiply(TMP.makeRotationX(rx)).multiply(TMP.makeRotationZ(rz));
+    const tz = sit ? -0.02 : 0; J(0, 'torso', limb(0, hip - 0.06, tz, lean)); const hz = tz + Math.sin(lean) * 0.66; const H = limb(0, hip + 0.67, hz + 0.015, P.look && sit ? 0.45 : 0.05).multiply(TMP.makeRotationY(P.turn || 0)); J(0, 'head', H); J(0, 'hair', H); J(0, 'eyes', H);
+    for (const s of [0, 1]) { const q = s ? 1 : -1, a = sit ? -1.5 : -sw * q, t = limb(q * 0.09, hip, sit ? 0.05 : 0, a, q * (sit ? 0.06 : 0)); J(s, 'thigh', t); const k = t.clone().multiply(TMP.makeTranslation(0, -0.42, 0)).multiply(TMP.makeRotationX(sit ? 1.5 : pose === 'walk' ? Math.max(0, Math.sin(ph * 1 + (q > 0 ? 2.2 : 5.3))) * 0.8 : 0.03)); J(s, 'shin', k); J(s, 'shoe', k.multiply(TMP.makeTranslation(0, -0.42, 0)));
+      const hold = P.phone && !s || P.look && sit, ua = sit ? (hold ? -0.65 : -0.45) : pose === 'walk' ? sw * q * 0.8 : P.rail && s ? -2.5 : hold ? -0.5 : 0.04, u = limb(q * 0.205, hip + 0.45, hz * 0.8, ua, q * 0.1); J(s, 'upper', u); const f = u.multiply(TMP.makeTranslation(0, -0.25, 0)).multiply(TMP.makeRotationX(sit ? (hold ? -1.3 : -0.9) : P.rail && s && pose === 'stand' ? -0.25 : hold ? -1.4 : -0.2)); J(s, 'fore', f); if (!s) J(0, 'phone', P.phone && pose !== 'walk' ? f.multiply(TMP.makeTranslation(0, -0.28, 0.03)) : ZERO); }
+    J(0, 'bag', P.bag ? sit ? limb(0, hip + 0.16, 0.26, 0) : limb(0, hip + 0.28, -0.2, 0) : ZERO);
+    const C = (k, hex) => { for (let s = 0; s < PER[k]; s++) B[k].setColorAt(i * PER[k] + s, C1.setHex(hex)); }; C('torso', P.top); C('head', P.skin); C('hair', P.hair); C('upper', P.top); C('fore', P.sleeve ? P.top : P.skin); C('thigh', P.leg); C('shin', P.short ? P.skin : P.leg); C('shoe', P.shoe); C('bag', P.bagc); C('phone', 0x15181c); C('eyes', 0x1a1614);
+  }
+  end() { for (const k in this.m) { const m = this.m[k]; m.count = this.n * PER[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
+  dispose() { this.g.removeFromParent(); for (const k in this.m) this.m[k].dispose(); }
+}
+const RY = new THREE.Matrix4(), BASE = new THREE.Matrix4(), TMP = new THREE.Matrix4(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), C1 = new THREE.Color();
+const person = r => { const pk = a => a[r() * a.length | 0]; return { h: 0.9 + r() * 0.17, skin: pk(SKIN), hair: pk(HAIR), top: pk(TOPS), leg: pk(LEGS), short: r() < 0.28, sleeve: r() < 0.45, shoe: pk([0x1b1d20, 0xe8e8e6, 0x5a3a26]), bag: r() < 0.3, bagc: pk(BAGS), phone: r() < 0.34, look: r() < 0.4, bald: r() < 0.06, turn: (r() - 0.5) * 0.9, rail: r() < 0.7 }; };
+
+// ------------------------------------------------------------------ the people of one car
+let serial = 0;
+function fillCar(T, ci) {
+  const car = T.model.cars[ci], S = saloon(T.model.base, car.role), r = rng(7000 + (++serial) * 131), want = Math.min(S.seats.length * 0.88, (T.cars?.[ci] ?? 40) * 0.8) | 0, list = [], order = S.seats.map((s, i) => [r() + (Math.abs(s.x) < 0.8 ? 0.35 : 0), i]).sort((a, b) => a[0] - b[0]);
+  const taken = new Set(); for (let k = 0; k < want; k++) { const i = order[k][1], s = S.seats[i]; taken.add(i); list.push({ P: person(r), seat: i, st: 'sit', x: s.x, z: s.z, yaw: s.f > 0 ? 0 : Math.PI }); }
+  for (let k = 0, n = Math.round(1 + r() * 4); k < n; k++) { const dz = S.D[k % 2], s = r() < 0.5 ? -1 : 1; list.push({ P: person(r), seat: -1, st: 'stand', x: s * (0.82 + r() * 0.1), z: dz + (k % 4 < 2 ? -0.66 : 0.66), yaw: -s * 1.57 + (r() - 0.5) * 1.2, home: true }); }
+  return { T, ci, car, S, r, list, taken, crowd: null, leg: -1 };
+}
+// people leave and join while the doors are open: side = the platform side in body coordinates
+function startExchange(C, side) {
+  const { S, r, list, taken, T } = C, stop = T.R.stop(T.si), busy = stop && /^(C|RS)$/.test(stop.st) ? 1.5 : 1, nOff = Math.min(8, Math.max(2, Math.round(list.length * (0.1 + r() * 0.1) * busy))), free = S.seats.map((_, i) => i).filter(i => !taken.has(i)), nOn = Math.min(free.length, Math.max(2, Math.round((3 + r() * 4) * busy)));
+  const near = z => S.D.reduce((a, b) => Math.abs(b - z) < Math.abs(a - z) ? b : a), q = { [S.D[0]]: 0, [S.D[1]]: 0 };
+  const go = list.filter(p => p.st === 'sit' || p.st === 'stand').sort(() => r() - 0.5).slice(0, nOff);
+  for (const p of go) { const dz = near(p.z), k = q[dz]++, j = (r() - 0.5) * 0.5, off = (r() < 0.5 ? -1 : 1) * (3 + r() * 7); p.wait = 0.2 + k * 0.9; if (p.seat >= 0) taken.delete(p.seat); p.st = 'go'; p.path = [...(p.seat >= 0 ? [[(r() - 0.5) * 0.16, p.z + (Math.cos(p.yaw) > 0 ? 0.42 : -0.42)]] : []), [side * 0.25, dz + j * 0.6], [side * 1.2, dz + j], [side * 2.2, dz + j * 2], [side * (2.4 + r() * 0.6), dz + off]]; p.seat = -1; p.gone = true; }
+  for (let k = 0; k < nOn; k++) { const dz = S.D[k % 2], w = q[dz]++, i = free.splice(r() * free.length | 0, 1)[0], s = S.seats[i], sg = k % 4 < 2 ? 1 : -1, f = s.f; taken.add(i);
+    list.push({ P: person(r), seat: i, st: 'queue', wait: 1.2 + w * 0.95, x: side * (2.1 + r() * 0.8), z: dz + sg * (1.1 + r() * 1.5), yaw: -side * 1.57, path: [[side * 1.9, dz + (r() - 0.5) * 0.5], [side * 0.7, dz + (r() - 0.5) * 0.4], [(r() - 0.5) * 0.16, dz + (s.z > dz ? 0.6 : -0.6)], [(r() - 0.5) * 0.16, s.z + f * 0.42], [s.x, s.z + f * 0.3]], sitAt: i }); }
+}
+function stepPeople(C, dt, side, open) {
+  const { S, list } = C;
+  for (let i = list.length - 1; i >= 0; i--) { const p = list[i]; if (p.st === 'sit' || p.st === 'stand') continue;
+    if (p.wait > 0) { p.wait -= dt; continue; } const out = Math.abs(p.x) > 1.4;
+    if (!open && p.st === 'queue' && Math.abs(p.x) > 1.25) { if (p.sitAt != null) { C.taken.delete(p.sitAt); p.sitAt = null; } p.seat = -1; p.st = 'go'; p.gone = true; p.path = [[p.x + Math.sign(p.x) * 1.2, p.z + 4]]; }      // too late: the doors are closing
+    if (!open && p.gone && !out && Math.abs(p.x) > 0.3 === false) { p.gone = false; p.st = 'stand'; p.home = true; continue; }          // missed the stop, stays on board
+    if (!open && p.gone && !out) { p.path = [[Math.sign(p.x || 1) * 0.6, p.z]]; p.gone = false; p.st = 'go'; p.stay = true; }
+    p.st = p.st === 'queue' ? 'queue' : 'go'; let d = 1.25 * dt; p.ph = (p.ph || 0) + dt * 6.6;
+    while (d > 0 && p.path.length) { const [tx, tz] = p.path[0], ex = tx - p.x, ez = tz - p.z, l = Math.hypot(ex, ez); if (l <= d) { p.x = tx; p.z = tz; d -= l; p.path.shift(); } else { p.x += ex / l * d; p.z += ez / l * d; const w = Math.atan2(ex, ez), e = Math.atan2(Math.sin(w - p.yaw), Math.cos(w - p.yaw)); p.yaw += e * Math.min(1, dt * 7); d = 0; } }
+    if (!p.path.length) { if (p.gone) list.splice(i, 1); else if (p.sitAt != null) { const s = S.seats[p.sitAt]; p.x = s.x; p.z = s.z; p.yaw = s.f > 0 ? 0 : Math.PI; p.st = 'sit'; p.sitAt = null; } else { p.st = 'stand'; p.home = true; } }
+  }
+}
+function drawPeople(C, inside, hide, t) {
+  const R = C.crowd; R.begin();
+  for (const p of C.list) { if (!inside && Math.abs(p.x) < 1.42) continue; if (p.seat >= 0 && p.seat === hide && p.st === 'sit') continue; const pose = p.st === 'sit' ? 'sit' : p.st === 'stand' || p.wait > 0 ? 'stand' : 'walk', sway = pose === 'stand' && p.home ? Math.sin(t * 1.3 + p.z * 7) * 0.02 : 0; R.put(p.P, p.x + sway, FLOOR, p.z, p.yaw, pose, p.ph || 0); }
+  R.end();
+}
+
+// ------------------------------------------------------------------ manager
+export function buildInteriors(APP) {
+  const { hooks, env, sim, camera } = APP, cars = new Map(), key = (T, ci) => T.id + ':' + ci; let ride = null, t = 0;
+  const pc = document.createElement('canvas'); pc.width = 1024; pc.height = 114; const ptex = new THREE.CanvasTexture(pc); ptex.colorSpace = THREE.SRGBColorSpace; ptex.anisotropy = 4; const pmat = new THREE.MeshBasicMaterial({ map: ptex, toneMapped: false }); let last = '';
+  function drawPid(T) {                    // sign over the doors: line diagram with the next stop
+    const R = T.R, n = R.stops.length, st = R.stop(T.si), dw = T.state === 'dwell', tx = [T.id, T.si, dw, T.door > 0.05].join(); if (tx === last) return; last = tx; const g = pc.getContext('2d'); g.fillStyle = '#0a1016'; g.fillRect(0, 0, 1024, 114); g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = 'bold 40px Arial'; g.fillStyle = '#ffb52e';
+    g.fillText(st ? (dw ? 'This stop: ' : 'Next stop: ') + st.name : 'To ' + T.dest.replace(/^\S+ /, ''), 20, 30, 620); g.textAlign = 'right'; g.font = '28px Arial'; g.fillStyle = '#dfe8ee'; g.fillText(T.door > 0.05 ? 'Doors open' : 'To ' + T.dest.replace(/^\S+ /, ''), 1004, 30, 350);
+    g.strokeStyle = '#3f9bd8'; g.lineWidth = 6; g.beginPath(); g.moveTo(60, 72); g.lineTo(964, 72); g.stroke(); const i0 = ((T.si % n) + n) % n; R.stops.forEach((s, i) => { const x = 60 + 904 * (n > 1 ? i / (n - 1) : 0.5); g.fillStyle = i === i0 ? '#ffb52e' : R.loop || i > i0 ? '#fff' : '#5a6872'; g.beginPath(); g.arc(x, 72, i === i0 ? 10 : 7, 0, 7); g.fill(); g.font = (i === i0 ? 'bold ' : '') + '17px Arial'; g.textAlign = i === 0 ? 'left' : i === n - 1 ? 'right' : 'center'; g.fillText(s.name, i === 0 ? 20 : i === n - 1 ? 1004 : x, 98, 904 / Math.max(1, n - 1) - 6); }); ptex.needsUpdate = true;
+  }
+  const rec = (T, ci) => { const k = key(T, ci); let C = cars.get(k); if (!C) cars.set(k, C = fillCar(T, ci)); C.seen = t; return C; };
+  const show = C => { if (!C.crowd) { C.crowd = new Crowd(); C.holder = new THREE.Group(); C.holder.rotation.y = C.car.flip ? Math.PI : 0; C.holder.add(C.crowd.g); C.car.obj.add(C.holder); } };
+  const room = C => {                  // the saloon model itself
+    if (C.room) return; show(C); const M = mats(), S = C.S, g = C.room = new THREE.Group(); const add = (geo, m, sh) => { const o = new THREE.Mesh(geo, m); o.castShadow = !!sh; o.receiveShadow = !!sh; o.frustumCulled = false; g.add(o); return o; };
+    add(S.solid, M.solid, true); add(S.glow, M.glow); add(S.pid, pmat); C.leaf = {}; for (const k in S.leaves) { const q = new THREE.Group(); const a = new THREE.Mesh(S.leaves[k][0], M.solid), b = new THREE.Mesh(S.leaves[k][1], M.glass); a.receiveShadow = true; b.renderOrder = 4; q.add(a, b); a.frustumCulled = b.frustumCulled = false; g.add(q); C.leaf[k] = q; } add(S.glass, M.glass).renderOrder = 4;
+    C.holder.add(g); C.shell = []; C.car.obj.children[0].traverse(o => { if (o.isMesh && o.visible && o.material.blending !== THREE.AdditiveBlending) { o.visible = false; C.shell.push(o); } });
+  };
+  const unroom = C => { if (!C.room) return; C.room.removeFromParent(); C.room = null; for (const o of C.shell) o.visible = true; C.shell = []; };
+  const drop = (k, C) => { unroom(C); C.crowd?.dispose(); C.holder?.removeFromParent(); cars.delete(k); };
+  const api = APP.interiors = {
+    saloon, rec, uInt,
+    ride(T, ci, hide = -1) { ride = T ? { T, ci, hide } : null; },            // called every frame by the inside views
+    joined: (T, a, b) => { const n = T.model.spec.cars.length; return b >= 0 && b < T.model.cars.length && Math.floor(a / n) === Math.floor(b / n); },
+    update(dtSim, dt) {
+      t += dt; const keep = new Set(), dts = Math.min(dtSim, 0.5);
+      if (ride && sim.trains.includes(ride.T)) { const { T, ci } = ride; for (const j of [ci - 1, ci, ci + 1]) if (T.model.cars[j] && (j === ci || api.joined(T, ci, j))) { const C = rec(T, j); room(C); keep.add(C); } drawPid(T); uInt.value = 0.11 + 0.6 * Math.max(env.night, APP.tunnelDark || 0); }
+      else { let best = null, bd = 190; for (const T of sim.trains) if (T.state === 'dwell' && T.doorSide) for (const c of [0, T.model.cars.length >> 1, T.model.cars.length - 1]) { const d = camera.position.distanceTo(T.model.cars[c].obj.position); if (d < bd) { bd = d; best = T; } } if (best) best.model.cars.forEach((_, j) => { const C = rec(best, j); show(C); keep.add(C); }); uInt.value = 0.1 + 0.4 * env.night; }
+      for (const [k, C] of cars) {
+        const T = C.T, inside = !!ride && ride.T === T; if (!keep.has(C)) { if (!sim.trains.includes(T) || t - C.seen > 20) { drop(k, C); continue; } unroom(C); if (C.crowd) { C.crowd.dispose(); C.crowd = null; C.holder.removeFromParent(); C.holder = null; } }
+        const side = T.doorSide ? (C.car.flip ? -T.doorSide : T.doorSide) : 0, open = T.state === 'dwell' && T.door > 0.55 && T.dwell > 6; if (open && side && C.leg !== T.si) { C.leg = T.si; startExchange(C, side); } if (dtSim > 0) stepPeople(C, dts, side, open || (T.door > 0.55 && T.state === 'dwell'));
+        if (!C.crowd) continue; drawPeople(C, inside && !!C.room, inside && ride.ci === C.ci ? ride.hide : -1, t);
+        if (C.room) { const a = T.door || 0, e = a * a * (3 - 2 * a); for (const s of [-1, 1]) for (const d of [-1, 1]) { const q = C.leaf[s + ',' + d], on = side === s ? 1 : 0; q.position.set(s * 0.03 * Math.min(1, a * 5) * on, 0, d * 0.74 * e * on); } }
+      }
+      ride = null;
+    },
+  };
+  return api;
+}

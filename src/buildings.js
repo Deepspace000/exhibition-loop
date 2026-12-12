@@ -2,6 +2,7 @@
 // pitched iron and tile roofs, verandahs, stilts, awnings and rooftop plant.
 import * as THREE from 'three';
 import { hAt, rng, resample } from './world.js';
+import { placeLandmarks, buildLandmarks } from './landmarks.js';
 
 export const buildingUniforms = { uNight: { value: 0 }, uClock: { value: 0 }, uLate: { value: 0 } };
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -12,6 +13,8 @@ const RENDER = [0xe6dfd0, 0xcfc8ba, 0xd8d2c6, 0xb9b3a8, 0xe9e2c9, 0xc4b59c, 0xdc
 const IRON = [0xb9bcbe, 0x9a9ea1, 0x5a5f64, 0x7a2f28, 0x47584a, 0xd8d3c2, 0x3c4045, 0x8b3f33, 0xaeb2b4];
 const TILE = [0x9c4a32, 0x7e3b2a, 0x4a4643, 0x6a5a4c, 0xa85a3c];
 const GLASS = [0x4e6b82, 0x3d5a70, 0x5f7f8f, 0x2f4353, 0x6b8a94, 0x54606e, 0x7a6a55, 0x3f5560, 0x2a6f8a, 0x1f3a56, 0x3f7f78, 0x24313c, 0x8a9aa2, 0x5a4a3a, 0x356a9a, 0x18222c, 0x4f8a8f, 0x9a7b4f];
+const BLUES = [0x3f6788, 0x31587c, 0x4a7896, 0x2a4c6b, 0x5584a3, 0x23415c, 0x3c7288, 0x2f6a80, 0x41708f, 0x1d3247, 0x4c8793, 0x394f63];       // tinted and mirror glass as seen in photos of the CBD
+const FACE = { '400 George': [0, 0x3f7f86], 'Santos Place': [5, 0x4a7590], '180 Brisbane': [0, 0x3d7a94], 'Riverside Centre': [3, 0x46697f], 'Waterfront Place': [1, 0x5b7f90], 'Central Plaza 2': [3, 0x2f6690], '275 George St': [7, 0x2c4a60], 'State Law Building': [1, 0x4f7386], 'AMP Place': [6, 0x8a7a4c], 'Blue Tower': [0, 0x2c5f94], 'King George Central': [5, 0x3a6580], 'Abian': [0, 0x55809a], 'Hitachi': [0, 0x1f3850], 'HSBC': [2, 0x34566e], 'Northbank Plaza': [1, 0x3a5d74], 'M on Mary': [3, 0x5c8aa5] };      // [make, glass colour]
 const CONC = [0xc9c2b4, 0xb8b2a6, 0xd6cfc2, 0xa8a49b, 0xbfae98, 0xcdbfa8, 0x9e9a94, 0xd9d4cb];
 const SHED = [0xc4c7c8, 0xa9adb0, 0xd8d4c6, 0x8f9aa0, 0xb9c2b4, 0x7f8a8f];
 const AWN = [0x2f3336, 0x7a1f1c, 0x1f3f5c, 0x254a36, 0x3a3c3f, 0xe9e4d8];
@@ -102,8 +105,14 @@ export function buildBuildings(scene, S) {
   };
 
   let nHouse = 0, nVer = 0;
+  placeLandmarks(S);
+  T = sets.main;
+  { const hexes = new Map(); let kind = 0;
+    buildLandmarks({ box: (...a) => box(...a, 0), setBase: y => { base = y; }, setKind: (k, h) => { kind = k; seed = k + 0.5; bh = h; }, color: h => { let c = hexes.get(h); if (!c) { c = new THREE.Color().setHex(h); hexes.set(h, c); } return c; },
+      vert: (q, n, c, u, v, ny = 0) => T.vert(q[0], q[1], q[2], n[0], ny, n[1], c.r, c.g, c.b, u, v, kind < 0 ? 0 : 12, seed, bh), tri: (a, b, c) => T.tri(a, c, b),
+      flat: (q, hex) => { seed = 0.5; const t = THREE.ShapeUtils.triangulateShape(q.map(v => new THREE.Vector2(v[0], v[2])), []); for (const k of t) poly([q[k[0]], q[k[2]], q[k[1]]], hex, 6, [q[k[0]], q[k[2]], q[k[1]]].map(v => [v[0], v[2]])); } }); }
   for (let bi = 0; bi < S.buildings.length; bi++) {
-    const b = S.buildings[bi]; let p = b.p; if (p.length < 3) continue;
+    const b = S.buildings[bi]; let p = b.p; if (p.length < 3 || b.lm) continue;
     if (p.length > 3 && p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p = p.slice(0, -1);
     let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; }
     if (A < 0) p = p.slice().reverse();
@@ -165,7 +174,8 @@ export function buildBuildings(scene, S) {
     const tall = hgt > 34, cc = b.c || '';
     let style = 3, variant, wall, cellW = 3.2;
     const shed = cc === 'industrial' || cc === 'warehouse' || (cc === '' && hgt < 9.5 && area > 600);
-    if ((tall && !kgv && r() < 0.7 && b.bm !== 'brick' && b.bm !== 'concrete') || b.bm === 'glass') { style = 2; variant = (r() * 8) | 0; wall = GLASS[(r() * GLASS.length) | 0]; cellW = 1.6; }
+    const cbd = cx > -820 && cx < 680 && cz > 760 && cz < 2110, office = cc === 'office' || cc === 'commercial' || cc === 'hotel' || cc === '', chance = cbd ? (office ? (hgt > 34 ? 0.84 : hgt > 13 ? 0.38 : 0) : tall ? 0.55 : 0) : tall ? 0.7 : 0;
+    if ((!kgv && r() < chance && b.bm !== 'brick' && b.bm !== 'concrete') || b.bm === 'glass') { style = 2; const q = r(); variant = cbd ? [0, 0, 0, 0, 5, 5, 7, 7, 2, 2, 3, 1, 6][(q * 13) | 0] : (q * 8) | 0; const pal = cbd && r() < 0.8 ? BLUES : GLASS; wall = pal[(r() * pal.length) | 0]; cellW = 1.6; const f = FACE[b.n]; if (f) { variant = f[0]; wall = f[1]; } }
     else if (shed || b.bm === 'metal') { variant = 3; wall = SHED[(r() * SHED.length) | 0]; cellW = 8; }
     else if (cc === 'apartments' || cc === 'residential' || cc === 'hotel' || (cc === '' && hgt > 12 && r() < 0.3)) { variant = 4; wall = RENDER[(r() * RENDER.length) | 0]; }
     else if (b.bm === 'brick' || (!b.bm && hgt < 24 && r() < 0.5)) { variant = 1; wall = BRICK[(r() * BRICK.length) | 0]; }
@@ -214,10 +224,10 @@ export function buildBuildings(scene, S) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, buildingUniforms);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 info; attribute float bh; varying vec4 vInfo; flat varying float vBh; flat varying float vSeed; flat varying float vSt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo = info; vBh = bh; vSeed = info.w; vSt = info.z;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 info; attribute float bh; varying vec4 vInfo; varying vec3 vWp; flat varying float vBh; flat varying float vSeed; flat varying float vSt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = position; vInfo = info; vBh = bh; vSeed = info.w; vSt = info.z;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vInfo; flat varying float vBh; flat varying float vSeed; flat varying float vSt; uniform float uNight, uClock, uLate; float bGlass; float bLit; float bRo; float bMe; float bGm; vec2 bPanel; float bJit; vec3 bLitC; vec3 bGlow; float bKind;
+      varying vec4 vInfo; varying vec3 vWp; flat varying float vBh; flat varying float vSeed; flat varying float vSt; uniform float uNight, uClock, uLate; float bGlass; float bLit; float bRo; float bMe; float bGm; vec2 bPanel; float bJit; vec3 bLitC; vec3 bGlow; float bKind;
       vec3 hue3(float h){ return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float aa(float period, float coord){ return 1.0 - smoothstep(0.3 * period, 0.9 * period, fwidth(coord)); }
@@ -296,7 +306,7 @@ export function buildBuildings(scene, S) {
           float pw = p1 < 0.25 ? 1.2 : p1 < 0.55 ? 1.5 : p1 < 0.8 ? 1.8 : 2.4, fh = 3.6 + 0.6 * p2;
           vec2 q = vec2(u / pw, v / fh), id = floor(q), f = fract(q); bGm = 0.92; bRo = -1.0;
           float crown = step(Hb - (2.4 + 3.0 * p3), v), lobby = step(v, fh * 1.35);
-          vec3 glassc = base, lightc = p3 < 0.5 ? vec3(0.84, 0.84, 0.82) : p3 < 0.8 ? vec3(0.8, 0.76, 0.68) : vec3(0.62, 0.64, 0.66), solid = vec3(0.0); float sol = 0.0;
+          vec3 glassc = min(mix(vec3(dot(base, vec3(0.33))), base, 0.85) * 1.6 + 0.015, vec3(0.9)), lightc = p3 < 0.5 ? vec3(0.84, 0.84, 0.82) : p3 < 0.8 ? vec3(0.8, 0.76, 0.68) : vec3(0.62, 0.64, 0.66), solid = vec3(0.0); float sol = 0.0;
           float mull = step(0.04, f.x) * step(0.028, f.y), sp = step(f.y, 0.22);
           if (variant < 0.5) { mull = step(0.018, f.x) * step(0.012, f.y); sp = 0.0; glassc *= 0.92 + 0.16 * h21(id + seed); }                       // flush mirror glass
           else if (variant < 1.5) { sol = step(f.y, 0.34); solid = lightc; sp = 0.0; }                                                                 // light bands between ribbon windows
@@ -318,6 +328,24 @@ export function buildBuildings(scene, S) {
             float ck = fract(cf * 7.3); vec3 lc = ck < 0.28 ? vec3(1.0, 0.78, 0.46) : ck < 0.5 ? vec3(0.85, 0.93, 1.0) : ck < 0.7 ? vec3(0.14, 0.3, 1.0) : ck < 0.82 ? vec3(0.1, 0.8, 0.85) : ck < 0.92 ? vec3(1.0, 0.14, 0.2) : hue3(uClock / 70.0);
             bGlow = lc * (crown * 1.5 + 0.22 * smoothstep(Hb * 0.86, Hb, v) + (cf < 0.26 ? 1.1 * step(abs(fract(u / (pw * 10.0)) - 0.5), 0.012) : 0.0));
           }
+        } else if (st == 12.0) {                                        // the named skyscrapers
+          float k = floor(seed), Hb = vBh, home = (k == 3.0 || k == 4.0 || k == 5.0 || k == 6.0 || k == 9.0) ? 1.0 : 0.0, fh = home > 0.5 ? 3.3 : 3.9, pw = k == 10.0 ? 3.0 : 1.5;
+          vec2 q = vec2(u / pw, v / fh), id = floor(q), f = fract(q); bGm = 0.95; bJit = 1.0; bPanel = id + seed; cell = vec2(floor(u / (pw * 2.0)), id.y); bKind = home;
+          vec3 g = min(mix(vec3(dot(base, vec3(0.33))), base, 0.85) * 1.75 + 0.012, vec3(0.9)) * (0.9 + 0.2 * h21(id + seed)), solid = vec3(0.8, 0.81, 0.81); float sol = 0.0;
+          float mull = mix(1.0, step(0.035, f.x), aa(pw, u)) * mix(0.96, step(0.03, f.y), aa(fh, v));
+          if (k == 0.0) { sol = step(f.y, 0.085); solid = g * 0.5 + 0.06; }
+          else if (k == 1.0) { float d1 = abs(fract((u + v * 0.2) / 52.0) - 0.5), d2 = abs(fract((u - v * 0.13) / 61.0) - 0.5); sol = max(step(f.y, 0.06) * 0.7, max(step(d1, 0.005), step(d2, 0.004))); solid = g * 0.4 + 0.2; }
+          else if (k == 2.0) { sol = step(f.x, 0.2); solid = vec3(0.1, 0.085, 0.075); g *= 0.62; }
+          else if (k == 3.0 || k == 4.0) { g *= 0.75; sol = step(f.y, 0.05); solid = vec3(0.7); if (k == 4.0) sol = max(sol, step(abs(fract(u / 9.0) - 0.5), 0.05)); }
+          else if (k == 5.0) { sol = step(f.y, 0.1); solid = vec3(0.45, 0.5, 0.54); }
+          else if (k == 6.0) { sol = step(f.y, 0.07); solid = vec3(0.72, 0.76, 0.78); }
+          else if (k == 7.0) { float wx = fract(u / 2.4); sol = 1.0 - step(0.3, wx) * step(wx, 0.8) * step(0.3, f.y) * step(f.y, 0.82); solid = base; g = vec3(0.12, 0.17, 0.2); }
+          else if (k == 8.0) { sol = step(f.y, 0.05); solid = g * 0.35; }
+          else if (k == 9.0) { sol = step(abs(fract(u / 7.5) - 0.5), 0.08); solid = vec3(0.82, 0.82, 0.79); g = vec3(0.16, 0.2, 0.22); }
+          else if (k == 11.0) { float wx = fract(u / 3.0); sol = 1.0 - step(0.2, wx) * step(wx, 0.86) * step(0.26, f.y) * step(f.y, 0.9); solid = base; g = vec3(0.12, 0.26, 0.38); }
+          else if (k == 14.0) { sol = step(f.y, 0.06); solid = g * 0.45; g *= 1.05; }
+          else if (k == 13.0) { sol = step(f.y, 0.1); solid = vec3(0.6); }
+          base = mix(g * 0.35, g, mull); bGlass = mull; base = mix(base, solid, sol); bGlass *= 1.0 - sol;
         } else if (st == 4.0) {                                         // corrugated iron
           base *= mix(0.93, 0.8 + 0.2 * abs(sin(u * 3.14159 / 0.24)), aa(0.24, u)); base *= 0.92 + 0.12 * h21(vec2(floor(u / 0.84), seed)); bRo = 0.42; bMe = 0.5;
         } else if (st == 5.0) {                                         // roof tiles
@@ -341,7 +369,7 @@ export function buildBuildings(scene, S) {
           else if (bKind > 0.5) frac = mix(0.3, 0.035, uLate) * (0.35 + 0.9 * bld);
           else { frac = mix(0.008, 0.15, bld * bld) * mix(1.0, 0.4, uLate) * step(0.14, bld); if (h21(vec2(cell.y, seed * 1.7)) < 0.035 * (1.0 - 0.6 * uLate) * step(0.14, bld)) frac = 0.8; }
           float per = 22.0 + 60.0 * h21(cell * 1.3 + seed), slot = floor(uClock / per + h21(cell + seed * 2.1));
-          float on = step(h21(cell + seed * 3.7 + slot * 0.618), frac * uNight), k = h21(cell.yx + seed);
+          float on = step(h21(cell + seed * 3.7 + slot * 0.618), frac * uNight) * step(0.02, uNight), k = h21(cell.yx + seed);
           float bc = h21(vec2(seed, 9.1)); vec3 tone = bc < 0.6 ? vec3(1.0, 0.68, 0.34) : bc < 0.82 ? vec3(1.0, 0.86, 0.62) : bc < 0.92 ? vec3(0.78, 0.9, 1.0) : vec3(0.84, 1.0, 0.9);
           if (bKind > 0.5) tone = k < 0.08 ? vec3(0.45, 0.6, 1.0) : mix(vec3(1.0, 0.7, 0.4), vec3(1.0, 0.86, 0.66), k);
           bLitC = tone * (0.16 + 0.95 * k * k); bLit = bGlass * on;
@@ -350,7 +378,19 @@ export function buildBuildings(scene, S) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (bRo >= 0.0) roughnessFactor = bRo; roughnessFactor = mix(roughnessFactor, bJit > 0.9 ? 0.035 : 0.07, bGlass);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (bMe >= 0.0) metalnessFactor = bMe; metalnessFactor = mix(metalnessFactor, bGm, bGlass);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += bLitC * bLit * 1.25 + bGlow * uNight;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (bJit > 0.0 && bGlass > 0.5) normal = normalize(normal + (vec3(h21(bPanel), h21(bPanel + 3.1), h21(bPanel + 7.7)) - 0.5) * 0.05 * bJit);      // no two panes sit quite flat, so each catches the sky differently');
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      #if defined( USE_ENVMAP )
+      if (bGlass > 0.02 && bGm > 0.8) {       // glass towers mirror the sky above and the neighbouring buildings below
+        vec3 wr = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix); vec2 dr = normalize(wr.xz + 1e-5); float slope = wr.y / max(0.05, length(wr.xz)), city = 0.0; vec3 cc = vec3(0.0);
+        for (int i = 0; i < 2; i++) {
+          float D = i == 0 ? 190.0 : 70.0, sz = i == 0 ? 34.0 : 26.0; vec2 hit = vWp.xz + dr * D; float al = dot(hit, vec2(-dr.y, dr.x)) + 0.37 * dot(hit, dr); float bid = floor(al / sz), hb = (i == 0 ? 34.0 : 14.0) + (i == 0 ? 120.0 : 60.0) * pow(h21(vec2(bid, float(i) + 3.0)), 1.6), y = vWp.y + slope * D;
+          float m = 1.0 - smoothstep(hb - 1.5, hb + 1.5, y); float w = step(0.35, fract(y / 3.7)) * step(0.2, fract(al / 3.1)); float tn = 0.18 + 0.5 * h21(vec2(bid, 9.0 + float(i)));
+          cc = mix(cc, vec3(0.92, 0.96, 1.0) * mix(tn, tn * 0.45, w * 0.8), m); city = max(city, m);
+        }
+        float lum = dot(radiance, vec3(0.3, 0.5, 0.2)); radiance = mix(mix(vec3(lum), radiance, 0.82) * mix(0.62, 1.05, smoothstep(0.0, 0.9, slope)), cc * (0.22 + 0.9 * lum) * mix(1.0, 0.25, uNight), city * 0.82);
+      }
+      #endif`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (bJit > 0.0 && bGlass > 0.5) normal = normalize(normal + (vec3(h21(bPanel), h21(bPanel + 3.1), h21(bPanel + 7.7)) - 0.5) * 0.022 * bJit);      // no two panes sit quite flat, so each catches the sky differently');
   };
   const out = { houses: nHouse, verandahs: nVer };
   for (const k of ['main', 'over']) {

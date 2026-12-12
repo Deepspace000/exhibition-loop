@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tileWorld } from './tiles.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -8,6 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { buildWorld, hAt, buildingUniforms } from './world.js';
 import { buildTrack } from './track.js';
+import { fitPlatforms, warpPlatforms } from './platfit.js';
 import { buildCutaway, buildOverhead, dressPlatforms, buildStreetLights, streetLamps, cut, platformLamps } from './extras.js';
 import { nightGlow } from './world.js';
 import { buildSigns, buildTraffic, buildPeople, signMats, lifeMats } from './life.js';
@@ -163,7 +165,7 @@ async function boot() {
   loader.progress('Map data', 0.02);
   const world = await buildWorld(scene); APP.world = world;
   await loader.step('Track', 0.64);
-  buildTrack(scene, world.S);
+  fitPlatforms(world.S); buildTrack(scene, world.S);
   const stn = world.S.railnodes.filter(n => n.r === 'station' && n.name);
   await loader.step('Stations and platforms', 0.7);
   dressPlatforms(scene, world.S, (x, z) => { let best = null, bd = 330; for (const n of stn) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n.name; } } return best; });
@@ -187,27 +189,48 @@ async function boot() {
   let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); APP.life.traffic.update(sdt); APP.life.people.update(sdt, lifeT); green.update(sdt, lifeT); boats.update(sdt, lifeT); });
   await loader.step('Cutaway view', 0.96);
   buildCutaway(scene, world.S);
+  const tiles = APP.tiles = tileWorld(scene, green.LOW);
   addButton('Cutaway', () => cut.uCut.value > 0.5, v => cut.uCut.value = v ? 1 : 0, 'x');
   addButton('Tilt-shift', () => env.tilt, v => env.tilt = v, 't');
-  const rates = [1, 10, 60, 600]; let ri = 0;
-  const rb = document.createElement('button'); rb.textContent = 'Clock ×1'; rb.onclick = () => { ri = (ri + 1) % rates.length; env.rate = rates[ri]; rb.textContent = 'Clock ×' + env.rate; }; $('buttons').appendChild(rb);
+  const speed = document.createElement('div'), sb = [1, 2, 5, 10, 60, 600].map(r => { const b = document.createElement('button'); b.textContent = '×' + r; b.title = r === 1 ? 'Clock and trains at normal speed' : `Clock and trains ${r} times faster` + (r > 60 ? ' (trains 60 times)' : ''); b.onclick = () => { APP.shell?.manualClock(); APP.setRate(r); }; b._r = r; speed.appendChild(b); return b; });
+  speed.className = 'speed'; speed.prepend(Object.assign(document.createElement('span'), { textContent: 'Speed' })); $('buttons').appendChild(speed);
+  APP.setRate = r => { env.rate = r; for (const b of sb) b.classList.toggle('on', b._r === r); }; APP.setRate(env.rate);
   await loader.step('Trains and signals', 0.97);
   try { const m = await import('./sim.js'); await m.initSim(APP); } catch (e) { console.warn('sim not loaded', e); }
   try { const s = await import('./service.js'); s.buildService(APP); const m = await import('./traininfo.js'); m.buildTrainInfo(APP); } catch (e) { console.error('train info not loaded', e); }
   try { const m = await import('./panel.js'); m.buildPanel(APP); } catch (e) { console.error('panel not loaded', e); }
-  try { const m = await import('./views.js'); m.buildViews(APP); } catch (e) { console.error('views not loaded', e); }
+  try { const m = await import('./views.js'); m.buildViews(APP); const q = await import('./interior.js'); hooks.tick.push(q.buildInteriors(APP).update); } catch (e) { console.error('views not loaded', e); }
+  try { const m = await import('./stations.js'); const st = APP.stations = m.buildStations(APP); hooks.tick.push(st.update); } catch (e) { console.error('stations not loaded', e); }
+  try { const m = await import('./escalators.js'); const es = APP.escalators = m.buildEscalators(APP); hooks.tick.push(es.update); } catch (e) { console.error('escalators not loaded', e); }
+  try {                                   // everything on the platforms follows the slope of the track beside them
+    const st = APP.stations, meshes = [scene.getObjectByName('platforms')]; for (const q of st?.P || []) if (q.esc && q.pl.bend) { const b = q.pl.bend, E = q.esc; q.pl.flat = (E.O[0] + E.U[0] * 6.5 - b.cx) * b.ax + (E.O[1] + E.U[1] * 6.5 - b.cz) * b.az; }
+    st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift);
+  } catch (e) { console.error('platform slopes not applied', e); }
   initShell(APP);
+  // W A S D or the arrow keys slide the map, Shift goes faster
+  const held = new Set(), WAY = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0], arrowup: [0, 1], arrowdown: [0, -1], arrowleft: [-1, 0], arrowright: [1, 0] }, vel = new THREE.Vector3(), want = new THREE.Vector3(), fwd = new THREE.Vector3();
+  addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!WAY[k] || e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('menu-open') || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName || '')) return; held.add(k); e.preventDefault(); });
+  addEventListener('keyup', e => held.delete(e.key.toLowerCase())); addEventListener('blur', () => held.clear());
+  let fast = false; for (const n of ['keydown', 'keyup']) addEventListener(n, e => fast = e.shiftKey);
+  const slide = dt => {
+    let x = 0, y = 0; if (!document.body.classList.contains('menu-open')) for (const k of held) { x += WAY[k][0]; y += WAY[k][1]; }
+    want.set(0, 0, 0);
+    if (x || y) { APP.follow = null; camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0); fwd.normalize(); const sp = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.65, 20, 700) * (fast ? 2.5 : 1) / Math.hypot(x, y); want.set(fwd.x * y - fwd.z * x, 0, fwd.z * y + fwd.x * x).multiplyScalar(sp); }
+    vel.lerp(want, 1 - Math.exp(-dt * 9)); if (vel.lengthSq() < 0.01) return;
+    const m = world.S.meta, nx = THREE.MathUtils.clamp(controls.target.x + vel.x * dt, m.xmin, m.xmax) - controls.target.x, nz = THREE.MathUtils.clamp(controls.target.z + vel.z * dt, m.zmin, m.zmax) - controls.target.z;
+    controls.target.x += nx; controls.target.z += nz; camera.position.x += nx; camera.position.z += nz;
+  };
   let last = performance.now();
   const frame = now => {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     { const nm = env.minutes + dt * env.rate / 60; if (nm >= 1440 && env.day != null) env.day = (env.day + 1) % 7; env.minutes = nm % 1440; }      // past midnight: the next weekday
     for (const f of hooks.tick) f(dt * Math.min(env.rate, 60), dt);
-    const lock = APP.camLock; if (!lock) controls.update();
+    const lock = APP.camLock; if (!lock) { slide(dt); controls.update(); }
     const ty = hAt(controls.target.x, controls.target.z) + 1.5; if (!APP.follow) controls.target.y += (ty - controls.target.y) * 0.1;
     const gy = hAt(camera.position.x, camera.position.z) + 3; if (!lock && camera.position.y < gy) camera.position.y = gy;
     const nearWant = THREE.MathUtils.clamp(Math.min(camera.position.y - gy + 3, camera.position.distanceTo(controls.target) * 0.25) * 0.2, 0.4, 40);
     if (!lock && Math.abs(nearWant - camera.near) > camera.near * 0.15) { camera.near = nearWant; camera.updateProjectionMatrix(); }
-    updateSun(); if (APP.tunnelDark > 0.01) { const k = 1 - 0.8 * APP.tunnelDark * (1 - 0.7 * env.night); sun.intensity *= 1 - APP.tunnelDark; hemi.intensity *= k; scene.environmentIntensity *= k; } updateShadow(); hudClock();
+    updateSun(); if (APP.tunnelDark > 0.01) { const k = 1 - 0.8 * APP.tunnelDark * (1 - 0.7 * env.night); sun.intensity *= 1 - APP.tunnelDark; hemi.intensity *= k; scene.environmentIntensity *= k; } updateShadow(); tiles.update(camera); hudClock();
     const dist = camera.position.distanceTo(controls.target);
     tilt.uniforms.strength.value += ((env.tilt && !lock ? 15 * innerHeight * renderer.getPixelRatio() / 1080 : 0) - tilt.uniforms.strength.value) * 0.15;
     tilt.uniforms.sat.value = env.tilt && !lock ? 1.22 : 1.06;

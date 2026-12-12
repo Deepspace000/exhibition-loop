@@ -75,13 +75,14 @@ export function buildRoadSigns(scene, S, green) {
     return null;
   };
   // signal pole: search along and out from the left kerb, then the right kerb on one-way roads, then an island
-  const signalSpot = (info, d, dir) => {
+  // wide: second search for approaches with no room at the stop line: further back, further from the kerb, either side, or just past the junction
+  const signalSpot = (info, d, dir, wide = false) => {
     const st = kerbOf(info.rd, S), pk = st ? KERB[st].park : 0;
-    for (const sd of info.ow ? [1, -1] : [1]) for (const back of [0, 1.5, 3, 5, 7, 9.5, 12]) {
+    for (const sd of info.ow || wide ? [1, -1] : [1]) for (const back of wide ? [0, 2, 4, 7, 10, 14, 18, 23, -12, -16, -20, -25] : [0, 1.5, 3, 5, 7, 9.5, 12]) {
       const dd = d - dir * back; if (dd < 0 || dd > info.L) continue; const P = pointAt(info, dd), tx = P.tx * dir, tz = P.tz * dir, lx = tz * sd, lz = -tx * sd;
-      for (const o of [0.7, 1.3, 2.1, 3.1, 4.4]) { const x = P.x + lx * (info.hw + pk + o), z = P.z + lz * (info.hw + pk + o); if (!hazard(x, z) && ok2(x, z) && !onRoad(x, z)) return { x, z, tx, tz, lx, lz, P, lat: info.hw + pk + o }; }
+      for (const o of wide ? [0.5, 0.9, 1.5, 2.3, 3.2, 4.4, 5.8] : [0.7, 1.3, 2.1, 3.1, 4.4]) { const x = P.x + lx * (info.hw + pk + o), z = P.z + lz * (info.hw + pk + o); if (!hazard(x, z) && ok2(x, z) && !onRoad(x, z)) return { x, z, tx, tz, lx, lz, P, lat: info.hw + pk + o }; }
     }
-    return island(info, d, dir);
+    return wide ? null : island(info, d, dir);
   };
 
   // ================================================================= traffic signals
@@ -120,9 +121,9 @@ export function buildRoadSigns(scene, S, green) {
     for (const a of arr) { let df = Math.abs(((hdg(a) - th0) % Math.PI + Math.PI) % Math.PI); df = Math.min(df, Math.PI - df); a.g = df < Math.PI / 4 ? 0 : 1; if (a.g) n1++; }
     j.G[1] = n1 ? 18 + 12 * hash(39.346, 11.135) : 8; j.cyc = j.G[0] + j.G[1] + 2 * (A + RED); j.off = hash(73.156, 52.235) * j.cyc;
     junctions.push(j);
-    for (const a of arr) {
-      a.j = j; approaches.push(a);
-      const k = signalSpot(a.info, a.d, a.dir); if (!k) { bump('signalNoSpot'); continue; }
+    const missed = [], lit = [0, 0];
+    const stand = (a, k) => {
+      lit[a.g]++;
       const mast = !k.isl && a.info.rd.w >= 11, ph = mast ? 6.8 : 4.0, y0 = hAt(k.x, k.z);
       occAdd(k.x, k.z);
       poleI.push({ x: k.x, y: y0 - 0.1, z: k.z, h: ph + 0.1, r: mast ? 0.11 : 0.075 });
@@ -132,7 +133,11 @@ export function buildRoadSigns(scene, S, green) {
         armI.push({ x: k.x, y: y0 + 6.3, z: k.z, rx, rz, len });
         headI.push({ x: k.x + rx * len - k.tx * 0.1, y: y0 + 5.35, z: k.z + rz * len - k.tz * 0.1, tx: k.tx, tz: k.tz, j, g: a.g });
       }
-    }
+    };
+    for (const a of arr) { a.j = j; approaches.push(a); const k = signalSpot(a.info, a.d, a.dir); if (k) stand(a, k); else missed.push(a); }
+    for (const a of missed) { const k = signalSpot(a.info, a.d, a.dir, true); if (k) { stand(a, k); continue; } bump('signalNoSpot');
+      if (!lit[a.g]) { const P = pointAt(a.info, a.d), tx = P.tx * a.dir, tz = P.tz * a.dir, lat = a.info.hw + 0.35; stand(a, { x: P.x + tz * lat, z: P.z - tx * lat, tx, tz, lx: tz, lz: -tx, P, lat }); bump('signalForced'); } }      // no room anywhere: right on the kerb line
+    for (const g of [0, 1]) if (arr.some(a => a.g === g) && !lit[g]) bump('signalDark');
   }
   // meshes for signals
   const grey = new THREE.MeshStandardMaterial({ color: 0x8d9296, roughness: 0.55, metalness: 0.6 });

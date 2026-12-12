@@ -84,7 +84,7 @@ export function buildTrack(scene, S) {
     const dm = deck.mesh(new THREE.MeshStandardMaterial({ color: 0x9c978d, roughness: .9, side: THREE.DoubleSide })); dm.castShadow = dm.receiveShadow = true; scene.add(dm);
     const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 1, 3.6), new THREE.MeshStandardMaterial({ color: 0x8f8a80, roughness: .9 }), piers.length);
     const M = new THREE.Matrix4();
-    piers.forEach((p, i) => { const g = hAt(p.x, p.z), h = Math.max(0.1, p.y - 1.9 - g); M.makeScale(1, h, 1); M.setPosition(p.x, g + h / 2, p.z); pm.setMatrixAt(i, M); });
+    pm.name = 'rail-pier'; piers.forEach((p, i) => { const g = hAt(p.x, p.z), h = Math.max(0.1, p.y - 1.9 - g); M.makeScale(1, h, 1); M.setPosition(p.x, g + h / 2, p.z); pm.setMatrixAt(i, M); });
     pm.castShadow = true; scene.add(pm);
   }
   buildPlatforms(scene, S);
@@ -98,7 +98,7 @@ function buildPlatforms(scene, S) {
     if (p.length < 3) continue;
     let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; }
     if (A < 0) p.reverse();
-    const top = pl.y + 1.0, bot = pl.y - 0.7;
+    const top = pl.y + 1.0, bot = pl.y - (pl.layer < 0 ? 4.2 : 0.7);      // underground platforms beside each other can be at different heights
     pl.top = top;
     for (let i = 0; i < p.length; i++) {
       const a = p[i], q = p[(i + 1) % p.length], dx = q[0] - a[0], dz = q[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = dz / L, nz = -dx / L, o = V.length / 9;

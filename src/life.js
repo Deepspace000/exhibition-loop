@@ -1,5 +1,6 @@
 // Street life: name signs on buildings, road vehicles, pedestrians and waiting passengers.
 import * as THREE from 'three';
+import { figureBody, figureHead, lampLit } from './figure.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { W, hAt, hAt0, rng, resample, roadLift, kerbOf, KERB } from './world.js';
 
@@ -243,12 +244,12 @@ export function buildPeople(scene, S, stationOf, green) {
     for (let i = 0, tries = 0; i < 42 && tries < 900; tries++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (inPoly(pl.p, x, z)) { standing.push([x, pl.y + 1.0, z]); i++; } }
   }
   if (green) for (const q of green.spots) standing.push([q[0], hAt(q[0], q[1]) + 0.02, q[1]]);
-  const n = walkers.length + standing.length, body = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.2, 0.95, 2, 6), new THREE.MeshStandardMaterial({ roughness: 0.9 }), n);
-  const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 6, 5), new THREE.MeshStandardMaterial({ roughness: 0.8 }), n);
+  const n = walkers.length + standing.length, body = new THREE.InstancedMesh(figureBody(), lampLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 0.16), n);
+  const head = new THREE.InstancedMesh(figureHead(), lampLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), 0.16), n);
   const c = new THREE.Color(), M = new THREE.Matrix4(), SK = [0xe9c9a8, 0xc99874, 0x8d5a3c, 0xf1d6bd, 0x6a4530];
   const CL = [0x24406e, 0xb3261e, 0xf2f2f2, 0x1d1d1d, 0x3f7d53, 0xf2c200, 0x7b5ea7, 0x8a8d91, 0xe8641b, 0x2b6f8a];
   for (let i = 0; i < n; i++) { c.setHex(CL[(r() * CL.length) | 0]); body.setColorAt(i, c); c.setHex(SK[(r() * SK.length) | 0]); head.setColorAt(i, c); }
-  standing.forEach((p, i) => { const k = walkers.length + i; M.makeTranslation(p[0], p[1] + 0.68, p[2]); body.setMatrixAt(k, M); M.makeTranslation(p[0], p[1] + 1.52, p[2]); head.setMatrixAt(k, M); });
+  standing.forEach((p, i) => { const k = walkers.length + i; M.makeRotationY(i * 2.39996); M.setPosition(p[0], p[1] + 0.68, p[2]); body.setMatrixAt(k, M); M.setPosition(p[0], p[1] + 1.52, p[2]); head.setMatrixAt(k, M); });
   body.castShadow = true; for (const m of [body, head]) { m.frustumCulled = false; scene.add(m); }
   function update(dt, t) {
     walkers.forEach((w, i) => {
@@ -256,9 +257,10 @@ export function buildPeople(scene, S, stationOf, green) {
       let lo = 0, hi = w.p.D.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (w.p.D[m] <= w.d) lo = m; else hi = m; }
       const a = w.p.pts[lo], b = w.p.pts[hi], f = (w.d - w.p.D[lo]) / Math.max(1e-6, w.p.D[hi] - w.p.D[lo]);
       const tx = b[0] - a[0], tz = b[1] - a[1], L = Math.hypot(tx, tz) || 1, x = a[0] + tx * f + tz / L * w.off, z = a[1] + tz * f - tx / L * w.off, y = hAt(x, z) + 0.28 + Math.abs(Math.sin(t * 7 + i)) * 0.035;
-      M.makeTranslation(x, y + 0.68, z); body.setMatrixAt(i, M); M.makeTranslation(x, y + 1.52, z); head.setMatrixAt(i, M);
+      M.makeRotationY(Math.atan2(tx * w.dir, tz * w.dir)); M.setPosition(x, y + 0.68, z); body.setMatrixAt(i, M); M.setPosition(x, y + 1.52, z); head.setMatrixAt(i, M);
     });
     body.instanceMatrix.needsUpdate = head.instanceMatrix.needsUpdate = true;
   }
-  update(0, 0); return { update, count: n, platform: standing.length - (green ? green.spots.length : 0) };
+  update(0, 0); const shift = f => { standing.forEach((p, i) => { const h = f(p[0], p[1], p[2]), k = walkers.length + i; if (h) for (const m of [body, head]) { m.getMatrixAt(k, M); M.elements[13] += h; m.setMatrixAt(k, M); } }); };
+  return { update, shift, count: n, platform: standing.length - (green ? green.spots.length : 0) };
 }

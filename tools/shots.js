@@ -6,7 +6,7 @@ const blockers = () => APP.scene.children.filter(o => o.name === 'terrain' || o.
 const ray = new THREE.Raycaster();
 export function clear(p, t) { const d = new V3().subVectors(t, p), L = d.length(); ray.set(p, d.normalize()); ray.far = L - 3; return ray.intersectObjects(blockers(), false).length === 0; }
 export function cam(p, t, n = 6) { hud(); APP.follow = null; APP.camera.position.set(...p); APP.controls.target.set(...t); APP.controls.update(); APP.frame(n); APP.camera.position.set(...p); APP.controls.target.set(...t); APP.controls.update(); APP.frame(2); }
-export function setTime(h, w = {}) { APP.env.rate = 0; APP.env.minutes = h * 60; APP.weather.setMode('manual'); APP.weather.set({ cloud: 0.25, rain: 0, storm: 0, fog: 0, wind: 0.2, ...w }); }
+export function setTime(h, w = {}) { APP.shell?.manualClock(); APP.env.rate = 0; APP.env.minutes = h * 60; APP.weather.setMode('manual'); APP.weather.set({ cloud: 0.25, rain: 0, storm: 0, fog: 0, wind: 0.2, ...w }); }
 const carPos = t => { const k = t.model.group.children.filter(c => c.visible && c.children.length), a = new V3(), b = new V3(); if (k.length < 2) return null; k[0].getWorldPosition(a); k[Math.min(k.length - 1, 3)].getWorldPosition(b); return [a, b]; };
 export function trainShot(filter, presets = [[34, 13, 6], [48, 18, 10], [26, 9, 4.5], [70, 30, 22]], tilt = false) {
   for (const t of APP.sim.trains.filter(filter)) {

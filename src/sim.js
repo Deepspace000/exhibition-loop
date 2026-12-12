@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { makeTrain, trainMaterials } from './trains.js';
 import { rng } from './world.js';
 
-const TRAIN_GAP = 0.35, STOP_SHORT = 8, LOOKAHEAD = 1100, TAIL_MARGIN = 25;
+const TRAIN_GAP = 0.35, STOP_SHORT = 8, LOOKAHEAD = 1100, TAIL_MARGIN = 25, FOUL = 3.2, MAX_TRAINS = 20;
 const SERVICES = {
   SUB_DN: { headway: 360, offset: 20, label: 'Down Suburban', dests: [['T4 Shorncliffe', 'A', ['NGR', 'IMU']], ['T5 Brisbane Airport', 'P', ['NGR', 'IMU']], ['T3 Doomben', 'B', ['IMU']]] },
   SUB_UP: { headway: 360, offset: 200, label: 'Up Suburban', dests: [['T4 Cleveland', '8', ['NGR', 'IMU']], ['T5 Varsity Lakes', 'G', ['NGR']], ['T6 Beenleigh', '7', ['IMU', 'NGR']]] },
@@ -18,7 +18,7 @@ const ASPECT = ['R', 'Y', 'YY', 'G'];
 
 export async function initSim(APP) {
   const { scene, camera, controls, env, hooks, world } = APP, S = world.S, sim = APP.sim = { trains: [], t: 0, routes: {}, held: new Set(), DWELL, signals: S.signals, show: { sig: false, trn: true, stn: true, panel: false } };
-  const mod = (a, n) => ((a % n) + n) % n;
+  const qe = new THREE.Vector3(), mod = (a, n) => ((a % n) + n) % n;
 
   // ------------------------------------------------------------ routes
   for (const r of S.routes) {
@@ -27,11 +27,20 @@ export async function initSim(APP) {
     const L = D[N - 1], osm = []; r.nid.forEach((id, i) => { if (!id.includes('_')) osm.push(i); });
     const curve = new THREE.CatmullRomCurve3(osm.map(i => new THREE.Vector3(...r.pts[i])), false, 'centripetal'), oD = osm.map(i => D[i]);
     const R = sim.routes[r.id] = { ...r, N, D, L, curve, oD, svc: SERVICES[r.id], lastSpawn: -1e9, count: 0, seq: 0 };
+    // true distance along the curve: without this a steady step in distance is uneven on the ground and cars of one train slide into each other
+    const arcU = [], arcD = [], q0 = new THREE.Vector3(), q1 = new THREE.Vector3();
+    for (let k = 0; k < osm.length - 1; k++) {
+      const span = oD[k + 1] - oD[k], n = Math.max(2, Math.ceil(span / 0.8)), acc = [0]; curve.getPoint(k / (osm.length - 1), q0);
+      for (let i = 1; i <= n; i++) { curve.getPoint((k + i / n) / (osm.length - 1), q1); acc.push(acc[i - 1] + Math.hypot(q1.x - q0.x, q1.z - q0.z)); q0.copy(q1); }
+      for (let i = 0; i < n; i++) { arcU.push((k + i / n) / (osm.length - 1)); arcD.push(oD[k] + span * acc[i] / (acc[n] || 1)); }
+    }
+    arcU.push(1); arcD.push(oD[oD.length - 1]);
     R.idx = d => { let lo = 0, hi = N - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (D[m] <= d) lo = m; else hi = m; } return lo; };
     R.pos = (d, out) => {
-      d = r.loop ? mod(d, L) : Math.min(Math.max(d, 0), L);
-      let lo = 0, hi = oD.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (oD[m] <= d) lo = m; else hi = m; }
-      return curve.getPoint((lo + (d - oD[lo]) / Math.max(1e-6, oD[hi] - oD[lo])) / (oD.length - 1), out);
+      if (!r.loop && (d < 0 || d > L)) { const e = d < 0 ? 0 : L; curve.getPoint(e ? 1 : 0, out); R.pos(e ? L - 4 : 4, qe); const k = (e ? d - L : -d) / 4; return out.set(out.x + (out.x - qe.x) * k, out.y, out.z + (out.z - qe.z) * k); }      // past the edge of the map: straight on
+      d = r.loop ? mod(d, L) : d;
+      let lo = 0, hi = arcD.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (arcD[m] <= d) lo = m; else hi = m; }
+      return curve.getPoint(arcU[lo] + (arcU[hi] - arcU[lo]) * Math.min(1, (d - arcD[lo]) / Math.max(1e-6, arcD[hi] - arcD[lo])), out);
     };
     R.range = (a, b) => {   // node ids touched between two distances
       const out = [], add = (x, y) => { const i0 = R.idx(x), i1 = Math.min(N - 1, R.idx(y) + 1); for (let i = i0; i <= i1; i++) out.push(r.nid[i]); };
@@ -49,6 +58,26 @@ export async function initSim(APP) {
     R.msAt = d => r.ms[Math.min(r.ms.length - 1, R.idx(r.loop ? mod(d, L) : Math.min(Math.max(d, 0), L)))] / 3.6;
     R.sg.forEach((g, j) => { const sg = S.signals[g.s]; if (!sg.prim) { sg.prim = { R, j }; } });
   }
+  // places where two lines come too close for two trains without sharing a point of track (crossings, converging tracks): locking one locks the other
+  const foul = new Map();
+  {
+    const RR = Object.values(sim.routes), G = new Map(), v = new THREE.Vector3(), near = (R, d) => [r_n(R, d), R.nid[Math.min(R.N - 1, R.idx(d) + 1)]];
+    function r_n(R, d) { return R.nid[R.idx(d)]; }
+    for (const R of RR) for (let d = 0; d < R.L; d += 2) { R.pos(d, v); const k = Math.floor(v.x / 4) + ',' + Math.floor(v.z / 4); let l = G.get(k); if (!l) G.set(k, l = []); l.push({ R, d, x: v.x, y: v.y, z: v.z }); }
+    for (const l of [...G.values()]) for (const a of l) { const cx = Math.floor(a.x / 4), cz = Math.floor(a.z / 4);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of G.get((cx + i) + ',' + (cz + j)) || []) {
+        if (b.R === a.R || Math.abs(a.y - b.y) > 3.6 || Math.hypot(a.x - b.x, a.z - b.z) > FOUL) continue;
+        const A = near(a.R, a.d), B = near(b.R, b.d); if (A.some(x => B.includes(x))) continue;
+        for (const x of A) { let f = foul.get(x); if (!f) foul.set(x, f = new Set()); for (const y of B) f.add(y); }
+      } }
+  }
+  const via = new Map(); for (const R of Object.values(sim.routes)) for (const id of R.nid) { let v = via.get(id); if (!v) via.set(id, v = new Set()); v.add(R.id); }
+  const junction = (R, j) => {      // does the block after signal j meet another line?
+    const n = R.sg.length, k = R.loop ? mod(j, n) : j, c = R.jn ||= []; if (c[k] !== undefined) return c[k];
+    const a = R.sigD(j), b = R.sigD(j + 1), ids = R.range(a - 1, b === Infinity ? R.L : b - 1), key = id => [...via.get(id)].sort().join(), k0 = key(ids[0]);
+    return c[k] = ids.some(id => foul.has(id) || key(id) !== k0);
+  };
+  const taken = (id, T) => { let o = own.get(id); if (o && o !== T) return true; const f = foul.get(id); if (f) for (const y of f) { o = own.get(y); if (o && o !== T) return true; } return false; };
   const own = new Map();   // node id -> train holding it (occupied or locked in its route)
   const level = new Int8Array(S.signals.length);
 
@@ -117,24 +146,26 @@ export async function initSim(APP) {
     T.formation = () => { const B = model.spec, n = B.cars.length; return model.cars.map((c, k) => ({ num: String(B.prefix[k % n]) + sets[Math.floor(k / n)], role: B.cars[k % n] })); };
     model.setDest(dest[0]); model.setLights(); scene.add(model.group); sim.trains.push(T); place(T); sim.onEvent?.('enter', T); return T;
   }
-  const p1 = new THREE.Vector3(), p2 = new THREE.Vector3();
+  const p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), p3 = new THREE.Vector3(), dirv = new THREE.Vector3(), tailv = new THREE.Vector3(), lastv = new THREE.Vector3();
   const PLAT = S.platforms.map(pl => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of pl.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } return { p: pl.p, x0, x1, z0, z1 }; });
   const onPlatform = (x, z) => { for (const pl of PLAT) { if (x < pl.x0 || x > pl.x1 || z < pl.z0 || z > pl.z1) continue; let c = false; const p = pl.p; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; if (c) return true; } return false; };
-  function platformSide(T) {        // which side of the stopped train has a platform: +1 / -1 in the cars' own frame, 0 = none
+  function platformSide(T) { place(T);        // which side of the stopped train has a platform: +1 / -1 in the cars' own frame, 0 = none
     let a = 0, b = 0;
     for (const car of T.model.cars) if (car.obj.visible) for (const sd of [-1, 1]) { p2.set(sd * 2.7, 0, 0).applyQuaternion(car.obj.quaternion).add(car.obj.position); if (onPlatform(p2.x, p2.z)) sd > 0 ? a++ : b++; }
     return a + b < 2 ? 0 : a >= b ? 1 : -1;
   }
   function place(T, lead = 0) {
     let off = 0; T.ds = T.d + (T.state === 'run' ? T.v * lead : 0);      // drawn position, smooth between simulation steps
+    let tail = null;
     for (const car of T.model.cars) {
-      const c = T.ds - off - car.len / 2; off += car.len + TRAIN_GAP;
-      const vis = T.R.loop || (c + 8.5 > 0 && c - 8.5 < T.R.L); car.obj.visible = vis; if (!vis) continue;
-      T.R.pos(c + 8.5, p1); T.R.pos(c - 8.5, p2);
-      car.obj.position.copy(p1).add(p2).multiplyScalar(0.5); car.obj.lookAt(p1);
+      const o = car.obj, put = c => { T.R.pos(c + 8.5, p1); T.R.pos(c - 8.5, p2); o.position.copy(p1).add(p2).multiplyScalar(0.5); o.lookAt(p1); dirv.copy(p1).sub(p2).normalize(); };
+      let c = T.ds - off - car.len / 2; put(c);
+      if (tail) { const bend = Math.abs(dirv.x * lastv.z - dirv.z * lastv.x), e = dirv.dot(p3.copy(tail).sub(o.position)) - car.len / 2 - TRAIN_GAP - Math.max(0, 2.9 * bend - TRAIN_GAP * 0.8); if (Math.abs(e) > 0.01) { const k = Math.max(-1, Math.min(1, e)); c += k; off -= k; put(c); } }      // same gap between cars on straight track and curves, wider only where the inside corners would touch
+      off += car.len + TRAIN_GAP; lastv.copy(dirv); tail = tailv.copy(o.position).addScaledVector(dirv, -car.len / 2);
+      o.visible = T.R.loop || (c - car.len / 2 > -1 && c + car.len / 2 < T.R.L + 1);      // a car appears once all of it is on the map
     }
   }
-  function entryFree(R, upTo) { for (const id of R.range(0, upTo)) if (own.has(id)) return false; return true; }
+  function entryFree(R, upTo) { for (const id of R.range(0, upTo)) if (taken(id, null)) return false; return true; }
   function rebuildOwn() {
     own.clear();
     for (const T of sim.trains) { const lim = Math.min(T.R.sigD(T.A) - 1, T.d + 3000); for (const id of T.R.range(T.d - T.len - TAIL_MARGIN, Math.max(T.d + 4, lim))) if (!own.has(id)) own.set(id, T); }
@@ -146,14 +177,25 @@ export async function initSim(APP) {
     // timetable
     for (const R of Object.values(sim.routes)) {
       const svc = R.svc; if (!svc) continue;
-      if (sim.t - R.lastSpawn < svc.headway || sim.t < svc.offset) continue;
+      if (sim.t - R.lastSpawn < svc.headway || sim.t < svc.offset || sim.trains.length >= MAX_TRAINS) continue;
       if (svc.max && sim.trains.filter(t => t.R === R).length >= svc.max) continue;
-      if (R.loop) { const d0 = R.stopD(0); if ([...R.range(d0 - 200, d0 + 60)].some(id => own.has(id))) continue; spawn(R, d0); R.lastSpawn = sim.t; rebuildOwn(); }
-      else if (entryFree(R, R.sigD(0) + 60)) { spawn(R); R.lastSpawn = sim.t; rebuildOwn(); }
+      if (R.loop) { const d0 = R.stopD(0); if ([...R.range(d0 - 200, d0 + 60)].some(id => taken(id, null))) continue; spawn(R, d0); R.lastSpawn = sim.t; rebuildOwn(); }
+      else if (entryFree(R, R.sigD(1) + 60)) { spawn(R); R.lastSpawn = sim.t; rebuildOwn(); }
     }
     rebuildOwn();
+    // fairness: a train held for more than 75 s books the next blocks, so later trains cannot keep taking the junction ahead of it.
+    // Trains already on those blocks may carry on, and the booking lapses now and then in case it is in somebody's way.
+    const booked = new Map(), order = sim.trains.slice().sort((a, b) => (b.wait || 0) - (a.wait || 0));
+    for (const T of order) {
+      if (!(T.wait > 75) || T.state !== 'run' || (T.wait - 75) % 240 > 180 || sim.held.has(T.R.sigS(T.A))) continue;
+      const R = T.R, a = R.sigD(T.A); if (a === Infinity || a - T.d > 60) continue; let b = R.sigD(T.A + 1); if (b !== Infinity && junction(R, T.A)) b = R.sigD(T.A + 2);
+      const ids = R.range(a - 1, b === Infinity ? R.L + 50 : b - 1), free = new Set([T]); for (const id of ids) for (const q of sim.blockers(id, T)) free.add(q);
+      for (const id of ids) booked.set(id, free);
+      break;                                          // one booking at a time
+    }
+    const isBooked = (id, T) => { if (!booked.size) return false; const f = booked.get(id); if (f && !f.has(T)) return true; for (const y of foul.get(id) || []) { const g = booked.get(y); if (g && !g.has(T)) return true; } return false; };
     // route setting: extend each train's movement authority signal by signal
-    for (const T of sim.trains) {
+    for (const T of order) {
       const R = T.R;
       while (R.sigD(T.sj) < T.d) T.sj++;
       if (T.A < T.sj) T.A = T.sj;
@@ -163,7 +205,13 @@ export async function initSim(APP) {
         const st = R.stopD(T.si);
         if (st < sd && !(T.state === 'dwell' && T.dwell < 12)) break;            // starter stays at stop until nearly ready to depart
         const nxt = R.sigD(T.A + 1), blk = R.range(sd - 1, nxt === Infinity ? R.L + 50 : nxt - 1);
-        if (blk.some(id => { const o = own.get(id); return o && o !== T; })) break;
+        if (blk.some(id => taken(id, T) || isBooked(id, T))) break;
+        // a signal in front of a junction only clears if the train can also get off the junction on the far side, so queues never block each other for good
+        if (nxt !== Infinity && st > nxt && junction(R, T.A)) {
+          if (sim.held.has(R.sigS(T.A + 1))) break;
+          const n2 = R.sigD(T.A + 2), b2 = R.range(nxt - 1, n2 === Infinity ? R.L + 50 : n2 - 1); if (b2.some(id => taken(id, T) || isBooked(id, T))) break;
+          for (const id of b2) own.set(id, T); T.A++;
+        }
         for (const id of blk) own.set(id, T); T.A++;
       }
     }
@@ -198,8 +246,15 @@ export async function initSim(APP) {
     // leave the map
     for (let i = sim.trains.length - 1; i >= 0; i--) { const T = sim.trains[i]; if (!T.R.loop && T.d - T.len > T.R.L + 5) { scene.remove(T.model.group); sim.trains.splice(i, 1); T.R.count--; sim.onEvent?.('leave', T); if (APP.follow === T) APP.follow = nextFollow(T); } }
   }
+  sim.blockers = (id, T) => { const r = new Set(), o = own.get(id); if (o && o !== T) r.add(o); for (const y of foul.get(id) || []) { const q = own.get(y); if (q && q !== T) r.add(q); } return [...r]; };      // dev: who holds this piece of track
+  sim.placeAll = () => { for (const T of sim.trains) place(T); };
   sim.onPlatform = onPlatform; sim.step = step; sim.level = level; sim.own = own;
-  for (let i = 0; i < 1500; i++) step(0.5);     // pre-run 12.5 minutes so the network is already busy
+  const preRun = () => { for (let i = 0; i < 1500; i++) step(0.5); };     // 12.5 minutes, so the network is already busy
+  preRun();
+  sim.reset = () => {
+    APP.follow = null; for (const T of sim.trains) { scene.remove(T.model.group); sim.onEvent?.('leave', T); } sim.trains.length = 0; sim.held.clear(); sim.t = 0;
+    for (const R of Object.values(sim.routes)) { R.lastSpawn = -1e9; R.count = R.seq = 0; } rebuildOwn(); preRun();
+  };
 
   APP.lookT = (t, along = 26, side = 13, up = 6) => {   // dev helper: frame a train
     const c = t.model.cars[0].obj, p = c.position, f = new THREE.Vector3(0, 0, 1).applyQuaternion(c.quaternion); APP.follow = null;
@@ -231,7 +286,7 @@ export async function initSim(APP) {
 
   // ------------------------------------------------------------ HUD
   const mkBtn = (label, key, get, set) => { const b = document.createElement('button'); b.textContent = `${label} [${key.toUpperCase()}]`; const sync = () => b.classList.toggle('on', !!get()); b.onclick = () => { set(!get()); sync(); }; sync(); document.getElementById('buttons').appendChild(b); addEventListener('keydown', e => { if (e.key.toLowerCase() === key && !e.repeat) b.onclick(); }); };
-  mkBtn('Signal IDs', 's', () => sim.show.sig, v => sim.show.sig = v);
+  mkBtn('Signal IDs', 'g', () => sim.show.sig, v => sim.show.sig = v);
   mkBtn('Run numbers', 'r', () => sim.show.trn, v => sim.show.trn = v);
   mkBtn('Stations', 'n', () => sim.show.stn, v => sim.show.stn = v);
   const lb = document.createElement('button'); lb.textContent = 'Follow loop train [L]'; document.getElementById('buttons').appendChild(lb);
