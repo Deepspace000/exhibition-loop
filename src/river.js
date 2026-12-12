@@ -1,5 +1,6 @@
 // The river: rippled water that mirrors the buildings, bridges, sky and lights (a second, half-size render from under the surface).
 import * as THREE from 'three';
+import { pick } from './device.js';
 import { rng } from './world.js';
 
 const WATER_Y = 0.25;
@@ -18,7 +19,7 @@ function rippleTexture() {        // tiling: R,G = surface slope, B = height
 
 export function buildRiver(scene, renderer, keep = () => false) {
   const mesh = scene.getObjectByName('water'); if (!mesh) return { update() {}, uniforms: {} };
-  const rt = new THREE.WebGLRenderTarget(1024, 512, { type: THREE.HalfFloatType, samples: 0 });
+  const rt = new THREE.WebGLRenderTarget(pick(1024, 512, 256), pick(512, 256, 128), { type: THREE.HalfFloatType, samples: 0 });
   const U = { uRefl: { value: rt.texture }, uReflMat: { value: new THREE.Matrix4() }, uRip: { value: rippleTexture() }, uT: { value: 0 }, uChop: { value: 1 }, uReflK: { value: 1 }, uRain: { value: 0 }, uNt: { value: 0 } };
   const mat = new THREE.MeshPhysicalMaterial({ color: 0x174a86, roughness: 0.09, metalness: 0, ior: 1.33, reflectivity: 1, envMapIntensity: 1.1 });
   mat.onBeforeCompile = sh => {
@@ -55,9 +56,9 @@ export function buildRiver(scene, renderer, keep = () => false) {
 
   const vcam = new THREE.PerspectiveCamera(), plane = new THREE.Plane(), cp = new THREE.Vector4(), q = new THREE.Vector4();
   const N = new THREE.Vector3(0, 1, 0), P0 = new THREE.Vector3(0, WATER_Y, 0), cw = new THREE.Vector3(), view = new THREE.Vector3(), look = new THREE.Vector3(), tgt = new THREE.Vector3(), rot = new THREE.Matrix4();
-  let hide = null, busy = false, on = true;
+  const EVERY = pick(1, 3, 6); let skip = 0, hide = null, busy = false, on = true;
   mesh.onBeforeRender = (rnd, scn, camera) => {
-    if (busy || !on || camera === vcam) return;
+    if (busy || !on || camera === vcam) return; if (hide && ++skip % EVERY) return;
     cw.setFromMatrixPosition(camera.matrixWorld); if (cw.y < WATER_Y + 0.2) return;
     if (!hide) { hide = []; scn.traverse(o => { if ((o.isInstancedMesh || o.isPoints || o.isSprite || o.isLine) && !keep(o)) hide.push(o); }); }
     view.subVectors(P0, cw).reflect(N).negate().add(P0);

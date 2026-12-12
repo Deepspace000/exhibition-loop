@@ -1,6 +1,7 @@
 // Street life: name signs on buildings, road vehicles, pedestrians and waiting passengers.
 import { railClear, clearRuns } from './railclear.js';
 import * as THREE from 'three';
+import { pick, settle } from './device.js';
 import { figureBody, figureHead, lampLit } from './figure.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { W, deckAt, hAt, hAt0, rng, resample, roadLift, kerbOf, KERB } from './world.js';
@@ -49,7 +50,7 @@ export function buildSigns(scene, S, railPts) {
   // paint into atlases, 8 x 32 cells of 256 x 64
   const PER = 256, COLS = 8, ROWS = 32;
   for (let a = 0; a * PER < items.length; a++) {
-    const c = document.createElement('canvas'); c.width = 2048; c.height = 2048; const g = c.getContext('2d'), V = [], I = [];
+    const c = document.createElement('canvas'); const fine = pick(1, 0.6, 0.4); c.width = c.height = Math.round(2048 * fine); const g = c.getContext('2d'), V = [], I = []; g.scale(c.width / 2048, c.width / 2048);
     items.slice(a * PER, (a + 1) * PER).forEach((it, k) => {
       const cx = (k % COLS) * 256, cy = Math.floor(k / COLS) * 64, st = SIGN_STYLES[(r() * SIGN_STYLES.length) | 0];
       g.fillStyle = st[0]; g.fillRect(cx, cy, 256, 64); if (r() < 0.4) { g.fillStyle = st[1]; g.fillRect(cx, cy + 56, 256, 4); }
@@ -59,7 +60,7 @@ export function buildSigns(scene, S, railPts) {
       const pt = (sx, sy, u, v) => V.push(it.x + tx * sx * hw, it.y + sy * it.h / 2, it.z + tz * sx * hw, it.nx, 0, it.nz, u, v);
       pt(-1, -1, u1, v0); pt(1, -1, u0, v0); pt(1, 1, u0, v1); pt(-1, 1, u1, v1); I.push(o, o + 2, o + 1, o, o + 3, o + 2);
     });
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; settle(tex);
     const ib = new THREE.InterleavedBuffer(new Float32Array(V), 8), geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 3)); geo.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 6)); geo.setIndex(I);
     const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.6 });

@@ -16,6 +16,7 @@ import { nightGlow } from './world.js';
 import { buildSigns, buildTraffic, buildPeople, signMats, lifeMats } from './life.js';
 import { buildRoadSigns } from './roadsigns.js';
 import { buildCrossings } from './crossings.js';
+import { LITE, TOUCH, pick, gpu, running, dropLow } from './device.js';
 import { buildGreen } from './green.js';
 import { buildBoats } from './boats.js';
 import { buildKerbside } from './kerbside.js';
@@ -27,9 +28,10 @@ import { buildWeather, brisbaneNow } from './weather.js';
 import { buildNightFx } from './nightfx.js';
 
 const canvas = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !LITE }); gpu.renderer = renderer;
+renderer.setPixelRatio(Math.min(devicePixelRatio, pick(2, 1.2, 0.85)));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = LITE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; if (LITE) renderer.shadowMap.autoUpdate = false;
+canvas.addEventListener('webglcontextlost', () => { if (!LITE) return; if (!document.hidden) dropLow(); const again = () => { if (!document.hidden) location.reload(); }; again(); document.addEventListener('visibilitychange', again); });      // Safari took the graphics memory back: start again
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 
 const scene = new THREE.Scene();
@@ -50,7 +52,7 @@ skyEnv.material.fragmentShader = skyEnv.material.fragmentShader.replace('L0 += (
  skyPatch(skyEnv); const envScene = new THREE.Scene(); envScene.add(skyEnv);
 const pmrem = new THREE.PMREMGenerator(renderer); let envRT = null;
 const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+sun.shadow.mapSize.set(pick(4096, 2048, 1024), pick(4096, 2048, 1024)); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x6b6558, 0.6); scene.add(hemi);
 const stars = (() => {
@@ -110,12 +112,13 @@ function updateShadow() {
 const TiltShift = {
   uniforms: { tDiffuse: { value: null }, res: { value: new THREE.Vector2(1, 1) }, focus: { value: 0.5 }, band: { value: 0.11 }, strength: { value: 0 }, sat: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  defines: { TAPS: pick(40, 18, 12) },
   fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 res; uniform float focus, band, strength, sat; varying vec2 vUv;
     void main(){
       float d = abs(vUv.y - focus), r = strength * smoothstep(band, band + 0.4, d);
       vec3 acc = vec3(0.0); float tw = 0.0;
-      for (int i = 0; i < 40; i++) {
-        float fi = float(i), a = fi * 2.39996323, rad = sqrt((fi + 0.5) / 40.0) * r;
+      for (int i = 0; i < TAPS; i++) {
+        float fi = float(i), a = fi * 2.39996323, rad = sqrt((fi + 0.5) / float(TAPS)) * r;
         vec3 c = texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * rad / res).rgb;
         float w = 1.0 + 2.0 * max(0.0, dot(c, vec3(0.3333)) - 1.0); acc += c * w; tw += w;
       }
@@ -126,8 +129,8 @@ const TiltShift = {
 let composer, bloom, tilt;
 function makeComposer() {
   const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio();
-  const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 });
-  composer = new EffectComposer(renderer, rt);
+  const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: pick(4, 4, 2) });
+  composer = new EffectComposer(renderer, rt); if (LITE) composer.renderTarget1.samples = 0;      // the scene is always drawn into the second one
   composer.addPass(new RenderPass(scene, camera));
   bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.3, 0.45, 1.05); composer.addPass(bloom);
   tilt = new ShaderPass(TiltShift); composer.addPass(tilt);
@@ -183,7 +186,7 @@ async function boot() {
   const green = APP.green = buildGreen(scene, world.S);
   await loader.step('Traffic and people', 0.86);
   const xing = APP.crossings = buildCrossings(scene, world.S, APP);
-  APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, 4600, APP.roadsigns = buildRoadSigns(scene, world.S, green), xing), people: buildPeople(scene, world.S, stationOf, green) };
+  APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, pick(4600, 2800, 1500), APP.roadsigns = buildRoadSigns(scene, world.S, green), xing), people: buildPeople(scene, world.S, stationOf, green) };
   await loader.step('Street details', 0.91);
   APP.kerb = buildKerbside(scene, world.S);
   APP.bridges = buildBridges(scene, world.S); hooks.tick.push(() => APP.bridges.update(env.night, env.minutes));
@@ -201,7 +204,7 @@ async function boot() {
   let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); boats.update(sdt, lifeT); });
   await loader.step('Cutaway view', 0.96);
   buildCutaway(scene, world.S);
-  const tiles = APP.tiles = tileWorld(scene, green.LOW);
+  const tiles = APP.tiles = tileWorld(scene, green.LOW); tiles.detail = pick(1, 0.55, 0.35);
   addButton('Cutaway', () => (APP.views?.cutWas ?? cut.uCut.value) > 0.5, v => { if (APP.views?.cutWas != null) APP.views.cutWas = v ? 1 : 0; else cut.uCut.value = v ? 1 : 0; }, 'x');      // on foot the ground is always closed
   addButton('Tilt-shift', () => env.tilt, v => env.tilt = v, 't');
   { const b = document.createElement('button'); b.textContent = 'Level crossing'; b.title = 'Show the next level crossing'; b.onclick = () => { APP.follow = null; APP.views?.set('orbit'); const X = xing.look(camera, controls); APP.shell?.toast?.(X.name, 3500); b.blur(); }; $('buttons').appendChild(b); }
@@ -221,6 +224,10 @@ async function boot() {
   } catch (e) { console.error('platform slopes not applied', e); }
   try { const m = await import('./trainspace.js'); APP.trainSpace = m.clearTrainSpace(scene, APP.sim); } catch (e) { console.error('train space not checked', e); }
   try { const m = await import('./windows.js'); m.buildWindows(APP); } catch (e) { console.error('windows not loaded', e); }
+  if (TOUCH) {      // no keyboard: leave the key letters out of the buttons, and say how to use fingers
+    for (const b of document.querySelectorAll('#buttons button, #views button, #walkbar button')) b.textContent = b.textContent.replace(/ \[\w+\]$/, '');
+    const c = $('credits').firstChild; if (c) c.textContent = 'One finger turns the view. Two fingers move the map and zoom. "Walk inside" lets you walk through a train and get off at a station. "Walk freely" lets you walk the streets. Both show a round stick for walking.';
+  }
   initShell(APP);
   // W A S D or the arrow keys slide the map, Shift goes faster
   const held = new Set(), WAY = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0], arrowup: [0, 1], arrowdown: [0, -1], arrowleft: [-1, 0], arrowright: [1, 0] }, vel = new THREE.Vector3(), want = new THREE.Vector3(), fwd = new THREE.Vector3();
@@ -247,7 +254,7 @@ async function boot() {
     if (!lock && Math.abs(nearWant - camera.near) > camera.near * 0.15) { camera.near = nearWant; camera.updateProjectionMatrix(); }
     updateSun(); if (APP.tunnelDark > 0.01) { const k = 1 - 0.8 * APP.tunnelDark * (1 - 0.7 * env.night); sun.intensity *= 1 - APP.tunnelDark; hemi.intensity *= k; scene.environmentIntensity *= k; } updateShadow(); tiles.update(camera); hudClock();
     const dist = camera.position.distanceTo(controls.target);
-    tilt.uniforms.strength.value += ((env.tilt && !lock ? 15 * innerHeight * renderer.getPixelRatio() / 1080 : 0) - tilt.uniforms.strength.value) * 0.15;
+    tilt.uniforms.strength.value += ((env.tilt && !lock ? pick(15, 10, 8) * innerHeight * renderer.getPixelRatio() / 1080 : 0) - tilt.uniforms.strength.value) * 0.15;
     tilt.uniforms.sat.value = env.tilt && !lock ? 1.22 : 1.06;
     tilt.uniforms.band.value = THREE.MathUtils.clamp(0.07 + dist / 9000, 0.07, 0.3);
     bloom.strength = 0.22 + 0.34 * env.night; bloom.radius = 0.45 + 0.3 * env.night; bloom.threshold = 1.05 - 0.1 * env.night;
@@ -256,9 +263,13 @@ async function boot() {
     for (const m of signMats) m.emissiveIntensity = 0.55 * env.night;
     for (const g of nightGlow) g[0].emissiveIntensity = g[1] * env.night;
     streetLamps.mat.color.setRGB(6 * env.night, 4.6 * env.night, 2.6 * env.night);
+    if (LITE) { if (shadeT-- <= 0) { renderer.shadowMap.needsUpdate = true; shadeT = 2; trim(); } pace(dt); }
     composer.render();
   };
-  renderer.setAnimationLoop(frame);
+  // tablets: if the picture is not smooth, draw it a little smaller (never below 0.6 of the chosen quality)
+  const trim = () => { for (const T of APP.sim?.trains || []) for (const c of T.model.cars) { const far = c.obj.position.distanceToSquared(camera.position) > 360 * 360; if (far !== !!c.far) { c.far = far; const k = c.obj.children[0].children; k[3].visible = k[4].visible = !far; } } };      // wheels and small parts under far trains
+  let shadeT = 0, pT = 0, pN = 0; const pace = dt => { if (document.hidden || dt > 0.099) { pT = pN = 0; return; } pT += dt; if (++pN && pT > 4) { if (pN / pT < 26 && (APP.autoScale ?? 1) > 0.62) { APP.autoScale = (APP.autoScale ?? 1) * 0.85; tiles.detail *= 0.85; APP.shell?.applyQuality?.(); } pT = pN = 0; } };
+  renderer.setAnimationLoop(frame); running();
   APP.frame = (n = 3) => { for (let i = 0; i < n; i++) frame(performance.now()); renderer.getContext().finish(); return n; };   // for testing in a hidden tab
 }
 boot();

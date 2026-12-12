@@ -1,5 +1,6 @@
 // Station detail: textured canopies, platform surfaces, furniture, signs, adverts, live departure monitors, Roma Street concourse and escalators.
 import * as THREE from 'three';
+import { pick, settle } from './device.js';
 import { lampLight, lampLit } from './figure.js';
 import { hAt, rng } from './world.js';
 
@@ -181,7 +182,7 @@ export function buildStations(APP) {
   const tactMat = new THREE.MeshStandardMaterial({ map: ttex, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); lampLit(tactMat, 0.3); ttex.anisotropy = 16; ptex.anisotropy = 16;
 
   // ---- sign atlas, painted once; cells are cached by key
-  const AW = 2048, AH = 4096, [ac, ag] = cv(AW, AH); ag.fillStyle = '#ffffff'; ag.fillRect(0, 0, AW, AH);
+  const AW = 2048, AH = 4096, fine = pick(1, 0.6, 0.4), [ac, ag] = cv(Math.round(AW * fine), Math.round(AH * fine)); ag.scale(ac.width / AW, ac.height / AH); ag.fillStyle = '#ffffff'; ag.fillRect(0, 0, AW, AH);
   let ax0 = 0, ay0 = 0, arow = 0; const cells = new Map();
   const cell = (key, w, h, paint) => {
     if (cells.has(key)) return cells.get(key); if (ax0 + w > AW) { ax0 = 0; ay0 += arow; arow = 0; } if (ay0 + h > AH) { console.warn('stations: atlas full', key); return [0, 0, 0.01, 0.01]; }
@@ -506,7 +507,7 @@ export function buildStations(APP) {
   });
 
   // ---------------------------------------------------------------- finish: meshes, batten lights, clock hands
-  const atex = ctex(ac); atex.needsUpdate = true;
+  const atex = ctex(ac); atex.needsUpdate = true; settle(atex);
   const sigMat = new THREE.MeshStandardMaterial({ map: atex, emissiveMap: atex, emissive: 0xffffff, emissiveIntensity: 0.1, roughness: 0.55, vertexColors: true });
   for (const s of stations.values()) {
     for (const [A, mat, nm] of [[s.furn, furnMat, 'furniture'], [s.sign, sigMat, 'signs']]) if (A.i.length) { const m = new THREE.Mesh(A.geo(), mat); m.castShadow = nm === 'furniture'; m.receiveShadow = true; m.name = nm === 'furniture' ? 'station-solid furniture' : 'signs'; s.group.add(m); }

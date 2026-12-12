@@ -14,6 +14,7 @@ A living 3D diorama of Brisbane's inner-city railway: Roma Street, Central, Fort
 - Crowds and traffic that follow the time and day: packed trains and full platforms in the weekday peaks, busy footpaths at lunch, a very busy Friday night in Fortitude Valley, and empty streets at 3 am. Pick the day and jump to a time from the panel.
 - Walk inside any train, get off at a station, walk the platforms and the streets, and get on another train. Cars stop for you.
 - Three level crossings with flashing lights and boom gates: one on the Exhibition line at Mayne and two on sidings, where a works locomotive crosses. Cars wait at the stop line.
+- Works on an iPad in Safari (iPadOS 16.4 or newer) with a lighter picture that loads by itself. One finger turns the view, two fingers move the map and zoom, and a round stick on the screen walks. Share, then Add to Home Screen, opens it full screen.
 - Every panel can be moved by its title bar, resized from any corner and minimised. The layout is remembered. "Put panels back" returns everything to its normal place.
 - The Windows app checks for an update every time it starts, downloads it and offers a restart. The main menu shows how the check went and has a "Check for update" button.
 

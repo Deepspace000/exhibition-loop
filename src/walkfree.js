@@ -41,7 +41,7 @@ export function buildWalk(APP) {
     if (!plats) { plats = []; for (const pl of S.platforms) { const xs = pl.p.map(e => e[0]), zs = pl.p.map(e => e[1]); for (let a = Math.min(...xs); a < Math.max(...xs); a += 1.5) for (let b = Math.min(...zs); b < Math.max(...zs); b += 1.5) if (inside(pl.p, a, b) && edge(pl.p, a, b) > 1.2) plats.push([a, b, top(pl, a, b), pl]); } }
     let best = null, bd = 1e9; for (const p of plats) { const d = Math.hypot(p[0] - x, p[1] - z) + (y === undefined ? 0 : Math.abs(p[2] - y) * 2); if (d < bd) { bd = d; best = { x: p[0], z: p[1], y: p[2], pl: p[3], d }; } } return best;
   };
-  const go = (x, y, z) => { W.x = x; W.z = z; W.y = floor(x, z, y + 0.3) ?? y; W.vx = W.vz = W.fall = 0; W.on = true; };
+  let last = null; const go = (x, y, z) => { W.x = x; W.z = z; W.y = floor(x, z, y + 0.3) ?? y; W.vx = W.vz = W.fall = 0; W.on = true; last = null; };
   W.start = (x, z) => { const p = platform(x, z), s = street(x, z), k = p && p.d < 12 && (!s || p.d < s.d) ? p : s || p; go(k.x, k.y, k.z); return k; };
   W.place = go;
   W.onPlatform = () => (at(W.x, W.z)?.p || []).some(pl => inside(pl.p, W.x, W.z) && Math.abs(top(pl, W.x, W.z) - W.y) < 0.6);
@@ -59,7 +59,8 @@ export function buildWalk(APP) {
       const h = train(nx, nz); if (h && !train(W.x, W.z)) { if (doorOpen(h.T, h.c, h.x, h.z)) return { board: h }; continue; } W.x = nx; W.z = nz;
     }
     const hit = train(W.x, W.z); if (hit) { if (doorOpen(hit.T, hit.c, hit.x, hit.z) && Math.hypot(W.vx, W.vz) > 0.5) return { board: hit }; const s = Math.sign(hit.x) || 1; v.set(s * 1.72, 0, hit.z); hit.c.obj.localToWorld(v); W.x = v.x; W.z = v.z; }      // stepped aside for a passing train
-    const f = floor(W.x, W.z, W.y); if (f === null || f >= W.y) { if (f !== null) W.y += Math.min(f - W.y, dt * (3 + (f - W.y) * 8)); W.fall = 0; } else { const gap = W.y - f; if (gap < 0.45) { W.y -= Math.min(gap, dt * 4); W.fall = 0; } else { W.fall += 9.8 * dt; W.y = Math.max(f, W.y - W.fall * dt); } }
+    const f = floor(W.x, W.z, W.y); if (f === null || f >= W.y) { if (f !== null) W.y += Math.min(f - W.y, dt * (3 + (f - W.y) * 8)); W.fall = 0; } else { const gap = W.y - f; if (gap < 0.45) { W.y -= Math.min(gap, dt * 4); W.fall = 0; } else { if (!W.fall) W.from = W.y; W.fall += 9.8 * dt; W.y = Math.max(f, W.y - W.fall * dt); } }
+    { const g = hAt(W.x, W.z); if (g > 0.6 && W.y < g - 1 && (last ?? W.y) > g - 0.5) { W.y = g + 0.2; W.fall = 0; } last = W.y < g - 1 && W.fall ? W.from : W.y; }      // nobody drops through the ground into a tunnel
     W.bob += Math.hypot(W.vx, W.vz) * dt * 4; lt -= dt; if (lt <= 0) { lt = 0.3; W.under = W.y < hAt(W.x, W.z) - 1.5; W.line = W.under ? nearestLine() : null; }
     return null;
   };

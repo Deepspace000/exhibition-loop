@@ -1,5 +1,6 @@
 // Rolling stock: NGR (700 series) and IMU160 / SMU260, built from code with painted atlases.
 import * as THREE from 'three';
+import { LITE, pick, settle } from './device.js';
 
 const AW = 4096, AH = 1024, ROW_L = 0, ROW_R = 256, ROW_ROOF = 512, ROW_F = 640, SIDE_H = 256, LOFT_W = 1536, LOFT_H = 384, CAP_X = 2400, CAP_W = 768, CAP_SZ = 384, DOOR_X = 2048, DOOR_W = 256;
 const Y_SOLE = 0.5, Y_CANT = 3.2, Y_ROOF = 3.87, FRONT_Y0 = 0.5, FRONT_Y1 = 3.9, FRONT_HW = 1.4, HW = 1.373, WIRE = 5.3;
@@ -46,10 +47,11 @@ function onFront(x, y) {            // point and outward normal where the front 
 }
 
 // ---------------------------------------------------------------- painting (colour / roughness+metal / emissive in one pass)
+const FINE = pick(1, 0.5, 0.375);      // smaller pictures on tablets
 class Painter {
   constructor() {
-    this.c = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = AW; c.height = AH; return c; });
-    this.g = this.c.map(c => c.getContext('2d'));
+    this.c = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = AW * FINE; c.height = AH * FINE; return c; });
+    this.g = this.c.map(c => { const g = c.getContext('2d'); g.scale(FINE, FINE); return g; });
     this.g[0].fillStyle = '#888'; this.g[0].fillRect(0, 0, AW, AH); this.g[1].fillStyle = 'rgb(0,150,0)'; this.g[1].fillRect(0, 0, AW, AH);
     this.g[2].fillStyle = '#000'; this.g[2].fillRect(0, 0, AW, AH);
   }
@@ -60,7 +62,7 @@ class Painter {
   text(t, x, y, px, col, align = 'center', font = 'Arial') { const g = this.g[0]; g.fillStyle = col; g.font = `bold ${px}px ${font}`; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(t, x, y); }
   side(draw, x, y, sx, sy, size, col) { const g = this.g[0]; g.save(); g.translate(x, y); g.scale(sx / 100, sy / 100); g.fillStyle = col; g.font = `italic bold ${size * 100}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; draw(g); g.restore(); }
   textures() {
-    return this.c.map((c, i) => { const t = new THREE.CanvasTexture(c); t.colorSpace = i === 1 ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = 16; return t; });
+    return this.c.map((c, i) => { const t = new THREE.CanvasTexture(c); t.colorSpace = i === 1 ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = 16; return settle(t); });
   }
 }
 const GLASS = { c: '#15181d', r: 0.06, m: 0.75 }, GLASS_LIT = { c: '#1b2026', r: 0.06, m: 0.75, e: '#ffe9c4' };

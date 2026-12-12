@@ -2,6 +2,7 @@
 import { railClear, clearRuns } from './railclear.js';
 import { prepareCrossings } from './crossings.js';
 import * as THREE from 'three';
+import { pick, settle, soften, slim } from './device.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
 export { buildingUniforms };
@@ -36,8 +37,8 @@ function inPoly(p, x, z) {
 // ------------------------------------------------------------------ ground paint
 const AREA_COL = { park: '#4c7238', grass: '#587c3c', pitch: '#4f8a40', wood: '#3e6a34', scrub: '#58764a', water: '#2c5568', pool: '#4fb2d4', railway: '#6b655d', construction: '#a8926f' };
 function paintGround(scene, S) {
-  const m = W.meta, SZ = 4096, c = document.createElement('canvas'); c.width = c.height = SZ;
-  const g = c.getContext('2d'), sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin);
+  const m = W.meta, SZ = 4096, c = document.createElement('canvas'), fine = pick(1, 0.75, 0.5); c.width = c.height = SZ * fine;
+  const g = c.getContext('2d'); g.scale(fine, fine); const sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin);
   const X = x => (x - m.xmin) * sx, Z = z => (z - m.zmin) * sz;
   g.fillStyle = '#7d796f'; g.fillRect(0, 0, SZ, SZ);
   const poly = p => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[1])) : g.moveTo(X(q[0]), Z(q[1]))); g.closePath(); };
@@ -61,12 +62,12 @@ function paintGround(scene, S) {
   const rnd = rng(7); g.globalAlpha = .05;
   for (let i = 0; i < 160000; i++) { g.fillStyle = rnd() < .5 ? '#000' : '#fff'; g.fillRect(rnd() * SZ, rnd() * SZ, 1 + rnd() * 3, 1 + rnd() * 3); }
   g.globalAlpha = 1;
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; t.flipY = false;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; t.flipY = false; settle(t);
   // street-light spill for the night view
   const c2 = document.createElement('canvas'); c2.width = c2.height = 1024; const g2 = c2.getContext('2d'), k = 1024 / SZ;
   g2.fillStyle = '#000'; g2.fillRect(0, 0, 1024, 1024); g2.filter = 'blur(3px)'; g2.lineCap = g2.lineJoin = 'round'; g2.strokeStyle = 'rgb(150,105,60)';
   for (const r of S.roads) if (!r.br && r.w > 4.5 && !(r.layer < 0)) { g2.lineWidth = (r.w + 16) * sx * k; g2.beginPath(); r.p.forEach((q, i) => i ? g2.lineTo(X(q[0]) * k, Z(q[1]) * k) : g2.moveTo(X(q[0]) * k, Z(q[1]) * k)); g2.stroke(); }
-  paintGround.glow = new THREE.CanvasTexture(c2); paintGround.glow.colorSpace = THREE.SRGBColorSpace; paintGround.glow.flipY = false;
+  soften(c2, 3); paintGround.glow = new THREE.CanvasTexture(c2); paintGround.glow.colorSpace = THREE.SRGBColorSpace; paintGround.glow.flipY = false;
   return t;
 }
 
@@ -96,7 +97,7 @@ function detailTexture() {        // tiling detail: R = grass blades, G = paving
   gb.fillStyle = 'rgba(30,30,30,.8)'; for (let k = 0; k < 4; k++) { gb.fillRect(k * 128, 0, 2, N); gb.fillRect(0, k * 128, N, 2); }
   gb.strokeStyle = 'rgba(40,40,40,.5)'; gb.lineWidth = 1; for (let i = 0; i < 9; i++) { let x = r() * N, y = r() * N; gb.beginPath(); gb.moveTo(x, y); for (let k = 0; k < 8; k++) { x += (r() - 0.5) * 34; y += (r() - 0.5) * 34; gb.lineTo(x, y); } gb.stroke(); }
   gc.filter = 'blur(14px)'; for (let i = 0; i < 70; i++) { const v = (60 + r() * 140) | 0, x = r() * N, y = r() * N, rad = 20 + r() * 60; gc.fillStyle = `rgba(${v},${v},${v},.6)`; for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { gc.beginPath(); gc.arc(x + ox, y + oy, rad, 0, 7); gc.fill(); } }
-  const a = ga.getImageData(0, 0, N, N), b = gb.getImageData(0, 0, N, N).data, c3 = gc.getImageData(0, 0, N, N).data;
+  soften(cc, 14); const a = ga.getImageData(0, 0, N, N), b = gb.getImageData(0, 0, N, N).data, c3 = gc.getImageData(0, 0, N, N).data;
   for (let i = 0; i < N * N * 4; i += 4) { a.data[i + 1] = b[i]; a.data[i + 2] = c3[i]; a.data[i + 3] = 255; }
   ga.putImageData(a, 0, 0);
   const t = new THREE.CanvasTexture(ca); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; return t;

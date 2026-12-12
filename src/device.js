@@ -1,0 +1,29 @@
+// Tablets and phones: how much this device can hold, and helpers that keep the memory use low enough for Safari on an iPad.
+// Testing on a computer: ?touch=1 acts like a tablet, ?touch=2 like a tablet that ran out of memory on the last visit.
+const q = new URLSearchParams(location.search), ua = navigator.userAgent, KEY = 'btel.loading', LOW = 'btel.lowmem';
+const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private window */ } };
+const TABLET = /iPad|iPhone|Android/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches);      // an iPad says it is a Mac
+const forced = +(q.get('touch') || 0);
+export const TOUCH = forced > 0 || TABLET;
+// A note is left while the game loads and removed once it has run for a while. If it is still there, Safari closed the page for using too much memory.
+if (TABLET && !forced && Date.now() - +(get(KEY) || 0) < 180e3) put(LOW, '1');
+export const LITE = forced || (TABLET ? (get(LOW) ? 2 : 1) : 0);      // 0 computer, 1 tablet, 2 tablet with little memory
+if (TABLET && !forced) { put(KEY, String(Date.now())); addEventListener('pagehide', () => put(KEY, null)); }
+export const running = () => setTimeout(() => put(KEY, null), 20000);
+export const forgetLow = () => put(LOW, null);
+export const dropLow = () => put(LOW, '1');
+if (TOUCH) document.documentElement.classList.add('touch');
+
+export const pick = (full, tablet, small) => LITE === 2 ? small : LITE ? tablet : full;
+export const gpu = { renderer: null };
+// Send a finished drawing to the graphics card now and give its memory back (tablets only). Call after every setting of the texture is made.
+export function settle(tex) { if (LITE && gpu.renderer) { gpu.renderer.initTexture(tex); const c = tex.image; if (c?.getContext) c.width = c.height = 1; } return tex; }
+// The same for a big mesh that never changes: its numbers are dropped once the graphics card has them.
+export function slim(geo) { if (LITE) for (const a of [...Object.values(geo.attributes), geo.index]) if (a && a.array && a.onUpload && a.array.byteLength > 20000) a.onUpload(function () { this.array = null; }); }
+// Safari has no canvas blur: shrink and enlarge the picture instead
+export const CANVAS_BLUR = !forced && 'filter' in CanvasRenderingContext2D.prototype;
+export function soften(c, px) {
+  if (CANVAS_BLUR) return; const g = c.getContext('2d'), n = Math.max(4, Math.round(c.width / px / 2)), s = document.createElement('canvas'); s.width = s.height = n; const k = s.getContext('2d'); k.imageSmoothingQuality = 'high';
+  let from = c, w = c.width; while (w / 2 > n) { w = w / 2 | 0; const m = document.createElement('canvas'); m.width = m.height = w; m.getContext('2d').drawImage(from, 0, 0, w, w); from = m; }
+  k.drawImage(from, 0, 0, n, n); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, c.width, c.width);
+}

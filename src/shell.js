@@ -4,7 +4,8 @@ const NAME = 'Brisbane Trains: Exhibition Loop', STUDIO = 'Bickering Goat Studio
 const KEY_SET = 'btel.settings', slotKey = n => 'btel.slot.' + n;
 const CATCHUP_CAP = 1800;          // at most 30 simulated minutes of train warm-up after being away
 const CATCHUP_STEP = 0.5;          // seconds per sim step (same as the start-up pre-run)
-const QUALITY = { high: () => Math.min(devicePixelRatio, 2), medium: () => 1, low: () => 0.75 };
+import { LITE, pick, forgetLow } from './device.js';
+const most = n => Math.min(devicePixelRatio, n), QUALITY = LITE ? { high: () => most(1.6), medium: () => most(pick(0, 1.2, 0.85)), low: () => 0.75 } : { high: () => most(2), medium: () => 1, low: () => 0.75 };
 const $ = id => document.getElementById(id);
 const paint = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 60); });
 const mb = n => (n / 1048576).toFixed(1);
@@ -42,7 +43,7 @@ function away(sec) { const m = Math.floor(sec / 60), hr = Math.floor(m / 60); re
 export function initShell(APP) {
   const { camera, controls, env, renderer } = APP;
   const DEF = { minutes: env.minutes, day: env.day, cam: camera.position.toArray(), target: controls.target.toArray() };
-  const S = Object.assign({ clockMode: 'manual', weatherMode: null, weather: null, quality: 'high', offline: false, toggles: {} }, read(KEY_SET) || {});
+  const S = Object.assign({ clockMode: 'manual', weatherMode: null, weather: null, quality: LITE ? 'medium' : 'high', offline: false, toggles: {} }, read(KEY_SET) || {});
   let running = false, isOpen = false, view = 'main', note = '', orbit = true, toastT = 0, syncT = 0;
   const saveSettings = () => write(KEY_SET, S);
   const menu = $('menu');
@@ -71,7 +72,7 @@ export function initShell(APP) {
 
   // ---- quality
   function applyQuality() {
-    const pr = (QUALITY[S.quality] || QUALITY.high)();
+    const pr = (QUALITY[S.quality] || QUALITY.high)() * (APP.autoScale ?? 1);
     renderer.setPixelRatio(pr); APP.composer?.setPixelRatio?.(pr);
     if (APP.resize) APP.resize(); else dispatchEvent(new Event('resize'));
   }
@@ -92,7 +93,7 @@ export function initShell(APP) {
     if (APP.follow && d.view) APP.views?.set(d.view);
     writeToggles(d.toggles); applyClock(); S.toggles = readToggles(); saveSettings();
   }
-  const FRESH = { clockMode: 'manual', weatherMode: null, weather: null, quality: 'high', offline: false }, TOG = readToggles();
+  const FRESH = { clockMode: 'manual', weatherMode: null, weather: null, quality: LITE ? 'medium' : 'high', offline: false }, TOG = readToggles();
   // everything back to how it was the first time the app was opened, except the saved sessions
   function resetAll() {
     APP.views?.set('orbit'); APP.follow = null; APP.panel?.show(false); Object.assign(S, FRESH); env.minutes = DEF.minutes; env.day = DEF.day; setRate(1);
@@ -230,7 +231,7 @@ export function initShell(APP) {
     const tb = h('div', { class: 'mn-choice' });
     for (const b of toggleButtons()) tb.append(h('button', { class: b.classList.contains('on') ? 'on' : '', onclick: () => { b.click(); S.toggles = readToggles(); saveSettings(); render(); focusFirst2(b.textContent); } }, b.textContent));
     box.append(tb, h('div', { class: 'mn-note' }, 'Picture quality (lower is smoother on slow computers)'),
-      choice([['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], S.quality, v => { S.quality = v; saveSettings(); applyQuality(); }));
+      choice([['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], S.quality, v => { S.quality = v; APP.autoScale = 1; forgetLow(); saveSettings(); applyQuality(); }));
     box.append(h('div', { class: 'mn-list', style: 'margin-top:16px' }, back()));
     return box;
   }
@@ -271,7 +272,7 @@ export function initShell(APP) {
   });
 
   // ---- start
-  APP.shell = api;
+  APP.shell = api; api.applyQuality = applyQuality;
   writeToggles(S.toggles); applyQuality(); applyClock();
   $('loading').hidden = true; $('loading').remove();
   if (/[?&]nomenu\b/.test(location.search)) { running = true; menu.hidden = true; } else api.open();
