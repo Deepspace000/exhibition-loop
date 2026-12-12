@@ -216,7 +216,7 @@ export function buildBuildings(scene, S) {
     if (style === 3 && variant < 3 && hgt < 42 && !b.mh && (cc === 'retail' || cc === 'commercial' || b.n)) {
       const ac = AWN[(r() * AWN.length) | 0];
       for (let i = 0; i < p.length; i++) {
-        const a = p[i], q = p[(i + 1) % p.length], dx = q[0] - a[0], dz = q[1] - a[1], L = Math.hypot(dx, dz); if (L < 6) continue;
+        const a = p[i], q = p[(i + 1) % p.length], dx = q[0] - a[0], dz = q[1] - a[1], L = Math.hypot(dx, dz); if (L < 6 || b.front) continue;
         let nx = dz / L, nz = -dx / L; const mx = (a[0] + q[0]) / 2, mz = (a[1] + q[1]) / 2; if (inPoly(p, mx + nx * 0.6, mz + nz * 0.6)) { nx = -nx; nz = -nz; }
         if (!nearRoad(mx + nx * 5, mz + nz * 5, 9)) continue;
         const y = base + 3.42, d = 2.3, A1 = [a[0] + nx * d, y, a[1] + nz * d], Q1 = [q[0] + nx * d, y, q[1] + nz * d];
@@ -300,7 +300,7 @@ export function buildBuildings(scene, S) {
             }
             float bay = fract(u / 6.4), bid = floor(u / 6.4);          // street level: shopfronts and fascia
             float shop = step(0.45, v) * step(v, 2.95) * step(0.05, bay) * step(bay, 0.95) * step(0.012, abs(fract(u / 1.6) - 0.5));
-            vec3 fc = fract(seed) < 0.55 ? 0.18 + 0.62 * vec3(h21(vec2(bid, seed)), h21(vec2(bid, seed + 3.1)), h21(vec2(bid, seed + 7.7))) : vec3(0.2, 0.21, 0.22);
+            vec3 fc = fract(seed) < 0.35 ? 0.05 + 0.22 * vec3(h21(vec2(bid, seed)), h21(vec2(bid, seed + 3.1)), h21(vec2(bid, seed + 7.7))) : vec3(0.2, 0.21, 0.22);
             base = mix(base, fc, step(2.95, v) * step(v, 3.4));
             bGlass = max(bGlass, shop * 0.9);
             if (v < 3.4) cell = vec2(bid, 0.0);

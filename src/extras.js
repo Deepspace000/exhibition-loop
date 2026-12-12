@@ -132,7 +132,9 @@ export function dressPlatforms(scene, S, stationOf) {
 
 // ---------------------------------------------------------------- street lights
 export const streetLamps = { mat: new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false }) };
-export function buildStreetLights(scene, S) {
+export function buildStreetLights(scene, S, timber = []) {       // timber: power poles, which carry the lights in their streets
+  const TG = new Map(); for (const p of timber) { const k = Math.floor(p.x / 40) + ',' + Math.floor(p.z / 40); let l = TG.get(k); if (!l) TG.set(k, l = []); l.push(p); }
+  const onTimber = (x, z) => { const a = Math.floor(x / 40), b = Math.floor(z / 40); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of TG.get((a + i) + ',' + (b + j)) || []) if (Math.hypot(p.x - x, p.z - z) < (p.lamp ? 34 : 4)) return true; return false; };
   const OK = { residential: 44, tertiary: 38, secondary: 34, primary: 32, unclassified: 44, trunk: 32, motorway: 36, living_street: 44, busway: 36 }, pos = [], onRail = poleCheck(S);
   S.roads.forEach((rd, ri) => {
     const gap = OK[rd.k]; if (!gap || rd.layer < 0 || rd.br) return;
@@ -140,6 +142,7 @@ export function buildStreetLights(scene, S) {
     for (let i = 1; i < pts.length - 1; i += 2) {
       const a = pts[i - 1], b = pts[i + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
       const s = ((i >> 1) + ri) % 2 ? 1 : -1, st = kerbOf(rd, S), off = rd.w / 2 + (st ? KERB[st].park + 0.6 : 1.1);
+      if (onTimber(pts[i][0], pts[i][1])) continue;
       for (const q of [s, -s]) { const x = pts[i][0] - tz * off * q, z = pts[i][1] + tx * off * q; if (onCarriageway(S, x, z, 0.2) || onRail(x, z, hAt(x, z) - 0.5, hAt(x, z) + 8.6)) continue; pos.push([x, hAt(x, z), z, -tz * -q, tx * -q]); break; }      // try the other side if this one is on a side road
     }
   });

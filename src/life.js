@@ -1,5 +1,6 @@
 // Street life: name signs on buildings, road vehicles, pedestrians and waiting passengers.
 import { railClear, clearRuns } from './railclear.js';
+import { streetGrid } from './nearby.js';
 import * as THREE from 'three';
 import { pick, settle } from './device.js';
 import { figureBody, figureHead, lampLit } from './figure.js';
@@ -29,11 +30,11 @@ export function buildSigns(scene, S, railPts) {
     }
     if (!best) return;
     const tall = b.h > 30, w = Math.min(best.L * 0.8, tall ? 14 : 8, 1.2 + b.n.length * (tall ? 0.75 : 0.45));
-    items.push({ text: b.n, x: best.mx + best.nx * 0.2, z: best.mz + best.nz * 0.2, nx: best.nx, nz: best.nz, w, h: w / 5, y: hAt(cx, cz) + (tall ? b.h - 2.2 - w / 10 : Math.min(b.h - 0.9, 4.2)) });
+    items.push({ text: b.n, x: best.mx + best.nx * 0.2, z: best.mz + best.nz * 0.2, nx: best.nx, nz: best.nz, w, h: w / 5, y: hAt(cx, cz) + (tall ? b.h - 2.2 - w / 10 : Math.min(b.h - 0.9, b.front ? 5.1 : 4.2)) });
   });
   // shop and venue names: hang the sign on the nearest wall
   for (const poi of S.pois) {
-    if (seen.has(poi.n)) continue; seen.add(poi.n);
+    if (seen.has(poi.n) || S.frontNames?.has(poi.n)) continue; seen.add(poi.n);
     let best = null;
     for (const b of S.buildings) {
       const q0 = b.p[0]; if (Math.abs(q0[0] - poi.x) > 90 || Math.abs(q0[1] - poi.z) > 90) continue;
@@ -131,7 +132,9 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
   }
   if (rs) { const byRi = new Map(roads.map(R => [R.ri, R])); for (const a of rs.approaches.concat(cx ? cx.approaches : [])) { const R = byRi.get(a.ri); if (R && !R.loop && (a.dir > 0 || !R.ow)) R.sg.push(a); } }
   const tot = roads.reduce((a, b) => a + b.wgt, 0), pickRoad = () => { let t = r() * tot; for (const rd of roads) { t -= rd.wgt; if (t <= 0) return rd; } return roads[0]; };
-  const lane = (R) => R.ow ? (r() - 0.5) * Math.max(0, R.w - 3) : Math.min(R.w / 4, 3.4) * (R.w > 12 && r() < 0.5 ? 0.6 : 1);
+  const lane = (R, dir, was) => {       // the middle of one of the painted lanes, measured left from the middle of the road
+    const n = S.roads[R.ri].ln || [0, 0, 0], T = n[0] + n[1] + n[2]; if (!T || R.loop) return R.ow ? 0 : Math.min(R.w / 4, 3.4);
+    const k = R.ow || dir > 0 ? n[0] : n[1], lw = R.w / T; if (!k) return Math.min(R.w / 4, 3.4); let j = (r() * k) | 0; if (was !== undefined && r() < 0.75) j = Math.min(k - 1, Math.max(0, Math.round((R.w / 2 - was) / lw - 0.5))); return R.w / 2 - lw * (j + 0.5); };
   const types = ['car', 'car', 'car', 'car', 'suv', 'suv', 'suv', 'ute', 'ute', 'van', 'truck', 'bus'], veh = [], per = {};
   const DYN = { car: 2.2, suv: 2.0, ute: 1.9, van: 1.8, truck: 1.2, bus: 1.3 };
   const clear = (v) => { for (const o of veh) if (o.rd === v.rd && o.dir === v.dir && Math.abs(o.d - v.d) < 14 && Math.abs(o.lane - v.lane) < 2.4) return false; return true; };
@@ -139,7 +142,7 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     let v;
     for (let tries = 0; tries < 30; tries++) {
       const rd = pickRoad(); let type = types[(r() * types.length) | 0]; if (rd.k === 'busway') type = 'bus'; if ((rd.k === 'residential' || rd.k === 'service' || rd.k === 'living_street') && (type === 'truck' || type === 'bus')) type = 'car';
-      v = { rd, type, d: r() * rd.L, dir: rd.ow ? 1 : (r() < 0.5 ? 1 : -1), f: 0.82 + r() * 0.3, lane: lane(rd) }; if (clear(v)) break;
+      v = { rd, type, d: r() * rd.L, dir: rd.ow ? 1 : (r() < 0.5 ? 1 : -1), f: 0.82 + r() * 0.3, lane: 0 }; v.lane = lane(rd, v.dir); if (clear(v)) break;
     }
     v.k = (per[v.type] = (per[v.type] || 0) + 1) - 1; v.len = VT[v.type].len; v.wd = VT[v.type].w; v.a = DYN[v.type]; v.s = v.rd.v * v.f * 0.7; v.stopT = 0; v.commit = null; v.x = v.z = v.tx = v.tz = 0;
     veh.push(v);
@@ -167,11 +170,11 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     const rd = v.rd, end = v.dir > 0 ? rd.pts[rd.pts.length - 1] : rd.pts[0], opts = (joins.get(key(end)) || []).filter(o => o.R !== rd && !(o.R.ow && o.end === 1) && !((v.type === 'bus' || v.type === 'truck') && (o.R.k === 'residential' || o.R.k === 'service')));
     v.commit = null;
     if (opts.length) { const fr = opts.filter(o => room(v, o)); if (!fr.length) { if ((v.wait = (v.wait || 0) + curDt) > (near && Math.hypot(v.x - near.x, v.z - near.z) < 400 ? 45 : 15)) { v.wait = 0; respawn(v); return; } v.d = v.dir > 0 ? rd.L + 0.001 : -0.001; v.s = 0; return; } v.wait = 0; opts.length = 0; opts.push(...fr); }
-    if (!opts.length) { if (rd.ow) { respawn(v); return; } else { const o = { R: rd, d: v.dir > 0 ? rd.L : 0, end: v.dir > 0 ? 1 : 0 }; if (!room(v, o)) { v.d = o.d + v.dir * 0.001; v.s = 0; if ((v.wait = (v.wait || 0) + curDt) > 15) { v.wait = 0; respawn(v); } return; } v.wait = 0; v.dir = -v.dir; v.d = Math.min(Math.max(v.d, 0), rd.L); } v.lane = lane(v.rd); return; }
+    if (!opts.length) { if (rd.ow) { respawn(v); return; } else { const o = { R: rd, d: v.dir > 0 ? rd.L : 0, end: v.dir > 0 ? 1 : 0 }; if (!room(v, o)) { v.d = o.d + v.dir * 0.001; v.s = 0; if ((v.wait = (v.wait || 0) + curDt) > 15) { v.wait = 0; respawn(v); } return; } v.wait = 0; v.dir = -v.dir; v.d = Math.min(Math.max(v.d, 0), rd.L); } v.lane = lane(v.rd, v.dir); return; }
     enter(v, choose(opts));
   }
   const choose = L => { let t = 0; for (const o of L) t += o.R.rank; t *= r(); for (const o of L) { t -= o.R.rank; if (t <= 0) return o; } return L[0]; };       // drivers mostly stay on the main roads
-  const enter = (v, o) => { v.rd = o.R; onRoad[o.R.id].push(v); v.d = o.d; v.dir = o.end === 0 ? 1 : o.end === 1 ? -1 : (o.R.ow || r() < 0.5 ? 1 : -1); v.lane = lane(o.R); v.commit = null; };
+  const enter = (v, o) => { v.rd = o.R; onRoad[o.R.id].push(v); v.d = o.d; v.dir = o.end === 0 ? 1 : o.end === 1 ? -1 : (o.R.ow || r() < 0.5 ? 1 : -1); v.lane = lane(o.R, v.dir, v.lane); v.commit = null; };
   // ---- car following (IDM) with signals acting as a stopped vehicle at the stop line
   const pool = veh.slice(), spare = [], keys = new Float64Array(pool.length), grp = new Int32Array(pool.length); let n = veh.length, ord = Array.from({ length: n }, (_, i) => i), target = n;
   // the number of vehicles follows the time of day: they come and go away from the camera
@@ -179,11 +182,11 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     near = cam;
     target = Math.round(pool.length * Math.max(0.02, f)); let left = jump ? 1e9 : 4, changed = false;
     while (veh.length > target && left-- > 0) { let i = -1; for (let t = 0; t < (jump ? 1 : 12); t++) { const j = (r() * veh.length) | 0; if (jump || !cam || Math.hypot(veh[j].x - cam.x, veh[j].z - cam.z) > 350) { i = j; break; } } if (i < 0) break; const v = veh[i]; veh[i] = veh[veh.length - 1]; veh.pop(); spare.push(v); changed = true; }
-    while (veh.length < target && spare.length && left-- > 0) { const v = spare.splice((r() * spare.length) | 0, 1)[0]; let ok = false; for (let t = 0; t < 12 && !ok; t++) { const rd = pickRoad(); if (rd.k === 'busway' && v.type !== 'bus' || rd.k === 'service' && v.type === 'bus') continue; v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : r() < 0.5 ? 1 : -1; v.lane = lane(rd); const p = rd.pts[Math.min(rd.pts.length - 1, Math.floor(v.d / 5))]; ok = clear(v) && (jump || !cam || Math.hypot(p[0] - cam.x, p[1] - cam.z) > 350); } if (!ok) { spare.push(v); continue; } v.s = v.rd.v * v.f * 0.6; v.stopT = 0; v.wait = 0; v.commit = null; veh.push(v); changed = true; }
+    while (veh.length < target && spare.length && left-- > 0) { const v = spare.splice((r() * spare.length) | 0, 1)[0]; let ok = false; for (let t = 0; t < 12 && !ok; t++) { const rd = pickRoad(); if (rd.k === 'busway' && v.type !== 'bus' || rd.k === 'service' && v.type === 'bus') continue; v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : r() < 0.5 ? 1 : -1; v.lane = lane(rd, v.dir); const p = rd.pts[Math.min(rd.pts.length - 1, Math.floor(v.d / 5))]; ok = clear(v) && (jump || !cam || Math.hypot(p[0] - cam.x, p[1] - cam.z) > 350); } if (!ok) { spare.push(v); continue; } v.s = v.rd.v * v.f * 0.6; v.stopT = 0; v.wait = 0; v.commit = null; veh.push(v); changed = true; }
     if (changed) { n = veh.length; ord = Array.from({ length: n }, (_, i) => i); }
   }
   const stats = { maxStop: 0, respawns: 0 };
-  const respawn = (v) => { stats.respawns++; for (let t = 0; t < 12; t++) { const rd = pickRoad(); v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : (r() < 0.5 ? 1 : -1); v.lane = lane(rd); if (clear(v)) break; } v.s = 0; v.stopT = 0; v.commit = null; };
+  const respawn = (v) => { stats.respawns++; for (let t = 0; t < 12; t++) { const rd = pickRoad(); v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : (r() < 0.5 ? 1 : -1); v.lane = lane(rd, v.dir); if (clear(v)) break; } v.s = 0; v.stopT = 0; v.commit = null; };
   let curDt = 0.1, near = null, foot = null;
   function step(dt) {
     curDt = dt; for (const L of onRoad) L.length = 0; for (const v of veh) onRoad[v.rd.id].push(v);
@@ -270,9 +273,12 @@ export function buildPeople(scene, S, stationOf, green) {
   const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
   const plats = S.platforms.filter(pl => !(pl.layer < 0)).map(pl => ({ p: pl.p, x0: Math.min(...pl.p.map(q => q[0])), x1: Math.max(...pl.p.map(q => q[0])), z0: Math.min(...pl.p.map(q => q[1])), z1: Math.max(...pl.p.map(q => q[1])) }));
   const barred = (x, z) => onTrack(x, hAt(x, z), z, 3.6) || plats.some(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && inside(q.p, x, z));
-  const keepOff = L => L.flatMap(p => {
-    const off = p.side ? [0, p.side + 0.6, -p.side - 0.6] : [0, p.mall || 0.8, -(p.mall || 0.8)], fine = [];
+  const road = streetGrid(S), keepOff = L => L.flatMap(p => {
+    const off = p.side ? [0, p.sgn * (p.side + 0.6)] : [0, p.mall || 0.8, -(p.mall || 0.8)], fine = [];
     for (let i = 0; i < p.pts.length - 1; i++) { const a = p.pts[i], b = p.pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l, n = Math.ceil(l / 2.5); let ok = true; for (let j = 0; j <= n && ok; j++) for (const o of off) if (barred(a[0] + (b[0] - a[0]) * j / n + nx * o, a[1] + (b[1] - a[1]) * j / n + nz * o)) { ok = false; break; } fine.push(ok); }
+    // nor along the traffic lanes: only stretches short enough to be a crossing may lie on a road
+    const wet = p.pts.map((q, i) => { const a = p.pts[Math.max(0, i - 1)], b = p.pts[Math.min(p.pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, o = p.side ? p.sgn * p.side : 0, e = road(q[0] + (b[1] - a[1]) / l * o, q[1] - (b[0] - a[0]) / l * o); return !!e && e.d < -0.6 && S.roads[e.ri].k !== 'pedestrian'; });
+    if (!p.mall) for (let i = 0; i < wet.length; i++) if (wet[i]) { let j = i; while (j < wet.length && wet[j]) j++; if (p.D[j - 1] - p.D[i] > 24) for (let m = Math.max(0, i - 1); m < Math.min(j, fine.length); m++) fine[m] = false; i = j; }
     return clearRuns(p.pts, fine, onTrack, hAt).map(([a, b]) => { const d0 = p.D[a], L2 = p.D[b] - d0; return { ...p, pts: p.pts.slice(a, b + 1), D: p.D.slice(a, b + 1).map(q => q - d0), L: L2, wgt: p.wgt * L2 / p.L }; }).filter(q => q.L > 12);
   });
   let paths = S.roads.filter(rd => (rd.k === 'footway' || rd.k === 'pedestrian' || rd.k === 'path') && !rd.br && !(rd.layer < 0)).map(rd => {
@@ -282,7 +288,7 @@ export function buildPeople(scene, S, stationOf, green) {
   for (const rd of S.roads) {          // street footpaths: walkers keep to the path on either side of the road
     const st = kerbOf(rd, S); if (!st) continue;
     const pts = resample(rd.p, 5), D = [0]; for (let i = 1; i < pts.length; i++) D.push(D[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    const L = D[D.length - 1]; if (L > 40) paths.push({ pts, D, L, wgt: L * (st === 'city' || st === 'cityP' ? 2.2 : 0.45), side: rd.w / 2 + KERB[st].walk, main: /primary|secondary|tertiary|trunk/.test(rd.k) });
+    const L = D[D.length - 1]; if (L > 40) for (const sgn of [1, -1]) paths.push({ pts, D, L, sgn, wgt: L * (st === 'city' || st === 'cityP' ? 1.1 : 0.225), side: rd.w / 2 + KERB[st].walk, main: /primary|secondary|tertiary|trunk/.test(rd.k) });
   }
   paths = keepOff(paths);
   // where people go: CBD streets, the night-time areas, parks, and everywhere else. Each place fills and empties at its own hours.
@@ -292,7 +298,7 @@ export function buildPeople(scene, S, stationOf, green) {
   for (const p of paths) { const q = p.pts[p.pts.length >> 1]; by[green && !p.side && green.inPark(q[0], q[1]) ? 'park' : zoneAt(q[0], q[1])].push(p); }
   for (const z in SHARE) {
     const P = by[z]; if (!P.length) continue; const C = []; let tot = 0; for (const p of P) C.push(tot += p.L * (p.mall ? 4 + 2 * p.mall : z === 'park' || !p.side ? 1 : p.main ? 4 : 2));
-    for (let i = 0; i < SHARE[z]; i++) { const t = r() * tot; let lo = 0, hi = C.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (C[m] < t) lo = m + 1; else hi = m; } const p = P[lo]; walkers.push({ p, z, u: (i + 0.5) / SHARE[z], d: r() * p.L, dir: r() < 0.5 ? 1 : -1, v: 1.05 + r() * 0.55, off: p.side ? (r() < 0.5 ? -1 : 1) * (p.side + (r() - 0.5) * 1.1) : (r() - 0.5) * 2 * (p.mall || 0.8), x: 0, y: 0, zz: 0, a: 0 }); }
+    for (let i = 0; i < SHARE[z]; i++) { const t = r() * tot; let lo = 0, hi = C.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (C[m] < t) lo = m + 1; else hi = m; } const p = P[lo]; walkers.push({ p, z, u: (i + 0.5) / SHARE[z], d: r() * p.L, dir: r() < 0.5 ? 1 : -1, v: 1.05 + r() * 0.55, off: p.side ? p.sgn * (p.side + (r() - 0.5) * 1.1) : (r() - 0.5) * 2 * (p.mall || 0.8), x: 0, y: 0, zz: 0, a: 0 }); }
   }
   const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
   const edge = (p, x, z) => { let d = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0; d = Math.min(d, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return d; };

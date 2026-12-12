@@ -65,6 +65,7 @@ To rebuild the scene from source data: `python tools/build_scene.py` (needs nump
 Sounds: recordings from freesound.org, all released under CC0. The list is in [sounds/CREDITS.md](sounds/CREDITS.md).
 
 - Map data © OpenStreetMap contributors, Open Database Licence.
+- Positions of traffic lights: checked against Brisbane City Council open data (CC BY 4.0). Shops, lanes and turn arrows: OpenStreetMap.
 - Building footprints and heights: Overture Maps Foundation (includes OpenStreetMap and Microsoft ML Buildings data).
 - Rail centrelines used for checking: Transport features, Queensland series, © State of Queensland, CC BY 4.0.
 - Terrain: Mapzen terrain tiles on AWS Open Data.

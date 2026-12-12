@@ -1,19 +1,29 @@
 // Permanent way: ballast, sleepers, rails, bridges, platforms.
 import { poleCheck } from './railclear.js';
+import { pick, settle } from './device.js';
 import * as THREE from 'three';
 import { hAt, rng } from './world.js';
 
 const GAUGE = 1.067;
 
+// Crushed stone and concrete sleepers: 4.6 m across (the sloping shoulders too) by four sleepers along
+export function stones(g, w, h, px, r, n, pal) {       // loose angular stones with a lit top edge and a shadow below, wrapping at the edges
+  for (let i = 0; i < n; i++) { const x = r() * w, y = r() * h, s = px * (0.55 + r() * 0.9), c = pal[(r() * pal.length) | 0], a = r() * 3.2, P = []; const m = 5 + (r() * 3 | 0); for (let k = 0; k < m; k++) { const t = a + k / m * 6.283, q = s * (0.7 + r() * 0.45); P.push([Math.cos(t) * q, Math.sin(t) * q * 0.85]); }
+    const v = 0.72 + r() * 0.5, col = f => `rgb(${c.map(q => Math.min(255, q * v * f) | 0)})`;
+    for (const ox of x < s * 2 ? [0, w] : x > w - s * 2 ? [0, -w] : [0]) for (const oy of y < s * 2 ? [0, h] : y > h - s * 2 ? [0, -h] : [0]) { const draw = (dx, dy, k, f) => { g.fillStyle = f; g.beginPath(); P.forEach((q, j) => j ? g.lineTo(x + ox + dx + q[0] * k, y + oy + dy + q[1] * k) : g.moveTo(x + ox + dx + q[0] * k, y + oy + dy + q[1] * k)); g.fill(); }; draw(px * 0.18, px * 0.28, 1.08, 'rgba(18,16,14,.6)'); draw(0, 0, 1, col(0.86)); draw(-px * 0.1, -px * 0.14, 0.62, col(1.16)); } }
+}
 function ballastTexture() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'), r = rng(11);
-  g.fillStyle = '#6a635b'; g.fillRect(0, 0, 256, 64);
-  for (let i = 0; i < 5000; i++) { const v = 70 + r() * 80; g.fillStyle = `rgb(${v},${v * .95},${v * .88})`; g.fillRect(r() * 256, r() * 64, 2, 2); }
-  // concrete sleeper across the middle (ribbon is 3.0 m wide, sleeper 2.15 m)
-  g.fillStyle = '#b3aea4'; g.fillRect(128 - 92, 20, 184, 24);
-  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(128 - 92, 42, 184, 3);
-  g.fillStyle = '#3b3632'; g.fillRect(128 - 50, 18, 9, 28); g.fillRect(128 + 41, 18, 9, 28); // fastenings / rail shadow
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; return t;
+  const W = pick(1024, 512, 256), H = W * 0.625 | 0, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), r = rng(11), m = W / 4.6, cx = W / 2, per = H / 4;       // m = pixels a metre
+  g.fillStyle = '#3d3833'; g.fillRect(0, 0, W, H);
+  const GREY = [[168, 162, 153], [144, 137, 128], [186, 180, 170], [124, 115, 105], [158, 142, 123], [176, 163, 145], [110, 105, 100]];
+  stones(g, W, H, m * 0.034, r, 10500, GREY);
+  g.fillStyle = 'rgba(96,66,42,.2)'; g.fillRect(cx - 0.95 * m, 0, 1.9 * m, H); g.fillStyle = 'rgba(40,30,24,.22)'; g.fillRect(cx - 0.35 * m, 0, 0.7 * m, H);       // rust and oil between the rails
+  for (let k = 0; k < 4; k++) { const y = k * per + per * 0.31, h = per * 0.38, w = 2.15 * m, x = cx - w / 2;
+    g.fillStyle = 'rgba(15,12,10,.5)'; g.fillRect(x - 2, y + 2, w + 4, h + per * 0.07); const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, '#c2bcb0'); q.addColorStop(0.2, '#aea89c'); q.addColorStop(1, '#8d877c'); g.fillStyle = q; g.fillRect(x, y, w, h);
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '40,34,28' : '225,220,210'},${0.05 + r() * 0.13})`; g.fillRect(x + r() * w, y + r() * h, 1 + r() * 4, 1 + r() * 2); } g.fillStyle = 'rgba(110,62,32,.3)'; for (const s of [-1, 1]) g.fillRect(cx + s * 0.533 * m - 0.14 * m, y, 0.28 * m, h);
+    g.fillStyle = '#2f2a26'; for (const s of [-1, 1]) for (const e of [-1, 1]) g.fillRect(cx + s * 0.533 * m + e * 0.085 * m - 0.03 * m, y + h * 0.25, 0.06 * m, h * 0.5); }
+  stones(g, W, H, m * 0.03, r, 420, GREY);      // a few stones lying on the sleepers
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; return settle(t);
 }
 
 export function smoothLine(p, step = 2.5) {
@@ -64,7 +74,7 @@ export function buildTrack(scene, S) {
   const piers = [];
   for (const r of S.rails) {
     const pts = smoothLine(r.p, 2.5); r.pts = pts;
-    ballast.sweep(pts, [[-2.2, -0.62, 0], [-1.5, -0.2, 0.02], [1.5, -0.2, 0.98], [2.2, -0.62, 1]], 1 / 0.685,
+    ballast.sweep(pts, [[-2.2, -0.62, 0], [-1.5, -0.2, 0.174], [1.5, -0.2, 0.826], [2.2, -0.62, 1]], 1 / 2.74,
       r.kind === 'tunnel' ? [[.5, .5, .5], [.62, .62, .62], [.62, .62, .62], [.5, .5, .5]] : null);
     for (const s of [-1, 1]) {
       const c = s * half;

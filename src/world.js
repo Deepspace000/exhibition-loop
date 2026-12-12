@@ -1,6 +1,9 @@
 // Static world: terrain, ground paint, roads, buildings, water, trees.
+import { planFronts } from './streetfronts.js';
+import { prepareStreets, junctionGap, roadCode, roadMaterial } from './roadpaint.js';
 import { railClear, clearRuns } from './railclear.js';
 import { prepareCrossings } from './crossings.js';
+import { stones } from './track.js';
 import * as THREE from 'three';
 import { pick, settle, soften, slim } from './device.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -133,6 +136,21 @@ function cutSquare(m, x0, z0, x1, z1) {       // the part of one ground square t
   for (const [ax, v, s] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]]) { const o = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], da = (a[ax] - v) * s, db = (b[ax] - v) * s; if (da >= 0) o.push(a); if ((da >= 0) !== (db >= 0)) { const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } P = o; }
   return P.filter((q, i) => { const p = P[(i + P.length - 1) % P.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-3; });
 }
+// Where the railway's own ground is (tracks, yards and the strip beside them), and what it looks like close up: crushed stone, brown fines, oil and weeds
+function railMask(S) {
+  const m = W.meta, N = pick(2048, 1024, 1024), c = document.createElement('canvas'); c.width = N; c.height = N; const g = c.getContext('2d'), sx = N / (m.xmax - m.xmin), sz = N / (m.zmax - m.zmin); g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
+  const path = p => { g.beginPath(); p.forEach((q, i) => { const x = (q[0] - m.xmin) * sx, y = ((q.length > 2 ? q[2] : q[1]) - m.zmin) * sz; i ? g.lineTo(x, y) : g.moveTo(x, y); }); }; g.lineCap = g.lineJoin = 'round';
+  g.fillStyle = 'rgb(150,0,0)'; for (const a of S.areas) if (a.k === 'railway') { path(a.p); g.fill(); }
+  for (const [w, v] of [[15, 105], [11, 165], [7.5, 255]]) { g.strokeStyle = `rgb(${v},0,0)`; g.lineWidth = w * (sx + sz) / 2; g.globalCompositeOperation = 'lighten'; for (const r of S.rails) if (r.kind !== 'tunnel' && r.kind !== 'bridge') { path(r.p); g.stroke(); } }
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; for (const a of S.areas) if (a.k === 'water') { path(a.p); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; return settle(t);
+}
+function railGroundTexture() {       // 5 m of railway yard
+  const N = pick(1024, 512, 256), c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), r = rng(404), k = N / 1024; g.fillStyle = '#6b5f50'; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 12000; i++) { const v = r(); g.fillStyle = v < 0.5 ? `rgba(60,50,40,${r() * 0.3})` : `rgba(168,152,130,${r() * 0.3})`; g.fillRect(r() * N, r() * N, (1 + r() * 4) * k, (1 + r() * 4) * k); }
+  stones(g, N, N, 6.5 * k, r, 9000, [[138, 131, 122], [118, 108, 97], [152, 143, 130], [104, 92, 78], [128, 111, 92], [90, 84, 78]]);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return settle(t);
+}
 function buildTerrain(scene, S) {
   const m = W.meta, n = m.nx * m.nz;
   const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
@@ -156,14 +174,18 @@ function buildTerrain(scene, S) {
   geo.setAttribute('uv', new THREE.BufferAttribute(join(uv, rim.uv), 2));
   geo.setIndex(new THREE.BufferAttribute(join(idx.subarray(0, k), rim.i), 1)); geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ map: paintGround(scene, S), roughness: 1, metalness: 0 });
-  const uni = { uDetail: { value: detailTexture() }, uSize: { value: new THREE.Vector2(m.xmax - m.xmin, m.zmax - m.zmin) } };
+  const uni = { uRail: { value: railMask(S) }, uYard: { value: railGroundTexture() }, uDetail: { value: detailTexture() }, uSize: { value: new THREE.Vector2(m.xmax - m.xmin, m.zmax - m.zmin) } };
   mat.onBeforeCompile = sh => {        // close-up detail: bladed grass on green ground, slabs and cracks on paved ground
     Object.assign(sh.uniforms, uni);
-    sh.fragmentShader = 'uniform sampler2D uDetail; uniform vec2 uSize;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.fragmentShader = 'uniform sampler2D uDetail, uRail, uYard; uniform vec2 uSize;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       { vec2 wp = vMapUv * uSize; float gr = smoothstep(0.015, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
         vec3 d1 = texture2D(uDetail, wp / 6.0).rgb, d2 = texture2D(uDetail, wp / 97.0).rgb, d3 = texture2D(uDetail, wp / 12.0).rgb, d4 = texture2D(uDetail, wp / 23.0).rgb;
         float grassD = (0.5 + 1.0 * d1.r) * (0.72 + 0.56 * d2.b) * (0.85 + 0.3 * d4.r), paveD = (0.72 + 0.56 * d3.g) * (0.86 + 0.28 * d2.b);
-        diffuseColor.rgb *= mix(paveD, grassD, gr); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.04, 0.8), gr * smoothstep(0.55, 0.8, d2.b) * 0.6); }`);
+        diffuseColor.rgb *= mix(paveD, grassD, gr); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.04, 0.8), gr * smoothstep(0.55, 0.8, d2.b) * 0.6);
+        float rm = texture2D(uRail, vMapUv).r + (d4.b - 0.5) * 0.5 + (d3.r - 0.5) * 0.25, rk = smoothstep(0.34, 0.56, rm);
+        if (rk > 0.001) { vec3 y1 = texture2D(uYard, wp / 5.0).rgb, y2 = texture2D(uYard, wp.yx / 13.7 + 0.31).rgb; float wd = smoothstep(0.5, 0.64, d2.b * 0.55 + d4.b * 0.45 + (d1.r - 0.5) * 0.28) * smoothstep(1.1, 0.62, rm);
+          vec3 yard = y1 * vec3(1.42, 1.36, 1.28) * (0.62 + 1.7 * y2.g) * (0.78 + 0.44 * d2.b); yard = mix(yard, vec3(0.085, 0.125, 0.035) * (0.5 + d1.r), wd * 0.85);
+          diffuseColor.rgb = mix(diffuseColor.rgb, yard, rk); } }`);
   };
   mat.emissiveMap = paintGround.glow; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0; nightGlow.push([mat, 0.55]);
   const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.name = 'terrain';
@@ -192,17 +214,6 @@ function buildWater(scene, S) {
 }
 
 // ------------------------------------------------------------------ roads
-function roadTexture(marked) {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = '#3f4044'; g.fillRect(0, 0, 128, 256);
-  const r = rng(marked ? 3 : 5);
-  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${.03 + r() * .05})`; g.fillRect(r() * 128, r() * 256, 1 + r() * 2, 1 + r() * 3); }
-  if (marked) {
-    g.fillStyle = '#e6e3d6'; g.fillRect(4, 0, 2, 256); g.fillRect(122, 0, 2, 256);
-    g.fillRect(63, 20, 2, 96); // dashed centre line
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
-}
 const RANK = { motorway: 9, trunk: 8, primary: 7, secondary: 6, tertiary: 5, busway: 5, residential: 3, unclassified: 3, service: 2 };
 export const nightGlow = [];   // [material, emissive strength at night]
 export const roadLift = (k, i) => 0.2 + (RANK[k] || 1) * 0.035 + (i % 7) * 0.006;   // each road sits at its own level so crossings do not flicker
@@ -279,17 +290,18 @@ function buildRoads(scene, S) {
     const grp = PATH.has(r.k) ? groups.path : MARK.has(r.k) ? groups.marked : groups.plain;
     const pts = resample(r.p, 5), n = pts.length, hw = r.w / 2, lift = roadLift(r.k, ri);
     const YL = r.br ? deckLine(r, pts) : null;
+    const foot = PATH.has(r.k), code = foot ? 0 : roadCode(r, S, ri); let gap = 99; grp.ex = grp.ex || [];
     let d = 0; const base = grp.length / 8, sk = [[], []]; // 8 floats per vertex
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
       let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
-      if (i) d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (i) d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (!foot) gap = junctionGap(r, d);
       for (const s of [-1, 1]) {
         const x = pts[i][0] - tz * hw * s, z = pts[i][1] + tx * hw * s;
         let y;
         if (r.br) { y = Math.max(YL[i], r.hy ? hAt(pts[i][0], pts[i][1]) : hAt(x, z)) + 0.5; }
         else y = Math.max(hAt(x, z), hAt(pts[i][0], pts[i][1])) + lift;
-        grp.push(x, y, z, 0, 1, 0, s < 0 ? 0 : 1, d / 12);
+        grp.push(x, y, z, 0, 1, 0, s < 0 ? 0 : 1, d / 12); if (!foot) grp.ex.push(hw, code, gap, hw * s, d);
         if (!r.br && !PATH.has(r.k)) sk[s < 0 ? 0 : 1].push([x, y, z, hAt(x, z), tz * -s, tx * s]);
       }
     }
@@ -305,12 +317,13 @@ function buildRoads(scene, S) {
     geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0));
     geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 3));
     geo.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 6));
+    if (arr.ex?.length) { const eb = new THREE.InterleavedBuffer(new Float32Array(arr.ex), 5); geo.setAttribute('road', new THREE.InterleavedBufferAttribute(eb, 3, 0)); geo.setAttribute('uv2r', new THREE.InterleavedBufferAttribute(eb, 2, 3)); }
     geo.setIndex(arr.idx);
     const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.userData.cuttable = true; scene.add(mesh);
   };
   const o = { roughness: .93, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: new THREE.Color(1, 0.7, 0.4), emissiveIntensity: 0 };
-  const t1 = roadTexture(false), t2 = roadTexture(true), m1 = new THREE.MeshStandardMaterial({ ...o, map: t1, emissiveMap: t1 }), m2 = new THREE.MeshStandardMaterial({ ...o, map: t2, emissiveMap: t2, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-  nightGlow.push([m1, 0.5], [m2, 0.5]);
+  const m1 = roadMaterial(o), m2 = roadMaterial({ ...o, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  nightGlow.push([m1, 0.9], [m2, 0.9]);
   addDeck(groups.plain); addDeck(groups.marked);
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(SK.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(SK.n, 3)); g.setIndex(SK.i); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x8e8b85, roughness: 0.95, side: THREE.DoubleSide })); m.name = 'road-edge'; m.receiveShadow = true; m.userData.cuttable = true; scene.add(m); }
   mk(groups.plain, m1);
@@ -319,6 +332,7 @@ function buildRoads(scene, S) {
 }
 
 export async function buildWorld(scene) {
+  const streets = fetch('data/streets.json' + (window.BTEL_V ? '?v=' + window.BTEL_V : '')).then(r => r.ok ? r.json() : {}).catch(() => ({}));       // lanes, shops and overhead power
   const S = await (async () => {   // streamed so the loading screen can show download progress
     const r = await fetch('data/scene.json' + (window.BTEL_V ? '?v=' + window.BTEL_V : '')), cb = globalThis.btelDownload; if (!r.body || !cb) return r.json();
     const tot = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let n = 0;
@@ -326,7 +340,7 @@ export async function buildWorld(scene) {
     await globalThis.btelPaint?.(); return JSON.parse(await new Blob(parts).text());
   })();
   W.meta = S.meta; W.H = decodeGrid(S.height); W.H0 = decodeGrid(S.height0);
-  levelStory(S); prepareCrossings(S); lowerWater(S); prepTip(S);
+  levelStory(S); prepareCrossings(S); prepareStreets(S, await streets); planFronts(S); lowerWater(S); prepTip(S);
   const terrain = buildTerrain(scene, S);
   buildWater(scene, S);
   buildRoads(scene, S);

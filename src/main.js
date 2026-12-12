@@ -19,6 +19,9 @@ import { buildCrossings } from './crossings.js';
 import { LITE, TOUCH, pack, pick, gpu, running, dropLow } from './device.js';
 import { buildGreen } from './green.js';
 import { buildBoats } from './boats.js';
+import { buildFronts } from './streetfronts.js';
+import { buildPower } from './powerlines.js';
+import { buildRoadMarks } from './roadpaint.js';
 import { buildKerbside } from './kerbside.js';
 import { buildBridges } from './bridges.js';
 import { loader, initShell } from './shell.js';
@@ -189,6 +192,8 @@ async function boot() {
   const xing = APP.crossings = buildCrossings(scene, world.S, APP);
   APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, pick(4600, 2800, 1500), APP.roadsigns = buildRoadSigns(scene, world.S, green), xing), people: buildPeople(scene, world.S, stationOf, green) };
   await loader.step('Street details', 0.91);
+  { const { mats, ...n } = buildFronts(scene, world.S); APP.front = n; for (const m of mats) nightGlow.push(m); }
+  APP.marks = buildRoadMarks(scene, world.S, APP.roadsigns);
   APP.kerb = buildKerbside(scene, world.S);
   APP.bridges = buildBridges(scene, world.S); hooks.tick.push(() => APP.bridges.update(env.night, env.minutes));
   try { const m = await import('./tip.js'), tp = APP.tip = m.buildTip(scene, world.S); hooks.tick.push(() => tp.update(env.night)); } catch (e) { console.error('southern tip not built', e); }
@@ -198,7 +203,8 @@ async function boot() {
   const fx = APP.nightfx = buildNightFx(scene, world.S); hooks.tick.push((sdt, dt) => fx.update(dt, env.night));
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
   hooks.tick.push((sdt, dt) => river.update(dt, APP.weather ? APP.weather.state.wind : 0.2, APP.weather ? APP.weather.state.rain : 0, env.night));
-  buildStreetLights(scene, world.S);
+  APP.power = buildPower(scene, world.S, APP.roadsigns.poles); buildStreetLights(scene, world.S, APP.power.list); delete APP.power.list;
+  if (LITE) { const S = world.S; S._bg = S._sg = S.fronts = null; S.streets = {}; for (const b of S.buildings) delete b.front; }       // only needed while building
   // the number of cars and people follows the hour and the weekday
   let crowdMin = null, crowdDay = null, crowdT = 0;
   const crowd = () => { const d = env.day ?? 3, jump = crowdMin == null || d !== crowdDay && Math.abs(env.minutes - crowdMin) < 1400 || Math.abs(env.minutes - crowdMin) > 25 && Math.abs(env.minutes - crowdMin) < 1415; if (!jump && ++crowdT % 6) return; crowdMin = env.minutes; crowdDay = d;

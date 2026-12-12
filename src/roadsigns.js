@@ -96,7 +96,7 @@ export function buildRoadSigns(scene, S, green) {
   for (let i = 0; i < sn.length; i++) for (let j = i + 1; j < sn.length; j++) if (Math.hypot(sn[i].n.x - sn[j].n.x, sn[i].n.z - sn[j].n.z) < 35) par[find(i)] = find(j);
   const clusters = new Map(); sn.forEach((s, i) => { const k = find(i); if (!clusters.has(k)) clusters.set(k, []); clusters.get(k).push(s); });
   const junctions = [], approaches = [], sigPoint = [];
-  const poleI = [], armI = [], headI = [];   // poleI {x,y,z,h,r}; armI {x,y,z,rx,rz,len}; headI {x,y,z,tx,tz,j,g}
+  const poleI = [], armI = [], headI = [], pedI = [];   // poleI {x,y,z,h,r}; armI {x,y,z,rx,rz,len}; headI {x,y,z,tx,tz,j,g}
   for (const list of clusters.values()) {
     let cx = 0, cz = 0; for (const s of list) { cx += s.n.x; cz += s.n.z; } cx /= list.length; cz /= list.length;
     const appr = new Map(), add = (info, i, dir, join, others) => {
@@ -116,10 +116,14 @@ export function buildRoadSigns(scene, S, green) {
     for (const s of list) vertex(s.v, s.n.dir);
     for (const o of nearVerts(cx, cz, 24)) { const e = o.e; if ((vmap.get(key(e.info.p[e.i])) || []).length >= 2 || e.i === 0 || e.i === e.info.n - 1) vertex(e); }
     const arr = [...appr.values()]; if (arr.length < 2) continue;
+    for (const a of arr) {      // cars stop just short of the walking crossing where the map shows one
+      let b = null; for (const n of S.roadnodes) { if (n.k !== 'crossing' || n.c !== 'traffic_signals' || Math.abs(n.x - cx) > 60 || Math.abs(n.z - cz) > 60) continue; const v = (vmap.get(key([n.x, n.z])) || []).find(q => q.info === a.info); if (!v) continue; const d = a.info.D[v.i], e = Math.abs(d - a.d); if (e < 13 && (!b || e < b.e)) b = { d, e }; }
+      if (b) a.d = Math.min(Math.max(b.d - a.dir * 3.0, 0.5), a.info.L - 0.5);
+    }
     const ref = arr.reduce((a, b) => b.info.hw > a.info.hw ? b : a), hdg = a => { const P = pointAt(a.info, a.d); return Math.atan2(P.tz * a.dir, P.tx * a.dir); };
     const th0 = hdg(ref);
     const hash = (a, b) => { const s = Math.sin(cx * a + cz * b) * 43758.5453; return s - Math.floor(s); };
-    const j = { x: cx, z: cz, st: [2, 2], shown: [-1, -1], G: [18 + 12 * hash(12.9898, 78.233), 0], heads: [[], []], n: arr.length };
+    const j = { x: cx, z: cz, peds: [[], []], st: [2, 2], shown: [-1, -1], G: [18 + 12 * hash(12.9898, 78.233), 0], heads: [[], []], n: arr.length };
     let n1 = 0;
     for (const a of arr) { let df = Math.abs(((hdg(a) - th0) % Math.PI + Math.PI) % Math.PI); df = Math.min(df, Math.PI - df); a.g = df < Math.PI / 4 ? 0 : 1; if (a.g) n1++; }
     j.G[1] = n1 ? 18 + 12 * hash(39.346, 11.135) : 8; j.cyc = j.G[0] + j.G[1] + 2 * (A + RED); j.off = hash(73.156, 52.235) * j.cyc;
@@ -130,7 +134,7 @@ export function buildRoadSigns(scene, S, green) {
       lit[a.g]++;
       const mast = !k.isl && a.info.rd.w >= 11, ph = mast ? 6.8 : 4.0, y0 = hAt(k.x, k.z);
       occAdd(k.x, k.z);
-      poleI.push({ x: k.x, y: y0 - 0.1, z: k.z, h: ph + 0.1, r: mast ? 0.11 : 0.075 });
+      poleI.push({ x: k.x, y: y0 - 0.1, z: k.z, h: (mast ? 5.1 : ph) + 0.1, r: mast ? 0.11 : 0.075 }); if (!k.isl) pedI.push({ x: k.x, y: y0 + 2.35, z: k.z, tx: k.lx, tz: k.lz, ax: k.tx, az: k.tz, j, g: a.g });
       headI.push({ x: k.x - k.tx * 0.15, y: y0 + (mast ? 3.3 : 3.15), z: k.z - k.tz * 0.15, tx: k.tx, tz: k.tz, j, g: a.g });
       if (mast) {   // arm across the road to the middle of the travel lanes, with a second head hanging at its end
         const rx = -k.lx, rz = -k.lz, lat = a.info.ow ? 0 : a.info.hw * 0.5, len = k.lat - lat;
@@ -151,7 +155,7 @@ export function buildRoadSigns(scene, S, green) {
   const nPoles = () => poleI.length;
   const signPoleI = [];   // sign posts reuse the pole mesh (filled later)
   // heads
-  const bw = new THREE.BoxGeometry(0.62, 1.42, 0.03); bw.translate(0, 0, -0.015);
+  const bw = new THREE.BoxGeometry(0.54, 1.34, 0.03); bw.translate(0, 0, -0.015);
   const bb = new THREE.BoxGeometry(0.5, 1.3, 0.06);
   const col = (g, c) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = a[i * 3 + 1] = a[i * 3 + 2] = c; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   const headGeo = mergeGeometries([col(bw, 0.95), col(bb, 0.02)]);
@@ -175,7 +179,15 @@ export function buildRoadSigns(scene, S, green) {
   headMesh.name = 'signal-heads'; lampMesh.name = 'signal-lamps';
   scene.add(headMesh, lampMesh); headMesh.computeBoundingSphere(); lampMesh.computeBoundingSphere();
   const armMesh = new THREE.InstancedMesh(cylZ, grey, Math.max(1, armI.length)); armMesh.count = armI.length; armMesh.name = 'signal-arms';
-  armI.forEach((a, i) => armMesh.setMatrixAt(i, setM(a.x, a.y, a.z, a.rx, a.rz, 0.07, 0.07, a.len)));
+  // Brisbane's overhead arms bend out of the pole in a curve
+  const R0 = 1.2, bend = new THREE.TorusGeometry(R0, 0.085, 6, 8, Math.PI / 2); bend.rotateY(Math.PI / 2); bend.translate(0, 0, R0);       // quarter circle from straight up to level
+  const bendMesh = new THREE.InstancedMesh(bend, grey, Math.max(1, armI.length)); bendMesh.count = armI.length; bendMesh.name = 'signal-arms'; scene.add(bendMesh);
+  armI.forEach((a, i) => { bendMesh.setMatrixAt(i, setM(a.x, a.y - R0, a.z, a.rx, a.rz, 1, 1, 1)); armMesh.setMatrixAt(i, setM(a.x + a.rx * R0, a.y, a.z + a.rz * R0, a.rx, a.rz, 0.07, 0.07, Math.max(0.2, a.len - R0))); }); if (armI.length) bendMesh.computeBoundingSphere();
+  // walkers' lights and push buttons on the kerbside posts
+  const pb = mergeGeometries([col(new THREE.BoxGeometry(0.3, 0.6, 0.16), 0.03)]), pedBox = new THREE.InstancedMesh(pb, headMat, Math.max(1, pedI.length)), pedLamp = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.2), lampMat, Math.max(1, pedI.length * 2)), btn = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.28, 0.12), new THREE.MeshStandardMaterial({ color: 0xe0b21c, roughness: 0.6 }), Math.max(1, pedI.length));
+  pedI.forEach((p, i) => { const x = p.x + p.ax * 0.26, z = p.z + p.az * 0.26; pedBox.setMatrixAt(i, setM(x, p.y, z, -p.tx, -p.tz, 1, 1, 1)); btn.setMatrixAt(i, setM(p.x - p.tx * 0.12, p.y - 1.3, p.z - p.tz * 0.12, -p.tx, -p.tz, 1, 1, 1)); for (const k of [0, 1]) { pedLamp.setMatrixAt(i * 2 + k, setM(x - p.tx * 0.085, p.y + (k ? -0.14 : 0.14), z - p.tz * 0.085, -p.tx, -p.tz, 1, 1, 1)); pedLamp.setColorAt(i * 2 + k, lc.setRGB(...(k ? C0[2] : C1[0]))); } p.j.peds[p.g].push(i); });
+  for (const m of [pedBox, pedLamp, btn]) { m.count = pedI.length * (m === pedLamp ? 2 : 1); m.name = 'signal-peds'; scene.add(m); if (pedI.length) m.computeBoundingSphere(); }
+  const setPeds = (j, g, st) => { for (const i of j.peds[g]) { const go = st === 2; pedLamp.setColorAt(i * 2, lc.setRGB(...(go ? C0[0] : C1[0]))); pedLamp.setColorAt(i * 2 + 1, lc.setRGB(...(go ? C1[2] : C0[2]))); } if (pedLamp.instanceColor) pedLamp.instanceColor.needsUpdate = true; };
   scene.add(armMesh); if (armI.length) armMesh.computeBoundingSphere();
   counts.junctions = junctions.length; counts.heads = nHead; counts.signalPoles = poleI.length; counts.mastArms = armI.length; counts.approaches = approaches.length;
   const sigPos = junctions.map(j => [j.x, j.z]);
@@ -423,7 +435,7 @@ export function buildRoadSigns(scene, S, green) {
   };
   function update(sdt, night = 0) {
     t += sdt;
-    for (const j of junctions) { const s = stateAt(j, t); for (let gi = 0; gi < 2; gi++) { j.st[gi] = s[gi]; if (j.shown[gi] !== s[gi]) { j.shown[gi] = s[gi]; setLamps(j, gi, s[gi]); } } }
+    for (const j of junctions) { const s = stateAt(j, t); for (let gi = 0; gi < 2; gi++) { j.st[gi] = s[gi]; if (j.shown[gi] !== s[gi]) { j.shown[gi] = s[gi]; setLamps(j, gi, s[gi]); setPeds(j, gi, s[gi]); } } }
     for (const mm of roadSignMats) mm.emissiveIntensity = 0.5 * night;
   }
   update(0, 0);
