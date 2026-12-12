@@ -1,0 +1,252 @@
+// App shell: loading screen, title screen, save/load, settings, real-time clock, offline catch-up.
+// Storage keys (all prefixed "btel."): btel.settings, btel.slot.1, btel.slot.2, btel.slot.3, btel.slot.auto
+const NAME = 'Brisbane Trains: Exhibition Loop', STUDIO = 'Bickering Goat Studios';
+const KEY_SET = 'btel.settings', slotKey = n => 'btel.slot.' + n;
+const CATCHUP_CAP = 1800;          // at most 30 simulated minutes of train warm-up after being away
+const CATCHUP_STEP = 0.5;          // seconds per sim step (same as the start-up pre-run)
+const QUALITY = { high: () => Math.min(devicePixelRatio, 2), medium: () => 1, low: () => 0.75 };
+const $ = id => document.getElementById(id);
+const paint = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 60); });
+const mb = n => (n / 1048576).toFixed(1);
+
+// ------------------------------------------------------------------ loading screen
+function progress(label, frac) {
+  const f = Math.max(0, Math.min(1, frac));
+  const fill = $('ld-fill'); if (!fill) return;
+  fill.style.width = (f * 100).toFixed(1) + '%'; $('ld-pct').textContent = Math.round(f * 100) + '%'; $('ld-text').textContent = label;
+}
+export const loader = {
+  progress,
+  async step(label, frac) { progress(label, frac); await paint(); },
+};
+globalThis.btelPaint = () => { progress('Terrain, roads and buildings', 0.52); return paint(); };                                  // used by world.js after the download
+globalThis.btelDownload = (n, total) => {                      // used by world.js while downloading
+  progress(total && n <= total ? `Map data ${mb(n)} of ${mb(total)} MB` : `Map data ${mb(n)} MB`, 0.02 + 0.48 * (total && n <= total ? n / total : 0.5));
+};
+
+// ------------------------------------------------------------------ helpers
+function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (v === true) e.setAttribute(k, ''); else if (v !== false && v != null) e.setAttribute(k, v); }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { console.warn('save failed', e); return false; } };
+const hhmm = m => { const x = Math.floor(m) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+const when = t => new Date(t).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+function brisbaneMinutes() { const d = new Date(Date.now() + 10 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60 + d.getUTCMilliseconds() / 60000; }   // UTC+10, no daylight saving
+function away(sec) { const m = Math.floor(sec / 60), hr = Math.floor(m / 60); return hr ? `${hr} h ${m % 60} min` : `${m} min`; }
+
+// ------------------------------------------------------------------ the shell
+export function initShell(APP) {
+  const { camera, controls, env, renderer } = APP;
+  const DEF = { minutes: env.minutes, cam: camera.position.toArray(), target: controls.target.toArray() };
+  const S = Object.assign({ clockMode: 'manual', weatherMode: null, weather: null, quality: 'high', offline: false, toggles: {} }, read(KEY_SET) || {});
+  let running = false, isOpen = false, view = 'main', note = '', orbit = true, toastT = 0, syncT = 0;
+  const saveSettings = () => write(KEY_SET, S);
+  const menu = $('menu');
+  const inElectron = /Electron/i.test(navigator.userAgent);
+
+  // ---- toggles (the HUD buttons)
+  const toggleButtons = () => [...$('buttons').children].filter(b => b.tagName === 'BUTTON' && !/^(Clock|Follow)/.test(b.textContent));
+  const readToggles = () => Object.fromEntries(toggleButtons().map(b => [b.textContent, b.classList.contains('on')]));
+  const writeToggles = t => { for (const b of toggleButtons()) if (t && b.textContent in t && b.classList.contains('on') !== !!t[b.textContent]) b.click(); };
+
+  // ---- clock
+  const rateBtn = () => [...$('buttons').children].find(b => /^Clock/.test(b.textContent));
+  function setRate(r) {   // click the HUD button so its own counter stays in step (a disabled button ignores clicks)
+    const b = rateBtn(), was = b?.disabled; if (b) b.disabled = false;
+    for (let i = 0; b && i < 5 && env.rate !== r; i++) b.click();
+    if (b) b.disabled = was; if (env.rate !== r) env.rate = r;
+  }
+  function applyClock() {
+    const real = S.clockMode === 'real', b = rateBtn();
+    if (real) { setRate(1); env.minutes = brisbaneMinutes(); }
+    $('time').disabled = real; if (b) b.disabled = real;
+  }
+
+  // ---- weather (engine may not exist yet)
+  let weatherApplied = false;
+  function applyWeather() {
+    const W = APP.weather; if (!W) return false;
+    if (S.weatherMode) { W.setMode?.(S.weatherMode); if (S.weatherMode === 'manual' && S.weather) W.set?.(S.weather); }
+    return true;
+  }
+
+  // ---- quality
+  function applyQuality() {
+    const pr = (QUALITY[S.quality] || QUALITY.high)();
+    renderer.setPixelRatio(pr); APP.composer?.setPixelRatio?.(pr);
+    if (APP.resize) APP.resize(); else dispatchEvent(new Event('resize'));
+  }
+
+  // ---- snapshot / restore
+  function capture(name) {
+    const W = APP.weather;
+    return { v: 1, name, savedAt: Date.now(), minutes: env.minutes, rate: env.rate, clockMode: S.clockMode,
+      weatherMode: W?.mode ?? S.weatherMode, weather: W?.state ? { ...W.state } : S.weather,
+      cam: camera.position.toArray(), target: controls.target.toArray(), toggles: readToggles() };
+  }
+  function restore(d) {
+    APP.follow = null;
+    env.minutes = d.minutes; S.clockMode = d.clockMode || 'manual'; setRate(S.clockMode === 'real' ? 1 : d.rate || 1);
+    if (d.weatherMode) { S.weatherMode = d.weatherMode; S.weather = d.weather || S.weather; applyWeather(); }
+    camera.position.fromArray(d.cam); controls.target.fromArray(d.target); controls.update();
+    writeToggles(d.toggles); applyClock(); S.toggles = readToggles(); saveSettings();
+  }
+  async function catchUp(sec) {
+    const sim = APP.sim; if (!sim?.step) return 0;
+    const total = Math.min(sec, CATCHUP_CAP), n = Math.ceil(total / CATCHUP_STEP);
+    for (let i = 0; i < n; i += 120) { for (let j = i; j < Math.min(n, i + 120); j++) sim.step(CATCHUP_STEP); await paint(); }
+    return total;
+  }
+
+  const api = {
+    settings: S,
+    open() { isOpen = true; view = 'main'; note = ''; S.toggles = readToggles(); saveSettings(); render(); menu.hidden = false; document.body.classList.add('menu-open'); focusFirst(); },
+    close() { running = true; isOpen = false; menu.hidden = true; document.body.classList.remove('menu-open'); saveSettings(); },
+    newSession() {
+      APP.follow = null; env.minutes = DEF.minutes; setRate(1);
+      camera.position.fromArray(DEF.cam); controls.target.fromArray(DEF.target); controls.update(); applyClock();
+      api.close();
+    },
+    save(slot) { const old = read(slotKey(slot)), ok = write(slotKey(slot), capture(old?.name || 'Slot ' + slot)); if (view === 'save') { note = ok ? `Saved to slot ${slot}.` : 'Could not save: the browser storage is full or blocked.'; render(); } return ok; },
+    async load(slot) {
+      const d = read(slotKey(slot)); if (!d) return false;
+      restore(d); let msg = '';
+      if (slot === 'auto' && S.offline) {
+        const sec = (Date.now() - d.savedAt) / 1000;
+        if (sec > 5) {
+          if (S.clockMode !== 'real') env.minutes = (d.minutes + sec / 60) % 1440;
+          api.close(); showToast('Catching up the clock and trains…', 60000);
+          await catchUp(sec);
+          if (sec >= 60) msg = `You were away ${away(sec)}. The clock and trains have moved on.`;
+        }
+      }
+      api.close(); if (msg) showToast(msg, 9000); else hideToast();
+      return true;
+    },
+  };
+
+  // ---- toast
+  function showToast(t, ms) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(hideToast, ms); }
+  function hideToast() { $('toast').hidden = true; }
+
+  // ---- menu rendering
+  const focusFirst = () => setTimeout(() => menu.querySelector('button:not(:disabled)')?.focus(), 0);
+  const goto = v => { view = v; note = ''; render(); focusFirst(); };
+  const back = () => h('button', { onclick: () => goto('main') }, 'Back');
+  const credits = () => h('div', { class: 'mn-credits' }, 'Map data © OpenStreetMap contributors (ODbL). Buildings: Overture Maps. Track check: Queensland Government (CC BY 4.0). Terrain: Mapzen terrain tiles. Not affiliated with Queensland Rail or TransLink.');
+  const slotMeta = (d, label) => d
+    ? h('div', { class: 'meta' }, h('b', {}, label ? `${label}: ` : '', d.name || ''), h('br'), `Saved ${when(d.savedAt)}`, h('br'), `Time of day ${hhmm(d.minutes)}`)
+    : h('div', { class: 'meta empty' }, h('b', {}, label || 'Slot'), h('br'), 'Empty');
+
+  function mainView() {
+    const auto = read(slotKey('auto')), box = h('div', { class: 'mn-box' });
+    box.append(h('div', { class: 'mn-title' }, NAME), h('div', { class: 'mn-by' }, 'by ' + STUDIO));
+    const list = h('div', { class: 'mn-list' });
+    if (running) list.append(h('button', { class: 'primary', onclick: api.close }, 'Back to the diorama'));
+    if (auto) list.append(h('button', { class: running ? '' : 'primary', onclick: () => api.load('auto') }, 'Continue'), h('div', { class: 'mn-note' }, `Last session: saved ${when(auto.savedAt)}, time of day ${hhmm(auto.minutes)}.`));
+    list.append(
+      h('button', { onclick: api.newSession }, 'New'),
+      h('button', { onclick: () => goto('load') }, 'Load'),
+      h('button', { onclick: () => goto('save') }, 'Save'),
+      h('button', { onclick: () => goto('settings') }, 'Settings'),
+      h('button', { class: S.offline ? 'on' : '', onclick: () => { S.offline = !S.offline; saveSettings(); render(); focusFirst2('Run offline'); } }, 'Run offline: ' + (S.offline ? 'On' : 'Off')),
+      h('div', { class: 'mn-note' }, 'When on, the clock and trains keep going in real time while the app is closed. The next time you continue, the time of day and the trains catch up.'));
+    if (inElectron) list.append(h('button', { onclick: () => { autosave(); window.close(); } }, 'Exit to desktop'));
+    box.append(list, credits());
+    return box;
+  }
+  function focusFirst2(startsWith) { setTimeout(() => [...menu.querySelectorAll('button')].find(b => b.textContent.startsWith(startsWith))?.focus(), 0); }
+  function loadView() {
+    const box = h('div', { class: 'mn-box' }, h('div', { class: 'mn-h' }, 'Load'), h('div', { class: 'mn-note' }, note || 'Choose a saved session.'));
+    const list = h('div', { class: 'mn-list', style: 'max-width:520px' });
+    for (const s of ['auto', 1, 2, 3]) {
+      const d = read(slotKey(s)), row = h('div', { class: 'mn-slot' }, slotMeta(d, s === 'auto' ? 'Last session' : null));
+      row.append(h('button', { disabled: !d, onclick: () => api.load(s) }, 'Load')); list.append(row);
+    }
+    list.append(back()); box.append(list); return box;
+  }
+  function saveView() {
+    const box = h('div', { class: 'mn-box' }, h('div', { class: 'mn-h' }, 'Save'), h('div', { class: 'mn-note' }, note || 'Saves the time of day, clock, weather, camera and display options. The last session is also saved by itself every minute and when you close the page.'));
+    const list = h('div', { class: 'mn-list', style: 'max-width:560px' });
+    for (const s of [1, 2, 3]) {
+      const d = read(slotKey(s)), inp = h('input', { type: 'text', value: d?.name || 'Slot ' + s, maxlength: 24, 'aria-label': 'Name of slot ' + s });
+      const meta = h('div', { class: 'meta' + (d ? '' : ' empty') }, inp, h('br'), d ? `Saved ${when(d.savedAt)}, time of day ${hhmm(d.minutes)}` : 'Empty');
+      list.append(h('div', { class: 'mn-slot' }, meta, h('button', { onclick: () => { write(slotKey(s), capture(inp.value.trim() || 'Slot ' + s)); note = `Saved to slot ${s}.`; render(); focusFirst(); } }, 'Save')));
+    }
+    list.append(back()); box.append(list); return box;
+  }
+  let sliders = {}, wStatus = null;
+  function settingsView() {
+    const box = h('div', { class: 'mn-box', style: 'width:min(600px,92vw)' }, h('div', { class: 'mn-h' }, 'Settings'));
+    const choice = (opts, cur, set) => h('div', { class: 'mn-choice' }, opts.map(([v, t]) => h('button', { class: cur === v ? 'on' : '', onclick: () => { set(v); render(); focusFirst2(t); } }, t)));
+    // clock
+    box.append(h('div', { class: 'mn-sec' }, 'Clock'),
+      choice([['real', 'Real time (Brisbane time now)'], ['manual', 'Set the time yourself']], S.clockMode, v => { S.clockMode = v; saveSettings(); applyClock(); }),
+      h('div', { class: 'mn-note' }, S.clockMode === 'real' ? 'The clock follows the current time in Brisbane (UTC+10, no daylight saving). The time slider and clock speed are locked.' : 'Use the time slider and the Clock button in the top-left panel.'));
+    // weather
+    const W = APP.weather, live = W ? (W.mode === 'live') : S.weatherMode === 'live';
+    box.append(h('div', { class: 'mn-sec' }, 'Weather'),
+      choice([['live', 'Live Brisbane weather'], ['manual', 'Set the weather yourself']], live ? 'live' : 'manual', v => { S.weatherMode = v; saveSettings(); APP.weather?.setMode?.(v); if (v === 'manual' && S.weather) APP.weather?.set?.(S.weather); }));
+    wStatus = h('div', { class: 'mn-note' }, ''); box.append(wStatus);
+    sliders = {};
+    for (const [k, t] of [['cloud', 'Cloud cover'], ['rain', 'Rain'], ['storm', 'Storm (thunder and lightning)'], ['fog', 'Fog'], ['wind', 'Wind']]) {
+      const val = h('span', { class: 'val' }, '0%'), id = 'wx-' + k;
+      const inp = h('input', { type: 'range', min: 0, max: 100, step: 1, value: 0, id, oninput: () => { val.textContent = inp.value + '%'; S.weather = { ...(S.weather || {}), [k]: +inp.value / 100 }; S.weatherMode = S.weatherMode || 'manual'; APP.weather?.set?.({ [k]: +inp.value / 100 }); saveSettings(); } });
+      sliders[k] = { inp, val }; box.append(h('div', { class: 'mn-row' }, h('label', { for: id }, t), inp, val));
+    }
+    syncWeather();
+    // display
+    box.append(h('div', { class: 'mn-sec' }, 'Display'));
+    const tb = h('div', { class: 'mn-choice' });
+    for (const b of toggleButtons()) tb.append(h('button', { class: b.classList.contains('on') ? 'on' : '', onclick: () => { b.click(); S.toggles = readToggles(); saveSettings(); render(); focusFirst2(b.textContent); } }, b.textContent));
+    box.append(tb, h('div', { class: 'mn-note' }, 'Picture quality (lower is smoother on slow computers)'),
+      choice([['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], S.quality, v => { S.quality = v; saveSettings(); applyQuality(); }));
+    box.append(h('div', { class: 'mn-list', style: 'margin-top:16px' }, back()));
+    return box;
+  }
+  function syncWeather() {
+    const W = APP.weather; if (!wStatus) return;
+    const live = W?.mode === 'live';
+    wStatus.textContent = !W ? 'The weather system is not available in this version.' : (W.status || (live ? 'Live weather.' : 'Weather is set by you.'));
+    for (const [k, { inp, val }] of Object.entries(sliders)) {
+      inp.disabled = !W || live;
+      const v = W?.state ? W.state[k] : S.weather?.[k];
+      if (v != null && document.activeElement !== inp) { inp.value = Math.round(v * 100); val.textContent = inp.value + '%'; }
+    }
+  }
+  function render() {
+    menu.replaceChildren(view === 'load' ? loadView() : view === 'save' ? saveView() : view === 'settings' ? settingsView() : mainView());
+  }
+
+  // ---- keys, buttons, tick
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (isOpen) { e.stopPropagation(); if (view !== 'main') goto('main'); else if (running) api.close(); }
+    else if (!APP.follow) api.open();       // while following a train, Esc first stops following (handled in sim.js)
+  }, true);
+  $('menubtn').onclick = () => api.open();
+  const autosave = () => { if (running) write(slotKey('auto'), capture('Last session')); };
+  addEventListener('pagehide', autosave); addEventListener('beforeunload', autosave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
+  setInterval(autosave, 60000);
+  setInterval(() => { if (isOpen && view === 'settings') syncWeather(); }, 400);
+  APP.hooks.tick.push((dtSim, dt) => {
+    if (S.clockMode === 'real') { env.minutes = brisbaneMinutes(); env.rate = 1; }
+    if (!weatherApplied && APP.weather) weatherApplied = applyWeather();
+    if (isOpen && !running && orbit) {          // slow turn behind the title screen
+      const o = camera.position.clone().sub(controls.target), a = dt * 0.035, c = Math.cos(a), s = Math.sin(a);
+      camera.position.set(controls.target.x + o.x * c - o.z * s, camera.position.y, controls.target.z + o.x * s + o.z * c);
+    }
+  });
+
+  // ---- start
+  APP.shell = api;
+  writeToggles(S.toggles); applyQuality(); applyClock();
+  $('loading').hidden = true; $('loading').remove();
+  if (/[?&]nomenu\b/.test(location.search)) { running = true; menu.hidden = true; } else api.open();
+  return api;
+}

@@ -1,13 +1,14 @@
 {
-  "name": "exhibition-loop",
-  "productName": "Exhibition Loop",
+  "name": "brisbane-trains-exhibition-loop",
+  "productName": "Brisbane Trains - Exhibition Loop",
+  "author": "Bickering Goat Studios",
   "version": "0.1.0",
   "description": "A living 3D diorama of Brisbane's inner-city railway, built from map data.",
   "main": "electron/main.js",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "pack": "electron-packager . \"Exhibition Loop\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=\"^/(dist|tools|research|shots|\\.claude)\" --ignore=\"^/data/(overture_buildings|buildings\\.json|roads\\.json|landuse\\.json|rail\\.json|dem|qld_|bcc_|osm_)\""
+    "pack": "electron-packager . \"Brisbane Trains - Exhibition Loop\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=\"^/(dist|itch|tools|research|shots|\\.claude)\" --ignore=\"^/data/(overture_buildings|buildings\\.json|roads\\.json|landuse\\.json|rail\\.json|dem|qld_|bcc_|osm_)\""
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

@@ -1,6 +1,6 @@
 """Turn the OSM / Overture / DEM downloads into data/scene.json for the viewer.
 World frame: x = east metres, z = south metres, y = up. Origin = bbox centre."""
-import json, math, base64, os, sys, collections
+import re, json, math, base64, os, sys, collections
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter, distance_transform_edt
@@ -279,9 +279,11 @@ for i, b in enumerate(blds):
 nosm = 0; nlook = 0
 for e in _osm:
     x, z = xz(e['lat'], e['lon'])
-    for i in _g[(int(x // 40), int(z // 40))]:
+    cand = [i for i in _g[(int(x // 40), int(z // 40))] if _inpoly(blds[i]['p'], x, z)]      # a tower can stand on a podium: take the footprint centred on this tag
+    cand.sort(key=lambda i: math.hypot(sum(q[0] for q in blds[i]['p']) / len(blds[i]['p']) - x, sum(q[1] for q in blds[i]['p']) / len(blds[i]['p']) - z))
+    for i in cand:
         b = blds[i]
-        if _inpoly(b['p'], x, z):
+        if True:
             if e.get('h'): b['h'] = r1(e['h']); b['s'] = 'o'; nosm += 1
             elif e.get('lv'):
                 per = 3.1 if b['c'] in ('apartments', 'residential', 'house', 'detached', 'hotel', 'terrace') else 3.6
@@ -317,6 +319,10 @@ for i, b in enumerate(blds):
 blds = [b for i, b in enumerate(blds) if i not in drop]
 for b in blds: b.pop('_c'); b.pop('_a')
 print('height fixes', nfix, 'dropped duplicates/hidden', len(drop))
+# Zest, 31 Musk Avenue: 15 storeys, missing from both map sources. Outline estimated from photos, placed between its neighbours at 19 and 57 Musk Avenue.
+_zo = (-1264, -41); _zc, _zs = math.cos(0.14), math.sin(0.14)
+_zp = [(-17, -12), (-6, -12), (-6, -14), (5, -14), (5, -12), (16, -12), (16, -3), (18, -3), (18, 6), (16, 6), (16, 13), (6, 13), (6, 15), (-5, 15), (-5, 13), (-17, 13), (-17, 5), (-19, 5), (-19, -5), (-17, -5)]
+blds.append(dict(p=[[r1(_zo[0] + x * _zc - z * _zs), r1(_zo[1] + x * _zs + z * _zc)] for x, z in _zp], h=r1(15 * 3.1 + 1.5), c='apartments', n='Zest', s='r'))
 out['buildings'] = blds
 print('buildings', len(blds), dict(stats))
 
@@ -343,9 +349,29 @@ for e in load('roads'):
     if t.get('bridge'): r['br'] = 1; r['layer'] = int(t.get('layer', 1) or 1) if str(t.get('layer', '1')).lstrip('-').isdigit() else 1
     if t.get('name'): r['n'] = t['name']
     if t.get('oneway') == 'yes': r['ow'] = 1
+    _m = re.match(r'\s*(\d+)\s*(km/h)?\s*(;|$)', str(t.get('maxspeed', '')))
+    if _m and 5 <= int(_m.group(1)) <= 110: r['ms'] = int(_m.group(1))
     roads.append(r)
 out['roads'] = roads
 print('roads', len(roads))
+
+# road furniture nodes (traffic signals, stop, give way, crossings, bus stops) from tools/fetch_road_nodes.py
+_rn = []
+_rnp = os.path.join(D, 'osm_road_nodes.json')
+if os.path.exists(_rnp):
+    for e in json.load(open(_rnp, encoding='utf-8'))['elements']:
+        t = e.get('tags', {}); k = t.get('highway')
+        if e.get('type') != 'node' or not k: continue
+        x, z = xz(e['lat'], e['lon'])
+        if not (XMIN - 30 < x < XMAX + 30 and ZMIN - 30 < z < ZMAX + 30): continue
+        o = dict(k=k, x=r1(x), z=r1(z))
+        dr = t.get('direction') or t.get('traffic_signals:direction')
+        if dr in ('forward', 'backward'): o['dir'] = dr
+        if t.get('name'): o['n'] = t['name']
+        if t.get('crossing'): o['c'] = t['crossing']
+        _rn.append(o)
+out['roadnodes'] = _rn
+print('roadnodes', len(_rn))
 
 # ---------------------------------------------------------------- land use / water / trees / POIs
 areas = []; trees = []; pois = []

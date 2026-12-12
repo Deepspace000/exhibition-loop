@@ -117,6 +117,13 @@ export async function initSim(APP) {
     model.setDest(dest[0]); model.setLights(); scene.add(model.group); sim.trains.push(T); place(T); return T;
   }
   const p1 = new THREE.Vector3(), p2 = new THREE.Vector3();
+  const PLAT = S.platforms.map(pl => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of pl.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } return { p: pl.p, x0, x1, z0, z1 }; });
+  const onPlatform = (x, z) => { for (const pl of PLAT) { if (x < pl.x0 || x > pl.x1 || z < pl.z0 || z > pl.z1) continue; let c = false; const p = pl.p; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; if (c) return true; } return false; };
+  function platformSide(T) {        // which side of the stopped train has a platform: +1 / -1 in the cars' own frame, 0 = none
+    let a = 0, b = 0;
+    for (const car of T.model.cars) if (car.obj.visible) for (const sd of [-1, 1]) { p2.set(sd * 2.7, 0, 0).applyQuaternion(car.obj.quaternion).add(car.obj.position); if (onPlatform(p2.x, p2.z)) sd > 0 ? a++ : b++; }
+    return a + b < 2 ? 0 : a >= b ? 1 : -1;
+  }
   function place(T) {
     let off = 0;
     for (const car of T.model.cars) {
@@ -179,9 +186,9 @@ export async function initSim(APP) {
       if (vmax > 0 && vmax < 0.7 && Math.min(stopDist, sigDist) > 0.4) vmax = 0.7;       // creep up to the mark
       if (T.v < vmax) T.v = Math.min(vmax, T.v + sp.acc * (1 - 0.55 * T.v / sp.vmax) * dt); else T.v = Math.max(vmax, T.v - sp.brk * dt);
       T.d += T.v * dt;
-      if (stopDist <= 0.45 && T.v < 0.75) { T.v = 0; T.state = 'dwell'; T.dwell = DWELL[R.stop(T.si).st] || 30; }
+      if (stopDist <= 0.45 && T.v < 0.75) { T.v = 0; T.state = 'dwell'; T.dwell = DWELL[R.stop(T.si).st] || 30; T.doorSide = platformSide(T); }
       T.wait = T.v < 0.1 && T.state === 'run' ? T.wait + dt : 0;
-      if (T.wait > 3 && stopDist > 0 && stopDist < 45 && sigDist < stopDist) { T.state = 'dwell'; T.dwell = DWELL[R.stop(T.si).st] || 30; }   // held short of the mark by the starter
+      if (T.wait > 3 && stopDist > 0 && stopDist < 45 && sigDist < stopDist) { T.state = 'dwell'; T.dwell = DWELL[R.stop(T.si).st] || 30; T.doorSide = platformSide(T); }   // held short of the mark by the starter
     }
     // leave the map
     for (let i = sim.trains.length - 1; i >= 0; i--) { const T = sim.trains[i]; if (!T.R.loop && T.d - T.len > T.R.L + 5) { scene.remove(T.model.group); sim.trains.splice(i, 1); T.R.count--; if (APP.follow === T) APP.follow = null; } }
@@ -256,6 +263,11 @@ export async function initSim(APP) {
     for (const T of sim.trains) place(T);
     paintLamps();
     for (const m of trainMaterials) m.emissiveIntensity = 0.06 + 1.5 * env.night;
+    for (const T of sim.trains) {
+      T.model.setNight(env.night);
+      const want = T.state === 'dwell' && T.doorSide && T.dwell > 6 ? 1 : 0, was = T.door || 0;      // doors open on the platform side, shut 6 s before departure
+      T.door = was + Math.max(-dtSim * 0.45, Math.min(dtSim * 0.45, want - was)); if (T.door !== was) T.model.setDoors(T.doorSide, T.door);
+    }
     const T = APP.follow;
     if (T) {
       T.R.pos(T.d - Math.min(40, T.len / 2), fpos); controls.target.lerp(fpos.setY(fpos.y + 2), 0.12);

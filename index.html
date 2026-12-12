@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Exhibition Loop</title>
+<title>Brisbane Trains: Exhibition Loop</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
@@ -12,15 +12,27 @@
 <body>
 <canvas id="view"></canvas>
 <div id="labels"></div>
-<div id="loading">Loading the Exhibition loop…</div>
+<div id="loading">
+  <div class="ld-box">
+    <div class="ld-title">Brisbane Trains: Exhibition Loop</div>
+    <div class="ld-by">by Bickering Goat Studios</div>
+    <div class="ld-bar"><div id="ld-fill"></div></div>
+    <div id="ld-pct">0%</div>
+    <div id="ld-text">Starting</div>
+  </div>
+</div>
 <div id="hud">
+  <button id="menubtn" title="Open the menu (Esc)">Menu</button>
   <div id="clock">--:--</div>
+  <div id="wx"></div>
   <input id="time" type="range" min="0" max="1439" step="1" value="960" title="Time of day">
   <div id="buttons"></div>
   <div id="info"></div>
   <div id="credits">Drag to orbit, right-drag to pan, wheel to zoom.<br>Map data &copy; OpenStreetMap contributors (ODbL). Buildings: Overture Maps. Track check: Queensland Government (CC BY 4.0). Terrain: Mapzen terrain tiles. Not affiliated with Queensland Rail or TransLink.</div>
 </div>
 <div id="panel" hidden></div>
+<div id="menu" hidden></div>
+<div id="toast" hidden></div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

@@ -1,0 +1,386 @@
+// Working traffic lights and road signs. Brisbane drives on the LEFT; world frame x = east, z = south.
+// Signals: clustered from OSM traffic_signals nodes, two-phase cycle per junction, read by buildTraffic (life.js).
+// Signs: one canvas atlas, InstancedMesh plates facing oncoming drivers (never mirrored), poles on the left kerb.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { W, hAt, rng, kerbOf, KERB } from './world.js';
+
+export const roadSignMats = [];
+const RANK = { motorway: 0, motorway_link: 0.5, trunk: 1, trunk_link: 1.5, primary: 2, primary_link: 2.5, secondary: 3, secondary_link: 3.5, tertiary: 4, tertiary_link: 4.5, unclassified: 5, residential: 6, living_street: 7 };
+const ABBR = [[/\bStreet\b/g, 'St'], [/\bRoad\b/g, 'Rd'], [/\bAvenue\b/g, 'Ave'], [/\bDrive\b/g, 'Dr'], [/\bTerrace\b/g, 'Tce'], [/\bPlace\b/g, 'Pl'], [/\bLane\b/g, 'La'], [/\bParade\b/g, 'Pde'], [/\bBoulevard\b/g, 'Bvd'], [/\bCrescent\b/g, 'Cres'], [/\bHighway\b/g, 'Hwy'], [/\bCourt\b/g, 'Ct']];
+const A = 4, RED = 2;      // amber and all-red seconds
+
+export function buildRoadSigns(scene, S, green) {
+  const r = rng(913), V3 = THREE.Vector3, M4 = new THREE.Matrix4(), X = new V3(), Y = new V3(), Z = new V3();
+  const key = q => Math.round(q[0] * 2) + ',' + Math.round(q[1] * 2);
+  const counts = {};
+  const bump = k => counts[k] = (counts[k] || 0) + 1;
+
+  // ---- hazard mask: buildings, water, rail, platforms (roads are not hazards here; poles sit just off them)
+  const m = W.meta, SZ = 2048, hc = document.createElement('canvas'); hc.width = hc.height = SZ;
+  const hg = hc.getContext('2d', { willReadFrequently: true }), sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin);
+  const path = (p, close) => { hg.beginPath(); p.forEach((q, i) => i ? hg.lineTo((q[0] - m.xmin) * sx, (q[1] - m.zmin) * sz) : hg.moveTo((q[0] - m.xmin) * sx, (q[1] - m.zmin) * sz)); if (close) hg.closePath(); };
+  hg.fillStyle = '#000'; hg.fillRect(0, 0, SZ, SZ); hg.fillStyle = hg.strokeStyle = '#fff'; hg.lineJoin = 'round';
+  for (const a of S.areas) if (a.k === 'water' || a.k === 'pool' || a.k === 'railway') { path(a.p, true); hg.fill(); }
+  hg.lineWidth = 1.4 * sx; for (const b of S.buildings) { path(b.p, true); hg.fill(); hg.stroke(); }
+  for (const pl of S.platforms) { path(pl.p, true); hg.fill(); }
+  hg.lineWidth = 9 * sx; for (const rl of S.rails) if (rl.kind !== 'tunnel') { hg.beginPath(); rl.pts.forEach((q, i) => i ? hg.lineTo((q.x - m.xmin) * sx, (q.z - m.zmin) * sz) : hg.moveTo((q.x - m.xmin) * sx, (q.z - m.zmin) * sz)); hg.stroke(); }
+  const HD = hg.getImageData(0, 0, SZ, SZ).data;
+  const hazard = (x, z) => { const i = Math.floor((x - m.xmin) * sx), j = Math.floor((z - m.zmin) * sz); if (i < 2 || j < 2 || i >= SZ - 2 || j >= SZ - 2) return true; return HD[(j * SZ + i) * 4] > 100 || (green && green.blocked && false); };
+
+  // ---- road info and vertex index
+  const RI = new Map(), vmap = new Map(), grid = new Map(), CELL = 25;
+  const gk = (x, z) => Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+  S.roads.forEach((rd, ri) => {
+    const rk = RANK[rd.k]; if (rk === undefined || rd.layer < 0 || rd.br || rd.p.length < 2) return;
+    const p = rd.p, D = [0]; for (let i = 1; i < p.length; i++) D.push(D[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+    const loop = Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < 0.5;
+    const info = { ri, rd, p, D, L: D[D.length - 1], hw: rd.w / 2, rk, loop, ow: !!rd.ow, name: rd.n || '', ms: rd.ms, mot: rd.k.startsWith('motorway'), n: p.length };
+    RI.set(ri, info);
+    p.forEach((q, i) => {
+      const k = key(q); let a = vmap.get(k); if (!a) vmap.set(k, a = []); a.push({ info, i });
+      if (!info.mot) { const g = gk(q[0], q[1]); let b = grid.get(g); if (!b) grid.set(g, b = []); b.push({ info, i }); }
+    });
+  });
+  const nearVerts = (x, z, rad) => { const out = []; const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), n = Math.ceil(rad / CELL); for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const l = grid.get((cx + a) + ',' + (cz + b)); if (l) for (const e of l) { const q = e.info.p[e.i], d = Math.hypot(q[0] - x, q[1] - z); if (d <= rad) out.push({ e, d }); } } return out.sort((p, q) => p.d - q.d); };
+  const pointAt = (info, d) => {
+    d = Math.min(Math.max(d, 0), info.L); let lo = 0, hi = info.n - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (info.D[mid] <= d) lo = mid; else hi = mid; }
+    const a = info.p[lo], b = info.p[hi], L = Math.max(1e-6, info.D[hi] - info.D[lo]), f = (d - info.D[lo]) / L;
+    return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, tx: (b[0] - a[0]) / L, tz: (b[1] - a[1]) / L };
+  };
+  // occupancy of poles (2 m)
+  const occ = new Map(), ok2 = (x, z) => { const cx = Math.floor(x / 2), cz = Math.floor(z / 2); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = occ.get((cx + a) + ',' + (cz + b)); if (l) for (const q of l) if (Math.hypot(q[0] - x, q[1] - z) < 1.6) return false; } return true; };
+  const occAdd = (x, z) => { const k = Math.floor(x / 2) + ',' + Math.floor(z / 2); let l = occ.get(k); if (!l) occ.set(k, l = []); l.push([x, z]); };
+  const onRoad = (x, z, self) => {   // inside the carriageway of any other drivable road?
+    const seen = new Set();
+    for (const o of nearVerts(x, z, 32)) { const info = o.e.info; if (info.ri === self || seen.has(info.ri) || info.loop) continue; seen.add(info.ri);
+      for (let i = 1; i < info.n; i++) { const a = info.p[i - 1], b = info.p[i], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
+        if (Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < info.hw + 0.6) return true; } }
+    return false;
+  };
+  // kerb position: left of travel direction (dir) at road distance d; tries a few offsets to avoid hazards
+  const kerb = (info, d, dir, offs = [1.3, 2.1, 3.0], force = false) => {
+    const P = pointAt(info, d), tx = P.tx * dir, tz = P.tz * dir, lx = tz, lz = -tx, st = kerbOf(info.rd, S), pk = st ? KERB[st].park : 0;      // stand behind the kerb, past any parking strip
+    offs = offs.map(o => o + pk - (pk ? 0.75 : 0));
+    for (const o of offs) { const x = P.x + lx * (info.hw + o), z = P.z + lz * (info.hw + o); if (!hazard(x, z) && ok2(x, z) && !onRoad(x, z, info.ri)) return { x, z, tx, tz, lx, lz, P }; }
+    if (force) { const o = offs[0], x = P.x + lx * (info.hw + o), z = P.z + lz * (info.hw + o); return { x, z, tx, tz, lx, lz, P, forced: true }; }
+    return null;
+  };
+
+  // ================================================================= traffic signals
+  const sigNodes = S.roadnodes.filter(n => n.k === 'traffic_signals');
+  const sn = [];
+  for (const n of sigNodes) { const nv = nearVerts(n.x, n.z, 14).filter(o => !o.e.info.loop); if (nv.length) sn.push({ n, v: nv[0].e, near: nv }); }
+  const par = sn.map((_, i) => i), find = i => par[i] === i ? i : (par[i] = find(par[i]));
+  for (let i = 0; i < sn.length; i++) for (let j = i + 1; j < sn.length; j++) if (Math.hypot(sn[i].n.x - sn[j].n.x, sn[i].n.z - sn[j].n.z) < 35) par[find(i)] = find(j);
+  const clusters = new Map(); sn.forEach((s, i) => { const k = find(i); if (!clusters.has(k)) clusters.set(k, []); clusters.get(k).push(s); });
+  const junctions = [], approaches = [], sigPoint = [];
+  const poleI = [], armI = [], headI = [];   // poleI {x,y,z,h,r}; armI {x,y,z,rx,rz,len}; headI {x,y,z,tx,tz,j,g}
+  for (const list of clusters.values()) {
+    let cx = 0, cz = 0; for (const s of list) { cx += s.n.x; cz += s.n.z; } cx /= list.length; cz /= list.length;
+    const appr = new Map(), add = (info, i, dir, join, others) => {
+      if (info.loop || info.mot || (info.ow && dir < 0)) return; const k = info.ri + ':' + dir; if (appr.has(k)) return;
+      if (dir > 0 && i === 0) return; if (dir < 0 && i === info.n - 1) return;
+      let ow = 0; for (const o of others) ow = Math.max(ow, o.info.rd.w); const off = join ? Math.min(11, Math.max(5, 3.5 + 0.5 * ow)) : 1.5;
+      const dS = Math.min(Math.max(info.D[i] - dir * off, 0.5), info.L - 0.5);
+      appr.set(k, { info, dir, d: dS, ri: info.ri });
+    };
+    const vertex = (e, tag) => {
+      const info = e.info, i = e.i, others = (vmap.get(key(info.p[i])) || []).filter(o => o.info !== info && !o.info.mot);
+      const join = others.length > 0 || i === 0 || i === info.n - 1;
+      if (join) {
+        for (const o of [{ info, i }, ...others]) { const oth = [{ info, i }, ...others].filter(q => q.info !== o.info); add(o.info, o.i, 1, true, oth); add(o.info, o.i, -1, true, oth); }
+      } else { if (tag !== 'backward') add(info, i, 1, false, []); if (tag !== 'forward') add(info, i, -1, false, []); }
+    };
+    for (const s of list) vertex(s.v, s.n.dir);
+    for (const o of nearVerts(cx, cz, 24)) { const e = o.e; if ((vmap.get(key(e.info.p[e.i])) || []).length >= 2 || e.i === 0 || e.i === e.info.n - 1) vertex(e); }
+    const arr = [...appr.values()]; if (arr.length < 2) continue;
+    const ref = arr.reduce((a, b) => b.info.hw > a.info.hw ? b : a), hdg = a => { const P = pointAt(a.info, a.d); return Math.atan2(P.tz * a.dir, P.tx * a.dir); };
+    const th0 = hdg(ref);
+    const hash = (a, b) => { const s = Math.sin(cx * a + cz * b) * 43758.5453; return s - Math.floor(s); };
+    const j = { x: cx, z: cz, st: [2, 2], shown: [-1, -1], G: [18 + 12 * hash(12.9898, 78.233), 0], heads: [[], []], n: arr.length };
+    let n1 = 0;
+    for (const a of arr) { let df = Math.abs(((hdg(a) - th0) % Math.PI + Math.PI) % Math.PI); df = Math.min(df, Math.PI - df); a.g = df < Math.PI / 4 ? 0 : 1; if (a.g) n1++; }
+    j.G[1] = n1 ? 18 + 12 * hash(39.346, 11.135) : 8; j.cyc = j.G[0] + j.G[1] + 2 * (A + RED); j.off = hash(73.156, 52.235) * j.cyc;
+    junctions.push(j);
+    for (const a of arr) {
+      a.j = j; approaches.push(a);
+      const k = kerb(a.info, a.d, a.dir, [1.35, 2.2, 3.1], true), P = k.P, mast = a.info.rd.w >= 11, ph = mast ? 6.8 : 4.0, y0 = hAt(k.x, k.z);
+      occAdd(k.x, k.z);
+      poleI.push({ x: k.x, y: y0 - 0.1, z: k.z, h: ph + 0.1, r: mast ? 0.11 : 0.075 });
+      headI.push({ x: k.x - k.tx * 0.15, y: y0 + (mast ? 3.3 : 3.15), z: k.z - k.tz * 0.15, tx: k.tx, tz: k.tz, j, g: a.g });
+      if (mast) {   // arm across the road to the middle of the travel lanes, with a second head hanging at its end
+        const rx = -k.lx, rz = -k.lz, lat = a.info.ow ? 0 : a.info.hw * 0.5, len = a.info.hw + 1.35 - lat;
+        armI.push({ x: k.x, y: y0 + 6.3, z: k.z, rx, rz, len });
+        headI.push({ x: k.x + rx * len - k.tx * 0.1, y: y0 + 5.35, z: k.z + rz * len - k.tz * 0.1, tx: k.tx, tz: k.tz, j, g: a.g });
+      }
+    }
+  }
+  // meshes for signals
+  const grey = new THREE.MeshStandardMaterial({ color: 0x8d9296, roughness: 0.55, metalness: 0.6 });
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 8, 1); cyl.translate(0, 0.5, 0);
+  const cylZ = new THREE.CylinderGeometry(1, 1, 1, 8, 1); cylZ.rotateX(Math.PI / 2); cylZ.translate(0, 0, 0.5);
+  const setM = (px, py, pz, zx, zz, sx, sy, sz) => { Z.set(zx, 0, zz); X.set(zz, 0, -zx); Y.set(0, 1, 0); M4.makeBasis(X.multiplyScalar(sx), Y.multiplyScalar(sy), Z.multiplyScalar(sz)); M4.setPosition(px, py, pz); return M4; };
+  const nPoles = () => poleI.length;
+  const signPoleI = [];   // sign posts reuse the pole mesh (filled later)
+  // heads
+  const bw = new THREE.BoxGeometry(0.62, 1.42, 0.03); bw.translate(0, 0, -0.015);
+  const bb = new THREE.BoxGeometry(0.5, 1.3, 0.06);
+  const col = (g, c) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = a[i * 3 + 1] = a[i * 3 + 2] = c; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const headGeo = mergeGeometries([col(bw, 0.95), col(bb, 0.02)]);
+  const headMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+  const nHead = headI.length;
+  const headMesh = new THREE.InstancedMesh(headGeo, headMat, Math.max(1, nHead)); headMesh.count = nHead;
+  const lampGeo = new THREE.CircleGeometry(0.15, 14), lampMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const lampMesh = new THREE.InstancedMesh(lampGeo, lampMat, Math.max(1, nHead * 3)); lampMesh.count = nHead * 3;
+  const C0 = [[0.1, 0.008, 0.006], [0.1, 0.07, 0.0], [0.0, 0.07, 0.03]], C1 = [[2.0, 0.0, 0.12], [4.2, 3.0, 0.0], [0.05, 3.8, 1.5]];
+  const lc = new THREE.Color();
+  headI.forEach((h, i) => {
+    headMesh.setMatrixAt(i, setM(h.x, h.y, h.z, -h.tx, -h.tz, 1, 1, 1));
+    for (let k = 0; k < 3; k++) { const o = 0.4 - 0.4 * k; lampMesh.setMatrixAt(i * 3 + k, setM(h.x - h.tx * 0.04, h.y + o, h.z - h.tz * 0.04, -h.tx, -h.tz, 1, 1, 1)); lampMesh.setColorAt(i * 3 + k, lc.setRGB(...C0[k])); }
+    h.j.heads[h.g].push(i);
+  });
+  const setLamps = (j, g, st) => {
+    for (const i of j.heads[g]) for (let k = 0; k < 3; k++) { const on = st === 0 ? 2 : st === 1 ? 1 : 0; lampMesh.setColorAt(i * 3 + k, lc.setRGB(...(k === on ? C1[k] : C0[k]))); }
+    lampMesh.instanceColor.needsUpdate = true;
+  };
+  for (const m of [headMesh, lampMesh]) { m.frustumCulled = true; m.instanceMatrix.needsUpdate = true; }
+  headMesh.name = 'signal-heads'; lampMesh.name = 'signal-lamps';
+  scene.add(headMesh, lampMesh); headMesh.computeBoundingSphere(); lampMesh.computeBoundingSphere();
+  const armMesh = new THREE.InstancedMesh(cylZ, grey, Math.max(1, armI.length)); armMesh.count = armI.length; armMesh.name = 'signal-arms';
+  armI.forEach((a, i) => armMesh.setMatrixAt(i, setM(a.x, a.y, a.z, a.rx, a.rz, 0.07, 0.07, a.len)));
+  scene.add(armMesh); if (armI.length) armMesh.computeBoundingSphere();
+  counts.junctions = junctions.length; counts.heads = nHead; counts.signalPoles = poleI.length; counts.mastArms = armI.length; counts.approaches = approaches.length;
+  const sigPos = junctions.map(j => [j.x, j.z]);
+  const nearSignal = (x, z, rad = 40) => { for (const q of sigPos) if (Math.abs(q[0] - x) < rad && Math.abs(q[1] - z) < rad && Math.hypot(q[0] - x, q[1] - z) < rad) return true; return false; };
+
+  // ================================================================= atlas
+  const AT = 2048, ac = document.createElement('canvas'); ac.width = ac.height = AT;
+  const g = ac.getContext('2d'); g.clearRect(0, 0, AT, AT);
+  let curX = 0, curY = 0, rowH = 0;
+  const faces = new Map();
+  const cellAlloc = (cw, chh) => { if (curX + cw > AT) { curX = 0; curY += rowH; rowH = 0; } if (curY + chh > AT) return null; const c = { x: curX, y: curY }; curX += cw; rowH = Math.max(rowH, chh); return c; };
+  const newFace = (id, cw, chh, w, h, back, draw) => {
+    if (faces.has(id)) return faces.get(id); const c = cellAlloc(cw, chh); if (!c) { faces.set(id, null); return null; }
+    g.save(); g.translate(c.x, c.y); g.beginPath(); g.rect(0, 0, cw, chh); g.clip(); draw(g, cw, chh); g.restore();
+    const f = { u0: c.x / AT, v0: 1 - (c.y + chh) / AT, du: cw / AT, dv: chh / AT, w, h, back }; faces.set(id, f); return f;
+  };
+  const rrect = (x, y, w, h, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
+  const fSpeed = n => newFace('speed' + n, 128, 160, 0.6, 0.75, 'box', (g, w, h) => {
+    g.fillStyle = '#f4f4f0'; rrect(2, 2, w - 4, h - 4, 10); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 3; g.stroke();
+    g.strokeStyle = '#c8102e'; g.lineWidth = 11; g.beginPath(); g.arc(w / 2, h / 2, 48, 0, 7); g.stroke();
+    g.fillStyle = '#111'; g.font = 'bold ' + (n >= 100 ? 40 : 56) + 'px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('' + n, w / 2, h / 2 + 3);
+  });
+  const fStop = () => newFace('stop', 128, 128, 0.75, 0.75, 0.92, (g, w, h) => {
+    const oct = (rad) => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4; g[i ? 'lineTo' : 'moveTo'](w / 2 + Math.cos(a) * rad, h / 2 + Math.sin(a) * rad); } g.closePath(); };
+    g.fillStyle = '#fff'; oct(66); g.fill(); g.fillStyle = '#c8102e'; oct(59); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 40px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', w / 2, h / 2 + 2);
+  });
+  const fGive = () => newFace('give', 128, 128, 0.75, 0.75, 0.4, (g, w, h) => {
+    g.lineJoin = 'round'; g.fillStyle = '#c8102e'; g.beginPath(); g.moveTo(4, 14); g.lineTo(124, 14); g.lineTo(64, 120); g.closePath(); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(21, 24); g.lineTo(107, 24); g.lineTo(64, 99); g.closePath(); g.fill();
+    g.fillStyle = '#111'; g.font = 'bold 19px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('GIVE', 64, 41); g.fillText('WAY', 64, 60);
+  });
+  const fNoEntry = () => newFace('noentry', 128, 128, 0.6, 0.6, 0.92, (g, w, h) => {
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.fillStyle = '#c8102e'; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(18, 52, 92, 24);
+  });
+  const fOneWay = () => newFace('oneway', 128, 160, 0.45, 0.62, 'box', (g, w, h) => {
+    g.fillStyle = '#111'; rrect(2, 2, w - 4, h - 4, 8); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(64, 14); g.lineTo(104, 70); g.lineTo(76, 70); g.lineTo(76, 112); g.lineTo(52, 112); g.lineTo(52, 70); g.lineTo(24, 70); g.closePath(); g.fill();
+    g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ONE WAY', 64, 134);
+  });
+  const fBus = () => newFace('bus', 128, 160, 0.5, 0.625, 'box', (g, w, h) => {
+    g.fillStyle = '#f4f4f0'; rrect(2, 2, w - 4, h - 4, 10); g.fill(); g.strokeStyle = '#1b4f9c'; g.lineWidth = 6; g.stroke();
+    g.fillStyle = '#1b4f9c'; rrect(18, 30, 92, 54, 9); g.fill(); g.fillStyle = '#f4f4f0'; for (let i = 0; i < 4; i++) g.fillRect(25 + i * 21, 38, 15, 18); g.fillRect(25, 62, 78, 5);
+    g.fillStyle = '#1b4f9c'; g.beginPath(); g.arc(40, 88, 9, 0, 7); g.arc(88, 88, 9, 0, 7); g.fill(); g.fillStyle = '#f4f4f0'; g.beginPath(); g.arc(40, 88, 4, 0, 7); g.arc(88, 88, 4, 0, 7); g.fill();
+    g.fillStyle = '#1b4f9c'; g.font = 'bold 34px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BUS', 64, 128);
+  });
+  const fPed = () => newFace('ped', 128, 128, 0.7, 0.7, 0.68, (g, w, h) => {
+    g.lineJoin = 'round'; g.fillStyle = '#111'; g.beginPath(); g.moveTo(64, 2); g.lineTo(126, 64); g.lineTo(64, 126); g.lineTo(2, 64); g.closePath(); g.fill();
+    g.fillStyle = '#d4e600'; g.beginPath(); g.moveTo(64, 10); g.lineTo(118, 64); g.lineTo(64, 118); g.lineTo(10, 64); g.closePath(); g.fill();
+    g.strokeStyle = '#111'; g.fillStyle = '#111'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.arc(64, 34, 7, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(64, 44); g.lineTo(64, 70); g.moveTo(64, 70); g.lineTo(52, 92); g.moveTo(64, 70); g.lineTo(76, 92); g.moveTo(64, 50); g.lineTo(48, 62); g.moveTo(64, 50); g.lineTo(80, 60); g.stroke();
+    g.lineWidth = 3; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(34 + i * 20, 102); g.lineTo(44 + i * 20, 102); g.stroke(); }
+  });
+  const fBlade = name => newFace('blade:' + name, 256, 48, 0.95, 0.178, 'box', (g, w, h) => {
+    g.fillStyle = '#0b4a97'; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(3, 3, w - 6, h - 6);
+    let s = 30; const f = n => 'bold ' + n + 'px Arial'; g.font = f(s); while (g.measureText(name).width > w - 22 && s > 9) { s--; g.font = f(s); }
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, w / 2, h / 2 + 1);
+  });
+
+  // ================================================================= sign posts
+  const plates = [];    // {f, x, y, z, nx, nz, w, h}
+  const post = (x, z, ytop) => { occAdd(x, z); signPoleI.push({ x, y: hAt(x, z) - 0.1, z, h: ytop + 0.1, r: 0.04 }); };
+  const place = (f, k, yc, extra = 0) => {   // k = kerb result; plate faces the driver (normal = -travel)
+    if (!f || !k) return false; const y0 = hAt(k.x, k.z); post(k.x, k.z, yc + f.h / 2 + 0.2);
+    plates.push({ f, x: k.x - k.tx * 0.045, y: y0 + yc, z: k.z - k.tz * 0.045, nx: -k.tx, nz: -k.tz, w: f.w, h: f.h }); return true;
+  };
+  const caps = { speed: 360, stop: 120, give: 240, blade: 400, bus: 200, ped: 140, oneway: 70, noentry: 70 };
+  const sparse = (store, x, z, rad) => { const k = Math.floor(x / rad) + ',' + Math.floor(z / rad); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = store.get((Math.floor(x / rad) + a) + ',' + (Math.floor(z / rad) + b)); if (l) for (const q of l) if (Math.hypot(q[0] - x, q[1] - z) < rad) return false; } let l = store.get(k); if (!l) store.set(k, l = []); l.push([x, z]); return true; };
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const isJoinV = (info, i) => i === 0 || i === info.n - 1 || (vmap.get(key(info.p[i])) || []).length >= 2;
+
+  // ---- STOP and GIVE WAY from OSM
+  const used = new Set();
+  const legsEnd = (info, i, dir) => { };
+  const ctlAt = (x, z, kind, tagDir) => {
+    const nv = nearVerts(x, z, 6); if (!nv.length) return;
+    const e0 = nv[0].e, vs = (vmap.get(key(e0.info.p[e0.i])) || []).filter(o => !o.info.mot && !o.info.loop);
+    let cand = [];
+    for (const o of vs) { if (o.i === o.info.n - 1) cand.push({ info: o.info, i: o.i, dir: 1 }); else if (o.i === 0 && !o.info.ow) cand.push({ info: o.info, i: o.i, dir: -1 }); }
+    if (cand.length) {
+      const mx = Math.max(...cand.map(c => c.info.rk)); cand = cand.filter(c => c.info.rk === mx);
+      if (cand.length === vs.length) cand = cand.slice(0, 1);       // all roads end here: sign on one
+    } else if (tagDir) { const o = vs.find(q => q.info === e0.info) || e0; if (!(o.info.ow && tagDir === 'backward')) cand.push({ info: o.info, i: o.i, dir: tagDir === 'forward' ? 1 : -1 }); }
+    for (const c of cand) {
+      const kk = c.info.ri + ':' + c.dir; if (used.has(kk)) continue; if (nearSignal(c.info.p[c.i][0], c.info.p[c.i][1], 30)) continue;
+      let ow = 0; for (const o of vs) if (o.info !== c.info) ow = Math.max(ow, o.info.rd.w);
+      const dS = Math.min(Math.max(c.info.D[c.i] - c.dir * (2.5 + 0.5 * ow), 0.5), c.info.L - 0.5), k = kerb(c.info, dS, c.dir);
+      if (kind === 'stop' ? place(fStop(), k, 2.4) : place(fGive(), k, 2.4)) { used.add(kk); bump(kind); }
+    }
+  };
+  for (const n of S.roadnodes) if (n.k === 'stop') ctlAt(n.x, n.z, 'stop', n.dir);
+  for (const n of S.roadnodes) if (n.k === 'give_way' && (counts.give || 0) < caps.give) ctlAt(n.x, n.z, 'give', n.dir);
+  // inferred give-way: a minor road ending on a bigger road
+  for (const [k, list] of vmap) {
+    if ((counts.give || 0) >= caps.give) break;
+    for (const o of list) {
+      const info = o.info; if (info.mot || info.loop || info.rk < 5 || o.i !== info.n - 1 || info.L < 25) continue;
+      const big = list.find(q => q.info !== info && !q.info.mot && q.info.rk <= info.rk - 1.5); if (!big || used.has(info.ri + ':1')) continue;
+      const q = info.p[o.i]; if (nearSignal(q[0], q[1], 35)) continue;
+      const kb = kerb(info, Math.max(0.5, info.L - (3 + 0.5 * big.info.rd.w)), 1);
+      if (place(fGive(), kb, 2.4)) { used.add(info.ri + ':1'); bump('give'); }
+    }
+  }
+
+  // ---- speed limit signs
+  const speedStore = new Map(), cands = [];
+  for (const info of RI.values()) {
+    if (info.mot || info.loop || info.rk > 6 || info.rk === 1.5 || info.rk === 2.5 || info.rk === 3.5 || info.rk === 4.5 || info.L < 60) continue;
+    const v = info.ms || (info.rk <= 3 ? 60 : 50); if (v < 20 || v > 100) continue;
+    for (let i = 0; i < info.n; i++) if (isJoinV(info, i)) {
+      if (!nearSignal(info.p[i][0], info.p[i][1], 1) || true) {
+        if (info.D[i] + 28 < info.L) cands.push({ info, d: info.D[i] + 16, dir: 1, v, t: info.ms ? 0 : 1 });
+        if (!info.ow && info.D[i] - 28 > 0) cands.push({ info, d: info.D[i] - 16, dir: -1, v, t: info.ms ? 0 : 1 });
+      }
+    }
+  }
+  shuffle(cands); cands.sort((a, b) => a.t - b.t);
+  for (const c of cands) {
+    if ((counts.speed || 0) >= caps.speed) break; if (c.t && r() > 0.35) continue;
+    const P = pointAt(c.info, c.d); if (!sparse(speedStore, P.x, P.z, 90)) continue;
+    if (place(fSpeed(c.v), kerb(c.info, c.d, c.dir), 2.3)) bump('speed');
+  }
+
+  // ---- ONE WAY and NO ENTRY
+  for (const info of shuffle([...RI.values()])) {
+    if (!info.ow || info.mot || info.loop || info.rk > 6 || info.rk % 1 || info.L < 50) continue;
+    if ((counts.oneway || 0) < caps.oneway && isJoinV(info, 0) && place(fOneWay(), kerb(info, 12, 1), 2.3)) bump('oneway');
+    if ((counts.noentry || 0) < caps.noentry && isJoinV(info, info.n - 1) && place(fNoEntry(), kerb(info, info.L - Math.max(5, 3.5 + 0.5 * Math.max(0, ...(vmap.get(key(info.p[info.n - 1])) || []).filter(q => q.info !== info).map(q => q.info.rd.w))), -1), 2.3)) bump('noentry');
+  }
+
+  // ---- bus stops and pedestrian crossings
+  const nearestRoad = (x, z, rad) => {
+    let best = null; const seen = new Set();
+    for (const o of nearVerts(x, z, rad + 30)) { const info = o.e.info; if (seen.has(info.ri)) continue; seen.add(info.ri);
+      for (let i = 1; i < info.n; i++) { const a = info.p[i - 1], b = info.p[i], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / L2)), px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(px - x, pz - z);
+        if (d < rad && (!best || d < best.d)) { const L = Math.sqrt(L2); best = { info, d, ds: info.D[i - 1] + t * L, lat: ((x - px) * dz - (z - pz) * dx) / L * -1 * -1, tx: dx / L, tz: dz / L, px, pz }; } } }
+    return best;
+  };
+  const busStore = new Map(), pedStore = new Map();
+  for (const n of shuffle(S.roadnodes.filter(n => n.k === 'bus_stop'))) {
+    if ((counts.bus || 0) >= caps.bus) break; const b = nearestRoad(n.x, n.z, 16); if (!b || b.info.mot || b.info.loop || b.info.rk > 6) continue;
+    // left of travel (+) is (tz,-tx); side of the node relative to the road
+    const side = (n.x - b.px) * b.tz + (n.z - b.pz) * -b.tx; let dir = side >= 0 ? 1 : -1; if (b.info.ow) dir = 1;
+    if (!sparse(busStore, b.px, b.pz, 30)) continue;
+    if (place(fBus(), kerb(b.info, b.ds, dir), 2.3)) bump('bus');
+  }
+  for (const n of shuffle(S.roadnodes.filter(n => n.k === 'crossing' && n.c !== 'traffic_signals'))) {
+    if ((counts.ped || 0) >= caps.ped) break; const b = nearestRoad(n.x, n.z, 3); if (!b || b.info.mot || b.info.loop || b.info.rk > 6 || b.info.rk % 1) continue;
+    if (nearSignal(b.px, b.pz, 35) || !sparse(pedStore, b.px, b.pz, 45)) continue;
+    let okp = 0; for (const dir of b.info.ow ? [1] : [1, -1]) if (place(fPed(), kerb(b.info, b.ds - dir * 6, dir), 2.2)) okp++;
+    if (okp) bump('ped');
+  }
+
+  // ---- street name blades at corners
+  const nameOf = s => { let t = s; for (const [re, a] of ABBR) t = t.replace(re, a); return t; };
+  const bladeStore = new Map();
+  for (const [k, list] of shuffle([...vmap.entries()])) {
+    if ((counts.blade || 0) >= caps.blade) break;
+    const legs = []; const q0 = list[0].info.p[list[0].i];
+    for (const o of list) { const info = o.info; if (info.mot || info.loop || !info.name || info.rk > 6.5 || info.rk % 1) continue;
+      if (o.i < info.n - 1) { const b = info.p[o.i + 1], a = info.p[o.i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; legs.push({ ux: (b[0] - a[0]) / L, uz: (b[1] - a[1]) / L, info }); }
+      if (o.i > 0) { const b = info.p[o.i - 1], a = info.p[o.i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; legs.push({ ux: (b[0] - a[0]) / L, uz: (b[1] - a[1]) / L, info }); } }
+    if (legs.length < 3 || new Set(legs.map(l => l.info.name)).size < 2) continue;
+    if (!sparse(bladeStore, q0[0], q0[1], 25)) continue;
+    legs.forEach(l => l.a = Math.atan2(l.uz, l.ux)); legs.sort((p, q) => p.a - q.a);
+    const corners = [];
+    for (let i = 0; i < legs.length; i++) {
+      const a = legs[i], b = legs[(i + 1) % legs.length]; if (a.info.name === b.info.name) continue;
+      let gap = b.a - a.a; if (gap <= 0) gap += Math.PI * 2; if (gap < 1.0 || gap > 2.2) continue;
+      let bx = a.ux + b.ux, bz = a.uz + b.uz; const bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
+      corners.push({ a, b, bx, bz, gap });
+    }
+    if (!corners.length) continue;
+    const pick = [corners[0]]; const opp = corners.find(c => c.bx * corners[0].bx + c.bz * corners[0].bz < -0.3); if (opp) pick.push(opp);
+    let placed = false;
+    for (const c of pick) {
+      const dist = Math.min(14, (Math.max(c.a.info.hw, c.b.info.hw) + 1.4) / Math.sin(c.gap / 2)), x = q0[0] + c.bx * dist, z = q0[1] + c.bz * dist;
+      if (hazard(x, z) || !ok2(x, z) || onRoad(x, z, -1)) continue;
+      const fa = fBlade(nameOf(c.a.info.name)), fb = fBlade(nameOf(c.b.info.name)); if (!fa || !fb) continue;
+      const y0 = hAt(x, z); post(x, z, 3.0);
+      // blade for street A faces drivers on street B (they read the name of the street they reach), and vice versa
+      plates.push({ f: fa, x: x + c.b.ux * 0.04, y: y0 + 2.8, z: z + c.b.uz * 0.04, nx: c.b.ux, nz: c.b.uz, w: fa.w, h: fa.h });
+      plates.push({ f: fb, x: x + c.a.ux * 0.04, y: y0 + 2.58, z: z + c.a.uz * 0.04, nx: c.a.ux, nz: c.a.uz, w: fb.w, h: fb.h });
+      bump('blade'); placed = true;
+    }
+  }
+  counts.plates = plates.length;
+
+  // ================================================================= build meshes for signs
+  const poles = new THREE.InstancedMesh(cyl, grey, Math.max(1, poleI.length + signPoleI.length)); poles.count = poleI.length + signPoleI.length; poles.name = 'road-poles';
+  [...poleI, ...signPoleI].forEach((p, i) => poles.setMatrixAt(i, setM(p.x, p.y, p.z, 0, 1, p.r, p.h, p.r)));
+  scene.add(poles); poles.computeBoundingSphere();
+  const np = plates.length;
+  if (np) {
+    const pg = new THREE.PlaneGeometry(1, 1), uvr = new Float32Array(np * 4);
+    pg.setAttribute('uvRect', new THREE.InstancedBufferAttribute(uvr, 4));
+    const tex = new THREE.CanvasTexture(ac); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.5, alphaTest: 0.5 });
+    mat.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 uvRect;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv = vMapUv * uvRect.zw + uvRect.xy;\n#endif\n#ifdef USE_EMISSIVEMAP\nvEmissiveMapUv = vEmissiveMapUv * uvRect.zw + uvRect.xy;\n#endif');
+    };
+    roadSignMats.push(mat);
+    const face = new THREE.InstancedMesh(pg, mat, np); face.name = 'road-sign-faces';
+    const bkBox = new THREE.BoxGeometry(1, 1, 0.02); bkBox.translate(0, 0, -0.012);
+    const bkDisc = new THREE.CylinderGeometry(0.5, 0.5, 0.02, 16); bkDisc.rotateX(Math.PI / 2); bkDisc.translate(0, 0, -0.012);
+    const bkMat = new THREE.MeshStandardMaterial({ color: 0x9a9fa3, roughness: 0.6, metalness: 0.5 });
+    const nBox = plates.filter(p => p.f.back === 'box').length, nDisc = np - nBox;
+    const backBox = new THREE.InstancedMesh(bkBox, bkMat, Math.max(1, nBox)); backBox.count = nBox;
+    const backDisc = new THREE.InstancedMesh(bkDisc, bkMat, Math.max(1, nDisc)); backDisc.count = nDisc;
+    let ib = 0, id = 0;
+    plates.forEach((p, i) => {
+      const f = p.f; uvr[i * 4] = f.u0; uvr[i * 4 + 1] = f.v0; uvr[i * 4 + 2] = f.du; uvr[i * 4 + 3] = f.dv;
+      face.setMatrixAt(i, setM(p.x, p.y, p.z, p.nx, p.nz, p.w, p.h, 1));
+      if (f.back === 'box') backBox.setMatrixAt(ib++, setM(p.x, p.y, p.z, p.nx, p.nz, p.w, p.h, 1));
+      else backDisc.setMatrixAt(id++, setM(p.x, p.y, p.z, p.nx, p.nz, p.w * f.back, p.h * f.back, 1));
+    });
+    for (const mm of [face, backBox, backDisc]) { mm.instanceMatrix.needsUpdate = true; scene.add(mm); if (mm.count) mm.computeBoundingSphere(); }
+    pg.attributes.uvRect.needsUpdate = true;
+  }
+  counts.signPoles = signPoleI.length;
+
+  // ================================================================= signal clock
+  let t = 0;
+  const stateAt = (j, T) => {
+    T = (T + j.off) % j.cyc; const g0 = j.G[0], g1 = j.G[1], e1 = g0 + A, e2 = e1 + RED, e3 = e2 + g1, e4 = e3 + A;
+    if (T < g0) return [0, 2]; if (T < e1) return [1, 2]; if (T < e2) return [2, 2]; if (T < e3) return [2, 0]; if (T < e4) return [2, 1]; return [2, 2];
+  };
+  function update(sdt, night = 0) {
+    t += sdt;
+    for (const j of junctions) { const s = stateAt(j, t); for (let gi = 0; gi < 2; gi++) { j.st[gi] = s[gi]; if (j.shown[gi] !== s[gi]) { j.shown[gi] = s[gi]; setLamps(j, gi, s[gi]); } } }
+    for (const mm of roadSignMats) mm.emissiveIntensity = 0.5 * night;
+  }
+  update(0, 0);
+  return { update, approaches, junctions, counts, plates, faces, mats: roadSignMats, time: () => t, stateAt };
+}

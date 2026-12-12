@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { hAt, rng, resample } from './world.js';
 
-export const buildingUniforms = { uNight: { value: 0 } };
+export const buildingUniforms = { uNight: { value: 0 }, uClock: { value: 0 }, uLate: { value: 0 } };
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 
 const BOARD = [0xf1eee6, 0xe9e4d8, 0xdfe6e8, 0xe8dcc4, 0xc3cfc0, 0xf0e6b8, 0xcdd6dc, 0xb9c7cf, 0xe6d3c4, 0xf4f1ea];
@@ -11,7 +11,7 @@ const BRICK = [0x9a4a36, 0x7d4a38, 0xb98a62, 0x6b3a30, 0xa8603f, 0x8a5a48, 0xc09
 const RENDER = [0xe6dfd0, 0xcfc8ba, 0xd8d2c6, 0xb9b3a8, 0xe9e2c9, 0xc4b59c, 0xdcd8d0, 0xa9a39a];
 const IRON = [0xb9bcbe, 0x9a9ea1, 0x5a5f64, 0x7a2f28, 0x47584a, 0xd8d3c2, 0x3c4045, 0x8b3f33, 0xaeb2b4];
 const TILE = [0x9c4a32, 0x7e3b2a, 0x4a4643, 0x6a5a4c, 0xa85a3c];
-const GLASS = [0x4e6b82, 0x3d5a70, 0x5f7f8f, 0x2f4353, 0x6b8a94, 0x54606e, 0x7a6a55, 0x3f5560];
+const GLASS = [0x4e6b82, 0x3d5a70, 0x5f7f8f, 0x2f4353, 0x6b8a94, 0x54606e, 0x7a6a55, 0x3f5560, 0x2a6f8a, 0x1f3a56, 0x3f7f78, 0x24313c, 0x8a9aa2, 0x5a4a3a, 0x356a9a, 0x18222c, 0x4f8a8f, 0x9a7b4f];
 const CONC = [0xc9c2b4, 0xb8b2a6, 0xd6cfc2, 0xa8a49b, 0xbfae98, 0xcdbfa8, 0x9e9a94, 0xd9d4cb];
 const SHED = [0xc4c7c8, 0xa9adb0, 0xd8d4c6, 0x8f9aa0, 0xb9c2b4, 0x7f8a8f];
 const AWN = [0x2f3336, 0x7a1f1c, 0x1f3f5c, 0x254a36, 0x3a3c3f, 0xe9e4d8];
@@ -38,6 +38,13 @@ function obbOf(p) {
   return { ax, az, bx, bz, a0, a1, b0, b1 };
 }
 
+// Kelvin Grove Urban Village, colours from photos: [wall, accent on some faces, roof]
+const KGV = {
+  'Zest': ['#f1f1ee', '#cf6a2c', '#dfe2e2'], 'Building 1': ['#d9aa55', '#c9592f', '#e6e8e8'], 'Building 2': ['#d98a3e', '#e6cf9c', '#e6e8e8'], 'Building 3': ['#e0b65c', '#b9b0a2', '#e6e8e8'], 'Building 4': ['#e3d2ae', '#c9592f', '#e6e8e8'],
+  'Village Centre': ['#d8d5cc', '#8f9497', '#e9ebeb'], 'KG[8] Apartments': ['#e6d3a8', '#d59a45', '#e2e4e4'], 'Theodore Apartments': ['#ece8dd', '#b9b4aa', '#e6e8e8'], 'Ramsgate Residences': ['#d9c9a6', '#b5533a', '#dfe2e2'], 'Quest Kelvin Grove': ['#ebe7dc', '#c98b4a', '#e2e4e4'],
+  'Skyview': ['#f3f3f0', '#c9d0d2', '#eceeee'], 'Horizons': ['#f1f0ec', '#c4cbcd', '#eceeee'], 'Vista': ['#eeece5', '#b8bfc2', '#eceeee'], 'Binary Apartments': ['#ecebe6', '#7d8487', '#e2e4e4'], 'Edenview Apartments': ['#efeee9', '#b9c2c4', '#eceeee'],
+  'Queensland Academy for Creative Industries': ['#b4453a', '#e2ded6', '#a33a33'], 'The Works': ['#a7abac', '#5c6265', '#c9cccc'], 'The Hub': ['#b7b9b7', '#62686b', '#c9cccc'],
+};
 export function buildBuildings(scene, S) {
   const sets = { main: new Buf(), over: new Buf() }, col = new THREE.Color();
   // roads, to find which side of a building faces the street
@@ -61,12 +68,13 @@ export function buildBuildings(scene, S) {
     for (let i = 0; i < 4; i++) { const a = c[i], q = c[(i + 1) % 4]; poly([[a[0], y0, a[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [a[0], y1, a[1]]], hex, st); }
     if (top) poly(c.map(q => [q[0], y1, q[1]]), hex, st);
   };
+  let accent = null;                          // second wall colour on about a third of the faces
   const walls = (p, y0, y1, hex, st, cellW) => {
     for (let i = 0; i < p.length; i++) {
       const a = p[i], q = p[(i + 1) % p.length], L = Math.hypot(q[0] - a[0], q[1] - a[1]); if (L < 0.05) continue;
       let s = st, u0 = i * (st === 1 ? 112 : 96), u1 = u0 + Math.max(1, Math.round(L / cellW)) * cellW;
       if (L < cellW * 0.55) { if (st === 1) { s = 7; u1 = u0 + L; } else { u0 += cellW * 0.03; u1 = u0; } }
-      poly([[a[0], y0, a[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [a[0], y1, a[1]]], hex, s, [[u0, y0 - base], [u1, y0 - base], [u1, y1 - base], [u0, y1 - base]]);
+      poly([[a[0], y0, a[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [a[0], y1, a[1]]], accent != null && st === 3 && L > 3 && i % 5 === 2 ? accent : hex, s, [[u0, y0 - base], [u1, y0 - base], [u1, y1 - base], [u0, y1 - base]]);
     }
   };
   // pitched roof over the bounding rectangle
@@ -100,7 +108,7 @@ export function buildBuildings(scene, S) {
     let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; }
     if (A < 0) p = p.slice().reverse();
     const area = Math.abs(A) / 2; if (area < 6) continue;
-    const r = rng(bi * 7919 + 13);
+    const r = rng(bi * 7919 + 13), kgv = KGV[b.n] && b.h > 5 ? KGV[b.n] : !b.n && b.h > 30 && p[0][0] > -1085 && p[0][0] < -825 && p[0][1] > 835 && p[0][1] < 1055 ? ['#eeeeea', '#a8b878', '#e2e4e4'] : null; if (kgv) { b.wc = kgv[0]; b.rc = kgv[2]; } accent = kgv ? hexOf(kgv[1]) : null;
     let ymin = 1e9, ysum = 0, cx = 0, cz = 0; for (const q of p) { const h = hAt(q[0], q[1]); ymin = Math.min(ymin, h); ysum += h; cx += q[0]; cz += q[1]; }
     cx /= p.length; cz /= p.length; base = ysum / p.length;
     const roofOnly = b.c === 'roof' || b.c === 'carport' || b.c === 'shelter';
@@ -157,7 +165,7 @@ export function buildBuildings(scene, S) {
     const tall = hgt > 34, cc = b.c || '';
     let style = 3, variant, wall, cellW = 3.2;
     const shed = cc === 'industrial' || cc === 'warehouse' || (cc === '' && hgt < 9.5 && area > 600);
-    if ((tall && r() < 0.7 && b.bm !== 'brick' && b.bm !== 'concrete') || b.bm === 'glass') { style = 2; variant = (r() * 3) | 0; wall = GLASS[(r() * 8) | 0]; cellW = 1.6; }
+    if ((tall && !kgv && r() < 0.7 && b.bm !== 'brick' && b.bm !== 'concrete') || b.bm === 'glass') { style = 2; variant = (r() * 8) | 0; wall = GLASS[(r() * GLASS.length) | 0]; cellW = 1.6; }
     else if (shed || b.bm === 'metal') { variant = 3; wall = SHED[(r() * SHED.length) | 0]; cellW = 8; }
     else if (cc === 'apartments' || cc === 'residential' || cc === 'hotel' || (cc === '' && hgt > 12 && r() < 0.3)) { variant = 4; wall = RENDER[(r() * RENDER.length) | 0]; }
     else if (b.bm === 'brick' || (!b.bm && hgt < 24 && r() < 0.5)) { variant = 1; wall = BRICK[(r() * BRICK.length) | 0]; }
@@ -205,11 +213,12 @@ export function buildBuildings(scene, S) {
 
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uNight = buildingUniforms.uNight;
+    Object.assign(sh.uniforms, buildingUniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 info; attribute float bh; varying vec4 vInfo; flat varying float vBh; flat varying float vSeed; flat varying float vSt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo = info; vBh = bh; vSeed = info.w; vSt = info.z;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vInfo; flat varying float vBh; flat varying float vSeed; flat varying float vSt; uniform float uNight; float bGlass; float bLit; float bRo; float bMe; float bGm;
+      varying vec4 vInfo; flat varying float vBh; flat varying float vSeed; flat varying float vSt; uniform float uNight, uClock, uLate; float bGlass; float bLit; float bRo; float bMe; float bGm; vec2 bPanel; float bJit; vec3 bLitC; vec3 bGlow; float bKind;
+      vec3 hue3(float h){ return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float aa(float period, float coord){ return 1.0 - smoothstep(0.3 * period, 0.9 * period, fwidth(coord)); }
       vec3 brick(vec3 c, float u, float v, float seed){
@@ -218,7 +227,7 @@ export function buildBuildings(scene, S) {
         return mix(c * 0.96, mix(c * tone, vec3(0.74, 0.71, 0.66), mortar), aa(0.172, v));
       }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      bGlass = 0.0; bLit = 0.0; bRo = -1.0; bMe = -1.0; bGm = 0.0;
+      bGlass = 0.0; bLit = 0.0; bRo = -1.0; bMe = -1.0; bGm = 0.0; bPanel = vec2(0.0); bJit = 0.0; bLitC = vec3(1.0, 0.8, 0.52); bGlow = vec3(0.0); bKind = 0.0;
       {
         float st = floor(vSt + 0.5), seed = vSeed, variant = floor(seed / 10.0), u = vInfo.x, v = vInfo.y;
         vec3 base = diffuseColor.rgb; vec2 cell = vec2(0.0);
@@ -233,7 +242,7 @@ export function buildBuildings(scene, S) {
             float fr = step(0.24, q.x) * step(q.x, 0.76) * step(0.31, q.y) * step(q.y, 0.81);
             float gl = step(0.275, q.x) * step(q.x, 0.725) * step(0.345, q.y) * step(q.y, 0.775) * step(0.014, abs(q.x - 0.5)) * step(0.012, abs(q.y - 0.56));
             base = mix(base, variant < 1.5 ? vec3(0.9, 0.89, 0.85) : vec3(0.22, 0.23, 0.25), fr * has);
-            bGlass = gl * has;
+            bGlass = gl * has; bKind = 1.0;
             float dr = step(0.34, q.x) * step(q.x, 0.66) * step(q.y, 0.74);
             base = mix(base, mix(vec3(0.42, 0.11, 0.09), vec3(0.1, 0.22, 0.3), step(0.5, fract(hh * 37.0))), dr * door);
           }
@@ -248,21 +257,31 @@ export function buildBuildings(scene, S) {
             base = mix(base, vec3(0.4, 0.42, 0.44) * (0.82 + 0.18 * step(0.5, fract(v / 0.28))), dr);
             cell = vec2(floor(u / 8.0), 1.0);
           } else {
-            vec2 q = vec2(u / 3.2, v / 3.4); cell = floor(q); q = fract(q);
+            float p1 = h21(vec2(seed, 1.37)), p2 = h21(vec2(seed, 7.71)), p3 = h21(vec2(seed, 13.3));
+            float cw = variant > 3.5 ? 3.2 : (p1 < 0.3 ? 1.6 : p1 < 0.6 ? 2.4 : p1 < 0.85 ? 3.2 : 4.8), fh = variant > 3.5 ? 3.1 : 3.4 + 0.5 * p2;
+            vec2 q = vec2(u / cw, (v - 3.4) / fh + 1.0); cell = floor(q); q = fract(q);
             float upper = step(3.4, v) * step(v, Hb - 0.9);
             if (variant > 3.5) {                                        // apartments with balconies
               float open = step(0.07, q.x) * step(q.x, 0.93);
               base = mix(base, base * 0.5, step(0.07, q.y) * step(q.y, 0.86) * open * upper);
-              bGlass = step(0.38, q.y) * step(q.y, 0.82) * step(0.13, q.x) * step(q.x, 0.87) * step(0.012, abs(q.x - 0.5)) * upper;
+              bGlass = step(0.38, q.y) * step(q.y, 0.82) * step(0.13, q.x) * step(q.x, 0.87) * step(0.012, abs(q.x - 0.5)) * upper; bKind = 1.0;
               base = mix(base, vec3(0.62, 0.68, 0.72), step(0.07, q.y) * step(q.y, 0.34) * open * upper * 0.8);
               base = mix(base, vec3(0.84, 0.84, 0.82), step(q.y, 0.07) * upper);
             } else {
               if (variant > 0.5 && variant < 1.5) { base = brick(base, u, v, seed); base = mix(base, vec3(0.72, 0.7, 0.66), step(q.y, 0.06) * step(3.4, v)); }
               else if (variant < 0.5) base *= (0.92 + 0.12 * h21(cell + seed)) * (1.0 - 0.28 * (1.0 - step(0.012, q.x) * step(0.014, q.y)) * aa(0.16, u));
               else base = mix(base, base * 0.7, step(q.y, 0.13) * step(3.4, v));
-              float fr = step(0.16, q.x) * step(q.x, 0.84) * step(0.28, q.y) * step(q.y, 0.82);
-              float gl = step(0.185, q.x) * step(q.x, 0.815) * step(0.305, q.y) * step(q.y, 0.795) * step(0.01, abs(q.x - 0.5));
-              base = mix(base, vec3(0.17, 0.18, 0.2), fr * upper); bGlass = gl * upper;
+              // window shape differs from building to building: punched, ribbon, tall slot, square, deep-set
+              float x0 = 0.16, x1 = 0.84, y0 = 0.28, y1 = 0.82;
+              if (p3 < 0.22) { x0 = -0.1; x1 = 1.1; y0 = 0.3; y1 = 0.74; }                 // ribbon windows right across
+              else if (p3 < 0.42) { x0 = 0.3; x1 = 0.7; y0 = 0.1; y1 = 0.92; }            // tall slots between piers
+              else if (p3 < 0.6) { x0 = 0.08; x1 = 0.92; y0 = 0.22; y1 = 0.88; }          // big panes, thin frame
+              else if (p3 < 0.76) { x0 = 0.26; x1 = 0.74; y0 = 0.34; y1 = 0.74; }         // small square windows
+              float fr = step(x0, q.x) * step(q.x, x1) * step(y0, q.y) * step(q.y, y1);
+              float gl = step(x0 + 0.025, q.x) * step(q.x, x1 - 0.025) * step(y0 + 0.025, q.y) * step(q.y, y1 - 0.025) * step(0.012, abs(q.x - 0.5) + step(p2, 0.5));
+              if (p3 >= 0.22 && p3 < 0.42 && variant < 0.5) base = mix(base, base * 0.86, step(abs(q.x - 0.5), 0.26));      // recessed strip behind the slots
+              base = mix(base, p2 < 0.3 ? vec3(0.78, 0.76, 0.72) : vec3(0.17, 0.18, 0.2), fr * upper); bGlass = gl * upper; bPanel = cell + seed; bJit = 0.5;
+              if (h21(vec2(seed, 31.0)) < 0.35) base = mix(base, base * 0.8, step(0.93, q.x) * upper);                       // expressed piers
             }
             float bay = fract(u / 6.4), bid = floor(u / 6.4);          // street level: shopfronts and fascia
             float shop = step(0.45, v) * step(v, 2.95) * step(0.05, bay) * step(bay, 0.95) * step(0.012, abs(fract(u / 1.6) - 0.5));
@@ -272,16 +291,33 @@ export function buildBuildings(scene, S) {
             if (v < 3.4) cell = vec2(bid, 0.0);
           }
           base = mix(base, vec3(0.07, 0.10, 0.13), bGlass);
-        } else if (st == 2.0) {                                         // curtain wall
-          float Hb = vBh; vec2 f = fract(vec2(u / 1.6, v / 3.8)); bGm = 0.85;
-          float mull = step(0.045, f.x) * step(0.03, f.y), spandrel = step(f.y, 0.24), crown = step(Hb - 3.2, v);
-          bGlass = mull * (1.0 - 0.5 * spandrel) * (1.0 - crown) * step(0.4, v);
-          base = mix(base * 0.5, base, mull); base = mix(base, base * 0.72 + 0.03, spandrel);
-          if (variant > 0.5 && variant < 1.5) base = mix(base, vec3(0.82, 0.83, 0.82), step(f.y, 0.07) * (1.0 - crown));
-          if (variant > 1.5) base = mix(base, vec3(0.76, 0.77, 0.76), step(abs(fract(u / 3.2) - 0.5), 0.035));
-          base = mix(base, vec3(0.5, 0.52, 0.53) * (0.78 + 0.22 * step(0.5, fract(v / 0.35))), crown);
-          base = mix(base, vec3(0.1, 0.12, 0.14), step(v, 0.4));
-          cell = floor(vec2(u / 3.2, v / 3.8));
+        } else if (st == 2.0) {                                         // curtain wall: eight makes, each with its own panel size
+          float Hb = vBh, p1 = h21(vec2(seed, 1.37)), p2 = h21(vec2(seed, 7.71)), p3 = h21(vec2(seed, 13.3));
+          float pw = p1 < 0.25 ? 1.2 : p1 < 0.55 ? 1.5 : p1 < 0.8 ? 1.8 : 2.4, fh = 3.6 + 0.6 * p2;
+          vec2 q = vec2(u / pw, v / fh), id = floor(q), f = fract(q); bGm = 0.92; bRo = -1.0;
+          float crown = step(Hb - (2.4 + 3.0 * p3), v), lobby = step(v, fh * 1.35);
+          vec3 glassc = base, lightc = p3 < 0.5 ? vec3(0.84, 0.84, 0.82) : p3 < 0.8 ? vec3(0.8, 0.76, 0.68) : vec3(0.62, 0.64, 0.66), solid = vec3(0.0); float sol = 0.0;
+          float mull = step(0.04, f.x) * step(0.028, f.y), sp = step(f.y, 0.22);
+          if (variant < 0.5) { mull = step(0.018, f.x) * step(0.012, f.y); sp = 0.0; glassc *= 0.92 + 0.16 * h21(id + seed); }                       // flush mirror glass
+          else if (variant < 1.5) { sol = step(f.y, 0.34); solid = lightc; sp = 0.0; }                                                                 // light bands between ribbon windows
+          else if (variant < 2.5) { sol = step(abs(fract(q.x / 2.0) - 0.5), 0.06); solid = lightc; }                                                   // vertical fins
+          else if (variant < 3.5) { sol = max(step(abs(fract(q.x / 2.0) - 0.5), 0.09), step(f.y, 0.2)); solid = lightc; sp = 0.0; }                   // light frame, glass infill
+          else if (variant < 4.5) { float fl = mod(id.y, 2.0); sol = step(f.y, 0.46); solid = mix(lightc, vec3(0.08, 0.09, 0.1), fl); sp = 0.0; }      // striped floors
+          else if (variant < 5.5) { float k = h21(id + seed * 1.9); glassc = mix(glassc * 0.62, glassc * 1.25 + vec3(0.0, 0.02, 0.05), step(0.33, k) * (0.5 + 0.5 * step(0.66, k))); sp *= 0.5; }   // mosaic of tinted panels
+          else if (variant < 6.5) { float col = step(0.5, fract(q.x / 6.0)); sol = col * step(0.5, p2 + 0.2); solid = mix(glassc * 0.35, lightc * 0.8, step(0.5, p3)); }  // wide vertical ribbons
+          else { sol = step(mod(id.y, 9.0), 0.5) * step(0.5, id.y); solid = vec3(0.34, 0.35, 0.36) * (0.8 + 0.2 * step(0.5, fract(v / 0.3))); glassc *= 0.7; }             // dark glass, plant floors
+          base = mix(glassc * 0.42, glassc, mull); base = mix(base, base * 0.7 + 0.02, sp * mull);
+          bGlass = mull * (1.0 - 0.45 * sp);
+          base = mix(base, solid, sol); bGlass *= 1.0 - sol;
+          base = mix(base, vec3(0.5, 0.52, 0.53) * (0.78 + 0.22 * step(0.5, fract(v / 0.35))), crown); bGlass *= 1.0 - crown;
+          if (lobby > 0.5) { float lf = fract(u / (pw * 2.0)); base = mix(vec3(0.12, 0.13, 0.15), glassc * 0.8, step(0.03, lf)); bGlass = step(0.03, lf) * step(0.4, v); base = mix(base, vec3(0.1, 0.12, 0.14), step(v, 0.4)); }
+          cell = vec2(floor(u / (pw * 2.0)), id.y); bPanel = id + seed; bJit = 1.0;
+          // feature lighting after dark: a lit crown, a wash below it, and on some towers thin vertical lines
+          float cf = h21(vec2(seed, 21.7));
+          if (Hb > 62.0 && cf < 0.48) {
+            float ck = fract(cf * 7.3); vec3 lc = ck < 0.28 ? vec3(1.0, 0.78, 0.46) : ck < 0.5 ? vec3(0.85, 0.93, 1.0) : ck < 0.7 ? vec3(0.14, 0.3, 1.0) : ck < 0.82 ? vec3(0.1, 0.8, 0.85) : ck < 0.92 ? vec3(1.0, 0.14, 0.2) : hue3(uClock / 70.0);
+            bGlow = lc * (crown * 1.5 + 0.22 * smoothstep(Hb * 0.86, Hb, v) + (cf < 0.26 ? 1.1 * step(abs(fract(u / (pw * 10.0)) - 0.5), 0.012) : 0.0));
+          }
         } else if (st == 4.0) {                                         // corrugated iron
           base *= mix(0.93, 0.8 + 0.2 * abs(sin(u * 3.14159 / 0.24)), aa(0.24, u)); base *= 0.92 + 0.12 * h21(vec2(floor(u / 0.84), seed)); bRo = 0.42; bMe = 0.5;
         } else if (st == 5.0) {                                         // roof tiles
@@ -299,11 +335,22 @@ export function buildBuildings(scene, S) {
           base *= 0.8 + 0.2 * step(0.5, fract(v / 0.3 + 0.01)); bRo = 0.5; bMe = 0.4;
         }
         diffuseColor.rgb = base;
-        bLit = bGlass * step(h21(cell + seed * 3.7), 0.42 * uNight) * (0.5 + 0.5 * h21(cell.yx + seed));
+        {                                                           // which windows are lit: by building, by floor, by hour, and changing through the night
+          float bld = h21(vec2(seed, 4.2)), shop = (st == 3.0 && v < 3.4) ? 1.0 : 0.0, frac;
+          if (shop > 0.5) frac = mix(0.55, 0.2, uLate);
+          else if (bKind > 0.5) frac = mix(0.3, 0.035, uLate) * (0.35 + 0.9 * bld);
+          else { frac = mix(0.008, 0.15, bld * bld) * mix(1.0, 0.4, uLate) * step(0.14, bld); if (h21(vec2(cell.y, seed * 1.7)) < 0.035 * (1.0 - 0.6 * uLate) * step(0.14, bld)) frac = 0.8; }
+          float per = 22.0 + 60.0 * h21(cell * 1.3 + seed), slot = floor(uClock / per + h21(cell + seed * 2.1));
+          float on = step(h21(cell + seed * 3.7 + slot * 0.618), frac * uNight), k = h21(cell.yx + seed);
+          float bc = h21(vec2(seed, 9.1)); vec3 tone = bc < 0.6 ? vec3(1.0, 0.68, 0.34) : bc < 0.82 ? vec3(1.0, 0.86, 0.62) : bc < 0.92 ? vec3(0.78, 0.9, 1.0) : vec3(0.84, 1.0, 0.9);
+          if (bKind > 0.5) tone = k < 0.08 ? vec3(0.45, 0.6, 1.0) : mix(vec3(1.0, 0.7, 0.4), vec3(1.0, 0.86, 0.66), k);
+          bLitC = tone * (0.16 + 0.95 * k * k); bLit = bGlass * on;
+        }
       }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (bRo >= 0.0) roughnessFactor = bRo; roughnessFactor = mix(roughnessFactor, 0.07, bGlass);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (bRo >= 0.0) roughnessFactor = bRo; roughnessFactor = mix(roughnessFactor, bJit > 0.9 ? 0.035 : 0.07, bGlass);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (bMe >= 0.0) metalnessFactor = bMe; metalnessFactor = mix(metalnessFactor, bGm, bGlass);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.8, 0.52) * bLit * 1.25;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += bLitC * bLit * 1.25 + bGlow * uNight;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (bJit > 0.0 && bGlass > 0.5) normal = normalize(normal + (vec3(h21(bPanel), h21(bPanel + 3.1), h21(bPanel + 7.7)) - 0.5) * 0.05 * bJit);      // no two panes sit quite flat, so each catches the sky differently');
   };
   const out = { houses: nHouse, verandahs: nVer };
   for (const k of ['main', 'over']) {

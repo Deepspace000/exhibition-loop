@@ -1,6 +1,6 @@
 // Cutaway over the tunnels, overhead wiring, platform dressing.
 import * as THREE from 'three';
-import { W, hAt0, hAt, resample } from './world.js';
+import { W, hAt0, hAt, resample, kerbOf, KERB } from './world.js';
 
 export const cut = { uCut: { value: 1 }, cutMask: { value: null }, cutMin: { value: new THREE.Vector2() }, cutSize: { value: new THREE.Vector2(1, 1) } };
 
@@ -20,6 +20,8 @@ export function applyCut(mat) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCutUv; uniform sampler2D cutMask; uniform float uCut;')
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uCut > 0.5 && texture2D(cutMask, vCutUv).r > 0.5) discard;');
   };
+  const key = 'cut|' + (mat.customProgramCacheKey ? mat.customProgramCacheKey() : '') + (prev ? prev.toString() : '');      // without this every wrapped material would share one program
+  mat.customProgramCacheKey = () => key;
   mat.needsUpdate = true;
 }
 
@@ -163,7 +165,7 @@ export function buildStreetLights(scene, S) {
     const pts = resample(rd.p, gap / 2);
     for (let i = 1; i < pts.length - 1; i += 2) {
       const a = pts[i - 1], b = pts[i + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
-      const s = ((i >> 1) + ri) % 2 ? 1 : -1, off = rd.w / 2 + 1.1, x = pts[i][0] - tz * off * s, z = pts[i][1] + tx * off * s;
+      const s = ((i >> 1) + ri) % 2 ? 1 : -1, st = kerbOf(rd, S), off = rd.w / 2 + (st ? KERB[st].park + 0.6 : 1.1), x = pts[i][0] - tz * off * s, z = pts[i][1] + tx * off * s;
       pos.push([x, hAt(x, z), z, -tz * -s, tx * -s]);
     }
   });

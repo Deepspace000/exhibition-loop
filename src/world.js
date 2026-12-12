@@ -42,10 +42,10 @@ function paintGround(scene, S) {
   const order = ['railway', 'construction', 'grass', 'park', 'scrub', 'wood', 'pitch', 'water', 'pool'];
   for (const k of order) { g.fillStyle = AREA_COL[k]; for (const a of S.areas) if (a.k === k) { poly(a.p); g.fill(); } }
   // house yards: soft green under small buildings so suburbs do not read as bare concrete
-  g.fillStyle = 'rgba(96,128,66,.55)';
+  g.fillStyle = 'rgba(88,124,60,.8)';
   for (const b of S.buildings) if (b.h < 9 && (b.c === 'house' || b.c === 'detached' || b.c === 'residential' || b.c === '')) {
     let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length;
-    g.beginPath(); g.arc(X(cx), Z(cz), 17 * sx, 0, 7); g.fill();
+    g.beginPath(); g.arc(X(cx), Z(cz), 21 * sx, 0, 7); g.fill();
   }
   // footpath / kerb casing under roads
   g.lineCap = 'round'; g.lineJoin = 'round';
@@ -85,6 +85,20 @@ function lowerWater(S) {
   }
 }
 
+function detailTexture() {        // tiling detail: R = grass blades, G = paving slabs and cracks, B = slow blotches
+  const N = 512, r = rng(99), mk = () => { const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, N, N); return [c, g]; };
+  const [ca, ga] = mk(), [cb, gb] = mk(), [cc, gc] = mk();
+  for (let i = 0; i < 26000; i++) { const v = (40 + r() * 175) | 0; ga.fillStyle = `rgba(${v},${v},${v},.55)`; ga.fillRect(r() * N, r() * N, 1 + r() * 2, 2 + r() * 5); }
+  for (let i = 0; i < 9000; i++) { const v = r() < 0.5 ? 60 : 200; gb.fillStyle = `rgba(${v},${v},${v},.12)`; gb.fillRect(r() * N, r() * N, 1 + r() * 3, 1 + r() * 3); }
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const v = (104 + r() * 48) | 0; gb.fillStyle = `rgba(${v},${v},${v},.35)`; gb.fillRect(x * 128, y * 128, 128, 128); }
+  gb.fillStyle = 'rgba(30,30,30,.8)'; for (let k = 0; k < 4; k++) { gb.fillRect(k * 128, 0, 2, N); gb.fillRect(0, k * 128, N, 2); }
+  gb.strokeStyle = 'rgba(40,40,40,.5)'; gb.lineWidth = 1; for (let i = 0; i < 9; i++) { let x = r() * N, y = r() * N; gb.beginPath(); gb.moveTo(x, y); for (let k = 0; k < 8; k++) { x += (r() - 0.5) * 34; y += (r() - 0.5) * 34; gb.lineTo(x, y); } gb.stroke(); }
+  gc.filter = 'blur(14px)'; for (let i = 0; i < 70; i++) { const v = (60 + r() * 140) | 0, x = r() * N, y = r() * N, rad = 20 + r() * 60; gc.fillStyle = `rgba(${v},${v},${v},.6)`; for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { gc.beginPath(); gc.arc(x + ox, y + oy, rad, 0, 7); gc.fill(); } }
+  const a = ga.getImageData(0, 0, N, N), b = gb.getImageData(0, 0, N, N).data, c3 = gc.getImageData(0, 0, N, N).data;
+  for (let i = 0; i < N * N * 4; i += 4) { a.data[i + 1] = b[i]; a.data[i + 2] = c3[i]; a.data[i + 3] = 255; }
+  ga.putImageData(a, 0, 0);
+  const t = new THREE.CanvasTexture(ca); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; return t;
+}
 function buildTerrain(scene, S) {
   const m = W.meta, n = m.nx * m.nz;
   const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
@@ -103,6 +117,15 @@ function buildTerrain(scene, S) {
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ map: paintGround(scene, S), roughness: 1, metalness: 0 });
+  const uni = { uDetail: { value: detailTexture() }, uSize: { value: new THREE.Vector2(m.xmax - m.xmin, m.zmax - m.zmin) } };
+  mat.onBeforeCompile = sh => {        // close-up detail: bladed grass on green ground, slabs and cracks on paved ground
+    Object.assign(sh.uniforms, uni);
+    sh.fragmentShader = 'uniform sampler2D uDetail; uniform vec2 uSize;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec2 wp = vMapUv * uSize; float gr = smoothstep(0.015, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
+        vec3 d1 = texture2D(uDetail, wp / 6.0).rgb, d2 = texture2D(uDetail, wp / 97.0).rgb, d3 = texture2D(uDetail, wp / 12.0).rgb, d4 = texture2D(uDetail, wp / 23.0).rgb;
+        float grassD = (0.5 + 1.0 * d1.r) * (0.72 + 0.56 * d2.b) * (0.85 + 0.3 * d4.r), paveD = (0.72 + 0.56 * d3.g) * (0.86 + 0.28 * d2.b);
+        diffuseColor.rgb *= mix(paveD, grassD, gr); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.04, 0.8), gr * smoothstep(0.55, 0.8, d2.b) * 0.6); }`);
+  };
   mat.emissiveMap = paintGround.glow; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0; nightGlow.push([mat, 0.55]);
   const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.name = 'terrain';
   scene.add(mesh);
@@ -121,7 +144,7 @@ function buildWater(scene, S) {
   if (!parts.length) return;
   const geo = mergeGeometries(parts);
   const mat = new THREE.MeshPhysicalMaterial({ color: 0x24505e, roughness: 0.06, metalness: 0.0, ior: 1.33, reflectivity: 1, envMapIntensity: 1.4 });
-  const mesh = new THREE.Mesh(geo, mat); mesh.position.y = 0.25; mesh.receiveShadow = true; scene.add(mesh);
+  const mesh = new THREE.Mesh(geo, mat); mesh.position.y = 0.25; mesh.receiveShadow = true; mesh.name = 'water'; scene.add(mesh);
 }
 
 // ------------------------------------------------------------------ roads
@@ -139,6 +162,25 @@ function roadTexture(marked) {
 const RANK = { motorway: 9, trunk: 8, primary: 7, secondary: 6, tertiary: 5, busway: 5, residential: 3, unclassified: 3, service: 2 };
 export const nightGlow = [];   // [material, emissive strength at night]
 export const roadLift = (k, i) => 0.2 + (RANK[k] || 1) * 0.035 + (i % 7) * 0.006;   // each road sits at its own level so crossings do not flicker
+// Kerbside layouts, measured outwards from the road edge (metres): parking strip, kerb, verge, path.
+export const KERB = {
+  sub: { w: 5.0, park: 2.0, walk: 4.25, bands: [[0, 2.0, 'asph'], [2.0, 2.25, 'kerb'], [2.25, 3.55, 'grass'], [3.55, 5.0, 'conc']] },
+  subNP: { w: 3.0, park: 0, walk: 2.3, bands: [[0, 0.25, 'kerb'], [0.25, 1.55, 'grass'], [1.55, 3.0, 'conc']] },
+  cityP: { w: 5.3, park: 2.0, walk: 3.8, bands: [[0, 2.0, 'asph'], [2.0, 2.25, 'kerb'], [2.25, 5.3, 'pave']] },
+  city: { w: 3.6, park: 0, walk: 2.0, bands: [[0, 0.25, 'kerb'], [0.25, 3.6, 'pave']] },
+};
+const BIG = new Set(['primary', 'secondary', 'trunk']), SMALL = new Set(['residential', 'unclassified', 'living_street', 'tertiary']);
+let denseGrid = null;
+export function isDense(S, x, z) {       // true in built-up blocks (tall buildings nearby)
+  if (!denseGrid) { denseGrid = new Map(); for (const b of S.buildings) if (b.h >= 17) { const q = b.p[0], k = Math.floor(q[0] / 60) + ',' + Math.floor(q[1] / 60); denseGrid.set(k, (denseGrid.get(k) || 0) + 1); } }
+  let n = 0; const gx = Math.floor(x / 60), gz = Math.floor(z / 60); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += denseGrid.get((gx + i) + ',' + (gz + j)) || 0;
+  return n >= 3;
+}
+export function kerbOf(r, S) {           // which kerbside layout a road gets, or null
+  if (r.br || r.layer < 0 || r.w <= 4 || !(BIG.has(r.k) || SMALL.has(r.k))) return null;
+  if (r.kerb === undefined) { const q = r.p[r.p.length >> 1], dense = isDense(S, q[0], q[1]); r.kerb = dense ? (BIG.has(r.k) ? 'city' : 'cityP') : (BIG.has(r.k) ? 'subNP' : 'sub'); }
+  return r.kerb;
+}
 export function resample(p, step) {
   const out = [p[0]];
   for (let i = 1; i < p.length; i++) {
@@ -195,7 +237,12 @@ function buildRoads(scene, S) {
 }
 
 export async function buildWorld(scene) {
-  const S = await (await fetch('data/scene.json')).json();
+  const S = await (async () => {   // streamed so the loading screen can show download progress
+    const r = await fetch('data/scene.json'), cb = globalThis.btelDownload; if (!r.body || !cb) return r.json();
+    const tot = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; cb(n, tot); }
+    await globalThis.btelPaint?.(); return JSON.parse(await new Blob(parts).text());
+  })();
   W.meta = S.meta; W.H = decodeGrid(S.height); W.H0 = decodeGrid(S.height0);
   lowerWater(S);
   const terrain = buildTerrain(scene, S);

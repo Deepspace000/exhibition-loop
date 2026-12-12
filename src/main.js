@@ -11,8 +11,16 @@ import { buildTrack } from './track.js';
 import { buildCutaway, buildOverhead, dressPlatforms, buildStreetLights, streetLamps, cut, platformLamps } from './extras.js';
 import { nightGlow } from './world.js';
 import { buildSigns, buildTraffic, buildPeople, signMats, lifeMats } from './life.js';
+import { buildRoadSigns } from './roadsigns.js';
 import { buildGreen } from './green.js';
 import { buildBoats } from './boats.js';
+import { buildKerbside } from './kerbside.js';
+import { buildBridges } from './bridges.js';
+import { loader, initShell } from './shell.js';
+import { buildParkland } from './parkland.js';
+import { buildRiver } from './river.js';
+import { buildWeather, brisbaneNow } from './weather.js';
+import { buildNightFx } from './nightfx.js';
 
 const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
@@ -30,10 +38,12 @@ controls.maxPolarAngle = Math.PI * 0.485; controls.minDistance = 12; controls.ma
 controls.zoomToCursor = true; controls.screenSpacePanning = false;
 
 // ---------------------------------------------------------------- sky and light
+const nightSky = { value: 0 };      // deep blue after dark, a little lighter at the horizon
+const skyPatch = s => { s.material.uniforms.uNightSky = nightSky; s.material.fragmentShader = 'uniform float uNightSky;\n' + s.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'retColor = mix(retColor, mix(vec3(0.030, 0.055, 0.16), vec3(0.006, 0.013, 0.055), smoothstep(0.0, 0.5, normalize(vWorldPosition - cameraPosition).y)), uNightSky); gl_FragColor = vec4( retColor, 1.0 );'); return s; };
 const sky = new Sky(); sky.scale.setScalar(45000); scene.add(sky);
-const skyEnv = new Sky(); skyEnv.scale.setScalar(1000);
+skyPatch(sky); const skyEnv = new Sky(); skyEnv.scale.setScalar(1000);
 skyEnv.material.fragmentShader = skyEnv.material.fragmentShader.replace('L0 += ( vSunE * 19000.0 * Fex ) * sundisk;', '');
- const envScene = new THREE.Scene(); envScene.add(skyEnv);
+ skyPatch(skyEnv); const envScene = new THREE.Scene(); envScene.add(skyEnv);
 const pmrem = new THREE.PMREMGenerator(renderer); let envRT = null;
 const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
@@ -50,7 +60,7 @@ const stars = (() => {
 const LAT = -27.46 * Math.PI / 180, DECL = -23.1 * Math.PI / 180, SOLAR_NOON = 11.7;
 const sunDir = new THREE.Vector3(), lightDir = new THREE.Vector3();
 export const env = { minutes: 16 * 60 + 50, night: 0, sunEl: 0, rate: 1, tilt: true };
-let lastEnvKey = '';
+let lastEnvKey = '', weather = null;
 function updateSun() {
   const H = (env.minutes / 60 - SOLAR_NOON) * 15 * Math.PI / 180;
   const sinEl = Math.sin(LAT) * Math.sin(DECL) + Math.cos(LAT) * Math.cos(DECL) * Math.cos(H);
@@ -58,7 +68,8 @@ function updateSun() {
   sunDir.set(east, sinEl, -north).normalize();
   const el = Math.asin(sinEl) * 180 / Math.PI; env.sunEl = el;
   const day = THREE.MathUtils.smoothstep(el, -5, 6); env.night = 1 - THREE.MathUtils.smoothstep(el, -7, 3);
-  buildingUniforms.uNight.value = env.night;
+  buildingUniforms.uNight.value = env.night; nightSky.value = 1 - THREE.MathUtils.smoothstep(el, -11, -4);
+  { const hr = env.minutes / 60, late = hr < 12 ? THREE.MathUtils.clamp(1 - (hr - 4.5) / 1.5, 0.25, 1) : THREE.MathUtils.smoothstep(hr, 21, 24.5); buildingUniforms.uClock.value = env.minutes; buildingUniforms.uLate.value = late; }
   for (const s of [sky, skyEnv]) {
     const u = s.material.uniforms; u.sunPosition.value.copy(sunDir);
     u.turbidity.value = 2.2; u.rayleigh.value = THREE.MathUtils.lerp(2.6, 1.1, THREE.MathUtils.smoothstep(el, 0, 30)); u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.86;
@@ -66,22 +77,23 @@ function updateSun() {
   const warm = THREE.MathUtils.smoothstep(el, 0, 28);
   if (el > -3) {
     lightDir.copy(sunDir); if (lightDir.y < 0.04) { lightDir.y = 0.04; lightDir.normalize(); }
-    sun.color.setRGB(1, THREE.MathUtils.lerp(0.55, 0.96, warm), THREE.MathUtils.lerp(0.3, 0.9, warm));
-    sun.intensity = 5.2 * THREE.MathUtils.smoothstep(el, -3, 12);
+    sun.color.setRGB(1, THREE.MathUtils.lerp(0.5, 0.96, warm), THREE.MathUtils.lerp(0.2, 0.9, warm));
+    sun.intensity = 5.2 * THREE.MathUtils.smoothstep(el, -3, 12) + 4 * THREE.MathUtils.smoothstep(el, -1, 4) * (1 - THREE.MathUtils.smoothstep(el, 8, 20));      // strong low light at golden hour
   } else { // moonlight
     lightDir.set(-0.45, 0.72, 0.35).normalize(); sun.color.setRGB(0.55, 0.68, 1); sun.intensity = 0.5 * THREE.MathUtils.smoothstep(-el, 3, 9);
   }
   hemi.intensity = 0.13 + 0.07 * day; hemi.color.setRGB(THREE.MathUtils.lerp(0.25, 0.74, day), THREE.MathUtils.lerp(0.33, 0.83, day), 1);
   hemi.groundColor.setRGB(0.42 * day + 0.04, 0.4 * day + 0.04, 0.34 * day + 0.05);
-  renderer.toneMappingExposure = THREE.MathUtils.lerp(1.1, 0.5, day);
+  renderer.toneMappingExposure = THREE.MathUtils.lerp(1.1, 0.45, day);
   stars.material.opacity = env.night * 0.9;
-  const fogDay = new THREE.Color(0xc4d6e8), fogDusk = new THREE.Color(0xe3a878), fogNight = new THREE.Color(0x0a0e18);
+  const fogDay = new THREE.Color(0xc4d6e8), fogDusk = new THREE.Color(0xe3a878), fogNight = new THREE.Color(0x0c1530);
   scene.fog.color.copy(fogNight).lerp(fogDusk, THREE.MathUtils.smoothstep(el, -8, 2)).lerp(fogDay, THREE.MathUtils.smoothstep(el, 2, 18));
   const key = Math.round(el * 2) + ':' + Math.round(Math.atan2(east, north) * 30);
   if (key !== lastEnvKey) {
     lastEnvKey = key; const rt = pmrem.fromScene(envScene, 0, 1, 2000); if (envRT) envRT.dispose(); envRT = rt;
     scene.environment = rt.texture; scene.environmentIntensity = 0.15 + 0.75 * day;
   }
+  if (weather) weather.apply({ sun, hemi, sky: [sky, skyEnv], renderer, day, night: env.night, sunDir });
 }
 function updateShadow() {
   const dist = camera.position.distanceTo(controls.target), size = THREE.MathUtils.clamp(dist * 0.75, 90, 2300), c = sun.shadow.camera;
@@ -129,43 +141,63 @@ const hooks = { tick: [], buttons: [] };
 function addButton(label, get, set, key) {
   const b = document.createElement('button'); b.textContent = label + (key ? ` [${key.toUpperCase()}]` : '');
   const sync = () => b.classList.toggle('on', !!get()); b.onclick = () => { set(!get()); sync(); }; sync();
-  $('buttons').appendChild(b); if (key) addEventListener('keydown', e => { if (e.key.toLowerCase() === key && !e.repeat) b.onclick(); });
+  $('buttons').appendChild(b); hooks.buttons.push({ label, get, set, key }); if (key) addEventListener('keydown', e => { if (e.key.toLowerCase() === key && !e.repeat) b.onclick(); });
   return b;
 }
 $('time').oninput = e => { env.minutes = +e.target.value; };
+const DAYNAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 function hudClock() {
   const m = Math.floor(env.minutes), s = Math.floor((env.minutes - m) * 60);
-  $('clock').textContent = `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  const real = window.APP && APP.shell && APP.shell.settings && APP.shell.settings.clockMode === 'real', bn = brisbaneNow();
+  if (real || env.day == null) env.day = bn.getUTCDay();
+  $('clock').textContent = `${DAYNAMES[env.day]} ${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  if (weather) { weather.setClock(env.minutes, real); const wx = $('wx'); if (wx) { const tx = weather.mode === 'live' ? weather.short : ''; if (wx.textContent !== tx) wx.textContent = tx; } }
   if (document.activeElement !== $('time')) $('time').value = m;
 }
 
 // ---------------------------------------------------------------- boot
 const APP = window.APP = { THREE, scene, camera, controls, renderer, env, hooks, hAt };
+weather = APP.weather = buildWeather(scene, camera); hooks.tick.push((sdt, dt) => weather.update(dt));
 async function boot() {
-  resize(); makeComposer(); resize();
+  resize(); makeComposer(); resize(); APP.composer = composer; APP.resize = resize;
+  loader.progress('Map data', 0.02);
   const world = await buildWorld(scene); APP.world = world;
+  await loader.step('Track', 0.64);
   buildTrack(scene, world.S);
   const stn = world.S.railnodes.filter(n => n.r === 'station' && n.name);
+  await loader.step('Stations and platforms', 0.7);
   dressPlatforms(scene, world.S, (x, z) => { let best = null, bd = 330; for (const n of stn) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n.name; } } return best; });
   APP.ohle = buildOverhead(scene, world.S);
   const stationOf = (x, z) => { let best = null, bd = 330; for (const n of stn) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n.name; } } return best; };
   const railPts = []; for (const r of world.S.rails) if (r.kind !== 'tunnel') for (let i = 0; i < r.pts.length; i += 4) railPts.push([r.pts[i].x, r.pts[i].z]);
+  await loader.step('Trees', 0.78);
   const green = APP.green = buildGreen(scene, world.S);
-  APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S), people: buildPeople(scene, world.S, stationOf, green) };
+  await loader.step('Traffic and people', 0.86);
+  APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, 900, APP.roadsigns = buildRoadSigns(scene, world.S, green)), people: buildPeople(scene, world.S, stationOf, green) };
+  await loader.step('Street details', 0.91);
+  APP.kerb = buildKerbside(scene, world.S);
+  APP.bridges = buildBridges(scene, world.S); hooks.tick.push(() => APP.bridges.update(env.night, env.minutes));
+  await loader.step('Boats and river', 0.94);
   const boats = APP.boats = buildBoats(scene, world.S);
+  const pk = APP.parkland = buildParkland(scene, world.S); hooks.tick.push((sdt, dt) => pk.update(dt, env.night));
+  const fx = APP.nightfx = buildNightFx(scene, world.S); hooks.tick.push((sdt, dt) => fx.update(dt, env.night));
+  const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
+  hooks.tick.push((sdt, dt) => river.update(dt, APP.weather ? APP.weather.state.wind : 0.2, APP.weather ? APP.weather.state.rain : 0, env.night));
   buildStreetLights(scene, world.S);
-  let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.life.traffic.update(sdt); APP.life.people.update(sdt, lifeT); green.update(sdt, lifeT); boats.update(sdt, lifeT); });
+  let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); APP.life.traffic.update(sdt); APP.life.people.update(sdt, lifeT); green.update(sdt, lifeT); boats.update(sdt, lifeT); });
+  await loader.step('Cutaway view', 0.96);
   buildCutaway(scene, world.S);
   addButton('Cutaway', () => cut.uCut.value > 0.5, v => cut.uCut.value = v ? 1 : 0, 'x');
   addButton('Tilt-shift', () => env.tilt, v => env.tilt = v, 't');
   const rates = [1, 10, 60, 600]; let ri = 0;
   const rb = document.createElement('button'); rb.textContent = 'Clock ×1'; rb.onclick = () => { ri = (ri + 1) % rates.length; env.rate = rates[ri]; rb.textContent = 'Clock ×' + env.rate; }; $('buttons').appendChild(rb);
+  await loader.step('Trains and signals', 0.97);
   try { const m = await import('./sim.js'); await m.initSim(APP); } catch (e) { console.warn('sim not loaded', e); }
-  $('loading').remove();
+  initShell(APP);
   let last = performance.now();
   const frame = now => {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    env.minutes = (env.minutes + dt * env.rate / 60) % 1440;
+    { const nm = env.minutes + dt * env.rate / 60; if (nm >= 1440 && env.day != null) env.day = (env.day + 1) % 7; env.minutes = nm % 1440; }      // past midnight: the next weekday
     for (const f of hooks.tick) f(dt * Math.min(env.rate, 60), dt);
     controls.update();
     const ty = hAt(controls.target.x, controls.target.z) + 1.5; if (!APP.follow) controls.target.y += (ty - controls.target.y) * 0.1;
@@ -177,7 +209,7 @@ async function boot() {
     tilt.uniforms.strength.value += ((env.tilt ? 15 * innerHeight * renderer.getPixelRatio() / 1080 : 0) - tilt.uniforms.strength.value) * 0.15;
     tilt.uniforms.sat.value = env.tilt ? 1.22 : 1.06;
     tilt.uniforms.band.value = THREE.MathUtils.clamp(0.07 + dist / 9000, 0.07, 0.3);
-    bloom.strength = 0.22 + 0.1 * env.night; bloom.threshold = 1.05 + 0.5 * env.night;
+    bloom.strength = 0.22 + 0.34 * env.night; bloom.radius = 0.45 + 0.3 * env.night; bloom.threshold = 1.05 - 0.1 * env.night;
     platformLamps.mat.color.setRGB(5 * env.night, 4.4 * env.night, 3.2 * env.night);
     lifeMats.head.color.setRGB(6 * env.night + 0.9, 5.6 * env.night + 0.9, 4.6 * env.night + 0.85); lifeMats.tail.color.setRGB(4 * env.night + 0.5, 0.02, 0.02);
     for (const m of signMats) m.emissiveIntensity = 0.55 * env.night;

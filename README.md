@@ -1,4 +1,4 @@
-# Exhibition Loop
+# Brisbane Trains: Exhibition Loop
 
 A living 3D diorama of Brisbane's inner-city railway: Roma Street, Central, Fortitude Valley, Bowen Hills and the Exhibition loop, with the city around it at real size.
 
@@ -39,7 +39,7 @@ A living 3D diorama of Brisbane's inner-city railway: Roma Street, Central, Fort
 python tools/serve.py 8079
 ```
 
-then open http://localhost:8079/. For the Windows app: `npm install`, then `npm start`, or `npm run pack` to build `dist/Exhibition Loop-win32-x64/`.
+then open http://localhost:8079/. For the Windows app: `npm install`, then `npm start`, or `npm run pack` to build `dist/Brisbane Trains - Exhibition Loop-win32-x64/`.
 
 To rebuild the scene from source data: `python tools/build_scene.py` (needs numpy, scipy, Pillow; the Overture buildings file is fetched with the `overturemaps` tool, see `tools/`).
 

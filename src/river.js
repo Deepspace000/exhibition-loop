@@ -1,0 +1,80 @@
+// The river: rippled water that mirrors the buildings, bridges, sky and lights (a second, half-size render from under the surface).
+import * as THREE from 'three';
+import { rng } from './world.js';
+
+const WATER_Y = 0.25;
+function rippleTexture() {        // tiling: R,G = surface slope, B = height
+  const N = 256, H = new Float32Array(N * N), r = rng(4242), waves = [];
+  for (let i = 0; i < 46; i++) { const kx = Math.round((r() - 0.5) * 22), kz = Math.round((r() - 0.5) * 22), k = Math.hypot(kx, kz) || 1; waves.push([kx, kz, r() * 6.283, 1 / Math.pow(k, 1.15)]); }
+  let mx = 0;
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { let h = 0; for (const w of waves) h += Math.sin((x * w[0] + z * w[1]) * 6.283185 / N + w[2]) * w[3]; H[z * N + x] = h; mx = Math.max(mx, Math.abs(h)); }
+  const d = new Uint8Array(N * N * 4);
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+    const h = i => H[((z + (i === 2 ? 1 : i === 3 ? N - 1 : 0)) % N) * N + (x + (i === 0 ? 1 : i === 1 ? N - 1 : 0)) % N] / mx, o = (z * N + x) * 4;
+    d[o] = 128 + Math.max(-127, Math.min(127, (h(1) - h(0)) * 900)); d[o + 1] = 128 + Math.max(-127, Math.min(127, (h(3) - h(2)) * 900)); d[o + 2] = 128 + 127 * H[z * N + x] / mx; d[o + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+
+export function buildRiver(scene, renderer, keep = () => false) {
+  const mesh = scene.getObjectByName('water'); if (!mesh) return { update() {}, uniforms: {} };
+  const rt = new THREE.WebGLRenderTarget(1024, 512, { type: THREE.HalfFloatType, samples: 0 });
+  const U = { uRefl: { value: rt.texture }, uReflMat: { value: new THREE.Matrix4() }, uRip: { value: rippleTexture() }, uT: { value: 0 }, uChop: { value: 1 }, uReflK: { value: 1 }, uRain: { value: 0 }, uNt: { value: 0 } };
+  const mat = new THREE.MeshPhysicalMaterial({ color: 0x174a86, roughness: 0.09, metalness: 0, ior: 1.33, reflectivity: 1, envMapIntensity: 1.1 });
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec4 vRefl; varying vec3 vWp; uniform mat4 uReflMat;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xyz; vRefl = uReflMat * wp4;');
+    sh.fragmentShader = 'varying vec4 vRefl; varying vec3 vWp; uniform sampler2D uRefl, uRip; uniform float uT, uChop, uReflK, uRain, uNt; vec3 wRip;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { vec2 p = vWp.xz; float far = smoothstep(150.0, 2600.0, length(vViewPosition));
+          vec3 a = texture2D(uRip, p * 0.021 + uT * vec2(0.011, 0.004)).rgb - 0.5, b = texture2D(uRip, p * 0.0063 - uT * vec2(0.003, 0.0055)).rgb - 0.5, c = texture2D(uRip, p * 0.083 + uT * vec2(-0.021, 0.016)).rgb - 0.5;
+          vec3 d = texture2D(uRip, p * 0.31 + uT * vec2(0.05, -0.04)).rgb - 0.5;
+          wRip = (a * 1.0 + b * 1.3 + c * 0.55 * (1.0 - far) + d * (0.25 + 1.6 * uRain) * (1.0 - far)) * uChop;
+          diffuseColor.rgb *= 0.86 + 0.5 * wRip.z;                                   // darker troughs, lighter crests
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.24, 0.42), 0.25 + 0.3 * b.z); if (vWp.y > 2.0) diffuseColor.rgb = vec3(0.035, 0.075, 0.06);      // ponds and lakes are dark green
+            // lighter and darker patches of blue
+        }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize((viewMatrix * vec4(normalize(vec3(wRip.x * 0.55, 1.0, wRip.y * 0.55)), 0.0)).xyz);`)
+      .replace('#include <opaque_fragment>', `{
+          vec2 ruv = vRefl.xy / vRefl.w; float dist = length(vViewPosition), sc = 1.0 / (1.0 + dist * 0.004);
+          vec3 rc = vec3(0.0); float ws = 0.0;
+          for (int j = 0; j < 13; j++) {                                              // smear down the screen: lights stretch into streaks
+            float fj = float(j) - 6.0, w = 1.0 - abs(fj) / 7.0;
+            vec2 o = vec2(wRip.x * 0.022, wRip.y * 0.05 + fj * (0.011 + 0.018 * abs(wRip.y))) * (0.35 + 0.65 * sc);
+            vec3 s = texture2D(uRefl, clamp(ruv + o, 0.002, 0.998)).rgb; w *= 1.0 + 1.2 * max(max(s.r, s.g), s.b); rc += s * w; ws += w;
+          }
+          rc /= ws;
+          float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), fres = (0.3 + 0.7 * pow(1.0 - ndv, 2.2)) * uReflK;
+          vec3 glint = reflectedLight.directSpecular; rc *= 1.0 + 1.6 * uNt;
+          outgoingLight = mix(outgoingLight - glint, rc * (0.86 + 0.5 * wRip.z) * vec3(0.8, 0.9, 1.06), clamp(fres, 0.0, 1.0) * 0.86) + min(glint, vec3(6.0)) * (1.0 - 0.97 * uNt);
+        }
+        #include <opaque_fragment>`);
+  };
+  mesh.material = mat;
+
+  const vcam = new THREE.PerspectiveCamera(), plane = new THREE.Plane(), cp = new THREE.Vector4(), q = new THREE.Vector4();
+  const N = new THREE.Vector3(0, 1, 0), P0 = new THREE.Vector3(0, WATER_Y, 0), cw = new THREE.Vector3(), view = new THREE.Vector3(), look = new THREE.Vector3(), tgt = new THREE.Vector3(), rot = new THREE.Matrix4();
+  let hide = null, busy = false, on = true;
+  mesh.onBeforeRender = (rnd, scn, camera) => {
+    if (busy || !on || camera === vcam) return;
+    cw.setFromMatrixPosition(camera.matrixWorld); if (cw.y < WATER_Y + 0.2) return;
+    if (!hide) { hide = []; scn.traverse(o => { if ((o.isInstancedMesh || o.isPoints || o.isSprite || o.isLine) && !keep(o)) hide.push(o); }); }
+    view.subVectors(P0, cw).reflect(N).negate().add(P0);
+    rot.extractRotation(camera.matrixWorld); look.set(0, 0, -1).applyMatrix4(rot).add(cw);
+    tgt.subVectors(P0, look).reflect(N).negate().add(P0);
+    vcam.position.copy(view); vcam.up.set(0, 1, 0).applyMatrix4(rot).reflect(N); vcam.lookAt(tgt);
+    vcam.near = camera.near; vcam.far = camera.far; vcam.updateMatrixWorld(); vcam.projectionMatrix.copy(camera.projectionMatrix); vcam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    U.uReflMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vcam.projectionMatrix).multiply(vcam.matrixWorldInverse);
+    plane.setFromNormalAndCoplanarPoint(N, P0).applyMatrix4(vcam.matrixWorldInverse); cp.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+    const pm = vcam.projectionMatrix.elements;                                      // clip everything below the water (oblique near plane)
+    q.set((Math.sign(cp.x) + pm[8]) / pm[0], (Math.sign(cp.y) + pm[9]) / pm[5], -1, (1 + pm[10]) / pm[14]); cp.multiplyScalar(2 / cp.dot(q));
+    pm[2] = cp.x; pm[6] = cp.y; pm[10] = cp.z + 1 - 0.003; pm[14] = cp.w;
+    busy = true; const was = hide.map(o => o.visible); hide.forEach(o => { o.visible = false; }); mesh.visible = false;
+    const tgt0 = rnd.getRenderTarget(), sh0 = rnd.shadowMap.autoUpdate, xr = rnd.xr.enabled; rnd.xr.enabled = false; rnd.shadowMap.autoUpdate = false;
+    rnd.setRenderTarget(rt); rnd.state.buffers.depth.setMask(true); if (rnd.autoClear === false) rnd.clear(); rnd.render(scn, vcam);
+    rnd.xr.enabled = xr; rnd.shadowMap.autoUpdate = sh0; rnd.setRenderTarget(tgt0);
+    mesh.visible = true; hide.forEach((o, i) => { o.visible = was[i]; }); busy = false;
+  };
+  return { uniforms: U, mesh, target: rt, update(dt, wind = 0.2, rain = 0, night = 0) { U.uNt.value = night; U.uT.value += dt * (0.6 + 1.6 * wind); U.uChop.value = 0.7 + 1.1 * wind; U.uRain.value = rain; }, set enabled(v) { on = v; U.uReflK.value = v ? 1 : 0; }, get enabled() { return on; } };
+}

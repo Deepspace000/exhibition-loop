@@ -1,0 +1,114 @@
+// Kerbside: footpaths, kerbs, grass verges, parking strips and parked cars along the streets.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hAt, rng, resample, nightGlow, kerbOf, KERB } from './world.js';
+import { VT } from './life.js';
+
+function kerbTexture(style, seed) {       // across = along the street (6 m, repeats); down = from the road edge outwards. Top half: parking allowed; bottom half: no parking.
+  const K = KERB[style], c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d'), r = rng(seed), py = 256 / K.w, px = 256 / 6;
+  const speck = (y0, y1, n, a) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${a * (0.4 + r())})`; g.fillRect(r() * 256, y0 + r() * (y1 - y0), 1 + r() * 2, 1 + r() * 2); } };
+  for (const half of [0, 1]) for (const [a, b, kind] of K.bands) {
+    const y0 = half * 256 + a * py, y1 = half * 256 + b * py, h = y1 - y0;
+    if (kind === 'asph') {
+      g.fillStyle = '#47484c'; g.fillRect(0, y0, 256, h); speck(y0, y1, 900, 0.07);
+      if (!half) { g.fillStyle = '#e9e6da'; g.fillRect(0, y0 + 2, 5, h * 0.62); g.fillRect(251, y0 + 2, 5, h * 0.62); g.fillRect(0, y0 + 2, 26, 5); g.fillRect(230, y0 + 2, 26, 5); }      // white T marks at the corners of each bay
+      else { g.fillStyle = '#e2a11a'; g.fillRect(0, y1 - 7, 256, 4.5); }                                                                                    // yellow no-parking line along the kerb
+    }
+    else if (kind === 'kerb') {
+      g.fillStyle = '#bdb9af'; g.fillRect(0, y0, 256, h); g.fillStyle = '#77756f'; g.fillRect(0, y0, 256, Math.max(2, h * 0.3)); for (let x = 0; x < 256; x += 256 / 5) { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, y0, 1, h); }
+      if (!K.park) { g.fillStyle = '#e2a11a'; g.fillRect(0, y0, 256, Math.max(3, h * 0.28)); }
+    }
+    else if (kind === 'grass') {
+      g.fillStyle = '#4f7436'; g.fillRect(0, y0, 256, h);
+      for (let i = 0; i < 1500; i++) { g.fillStyle = ['#3f6029', '#5d8640', '#476b2f', '#6a914a', '#39572a'][(r() * 5) | 0]; g.fillRect(r() * 256, y0 + r() * h, 1 + r() * 2, 2 + r() * 3); }
+      for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(120,105,70,.25)'; g.beginPath(); g.ellipse(r() * 256, y0 + r() * h, 5 + r() * 9, 3 + r() * 4, 0, 0, 7); g.fill(); }
+    } else if (kind === 'conc') {
+      g.fillStyle = '#b5b1a7'; g.fillRect(0, y0, 256, h); speck(y0, y1, 700, 0.06);
+      for (let x = 0; x < 256; x += 1.2 * px) { const v = r() < 0.5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},.06)`; g.fillRect(x, y0, 1.2 * px, h); g.fillStyle = 'rgba(40,38,34,.55)'; g.fillRect(x, y0, 1.5, h); }
+      g.fillStyle = 'rgba(40,38,34,.35)'; g.fillRect(0, y0, 256, 1); g.fillRect(0, y1 - 1.5, 256, 1.5);
+    } else {                              // city pavers
+      const sz = 0.5 * px, t = 0.5 * py;
+      for (let y = y0; y < y1; y += t) for (let x = 0; x < 256; x += sz) { const v = 128 + ((r() * 34) | 0), band = y - y0 < t * 0.9; g.fillStyle = band ? `rgb(${v - 48},${v - 50},${v - 50})` : `rgb(${v + 6},${v},${v - 4})`; g.fillRect(x, y, sz, t); }
+      g.fillStyle = 'rgba(30,28,26,.4)'; for (let x = 0; x < 256; x += sz) g.fillRect(x, y0, 1, h); for (let y = y0; y < y1; y += t) g.fillRect(0, y, 256, 1);
+      speck(y0, y1, 500, 0.05);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = 16; tex.flipY = false; return tex;
+}
+
+const PAL = [0xf2f2f2, 0xd9dadb, 0x1c1c1e, 0x8a8d91, 0x2f5f9e, 0xa8261f, 0x4b4f55, 0x7c8a6e, 0xc9b28a, 0x23344f, 0x5e2a2a, 0x2f6f5a, 0xb8bcc0, 0xd8c79a, 0x3d4a6b];
+export function buildKerbside(scene, S) {
+  const r = rng(4242), bufs = {}, cars = { car: [], suv: [], ute: [], van: [] }, PICK = ['car', 'car', 'car', 'car', 'car', 'suv', 'suv', 'suv', 'ute', 'van'];
+  // buildings by grid cell, so nothing is parked inside one
+  const grid = new Map(), cell = 40;
+  S.buildings.forEach(b => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of b.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+    for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++) for (let gz = Math.floor(z0 / cell); gz <= Math.floor(z1 / cell); gz++) { const k = gx + ',' + gz; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(b.p); } });
+  const inBld = (x, z) => { const a = grid.get(Math.floor(x / cell) + ',' + Math.floor(z / cell)); if (!a) return false;
+    for (const p of a) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; if (c) return true; } return false; };
+  // every drivable road at ground level, in a grid, so kerbs and parked cars stay clear of side streets and driveways
+  const WALKK = { footway: 1, path: 1, steps: 1, cycleway: 1, pedestrian: 1, bridleway: 1 }, segs = new Map(), CELL = 30;
+  S.roads.forEach((o, oi) => {
+    if (o.br || o.layer || WALKK[o.k]) return;
+    for (let i = 0; i < o.p.length - 1; i++) {
+      const a = o.p[i], b = o.p[i + 1], sg = [a[0], a[1], b[0], b[1], o.w / 2, oi];
+      for (let gx = Math.floor(Math.min(a[0], b[0]) / CELL) - 1; gx <= Math.floor(Math.max(a[0], b[0]) / CELL) + 1; gx++) for (let gz = Math.floor(Math.min(a[1], b[1]) / CELL) - 1; gz <= Math.floor(Math.max(a[1], b[1]) / CELL) + 1; gz++) { const k = gx + ',' + gz; let l = segs.get(k); if (!l) segs.set(k, l = []); l.push(sg); }
+    }
+  });
+  const onOther = (x, z, self, pad) => {
+    for (const g of segs.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) || []) {
+      if (g[5] === self) continue; const dx = g[2] - g[0], dz = g[3] - g[1], t = Math.max(0, Math.min(1, ((x - g[0]) * dx + (z - g[1]) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(g[0] + dx * t - x, g[1] + dz * t - z) < g[4] + pad) return true;
+    }
+    return false;
+  };
+  let ri = -1, parked = 0, metres = 0;
+  for (const rd of S.roads) {
+    ri++; const style = kerbOf(rd, S); if (!style) continue;
+    const K = KERB[style], B = bufs[style] || (bufs[style] = { p: [], uv: [], idx: [] }), pts = resample(rd.p, 4), n = pts.length, hw = rd.w / 2, lift = 0.12 + (ri % 9) * 0.006;
+    const T = [], D = [0];
+    for (let i = 0; i < n; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; T.push([tx / L, tz / L]); if (i) D.push(D[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); }
+    metres += D[n - 1] * 2;
+    const END = 13, Ltot = D[n - 1], inner = hw - 0.35, v0 = -0.35 / K.w;
+    for (const s of [-1, 1]) {
+      const blk = [], np = [];                       // blk: this spot lies on another road; np: no parking here (near a junction, side street or driveway)
+      for (let i = 0; i < n; i++) { let hit = false; for (const off of [hw + 0.9, hw + K.w * 0.6, hw + K.w]) if (onOther(pts[i][0] - T[i][1] * off * s, pts[i][1] + T[i][0] * off * s, ri, 0.2)) { hit = true; break; } blk.push(hit); }
+      for (let i = 0; i < n - 1; i++) { let near = !K.park || D[i] < END || D[i + 1] > Ltot - END; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 3) && !near; j++) near = blk[j]; np.push(near); }
+      for (let i = 0; i < n - 1; i++) {            // one quad per step, so each can show bays or the no-parking line
+        if (blk[i] || blk[i + 1]) continue;
+        const nopark = np[i], vo = nopark ? 0.5 : 0, base = B.p.length / 3;
+        for (const j of [i, i + 1]) for (const [off, v] of [[inner, v0], [hw + K.w, 1]]) {
+          const x = pts[j][0] - T[j][1] * off * s, z = pts[j][1] + T[j][0] * off * s;
+          B.p.push(x, hAt(x, z) + lift + (v > 0 ? 0.03 : 0), z); B.uv.push(D[j] / 6, vo + Math.max(0.002, v) * 0.498);
+        }
+        if (s < 0) B.idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3); else B.idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+      }
+      if (!K.park) continue;
+      const occ = style === 'cityP' ? 0.62 : 0.4, gap = 6;
+      for (let d = 15; d < D[n - 1] - 15 && parked < 7000; d += gap) {      // bay centres line up with the painted marks (every 6 m)
+        if (r() > occ) continue;
+        let i = 0; while (i < n - 2 && D[i + 1] < d) i++; if (np[i] || np[Math.max(0, i - 1)] || np[Math.min(n - 2, i + 1)]) continue; const f = (d - D[i]) / Math.max(1e-6, D[i + 1] - D[i]), tx = T[i][0], tz = T[i][1];
+        const cx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, cz = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f, off = hw + 1.02 + r() * 0.12, x = cx - tz * off * s, z = cz + tx * off * s;
+        if (inBld(x, z) || onOther(x, z, ri, 1.4)) continue;
+        const fwd = (s < 0 || rd.ow) ? 1 : -1, type = PICK[(r() * PICK.length) | 0], hl = VT[type].len / 2;
+        const ya = hAt(x + tx * hl * fwd, z + tz * hl * fwd), yb = hAt(x - tx * hl * fwd, z - tz * hl * fwd);
+        cars[type].push({ x, y: (ya + yb) / 2 + lift + 0.02, z, yaw: Math.atan2(tx * fwd, tz * fwd) + (r() - 0.5) * 0.04, pitch: -Math.atan2(ya - yb, hl * 2) }); parked++;
+      }
+    }
+  }
+  const mats = [];
+  Object.keys(bufs).forEach((style, k) => {
+    const B = bufs[style], geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2)); geo.setIndex(B.idx); geo.computeVertexNormals();
+    const tex = kerbTexture(style, 31 + k), mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, emissive: new THREE.Color(1, 0.72, 0.42), emissiveMap: tex, emissiveIntensity: 0 });
+    nightGlow.push([mat, 0.42]); mats.push(mat);
+    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.userData.cuttable = true; scene.add(mesh);
+  });
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), one = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3(), col = new THREE.Color();
+  const paintMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.15 }), darkMat = new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.2, metalness: 0.6 });
+  for (const type of Object.keys(cars)) {
+    const list = cars[type]; if (!list.length) continue; const V = VT[type];
+    const paint = new THREE.InstancedMesh(mergeGeometries(V.paint()), paintMat, list.length), dark = new THREE.InstancedMesh(mergeGeometries(V.dark()), darkMat, list.length);
+    list.forEach((c, i) => { e.set(c.pitch, c.yaw, 0); q.setFromEuler(e); M.compose(pos.set(c.x, c.y, c.z), q, one); paint.setMatrixAt(i, M); dark.setMatrixAt(i, M); col.setHex(r() < 0.5 ? V.cols[(r() * V.cols.length) | 0] : PAL[(r() * PAL.length) | 0]); paint.setColorAt(i, col); });
+    paint.castShadow = true; for (const m of [paint, dark]) { m.userData.cuttable = true; m.frustumCulled = false; scene.add(m); }
+  }
+  return { parked, metres: Math.round(metres) };
+}

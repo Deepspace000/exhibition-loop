@@ -15,14 +15,16 @@ function serve() {
         res.writeHead(200, { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream' }); res.end(buf);
       });
     });
-    srv.listen(0, '127.0.0.1', () => resolve(srv.address().port));
+    // A fixed port keeps the page origin the same on every start, so saved games in localStorage survive. Falls back to any free port.
+    srv.once('error', () => srv.listen(0, '127.0.0.1', () => resolve(srv.address().port)));
+    srv.listen(47810, '127.0.0.1', () => resolve(srv.address().port));
   });
 }
 
 app.whenReady().then(async () => {
   const port = await serve();
   Menu.setApplicationMenu(null);
-  const win = new BrowserWindow({ width: 1600, height: 950, backgroundColor: '#10141a', title: 'Exhibition Loop', autoHideMenuBar: true, webPreferences: { contextIsolation: true } });
+  const win = new BrowserWindow({ width: 1600, height: 950, backgroundColor: '#10141a', title: 'Brisbane Trains: Exhibition Loop', autoHideMenuBar: true, webPreferences: { contextIsolation: true } });
   win.maximize();
   win.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && input.key === 'F11') win.setFullScreen(!win.isFullScreen()); });
   win.loadURL(`http://127.0.0.1:${port}/index.html`);
