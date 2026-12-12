@@ -1,0 +1,12 @@
+g.evaluate("APP.autoScale=.6")
+[x for x in g.query_selector_all('#menu button') if x.is_visible()][0].tap(); time.sleep(1)
+p0=g.evaluate("APP.camera.position.toArray()")
+def tapb(t): g.locator('#views button',has_text=t).first.tap(); time.sleep(2)
+if g.evaluate("document.getElementById('views').classList.contains('win-min')"): g.locator('#views .win-min-b').tap(); time.sleep(1)
+g.evaluate("APP.follow=APP.sim.trains[0]"); tapb('Walk inside'); g.screenshot(path=out+'_a.png')
+tapb('Walk freely'); p0=g.evaluate("APP.camera.position.toArray()")
+b=g.locator('#stick').bounding_box(); cx,cy=b['x']+66,b['y']+66
+g.evaluate("""([x,y])=>{const e=document.elementFromPoint(x,y);window.hit=e.id||e.tagName;const s=document.getElementById('stick');s.setPointerCapture=()=>{};s.hasPointerCapture=()=>true;s.dispatchEvent(new PointerEvent('pointerdown',{pointerId:9,clientX:x,clientY:y-60,bubbles:true}))}""",[cx,cy]); time.sleep(4); g.screenshot(path=out+'_b.png')
+p1=g.evaluate("APP.camera.position.toArray()"); print('stick on top',g.evaluate("hit"),'moved',round(sum((a-b)**2 for a,b in zip(p0,p1))**.5,1))
+g.evaluate("document.getElementById('stick').dispatchEvent(new PointerEvent('pointerup',{pointerId:9}))")
+print('mode',g.evaluate("[APP.views.mode,document.getElementById('toast').textContent].join()")); g.evaluate("APP.views.set('free')"); time.sleep(1); g.locator('#walkbar button').first.tap(); time.sleep(2); g.screenshot(path=out+'_c.png'); print('err',g.evaluate("APP.renderer.getContext().getError()"))
