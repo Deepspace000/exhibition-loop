@@ -111,6 +111,9 @@ export function buildBuildings(scene, S) {
     buildLandmarks({ box: (...a) => box(...a, 0), setBase: y => { base = y; }, setKind: (k, h) => { kind = k; seed = k + 0.5; bh = h; }, color: h => { let c = hexes.get(h); if (!c) { c = new THREE.Color().setHex(h); hexes.set(h, c); } return c; },
       vert: (q, n, c, u, v, ny = 0) => T.vert(q[0], q[1], q[2], n[0], ny, n[1], c.r, c.g, c.b, u, v, kind < 0 ? 0 : 12, seed, bh), tri: (a, b, c) => T.tri(a, c, b),
       flat: (q, hex) => { seed = 0.5; const t = THREE.ShapeUtils.triangulateShape(q.map(v => new THREE.Vector2(v[0], v[2])), []); for (const k of t) poly([q[k[0]], q[k[2]], q[k[1]]], hex, 6, [q[k[0]], q[k[2]], q[k[1]]].map(v => [v[0], v[2]])); } }); }
+  // the railway above ground, to keep buildings clear of it
+  const lines = new Map(); for (const q of S.rails) if (q.kind !== 'tunnel') for (let i = 1; i < q.p.length; i++) { const a = q.p[i - 1], e = q.p[i], n = Math.ceil(Math.hypot(e[0] - a[0], e[2] - a[2]) / 4); for (let k = 0; k <= n; k++) { const f = k / n, x = a[0] + (e[0] - a[0]) * f, z = a[2] + (e[2] - a[2]) * f, g = Math.floor(x / 20) + ',' + Math.floor(z / 20); let l = lines.get(g); if (!l) lines.set(g, l = []); l.push([x, a[1] + (e[1] - a[1]) * f, z, q.kind]); } }
+  const railIn = p => { const X = p.map(q => q[0]), Z = p.map(q => q[1]); let r = null; for (let i = Math.floor(Math.min(...X) / 20); i <= Math.floor(Math.max(...X) / 20); i++) for (let j = Math.floor(Math.min(...Z) / 20); j <= Math.floor(Math.max(...Z) / 20); j++) for (const q of lines.get(i + ',' + j) || []) if (inPoly(p, q[0], q[2])) r = !r ? [q[1], q[1], q[3]] : [Math.min(r[0], q[1]), Math.max(r[1], q[1]), q[3]]; return r; };
   for (let bi = 0; bi < S.buildings.length; bi++) {
     const b = S.buildings[bi]; let p = b.p; if (p.length < 3 || b.lm) continue;
     if (p.length > 3 && p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p = p.slice(0, -1);
@@ -122,7 +125,9 @@ export function buildBuildings(scene, S) {
     cx /= p.length; cz /= p.length; base = ysum / p.length;
     const roofOnly = b.c === 'roof' || b.c === 'carport' || b.c === 'shelter';
     const small = !roofOnly && b.h < 10.5 && area < 420 && b.c !== 'industrial' && b.c !== 'warehouse' && b.c !== 'retail' && b.c !== 'commercial';
-    const hgt = Math.max(small ? 3.7 : 2.6, b.h), yt = base + hgt, yb = ymin - 1.2, o = obbOf(p), rectish = area / ((o.a1 - o.a0) * (o.b1 - o.b0)) > 0.74;
+    let hgt = Math.max(small ? 3.7 : 2.6, b.h), yb = ymin - 1.2;
+    if (small) { const l = railIn(p); if (l && l[2] === 'bridge' && l[0] > base + 2.5) { hgt = Math.min(hgt, Math.max(2, l[0] - 1.5 - base)); b.h = hgt; } else if (l && b.c === 'train_station') { const top = base + hgt; yb = base = l[1] + 4.7; hgt = Math.max(3.7, top - base); b.y0 = yb; } }      // lower than a rail bridge above it; a station building over the line starts above the trains
+    const yt = base + hgt, o = obbOf(p), rectish = area / ((o.a1 - o.a0) * (o.b1 - o.b0)) > 0.74;
     T = b.over ? sets.over : sets.main;
     const P2 = (a, bb) => [o.ax * a + o.bx * bb, o.az * a + o.bz * bb];
 

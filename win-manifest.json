@@ -1,5 +1,5 @@
 {
- "version": "0.6.1",
+ "version": "0.7.0",
  "shell": 1,
  "files": {
   "data/scene.json": {
@@ -382,6 +382,86 @@
    "size": 31768,
    "sha256": "c25b7930e570e9ec56173cd3b866ec8d2e10016630db3937efb439daf1cedbf6"
   },
+  "sounds/CREDITS.md": {
+   "size": 1916,
+   "sha256": "dd3c2ddb85aa83512a9bceb4d0a8cc80ff0113041e69c4b07cbe66455b2cb021"
+  },
+  "sounds/arrive.mp3": {
+   "size": 295751,
+   "sha256": "5c72c15d8a357beb7148c81be6b60d9d6d6c68e32a222fec9eb5d4690915a05d"
+  },
+  "sounds/bell.mp3": {
+   "size": 18434,
+   "sha256": "86ec0bc14c9ad3cccc29142f50b299f58849f6aa6001cc86f3edaf77184dccca"
+  },
+  "sounds/birds.mp3": {
+   "size": 678706,
+   "sha256": "b6a2ae61668be6e49fcfa46e7aec085ef5261cec19d7a70c9835be9f7baf8278"
+  },
+  "sounds/chime.mp3": {
+   "size": 18592,
+   "sha256": "68ea07b9f347681631e447d70677eb428c70cec1b3dcda259eb952a2a56a4978"
+  },
+  "sounds/city.mp3": {
+   "size": 666794,
+   "sha256": "f9f4fbbb104ba568dbbabc1c441fab8443e2bbf264211f8e470174dafb7fa875"
+  },
+  "sounds/crowd.mp3": {
+   "size": 474951,
+   "sha256": "84a559021e84fd8e6fd8260098d10c5be602b79cbc6d4713f463652fb1d4f910"
+  },
+  "sounds/depart.mp3": {
+   "size": 155735,
+   "sha256": "657f230b4c791f51855ed36f1cec8ca14b1973cb5e9c9ca614a1d559ce8261b0"
+  },
+  "sounds/doors_close.mp3": {
+   "size": 27735,
+   "sha256": "4e6dd9f4fb952fcfb45615e96acdf0786af881b2ee3870386642c1e3dcd1b4ae"
+  },
+  "sounds/doors_open.mp3": {
+   "size": 20682,
+   "sha256": "0180a5d6913e97e1277fcf0df6828a801704beadcb48c43cfaf54495089dddf6"
+  },
+  "sounds/horn_long.mp3": {
+   "size": 44714,
+   "sha256": "a802c373dd00b27488c08c9074de90b0f91fb9ed6c915e466748ef6def0575f1"
+  },
+  "sounds/horn_short.mp3": {
+   "size": 7098,
+   "sha256": "bbcb5e648ca55f744bb5ee6322f057dbb9044498afd2bcca2a2d7814b44939f5"
+  },
+  "sounds/inside.mp3": {
+   "size": 450814,
+   "sha256": "9bc309b9cef3a5a349fa199f62e63c147273299231f9788464ab9eb5a76908ad"
+  },
+  "sounds/motor.mp3": {
+   "size": 20733,
+   "sha256": "20aa996b3113e63a56c1e5533bc23d58f5ce87f368b3bdd5f30dc1a65e39eaac"
+  },
+  "sounds/motorway.mp3": {
+   "size": 486863,
+   "sha256": "1c1ca6b74e74516b38662c93b511aa7e7f3449b7f74f0aac8244e232183d63ad"
+  },
+  "sounds/roll.mp3": {
+   "size": 72559,
+   "sha256": "04d0aedcc5961401eda7f03a291c9fd6ffe2b5796bcc27edfe6c8775bd91fcdd"
+  },
+  "sounds/squeal.mp3": {
+   "size": 109340,
+   "sha256": "ca9d714b756689d2c044741739717ef1d195d1fc53167e74e3c9ecf18da2ae4f"
+  },
+  "sounds/station.mp3": {
+   "size": 558960,
+   "sha256": "d8f05f444435468aef69aec9534572515af2d308be64025d563a97d8a512cb35"
+  },
+  "sounds/traffic.mp3": {
+   "size": 654882,
+   "sha256": "5f3655a90130c10853ac8f79347622c312485f5f7a8d25d26926cd4eff28da55"
+  },
+  "src/audio.js": {
+   "size": 16525,
+   "sha256": "b231b31b871097688262a40f05b4d2de133aeb3268adb9aaeca870b84a0dee4a"
+  },
   "src/boats.js": {
    "size": 14217,
    "sha256": "4272e56ebc5d9410b106ff43df1ef6fc401fc737b1f5797bb033a881c1ea54dd"
@@ -391,8 +471,8 @@
    "sha256": "550a197ceefe03deb8d6945d953a322ce808c810782c6613fd58ec32c3858685"
   },
   "src/buildings.js": {
-   "size": 41691,
-   "sha256": "290796983c2ed264ae2b1c561cad9a158e7228e98d3a97f22410f30782f0d7aa"
+   "size": 43058,
+   "sha256": "72d289b954ada6d5686ae347e3bc717c6d361b95e17ae4f414082ded79c8b4f7"
   },
   "src/crossings.js": {
    "size": 16790,
@@ -411,8 +491,8 @@
    "sha256": "1cddd2bcb90efb81bba15b08c1cd14c2d9d89e57782a1d9a42dba13349ad8b8f"
   },
   "src/extras.js": {
-   "size": 14280,
-   "sha256": "eac39119e1e6792fb1bb0f88db138ecdc2b6e004521e51c6242f40bee9b7c1b3"
+   "size": 15559,
+   "sha256": "bee0ace1bf54bd7cec47e0850fb91c7a9892ae986363457917a66f1f2a396863"
   },
   "src/figure.js": {
    "size": 2689,
@@ -439,12 +519,12 @@
    "sha256": "4392a36fd32094589330710ecaba2c6fb48a5e1c3e5350a67efd38a3c9724077"
   },
   "src/life.js": {
-   "size": 37518,
-   "sha256": "b9a575adb9a54294784d31a70c12db5674b93153045ae129c837db012273dd1f"
+   "size": 38586,
+   "sha256": "4c8242c8209b00f602aa2de86dab27536aaca8826f0cebf89859203982b59ace"
   },
   "src/main.js": {
-   "size": 25326,
-   "sha256": "def87bfa13ec29367137d0b055c9114a451a13708da53112afcf53aa51d472a5"
+   "size": 26071,
+   "sha256": "c9d56ecee5bf3d2f6a5464ff80f47a874d85b0b70832baf473f3a95b13314e4c"
   },
   "src/nightfx.js": {
    "size": 3407,
@@ -458,6 +538,10 @@
    "size": 7707,
    "sha256": "ae6354ba28fe919301cfef726049ff49ba673f355628aeb7946e077ccb62c0ea"
   },
+  "src/photo.js": {
+   "size": 2920,
+   "sha256": "d56bde001c1de56b354ac0f70d9efccef715f08f8fe871b773a1e69741c45c20"
+  },
   "src/platfit.js": {
    "size": 6616,
    "sha256": "729ef486832fade0ef4e155a2da53b82b2ec924a94799a48031a4dcfeaf8193f"
@@ -467,8 +551,8 @@
    "sha256": "037c87745fb580423f40ab1a64d0854fa73f275fc126a01f725c565e43898fe1"
   },
   "src/river.js": {
-   "size": 7903,
-   "sha256": "c76a7e3b826e915708727e2868e7144d1e406715c31a13c674a91ad522b5d236"
+   "size": 7999,
+   "sha256": "16ef9fb28cf9ab63cd359d083f8e39c62aa426d534558142106da69943f4ab3e"
   },
   "src/roadsigns.js": {
    "size": 38104,
@@ -479,8 +563,8 @@
    "sha256": "db932341b36116d28702af17fe5f8b25d025da4ca9de7dbf82dd86334517ea87"
   },
   "src/shell.js": {
-   "size": 20984,
-   "sha256": "1f6b6d45cae6580898f829636738a69bac053ce2a10793dec421287738429685"
+   "size": 22166,
+   "sha256": "e95805dc484233753f01e89ab0c88223e023058494a6e97b3997ac16cd18864d"
   },
   "src/sim.js": {
    "size": 29032,
@@ -511,8 +595,8 @@
    "sha256": "74d510e6965f23aedf8ddb8b218518f4d840f42a14e0fd83bafe7975fc75228b"
   },
   "src/views.js": {
-   "size": 32971,
-   "sha256": "4bb97ded2173da542e200e3a459c5e62189d7c45197400f0abc81e48384a205f"
+   "size": 37470,
+   "sha256": "c4dae2d0810bf4baf1e49dbbc387b342dd5763de3b1c08d8c0f72d816fd8d626"
   },
   "src/walkfree.js": {
    "size": 9047,

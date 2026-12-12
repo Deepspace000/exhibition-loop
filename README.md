@@ -34,6 +34,8 @@ A living 3D diorama of Brisbane's inner-city railway: Roma Street, Central, Fort
 | V, 1 to 9, 0 | Camera views |
 | X | Tunnel cutaway |
 | T | Tilt-shift |
+| H | Horn of the train you are following. Hold it down for a long one |
+| C | Save a photo of the view without the buttons, at itch.io size (choose the size in the settings) |
 | Esc | Stop following |
 
 ## What is real and what is assumed
@@ -57,6 +59,8 @@ then open http://localhost:8079/. For the Windows app: `npm install`, then `npm 
 To rebuild the scene from source data: `python tools/build_scene.py` (needs numpy, scipy, Pillow; the Overture buildings file is fetched with the `overturemaps` tool, see `tools/`).
 
 ## Credits and licences
+
+Sounds: recordings from freesound.org, all released under CC0. The list is in [sounds/CREDITS.md](sounds/CREDITS.md).
 
 - Map data © OpenStreetMap contributors, Open Database Licence.
 - Building footprints and heights: Overture Maps Foundation (includes OpenStreetMap and Microsoft ML Buildings data).

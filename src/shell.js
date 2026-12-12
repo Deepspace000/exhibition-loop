@@ -226,12 +226,19 @@ export function initShell(APP) {
       sliders[k] = { inp, val }; box.append(h('div', { class: 'mn-row' }, h('label', { for: id }, t), inp, val));
     }
     syncWeather();
+    // sound
+    if (APP.audio) {
+      box.append(h('div', { class: 'mn-sec' }, 'Sound')); S.vol = S.vol || {};
+      for (const [k, t, d] of APP.audio.volumes) { const val = h('span', { class: 'val' }, Math.round((S.vol[k] ?? d) * 100) + '%'), id = 'vol-' + k, inp = h('input', { type: 'range', min: 0, max: 100, step: 1, value: Math.round((S.vol[k] ?? d) * 100), id, oninput: () => { val.textContent = inp.value + '%'; S.vol[k] = +inp.value / 100; APP.audio.setVolume(k, S.vol[k]); saveSettings(); } }); box.append(h('div', { class: 'mn-row' }, h('label', { for: id }, t), inp, val)); }
+      box.append(h('div', { class: 'mn-note' }, 'H sounds the horn of the train you are following. Hold it down for a long one.'));
+    }
     // display
     box.append(h('div', { class: 'mn-sec' }, 'Display'));
     const tb = h('div', { class: 'mn-choice' });
     for (const b of toggleButtons()) tb.append(h('button', { class: b.classList.contains('on') ? 'on' : '', onclick: () => { b.click(); S.toggles = readToggles(); saveSettings(); render(); focusFirst2(b.textContent); } }, b.textContent));
     box.append(tb, h('div', { class: 'mn-note' }, 'Picture quality (lower is smoother on slow computers)'),
       choice([['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], S.quality, v => { S.quality = v; APP.autoScale = 1; forgetLow(); saveSettings(); applyQuality(); }));
+    if (APP.photo) box.append(h('div', { class: 'mn-note' }, 'Photo size (the Photo button or C). The first two are for an itch.io game page, the last one is for its cover'), choice([['page', '1920 x 1080'], ['big', '3840 x 2160'], ['cover', '630 x 500']], S.photo || 'page', v => { S.photo = APP.photo.size = v; saveSettings(); }));
     box.append(h('div', { class: 'mn-list', style: 'margin-top:16px' }, back()));
     return box;
   }
@@ -273,6 +280,8 @@ export function initShell(APP) {
 
   // ---- start
   APP.shell = api; api.applyQuality = applyQuality;
+  if (APP.photo && S.photo) APP.photo.size = S.photo;
+  for (const k in S.vol || {}) APP.audio?.setVolume(k, S.vol[k]);
   writeToggles(S.toggles); applyQuality(); applyClock();
   $('loading').hidden = true; $('loading').remove();
   if (/[?&]nomenu\b/.test(location.search)) { running = true; menu.hidden = true; } else api.open();

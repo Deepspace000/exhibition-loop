@@ -30,7 +30,7 @@ import { buildNightFx } from './nightfx.js';
 const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !LITE }); gpu.renderer = renderer;
 renderer.setPixelRatio(Math.min(devicePixelRatio, pick(2, 1.2, 0.85)));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = LITE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; if (LITE) renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = LITE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 canvas.addEventListener('webglcontextlost', () => { if (!LITE) return; if (!document.hidden) dropLow(); const again = () => { if (!document.hidden) location.reload(); }; again(); document.addEventListener('visibilitychange', again); });      // Safari took the graphics memory back: start again
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 
@@ -116,6 +116,7 @@ const TiltShift = {
   fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 res; uniform float focus, band, strength, sat; varying vec2 vUv;
     void main(){
       float d = abs(vUv.y - focus), r = strength * smoothstep(band, band + 0.4, d);
+      if (r < 0.35) { vec3 c = texture2D(tDiffuse, vUv).rgb; gl_FragColor = vec4(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, sat), 1.0); return; }      // sharp here: one look is enough
       vec3 acc = vec3(0.0); float tw = 0.0;
       for (int i = 0; i < TAPS; i++) {
         float fi = float(i), a = fi * 2.39996323, rad = sqrt((fi + 0.5) / float(TAPS)) * r;
@@ -136,11 +137,11 @@ function makeComposer() {
   tilt = new ShaderPass(TiltShift); composer.addPass(tilt);
   composer.addPass(new OutputPass());
 }
-function resize() {
-  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+function resize(w, h) {
+  if (!(w > 0 && h > 0)) { w = innerWidth; h = innerHeight; } renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   if (composer) { composer.setSize(w, h); tilt.uniforms.res.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio()); }
 }
-addEventListener('resize', resize);
+addEventListener('resize', () => resize());
 
 // ---------------------------------------------------------------- HUD
 const $ = id => document.getElementById(id);
@@ -201,7 +202,7 @@ async function boot() {
   let crowdMin = null, crowdDay = null, crowdT = 0;
   const crowd = () => { const d = env.day ?? 3, jump = crowdMin == null || d !== crowdDay && Math.abs(env.minutes - crowdMin) < 1400 || Math.abs(env.minutes - crowdMin) > 25 && Math.abs(env.minutes - crowdMin) < 1415; if (!jump && ++crowdT % 6) return; crowdMin = env.minutes; crowdDay = d;
     APP.life.traffic.setLevel(level('road', env.minutes, d), camera.position, jump); APP.life.people.setLevels(k => level(k, env.minutes, d)); if (jump) APP.service?.repack?.(); };
-  let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); boats.update(sdt, lifeT); });
+  let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt, camera); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); boats.update(sdt, lifeT); });
   await loader.step('Cutaway view', 0.96);
   buildCutaway(scene, world.S);
   const tiles = APP.tiles = tileWorld(scene, green.LOW); tiles.detail = pick(1, 0.55, 0.35);
@@ -222,6 +223,8 @@ async function boot() {
     const st = APP.stations, meshes = [scene.getObjectByName('platforms')]; for (const q of st?.P || []) if (q.esc && q.pl.bend) { const b = q.pl.bend, E = q.esc; q.pl.flat = (E.O[0] + E.U[0] * 6.5 - b.cx) * b.ax + (E.O[1] + E.U[1] * 6.5 - b.cz) * b.az; }
     st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift); APP.life.people.clearOut(APP.escalators?.blocked || (() => false));
   } catch (e) { console.error('platform slopes not applied', e); }
+  try { const m = await import('./photo.js'); APP.photo = m.buildPhoto(APP, resize); } catch (e) { console.error('photo button not loaded', e); }
+  try { const m = await import('./audio.js'); APP.audio = m.buildAudio(APP); } catch (e) { console.error('sound not loaded', e); }
   try { const m = await import('./trainspace.js'); APP.trainSpace = m.clearTrainSpace(scene, APP.sim); } catch (e) { console.error('train space not checked', e); }
   try { const m = await import('./windows.js'); m.buildWindows(APP); } catch (e) { console.error('windows not loaded', e); }
   if (TOUCH) {      // no keyboard: leave the key letters out of the buttons, and say how to use fingers
@@ -263,12 +266,13 @@ async function boot() {
     for (const m of signMats) m.emissiveIntensity = 0.55 * env.night;
     for (const g of nightGlow) g[0].emissiveIntensity = g[1] * env.night;
     streetLamps.mat.color.setRGB(6 * env.night, 4.6 * env.night, 2.6 * env.night);
-    if (LITE) { if (shadeT-- <= 0) { renderer.shadowMap.needsUpdate = true; shadeT = 2; trim(); } pace(dt); }
+    if (shadeT-- <= 0) { renderer.shadowMap.needsUpdate = true; shadeT = pick(1, 2); trim(); } if (LITE) pace(dt);      // shadows are redrawn every second frame (every third on a tablet)
+    scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once a frame, not again for the shadows and the reflection
     composer.render();
   };
   // tablets: if the picture is not smooth, draw it a little smaller (never below 0.6 of the chosen quality)
-  const trim = () => { for (const T of APP.sim?.trains || []) for (const c of T.model.cars) { const far = c.obj.position.distanceToSquared(camera.position) > 360 * 360; if (far !== !!c.far) { c.far = far; const k = c.obj.children[0].children; k[3].visible = k[4].visible = !far; } } };      // wheels and small parts under far trains
-  let shadeT = 0, pT = 0, pN = 0; const pace = dt => { if (document.hidden || dt > 0.099) { pT = pN = 0; return; } pT += dt; if (++pN && pT > 4) { if (pN / pT < 26 && (APP.autoScale ?? 1) > 0.62) { APP.autoScale = (APP.autoScale ?? 1) * 0.85; tiles.detail *= 0.85; APP.shell?.applyQuality?.(); } pT = pN = 0; } };
+  const trim = () => { for (const T of APP.sim?.trains || []) for (const c of T.model.cars) { const far = c.obj.position.distanceToSquared(camera.position) > TRIM * TRIM; if (far !== !!c.far) { c.far = far; const k = c.obj.children[0].children; k[3].visible = k[4].visible = !far; } } };      // wheels and small parts under far trains
+  const TRIM = pick(650, 360); let shadeT = 0, pT = 0, pN = 0; const pace = dt => { if (document.hidden || dt > 0.099) { pT = pN = 0; return; } pT += dt; if (++pN && pT > 4) { if (pN / pT < 26 && (APP.autoScale ?? 1) > 0.62) { APP.autoScale = (APP.autoScale ?? 1) * 0.85; tiles.detail *= 0.85; APP.shell?.applyQuality?.(); } pT = pN = 0; } };
   renderer.setAnimationLoop(frame); running();
   APP.frame = (n = 3) => { for (let i = 0; i < n; i++) frame(performance.now()); renderer.getContext().finish(); return n; };   // for testing in a hidden tab
 }

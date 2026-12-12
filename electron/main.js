@@ -4,7 +4,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const TEST = !app.isPackaged && process.env.BTEL_TEST ? require(process.env.BTEL_TEST) : null;          // development only: a hidden window driven by a test script
 if (TEST) app.setPath('userData', process.env.BTEL_USERDATA);
 const updater = require('./updater');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg' };
 
 function serve() {
   return new Promise(resolve => {
@@ -30,6 +30,7 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({ width: 1600, height: 950, backgroundColor: '#10141a', title: 'Brisbane Trains: Exhibition Loop', autoHideMenuBar: true, show: !TEST, webPreferences: { contextIsolation: true, preload: path.join(__dirname, 'preload.js'), backgroundThrottling: !TEST } });
   if (!TEST) win.maximize();
   win.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && input.key === 'F11') win.setFullScreen(!win.isFullScreen()); });
+  win.webContents.session.on('will-download', (e, item) => { const d = path.join(app.getPath('pictures'), 'Brisbane Trains'); try { fs.mkdirSync(d, { recursive: true }); item.setSavePath(path.join(d, path.basename(item.getFilename()))); } catch {} });      // photos
   const url = `http://127.0.0.1:${port}/index.html`;
   updater.onState(s => { if (!win.isDestroyed()) win.webContents.send('update:state', s); });
   ipcMain.handle('update:state', () => updater.state); ipcMain.handle('update:check', () => updater.check());

@@ -50,12 +50,17 @@ export function buildCutaway(scene, S) {
   const V = [], I = [];
   const quad = (a, b, c2, d, col) => { const o = V.length / 6; for (const p of [a, b, c2, d]) V.push(p[0], p[1], p[2], col[0], col[1], col[2]); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
   const FLOOR = [0.2, 0.2, 0.21], WALL = [0.36, 0.35, 0.33];
+  // a floor stops short of a lower track beside it, with a small wall down to that track's floor
+  const low = new Map(); S.rails.forEach((r, ri) => { if (r.kind === 'tunnel') for (const p of r.pts) { const k = Math.floor(p.x / 10) + ',' + Math.floor(p.z / 10); let l = low.get(k); if (!l) low.set(k, l = []); l.push([p.x, p.y, p.z, ri]); } });
+  const reach = (p, tx, tz, s, ri) => { let w = 6.4, y = null; const i0 = Math.floor(p.x / 10), j0 = Math.floor(p.z / 10); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const q of low.get(i + ',' + j) || []) { if (q[3] === ri) continue; const dx = q[0] - p.x, dz = q[2] - p.z, lat = (-dx * tz + dz * tx) * s; if (Math.abs(dx * tx + dz * tz) > 2.6 || lat < 1 || lat > 8.8 || q[1] > p.y - 0.12 || q[1] < p.y - 7) continue; const v = Math.max(2.2, lat - 2.3); if (v < w) { w = v; y = q[1]; } } return [w, y]; };
   S.rails.forEach((r, ri) => {
     if (r.kind !== 'tunnel') return; const pts = r.pts;
     for (let i = 0; i < pts.length - 1; i += 2) {
       const a = pts[i], b = pts[Math.min(pts.length - 1, i + 2)]; let tx = b.x - a.x, tz = b.z - a.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
       const P = (p, off, y) => [p.x - tz * off, y, p.z + tx * off];
-      quad(P(a, -6.4, a.y - 0.66), P(a, 6.4, a.y - 0.66), P(b, 6.4, b.y - 0.66), P(b, -6.4, b.y - 0.66), FLOOR);
+      const al = reach(a, tx, tz, -1, ri), ar = reach(a, tx, tz, 1, ri), bl = reach(b, tx, tz, -1, ri), br = reach(b, tx, tz, 1, ri);
+      quad(P(a, -al[0], a.y - 0.66), P(a, ar[0], a.y - 0.66), P(b, br[0], b.y - 0.66), P(b, -bl[0], b.y - 0.66), FLOOR);
+      for (const [s, u, w] of [[-1, al, bl], [1, ar, br]]) if (u[1] !== null || w[1] !== null) quad(P(a, s * u[0], a.y - 0.66), P(b, s * w[0], b.y - 0.66), P(b, s * w[0], (w[1] ?? u[1]) - 0.7), P(a, s * u[0], (u[1] ?? w[1]) - 0.7), WALL);
       for (const s of [-1, 1]) {
         const ma = P(a, s * 6.2, 0), mb = P(b, s * 6.2, 0);
         if (hash.near((ma[0] + mb[0]) / 2, (ma[2] + mb[2]) / 2, 5.6, ri)) continue;       // another road beside us: no wall between

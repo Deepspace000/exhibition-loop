@@ -151,9 +151,10 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     const dark = new THREE.InstancedMesh(mergeGeometries(T.dark()), new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.2, metalness: 0.6 }), n);
     const head = new THREE.InstancedMesh(mergeGeometries([box(-hw, hy, L, 0.34, 0.16, 0.05), box(hw, hy, L, 0.34, 0.16, 0.05)]), lifeMats.head, n);
     const tail = new THREE.InstancedMesh(mergeGeometries([box(-hw, hy + 0.12, -L, 0.3, 0.14, 0.05), box(hw, hy + 0.12, -L, 0.3, 0.14, 0.05)]), lifeMats.tail, n);
-    for (let i = 0; i < n; i++) { c.setHex(T.cols[(r() * T.cols.length) | 0]); paint.setColorAt(i, c); }
+    const tint = new Float32Array(n * 3); paint.setColorAt(0, c); for (let i = 0; i < n; i++) { c.setHex(T.cols[(r() * T.cols.length) | 0]); c.toArray(tint, i * 3); }
+    dark.instanceMatrix = head.instanceMatrix = tail.instanceMatrix = paint.instanceMatrix; for (const b of [paint.instanceMatrix, paint.instanceColor]) b.setUsage(THREE.DynamicDrawUsage);      // the four parts of a car share one list of places
     paint.castShadow = true; for (const m of [paint, dark, head, tail]) { m.userData.cuttable = true; m.frustumCulled = false; scene.add(m); }
-    meshes[t] = [paint, dark, head, tail];
+    meshes[t] = { parts: [paint, dark, head, tail], m: paint.instanceMatrix, c: paint.instanceColor, tint, n: 0 };
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), One = new THREE.Vector3(1, 1, 1), F = new THREE.Vector3(), Zp = new THREE.Vector3(0, 0, 1);
   const onRoad = roads.map(() => []);      // vehicles by road, rebuilt each step
@@ -174,11 +175,10 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
   // ---- car following (IDM) with signals acting as a stopped vehicle at the stop line
   const pool = veh.slice(), spare = [], keys = new Float64Array(pool.length), grp = new Int32Array(pool.length); let n = veh.length, ord = Array.from({ length: n }, (_, i) => i), target = n;
   // the number of vehicles follows the time of day: they come and go away from the camera
-  const hide = v => { M.makeScale(0, 0, 0); for (const m of meshes[v.type]) m.setMatrixAt(v.k, M); };
   function setLevel(f, cam, jump) {
     near = cam;
     target = Math.round(pool.length * Math.max(0.02, f)); let left = jump ? 1e9 : 4, changed = false;
-    while (veh.length > target && left-- > 0) { let i = -1; for (let t = 0; t < (jump ? 1 : 12); t++) { const j = (r() * veh.length) | 0; if (jump || !cam || Math.hypot(veh[j].x - cam.x, veh[j].z - cam.z) > 350) { i = j; break; } } if (i < 0) break; const v = veh[i]; veh[i] = veh[veh.length - 1]; veh.pop(); spare.push(v); hide(v); changed = true; }
+    while (veh.length > target && left-- > 0) { let i = -1; for (let t = 0; t < (jump ? 1 : 12); t++) { const j = (r() * veh.length) | 0; if (jump || !cam || Math.hypot(veh[j].x - cam.x, veh[j].z - cam.z) > 350) { i = j; break; } } if (i < 0) break; const v = veh[i]; veh[i] = veh[veh.length - 1]; veh.pop(); spare.push(v); changed = true; }
     while (veh.length < target && spare.length && left-- > 0) { const v = spare.splice((r() * spare.length) | 0, 1)[0]; let ok = false; for (let t = 0; t < 12 && !ok; t++) { const rd = pickRoad(); if (rd.k === 'busway' && v.type !== 'bus' || rd.k === 'service' && v.type === 'bus') continue; v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : r() < 0.5 ? 1 : -1; v.lane = lane(rd); const p = rd.pts[Math.min(rd.pts.length - 1, Math.floor(v.d / 5))]; ok = clear(v) && (jump || !cam || Math.hypot(p[0] - cam.x, p[1] - cam.z) > 350); } if (!ok) { spare.push(v); continue; } v.s = v.rd.v * v.f * 0.6; v.stopT = 0; v.wait = 0; v.commit = null; veh.push(v); changed = true; }
     if (changed) { n = veh.length; ord = Array.from({ length: n }, (_, i) => i); }
   }
@@ -228,25 +228,31 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     const s = Math.min(R.ns - 1.001, Math.max(0, d / R.hs)), c = Math.min(3.999, Math.max(0, (o / R.e + 1) * 2)), i = s | 0, j = c | 0, f = s - i, g = c - j, h = R.h, k = i * 5 + j;
     return (h[k] * (1 - g) + h[k + 1] * g) * (1 - f) + (h[k + 5] * (1 - g) + h[k + 6] * g) * f;
   };
-  let ahead = 0;
-  function write() {
+  let ahead = 0; const fr = new THREE.Frustum(), fm = new THREE.Matrix4();
+  function write(cam) {
+    if (cam) { cam.updateMatrixWorld(); fr.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); } for (const t in meshes) meshes[t].n = 0; const pl = fr.planes, cp = cam?.position;
     for (const v of veh) {
       const rd = v.rd, at = v.d + v.s * v.dir * ahead; const nD = rd.D.length; let lo = Math.min(nD - 2, Math.max(0, v.i | 0)); while (lo < nD - 2 && rd.D[lo + 1] <= at) lo++; while (lo > 0 && rd.D[lo] > at) lo--; v.i = lo; const hi = lo + 1;
       const a = rd.pts[lo], b = rd.pts[hi], f = (at - rd.D[lo]) / Math.max(1e-6, rd.D[hi] - rd.D[lo]);
       let tx = (b[0] - a[0]) * v.dir, tz = (b[1] - a[1]) * v.dir; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+      v.x = a[0] + (b[0] - a[0]) * f + tz * v.lane; v.z = a[1] + (b[1] - a[1]) * f - tx * v.lane; v.tx = tx; v.tz = tz;
+      if (cam) {      // out of the picture (with room for its shadow): nothing to draw
+        const y = v.y ?? rd.Y[lo]; let out = false; for (let q = 0; q < 4; q++) { const n = pl[q].normal; if (n.x * v.x + n.y * y + n.z * v.z + pl[q].constant < -22) { out = true; break; } }
+        if (out && (Math.abs(v.x - cp.x) > 70 || Math.abs(v.z - cp.z) > 70)) continue;
+      }
       const ax = v.len * 0.3, off = v.lane * v.dir, d0 = Math.max(0, at - ax), d1 = Math.min(rd.L, at + ax), h0 = surf(rd, d0, off), h1 = surf(rd, d1, off), hl = surf(rd, at, off + v.dir * 0.8), hr = surf(rd, at, off - v.dir * 0.8);      // wheels: rear, front, and either side
       const y = (h0 + h1) / 2, dy = (h1 - h0) / Math.max(0.5, d1 - d0) * v.dir, ro = Math.max(-0.2, Math.min(0.2, (hl - hr) / 1.6));
-      v.x = a[0] + (b[0] - a[0]) * f + tz * v.lane; v.z = a[1] + (b[1] - a[1]) * f - tx * v.lane; v.tx = tx; v.tz = tz; v.y = y;
-      const q = 1 / Math.sqrt(1 + dy * dy), fx = tx * q, fy = dy * q, fz = tz * q, o = v.k * 16;      // keep left; forward = (fx, fy, fz)
-      for (const m of meshes[v.type]) { const e = m.instanceMatrix.array; e[o] = tz; e[o + 1] = ro; e[o + 2] = -tx; e[o + 3] = 0; e[o + 4] = -fy * tx - ro * tz; e[o + 5] = fz * tz + fx * tx; e[o + 6] = -fy * tz + ro * tx; e[o + 7] = 0; e[o + 8] = fx; e[o + 9] = fy; e[o + 10] = fz; e[o + 11] = 0; e[o + 12] = v.x; e[o + 13] = y; e[o + 14] = v.z; e[o + 15] = 1; }
+      v.y = y;
+      const q = 1 / Math.sqrt(1 + dy * dy), fx = tx * q, fy = dy * q, fz = tz * q, G = meshes[v.type], g = G.n++, o = g * 16, e = G.m.array, u = G.c.array, w = G.tint; u[g * 3] = w[v.k * 3]; u[g * 3 + 1] = w[v.k * 3 + 1]; u[g * 3 + 2] = w[v.k * 3 + 2];      // keep left; forward = (fx, fy, fz)
+      e[o] = tz; e[o + 1] = ro; e[o + 2] = -tx; e[o + 3] = 0; e[o + 4] = -fy * tx - ro * tz; e[o + 5] = fz * tz + fx * tx; e[o + 6] = -fy * tz + ro * tx; e[o + 7] = 0; e[o + 8] = fx; e[o + 9] = fy; e[o + 10] = fz; e[o + 11] = 0; e[o + 12] = v.x; e[o + 13] = y; e[o + 14] = v.z; e[o + 15] = 1;
     }
-    for (const t in meshes) for (const m of meshes[t]) m.instanceMatrix.needsUpdate = true;
+    for (const t in meshes) { const G = meshes[t]; for (const m of G.parts) { m.count = G.n; m.visible = G.n > 0; } for (const b of [G.m, G.c]) { b.clearUpdateRanges(); b.addUpdateRange(0, G.n * b.itemSize); b.needsUpdate = true; } }
   }
-  function update(dt) {
+  function update(dt, cam) {
     ahead += dt; if (ahead >= 0.045) { const k = Math.ceil(ahead / 0.4), h = ahead / k; for (let i = 0; i < k; i++) step(h); ahead = 0; }      // about 20 steps a second; in between, cars are drawn a little further along
-    write();
+    write(cam);
   }
-  update(0); return { update, setLevel, count: pool.length, veh, stats, walker: w => { foot = w; } };
+  update(0); return { update, setLevel, drawn: () => Object.values(meshes).reduce((a, G) => a + G.n, 0), count: pool.length, veh, stats, walker: w => { foot = w; } };
 }
 
 // ---------------------------------------------------------------- people
@@ -300,15 +306,15 @@ export function buildPeople(scene, S, stationOf, green) {
   if (green) green.spots.forEach((q, i) => standing.push([q[0], hAt(q[0], q[1]) + 0.02, q[1], 'park', (i * 0.618) % 1, i * 2.4]));
   // ---- only people near the camera are drawn (they are a fraction of a pixel further out)
   const N = walkers.length + standing.length, MAX = 9000, NEAR = 600, mats = [0.9, 0.8].map(q => lampLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: q }), 0.16));
-  const body = new THREE.InstancedMesh(figureBody(), mats[0], MAX), head = new THREE.InstancedMesh(figureHead(), mats[1], MAX), c = new THREE.Color();
+  const body = new THREE.InstancedMesh(figureBody(), mats[0], MAX), head = new THREE.InstancedMesh(figureHead().translate(0, 0.84, 0), mats[1], MAX), c = new THREE.Color();
   const SK = [0xe9c9a8, 0xc99874, 0x8d5a3c, 0xf1d6bd, 0x6a4530], CL = [0x24406e, 0xb3261e, 0xf2f2f2, 0x1d1d1d, 0x3f7d53, 0xf2c200, 0x7b5ea7, 0x8a8d91, 0xe8641b, 0x2b6f8a, 0x2a2d33, 0x4a5562, 0xd8d2c4, 0x35506b];
   const cols = new Float32Array(N * 6); for (let i = 0; i < N; i++) { c.setHex(CL[(r() * CL.length) | 0]); cols.set([c.r, c.g, c.b], i * 6); c.setHex(SK[(r() * SK.length) | 0]); cols.set([c.r, c.g, c.b], i * 6 + 3); }
-  body.setColorAt(0, c); head.setColorAt(0, c); for (const m of [body, head]) { m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage); scene.add(m); } body.castShadow = true;
-  const bm = body.instanceMatrix.array, hm = head.instanceMatrix.array, bc = body.instanceColor.array, hc = head.instanceColor.array, lev = { city: 0.5, bars: 0.5, street: 0.5, park: 0.5, platform: 0.5 }; let k = 0, frame = 0;
+  body.setColorAt(0, c); head.setColorAt(0, c); for (const m of [body, head]) { m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage); scene.add(m); } head.instanceMatrix = body.instanceMatrix; body.castShadow = true;
+  const bm = body.instanceMatrix.array, bc = body.instanceColor.array, hc = head.instanceColor.array, lev = { city: 0.5, bars: 0.5, street: 0.5, park: 0.5, platform: 0.5 }; let k = 0, frame = 0;
   const put = (i, x, y, z, a) => {
     if (k >= MAX) return; const s = Math.sin(a), q = Math.cos(a), o = k * 16, e = i * 6, g = k * 3;
-    bm[o] = hm[o] = q; bm[o + 1] = hm[o + 1] = 0; bm[o + 2] = hm[o + 2] = -s; bm[o + 3] = hm[o + 3] = 0; bm[o + 4] = hm[o + 4] = 0; bm[o + 5] = hm[o + 5] = 1; bm[o + 6] = hm[o + 6] = 0; bm[o + 7] = hm[o + 7] = 0; bm[o + 8] = hm[o + 8] = s; bm[o + 9] = hm[o + 9] = 0; bm[o + 10] = hm[o + 10] = q; bm[o + 11] = hm[o + 11] = 0;
-    bm[o + 12] = hm[o + 12] = x; bm[o + 13] = y + 0.68; hm[o + 13] = y + 1.52; bm[o + 14] = hm[o + 14] = z; bm[o + 15] = hm[o + 15] = 1;
+    bm[o] = q; bm[o + 1] = 0; bm[o + 2] = -s; bm[o + 3] = 0; bm[o + 4] = 0; bm[o + 5] = 1; bm[o + 6] = 0; bm[o + 7] = 0; bm[o + 8] = s; bm[o + 9] = 0; bm[o + 10] = q; bm[o + 11] = 0;
+    bm[o + 12] = x; bm[o + 13] = y + 0.68; bm[o + 14] = z; bm[o + 15] = 1;
     bc[g] = cols[e]; bc[g + 1] = cols[e + 1]; bc[g + 2] = cols[e + 2]; hc[g] = cols[e + 3]; hc[g + 1] = cols[e + 4]; hc[g + 2] = cols[e + 5]; k++;
   };
   const fr = new THREE.Frustum(), fm = new THREE.Matrix4(), v3 = new THREE.Vector3();
@@ -326,7 +332,7 @@ export function buildPeople(scene, S, stationOf, green) {
       put(i, w.x, gy + 0.28 + Math.abs(Math.sin(t * 7 + i)) * 0.035, w.zz, Math.atan2(tx * w.dir, tz * w.dir));
     }
     if (!high) for (let i = 0; i < standing.length; i++) { const p = standing[i]; if (p[4] > lev[p[3]] || Math.abs(p[0] - cx) > NEAR || Math.abs(p[2] - cz) > NEAR || cam && !seen(p[0], p[1], p[2])) continue; put(walkers.length + i, p[0], p[1], p[2], p[5]); }
-    for (const m of [body, head]) { m.count = k; for (const a of [m.instanceMatrix, m.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, k * a.itemSize); a.needsUpdate = true; } }
+    body.count = head.count = k; for (const a of [body.instanceMatrix, body.instanceColor, head.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, k * a.itemSize); a.needsUpdate = true; }
   }
   const shift = f => { for (const p of standing) p[1] += f(p[0], p[1], p[2]); };
   const clearOut = f => { for (const p of standing) if (f(p[0], p[2]) || onTrack(p[0], p[1], p[2], p[3] === 'platform' ? 2.2 : 3.6)) p[4] = 9; };      // nobody stands here (escalator openings)

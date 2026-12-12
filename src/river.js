@@ -56,11 +56,11 @@ export function buildRiver(scene, renderer, keep = () => false) {
 
   const vcam = new THREE.PerspectiveCamera(), plane = new THREE.Plane(), cp = new THREE.Vector4(), q = new THREE.Vector4();
   const N = new THREE.Vector3(0, 1, 0), P0 = new THREE.Vector3(0, WATER_Y, 0), cw = new THREE.Vector3(), view = new THREE.Vector3(), look = new THREE.Vector3(), tgt = new THREE.Vector3(), rot = new THREE.Matrix4();
-  const EVERY = pick(1, 3, 6); let skip = 0, hide = null, busy = false, on = true;
+  const EVERY = pick(2, 3, 6); let skip = 0, hide = null, busy = false, on = true;
   mesh.onBeforeRender = (rnd, scn, camera) => {
-    if (busy || !on || camera === vcam) return; if (hide && ++skip % EVERY) return;
+    if (busy || !on || camera === vcam) return; if (hide && (++skip % EVERY || window.APP?.tunnelDark > 0.5)) return;
     cw.setFromMatrixPosition(camera.matrixWorld); if (cw.y < WATER_Y + 0.2) return;
-    if (!hide) { hide = []; scn.traverse(o => { if ((o.isInstancedMesh || o.isPoints || o.isSprite || o.isLine) && !keep(o)) hide.push(o); }); }
+    if (!hide) { hide = []; scn.traverse(o => { if ((o.isInstancedMesh || o.isPoints || o.isSprite || o.isLine || /^(ballast|trench|track|rails|road|platform)/.test(o.name)) && !keep(o)) hide.push(o); }); }
     view.subVectors(P0, cw).reflect(N).negate().add(P0);
     rot.extractRotation(camera.matrixWorld); look.set(0, 0, -1).applyMatrix4(rot).add(cw);
     tgt.subVectors(P0, look).reflect(N).negate().add(P0);
