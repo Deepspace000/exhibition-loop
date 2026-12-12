@@ -145,7 +145,7 @@ export function initShell(APP) {
   const focusFirst = () => setTimeout(() => menu.querySelector('button:not(:disabled)')?.focus(), 0);
   const goto = v => { view = v; note = ''; render(); focusFirst(); };
   const back = () => h('button', { onclick: () => goto('main') }, 'Back');
-  const credits = () => h('div', { class: 'mn-credits' }, 'Map data © OpenStreetMap contributors (ODbL). Buildings: Overture Maps. Track check: Queensland Government (CC BY 4.0). Traffic lights: Brisbane City Council (CC BY 4.0). Terrain: Mapzen terrain tiles. Not affiliated with Queensland Rail or TransLink.');
+  const credits = () => h('div', { class: 'mn-credits' }, 'Map data © OpenStreetMap contributors (ODbL). Buildings: Overture Maps. Track check: Queensland Government (CC BY 4.0). Traffic lights: Brisbane City Council (CC BY 4.0). Ground heights: Queensland Government laser survey, Brisbane 2019 (CC BY 4.0), and Mapzen terrain tiles. Not affiliated with Queensland Rail or TransLink.');
   const slotMeta = (d, label) => d
     ? h('div', { class: 'meta' }, h('b', {}, label ? `${label}: ` : '', d.name || ''), h('br'), `Saved ${when(d.savedAt)}`, h('br'), `Time of day ${hhmm(d.minutes)}`)
     : h('div', { class: 'meta empty' }, h('b', {}, label || 'Slot'), h('br'), 'Empty');

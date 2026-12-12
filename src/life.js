@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { pick, settle } from './device.js';
 import { figureBody, figureHead, lampLit } from './figure.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { W, deckAt, hAt, deckLine, rng, resample, roadLift, kerbOf, KERB } from './world.js';
+import { W, deckAt, hAt, deckLine, roadLine, rng, resample, roadLift, kerbOf, KERB } from './world.js';
 
 // ---------------------------------------------------------------- signs (real names, original lettering)
 const SIGN_STYLES = [
@@ -113,13 +113,12 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
   const roads = [], joins = new Map(), key = q => Math.round(q[0] * 2) + ',' + Math.round(q[1] * 2);
   let ri = -1;
   for (const rd of S.roads) {
-    ri++; const acc = S.accessRoads?.get(ri) || 0, v = CLS[rd.k] || (acc ? 8 : 0); if (!v || rd.layer < 0) continue;
+    ri++; const acc = S.accessRoads?.get(ri) || 0, v = CLS[rd.k] || (acc ? 8 : 0); if (!v || rd.layer < 0 && !rd.tn) continue;
     const pts = resample(rd.p, 5), n = pts.length; if (n < 3) continue;        // the same points as the drawn road
     const D = [0]; for (let i = 1; i < n; i++) D.push(D[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    const YL = rd.br ? deckLine(rd, pts) : null;
-    const Y = pts.map((p, i) => rd.br ? Math.max(YL[i], hAt(p[0], p[1])) + 0.52 : hAt(p[0], p[1]) + roadLift(rd.k, ri) + 0.02);
+    const Y = roadLine(rd, ri, pts).map(y => y + 0.02);
     const loop = Math.hypot(rd.p[0][0] - rd.p[rd.p.length - 1][0], rd.p[0][1] - rd.p[rd.p.length - 1][1]) < 0.5;
-    const R = { pts, D, Y, L: D[n - 1], v: loop ? Math.min(v, 7) : v, w: rd.w, k: rd.k, ow: rd.ow || loop, loop, x: [], sg: [], id: roads.length, ri, wgt: D[n - 1] * (rd.k === 'residential' || rd.k === 'unclassified' ? 0.22 : rd.k === 'busway' ? 0.35 : rd.k.startsWith('motorway') || rd.k === 'trunk' ? 2.3 : rd.k === 'primary' ? 2.2 : rd.k === 'secondary' ? 1.6 : 1.1) };
+    const R = { pts, D, Y, L: D[n - 1], v: loop ? Math.min(v, 7) : v, w: rd.w, k: rd.k, ow: rd.ow || loop, loop, x: [], sg: [], id: roads.length, ri, wgt: D[n - 1] * (rd.k === 'residential' || rd.k === 'unclassified' ? 0.22 : rd.k === 'busway' ? 0.35 : rd.k.startsWith('motorway') || rd.k === 'trunk' ? 2.3 : rd.k === 'primary' ? 2.2 : rd.k === 'secondary' ? 1.6 : 1.1) * (rd.tn ? 0.25 : 1) };
     R.rank = /^(motorway|trunk|primary)/.test(rd.k) ? 3.2 : rd.k.startsWith('secondary') ? 2.2 : rd.k.startsWith('tertiary') ? 1.5 : 0.35;
     { const m = pts[n >> 1]; if (Math.hypot(m[0] + 50, m[1] - 1350) < 900 && R.rank > 1) R.wgt *= 1.8; }        // busier streets in the city centre
     // height of the drawn road every 3 m along and at five places across
@@ -128,7 +127,7 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     for (let s = 0; s < NS; s++) for (let c = 0; c < 5; c++) { const m = raw[s * 5 + c]; R.h[s * 5 + c] = s && s < NS - 1 ? m * 0.5 + (raw[s * 5 - 5 + c] + raw[s * 5 + 5 + c]) * 0.25 : m; }
     if (acc) { R.rank = acc > 1 ? 1.3 : 0.8; R.wgt = D[n - 1] * (acc > 1 ? 1.5 : 0.5); }        // access roads that lead to a level crossing
     roads.push(R);
-    let d = 0; rd.p.forEach((q, i) => { if (i) d += Math.hypot(q[0] - rd.p[i - 1][0], q[1] - rd.p[i - 1][1]); const k = key(q); let a = joins.get(k); if (!a) joins.set(k, a = []); const end = loop ? -1 : i === 0 ? 0 : i === rd.p.length - 1 ? 1 : -1; a.push({ R, d: Math.min(d, R.L), end }); if (end < 0 && !(loop && i === rd.p.length - 1)) R.x.push({ d: Math.min(d, R.L), k }); });
+    let d = 0; rd.p.forEach((q, i) => { if (i) d += Math.hypot(q[0] - rd.p[i - 1][0], q[1] - rd.p[i - 1][1]); const k = key(q) + (rd.tn && i && i < rd.p.length - 1 ? 't' : ''); let a = joins.get(k); if (!a) joins.set(k, a = []); const end = loop ? -1 : i === 0 ? 0 : i === rd.p.length - 1 ? 1 : -1; a.push({ R, d: Math.min(d, R.L), end }); if (end < 0 && !(loop && i === rd.p.length - 1)) R.x.push({ d: Math.min(d, R.L), k }); });
   }
   if (rs) { const byRi = new Map(roads.map(R => [R.ri, R])); for (const a of rs.approaches.concat(cx ? cx.approaches : [])) { const R = byRi.get(a.ri); if (R && !R.loop && (a.dir > 0 || !R.ow)) R.sg.push(a); } }
   const tot = roads.reduce((a, b) => a + b.wgt, 0), pickRoad = () => { let t = r() * tot; for (const rd of roads) { t -= rd.wgt; if (t <= 0) return rd; } return roads[0]; };

@@ -1,6 +1,7 @@
 // The southern tip of the city: Riverside Expressway, the bridges round the river bend, and the gardens. The buildings are in tipland.js.
 import * as THREE from 'three';
 import { W, hAt, inMap, rng, onCarriageway } from './world.js';
+import { overpass, clearanceSigns } from './overpass.js';
 import { roadFn, waterExt, bridged } from './bridges.js';
 import { Kit, clamp, mix, inPoly } from './tipkit.js';
 import { buildTipLand } from './tipland.js';
@@ -115,12 +116,16 @@ export function buildTip(scene, S) {
   for (const i of deckIds) if (!isRoad.has(i) && !special.has(i) && !bridged.has(i)) { const big = R[i].w > 5; thin(i, R[i].w / 2 + 0.15, big ? 1 : 0.4, big ? CONC : 0xc9c6bc, big ? 26 : 16); }
 
   // ---- every other small bridge and overpass: a real deck with side beams, edge walls or rails, and columns
+  const RX = new Map(), RC = 10; for (const p of tun) if (!p[3]) { const k = Math.floor(p[0] / RC) + ',' + Math.floor(p[2] / RC); let a = RX.get(k); if (!a) RX.set(k, a = []); a.push(p); }
+  const railAt = (x, z, y, r) => { const a = Math.floor(x / RC), b = Math.floor(z / RC), n = Math.ceil(r / RC); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const p of RX.get((a + i) + ',' + (b + j)) || []) if (y - p[1] > 4 && y - p[1] < 14 && Math.hypot(p[0] - x, p[2] - z) < r) return true; return false; };
+  const roadUnder = (x, z, pad) => onCarriageway(S, x, z, pad) ? { y: hAt(x, z) } : null;
+  // is there a track inside a box: half length across the road, half length along it, and between two heights
+  const trackIn = (q, x, z, u, v, y0, y1) => tun.some(p => { const dx = p[0] - x, dz = p[2] - z; return Math.abs(dx) < u + v && Math.abs(dz) < u + v && Math.abs(dx * q.nx + dz * q.nz) < u && Math.abs(dx * q.tx + dz * q.tz) < v && p[1] + 5.2 > y0 && p[1] < y1; });
+  const signs = [], OP = { trackIn, K, F, line, up, yawOf, free, bed, fine, railAt, roadUnder, signs };
   for (const i of small) {
     const l = line(i), w = R[i].w; if (l.L < 5) continue; let high = 0; for (let d = 0; d <= l.L; d += 4) high = Math.max(high, up(l.at(d))); if (high < 1.2) continue;
     if (w <= 5) { thin(i, w / 2 + 0.15, 0.45, 0xb9b6ab, 18); continue; }
-    const hw = w / 2 + 0.3; K.sweep(l, 0, l.L, (d, q) => { const D = Math.min(1.35, Math.max(0.5, up(q) + 0.9)); return [[hw, -0.06], [hw, -0.5], [hw * 0.8, -D], [-hw * 0.8, -D], [-hw, -0.5], [-hw, -0.06]]; }, 5, [CONC, 0xb0aca0, 0x97938a, 0xb0aca0, CONC, ASPH], (d, q) => up(q) < 0.15);
-    walls(i, hw, false);
-    for (let d = 12; d < l.L - 5; d += 24) for (const o of [0, 4, -4, 8, -8]) { const q = l.at(clamp(d + o, 2, l.L - 2)), x = q.x, z = q.z, y = q.y; if (up(q) < 3.6) break; if (free(x, z, y, 0.7, i)) { const y0 = bed(x, z); K.cone(x, y0, z, 0.65, 0.65, y - 1.9 - y0, fine ? 10 : 7, CONC); K.box(x, y - 2, z, w * 0.8, 0.8, 1.3, yawOf(q), CONC); break; } }
+    overpass(OP, i, w); walls(i, w / 2 + 0.3, false);
   }
 
   // ---- Neville Bonner Bridge: one pier in the river, a mast leaning towards the city and a bent arch towards South Bank
@@ -167,7 +172,7 @@ export function buildTip(scene, S) {
     }
   }
 
-  riverBank(S, K, fine);
+  clearanceSigns(scene, signs); riverBank(S, K, fine);
   buildTipLand(S, own, { K, F, win, lamp, neon, fine, decks });
   const std = o => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.02, side: THREE.DoubleSide, ...o });
   const mw = std({ roughness: 0.25, emissive: 0xffb866, emissiveIntensity: 0 }), ml = new THREE.MeshBasicMaterial({ color: 0xcccccc, toneMapped: false }), mn = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });

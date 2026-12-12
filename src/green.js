@@ -120,10 +120,10 @@ export function buildGreen(scene, S) {
   const LEAFY = { residential: 0.62, tertiary: 0.55, secondary: 0.5, primary: 0.42, unclassified: 0.5, living_street: 0.6, trunk: 0.25 };
   for (const rd of S.roads) {
     const pr = LEAFY[rd.k]; if (!pr || rd.br || rd.layer < 0) continue;
-    const pts = resample(rd.p, 8), sp = pick(STREET), st = kerbOf(rd, S), off = rd.w / 2 + (st ? KERB[st].park + 0.25 + (st === 'city' || st === 'cityP' ? 0.75 : 0.65) : 2.6);
+    const pts = resample(rd.p, 8), adel = rd.n === 'Adelaide Street', sp = adel ? 'fig' : pick(STREET), st = kerbOf(rd, S), off = rd.w / 2 + (st ? KERB[st].park + 0.25 + (st === 'city' || st === 'cityP' ? 0.75 : 0.65) : 2.6);
     for (let i = 1; i < pts.length - 1; i += 2) {
       const a = pts[i - 1], b = pts[i + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
-      for (const s of [-1, 1]) if (r() < pr) { const j = (r() - 0.5) * 5, x = pts[i][0] - tz * off * s + tx * j, z = pts[i][1] + tx * off * s + tz * j; if (!hard(x, z)) T[sp].push([x, z, st === 'city' || st === 'cityP' ? 0.7 : 0.85]); }
+      for (const s of [-1, 1]) if (r() < (adel ? 0.8 : pr)) { const j = (r() - 0.5) * 5, x = pts[i][0] - tz * off * s + tx * j, z = pts[i][1] + tx * off * s + tz * j; if (!hard(x, z)) T[sp].push([x, z, st === 'city' || st === 'cityP' ? 0.7 : 0.85]); }
     }
   }
   // gardens: Brisbane houses sit among trees, with a planted front yard facing the street

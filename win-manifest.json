@@ -1,18 +1,18 @@
 {
- "version": "0.9.0",
+ "version": "0.10.0",
  "shell": 1,
  "files": {
   "data/scene.json": {
-   "size": 8201389,
-   "sha256": "0031baff8872fefd233f75f6d4f9917bef33ab9d4f46a2079efc5f657c36653b"
+   "size": 8561306,
+   "sha256": "902c1ac426e223920f5532ac0e280930c00b696b3003bc82646489d5b92859d2"
   },
   "data/streets.json": {
    "size": 149116,
    "sha256": "79062bd333a263ff592a1fbdc46368c55034f258e59c8ac2dcad2863eadf0cd7"
   },
   "index.html": {
-   "size": 6141,
-   "sha256": "061eaca4337ffa65923d3fd372d8c8733c6c0448f376719553f08b8e30285c6e"
+   "size": 6388,
+   "sha256": "f3b80a7bcc6b1653454c0589924e01acec794ef3820a4ba3228e04a17c90a0ac"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -466,6 +466,10 @@
    "size": 16525,
    "sha256": "b231b31b871097688262a40f05b4d2de133aeb3268adb9aaeca870b84a0dee4a"
   },
+  "src/barriers.js": {
+   "size": 4552,
+   "sha256": "125e3a1e83f3ccd6508847030b6f7069fbcec291ccbf2a1caae90fee83b0e094"
+  },
   "src/boats.js": {
    "size": 18062,
    "sha256": "2fbd0450cde26a18a06973374c128f6327df5f909f8355692ae08b4f5351d9e3"
@@ -475,8 +479,8 @@
    "sha256": "c8e329906f5a042788c899774c0478ea9abe6a2ea064bb304c93c27a0da296f8"
   },
   "src/buildings.js": {
-   "size": 43484,
-   "sha256": "efe73cc57410d44fc593d055e9ebe6d4053d26859a2c29dab2d716837bcbb010"
+   "size": 43881,
+   "sha256": "0bd0388faa63aa9dff7684d8607974909fc1613079355788d4732196e1835d40"
   },
   "src/crossings.js": {
    "size": 16790,
@@ -495,16 +499,20 @@
    "sha256": "1cddd2bcb90efb81bba15b08c1cd14c2d9d89e57782a1d9a42dba13349ad8b8f"
   },
   "src/extras.js": {
-   "size": 16041,
-   "sha256": "4316e9bb983ae4ea1ad8940b11275293fe4d90a5764be995bb1445123df89342"
+   "size": 18541,
+   "sha256": "9c3bcfb352ce3e7050084d71faaebd031b7bf842a81df0977f54fc9a624b7da1"
   },
   "src/figure.js": {
    "size": 2689,
    "sha256": "20d2a93762f0c66ca4bc6979ab4553268aedc12548401d046bf2a5fdf953b84b"
   },
+  "src/gores.js": {
+   "size": 3825,
+   "sha256": "d2e80edc756e1667f0471c161a997d90d6bf25392e791f4dd3fd13f80e8a9f53"
+  },
   "src/green.js": {
-   "size": 23532,
-   "sha256": "ebc63ad98ff1ade9723a34c177973b808ae03a668587a180ef67f2d6bf3b897f"
+   "size": 23371,
+   "sha256": "8807723355a54f9ec7bb5515baf1cbe53fd18860bff18537dfd42f14edf982e8"
   },
   "src/interior.js": {
    "size": 46940,
@@ -523,12 +531,12 @@
    "sha256": "4392a36fd32094589330710ecaba2c6fb48a5e1c3e5350a67efd38a3c9724077"
   },
   "src/life.js": {
-   "size": 40067,
-   "sha256": "2d88790b52075cd01de2b91fad48840e5748714974ece4573952bfd7c5760120"
+   "size": 39689,
+   "sha256": "85c376ca0d49ffb29009c09874d2c9f233b141bc45175c3a82cabb453313bf25"
   },
   "src/main.js": {
-   "size": 27050,
-   "sha256": "5a1ebfd8143f80940f83503102e8d3e86e88a5b80f8a999a1c48b961420ed256"
+   "size": 27331,
+   "sha256": "9e4c4b30f38747b66097c9924c2f7f93fdbacb6ec1d284c6df5dd80ebf4353cd"
   },
   "src/nearby.js": {
    "size": 3062,
@@ -537,6 +545,10 @@
   "src/nightfx.js": {
    "size": 3381,
    "sha256": "e5e9152bf2f4ecc5efbafe3137c9e677168c69f8d01d0aba197208f1fb85432a"
+  },
+  "src/overpass.js": {
+   "size": 6400,
+   "sha256": "6f46a30b5bde55801c543080d5b64d5a391769f458acb1a2db769735091f5d31"
   },
   "src/panel.js": {
    "size": 13751,
@@ -574,13 +586,17 @@
    "size": 41042,
    "sha256": "15c56206430c89325768bc70b366caf6f1357adba1af5805fdd0145b5497ba52"
   },
+  "src/roadtunnels.js": {
+   "size": 12806,
+   "sha256": "cdd739e3df99c2af3d71ca0b2c90a46edcfd8395c1f28610f5573cb5aaf5494e"
+  },
   "src/service.js": {
    "size": 11165,
    "sha256": "db932341b36116d28702af17fe5f8b25d025da4ca9de7dbf82dd86334517ea87"
   },
   "src/shell.js": {
-   "size": 22217,
-   "sha256": "8c7c52659b75e2fe1dbc50d96d82dcb12857aa883a2f17f018343f560ff003b0"
+   "size": 22291,
+   "sha256": "62fb467b40bde62ef348424327b4d0c5c5c001d929518663bfb0e30d7ddbabdf"
   },
   "src/shoppaint.js": {
    "size": 12337,
@@ -603,8 +619,8 @@
    "sha256": "9ea6a017a4cd2ff127ae6401cbd447e9751abe7d88ac35e79ccf8e028ada2e9b"
   },
   "src/tip.js": {
-   "size": 21981,
-   "sha256": "d3dbc801548b917d9a7c707bb9a3dba33eb69be4dceddf78e01186a6e6360e7d"
+   "size": 22543,
+   "sha256": "f31cf6a7fd42f9ee39d2b5bae081146c33a8d172cf29e4dfaf1ca40ae4af278e"
   },
   "src/tipkit.js": {
    "size": 5916,
@@ -631,8 +647,8 @@
    "sha256": "74d510e6965f23aedf8ddb8b218518f4d840f42a14e0fd83bafe7975fc75228b"
   },
   "src/tunnels.js": {
-   "size": 19959,
-   "sha256": "796fed144dc97b03a01644d825ae4ed0093d50e842a77dd5b10e89fee926d7a9"
+   "size": 20951,
+   "sha256": "69bd902b1b6d8900a09741762aad19d727ec7ac818a354944ac6d378c0444d58"
   },
   "src/views.js": {
    "size": 35862,
@@ -651,8 +667,8 @@
    "sha256": "0b7263662bae190509fac12f403ebeb7fd6553271b547f28965d4aa84b1af38f"
   },
   "src/world.js": {
-   "size": 31811,
-   "sha256": "96e1aeb4bba5937536163bb4bf41a0eb217e13ce162f39376f400ab81a6ff945"
+   "size": 32942,
+   "sha256": "a397808bd3ed26a84ef1430f640abc40b7e47762d114844e792b22647f6cf5b7"
   },
   "style.css": {
    "size": 21370,

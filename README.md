@@ -68,7 +68,7 @@ Sounds: recordings from freesound.org, all released under CC0. The list is in [s
 - Positions of traffic lights: checked against Brisbane City Council open data (CC BY 4.0). Shops, lanes and turn arrows: OpenStreetMap.
 - Building footprints and heights: Overture Maps Foundation (includes OpenStreetMap and Microsoft ML Buildings data).
 - Rail centrelines used for checking: Transport features, Queensland series, © State of Queensland, CC BY 4.0.
-- Terrain: Mapzen terrain tiles on AWS Open Data.
+- Ground heights: Queensland Government laser survey, Brisbane 2019, © State of Queensland, CC BY 4.0. Outside it: Mapzen terrain tiles on AWS Open Data.
 - Rendering: three.js (MIT).
 - Code in this repository: MIT.
 
