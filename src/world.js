@@ -1,4 +1,5 @@
 // Static world: terrain, ground paint, roads, buildings, water, trees.
+import { railClear, clearRuns } from './railclear.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
@@ -211,9 +212,9 @@ function buildRoads(scene, S) {
   const groups = { marked: [], plain: [], path: [] };
   const MARK = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'busway']);
   const PATH = new Set(['footway', 'cycleway', 'path', 'steps', 'pedestrian']);
-  let ri = -1;
+  let ri = -1; const { onTrack } = railClear(S);
   for (const r of S.roads) {
-    ri++;
+    ri++; if (PATH.has(r.k) && !r.br && r.layer < 0) continue;        // subways are not drawn on the ground
     const grp = PATH.has(r.k) ? groups.path : MARK.has(r.k) ? groups.marked : groups.plain;
     const pts = resample(r.p, 5), n = pts.length, hw = r.w / 2, lift = roadLift(r.k, ri);
     let y0 = 0, y1 = 0, total = 0;
@@ -235,7 +236,9 @@ function buildRoads(scene, S) {
       }
     }
     grp.idx = grp.idx || [];
-    for (let i = 0; i < n - 1; i++) { const o = base + i * 2; grp.idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+    let runs = [[0, n - 1]];        // footpaths stop at the railway
+    if (PATH.has(r.k) && !r.br) { const at = (i, f) => { const x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, z = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f; return onTrack(x, hAt(x, z), z, 3.4); }, ok = []; for (let i = 0; i < n - 1; i++) ok.push(!at(i, 0) && !at(i, 0.5) && !at(i, 1)); runs = clearRuns(pts, ok, onTrack, hAt); }
+    for (const [r0, r1] of runs) for (let i = r0; i < r1; i++) { const o = base + i * 2; grp.idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
   }
   const mk = (arr, mat) => {
     if (!arr.length) return;

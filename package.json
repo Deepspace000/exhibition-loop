@@ -2,12 +2,13 @@
   "name": "brisbane-trains-exhibition-loop",
   "productName": "Brisbane Trains - Exhibition Loop",
   "author": "Bickering Goat Studios",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A living 3D diorama of Brisbane's inner-city railway, built from map data.",
   "main": "electron/main.js",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
+    "manifest": "node tools/make_manifest.js",
     "pack": "electron-packager . \"Brisbane Trains - Exhibition Loop\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=\"^/(dist|itch|tools|research|shots|\\.claude)\" --ignore=\"^/data/(overture_buildings|buildings\\.json|roads\\.json|landuse\\.json|rail\\.json|dem|qld_|bcc_|osm_)\""
   },
   "devDependencies": {

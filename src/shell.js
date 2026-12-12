@@ -156,6 +156,16 @@ export function initShell(APP) {
     return box;
   }
 
+  // ---- updates (Windows app only): the app checks when it starts; this shows how that went and can ask again
+  const UP = window.appUpdate, upText = h('div', { class: 'mn-note', role: 'status' }, ''), upBtn = h('button', {}, 'Check for update');
+  const upShow = s => {
+    const v = s.version, T = { idle: `Version ${v}.`, checking: 'Checking for update...', latest: `Version ${v}. You have the latest version.`, downloading: `Downloading version ${s.next}: ${s.pct || 0}%. You can keep using the app.`, ready: `Version ${s.next} is ready. Restart to use it, or it starts the next time you open the app.`, newapp: `Version ${s.next} is out. It needs a new download from itch.io.`, error: `Version ${v}. Could not check for an update. Check your internet connection.` };
+    upText.textContent = T[s.state] || ''; upBtn.disabled = s.state === 'checking' || s.state === 'downloading'; upBtn.classList.toggle('primary', s.state === 'ready');
+    upBtn.textContent = s.state === 'ready' ? 'Restart and update' : s.state === 'newapp' ? 'Open the itch.io page' : s.state === 'checking' ? 'Checking for update...' : 'Check for update';
+    upBtn.onclick = s.state === 'ready' ? () => { if (running) autosave(); UP.apply(); } : s.state === 'newapp' ? () => UP.openPage() : () => UP.check();
+  };
+  if (UP) { UP.onState(upShow); UP.state().then(upShow); UP.started(); }
+
   function mainView() {
     const auto = read(slotKey('auto')), box = h('div', { class: 'mn-box' });
     box.append(h('div', { class: 'mn-title' }, NAME), h('div', { class: 'mn-by' }, STUDIO));
@@ -170,6 +180,7 @@ export function initShell(APP) {
       h('button', { onclick: () => goto('reset') }, 'Reset everything'),
       h('button', { class: S.offline ? 'on' : '', onclick: () => { S.offline = !S.offline; saveSettings(); render(); focusFirst2('Run offline'); } }, 'Run offline: ' + (S.offline ? 'On' : 'Off')),
       h('div', { class: 'mn-note' }, 'When on, the clock and trains keep going in real time while the app is closed. The next time you continue, the time of day and the trains catch up.'));
+    if (UP) list.append(upBtn, upText);
     if (inElectron) list.append(h('button', { onclick: () => { autosave(); window.close(); } }, 'Exit to desktop'));
     box.append(list, credits());
     return box;

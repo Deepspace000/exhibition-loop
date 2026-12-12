@@ -13,6 +13,7 @@ A living 3D diorama of Brisbane's inner-city railway: Roma Street, Central, Fort
 - About 9,600 buildings from their real footprints, 24,000 trees, street traffic, pedestrians, birds, CityCats and other boats on the river.
 - Crowds and traffic that follow the time and day: packed trains and full platforms in the weekday peaks, busy footpaths at lunch, a very busy Friday night in Fortitude Valley, and empty streets at 3 am. Pick the day and jump to a time from the panel.
 - Every panel can be moved by its title bar, resized from any corner and minimised. The layout is remembered. "Put panels back" returns everything to its normal place.
+- The Windows app checks for an update every time it starts, downloads it and offers a restart. The main menu shows how the check went and has a "Check for update" button.
 
 ## Controls
 

@@ -1,0 +1,522 @@
+{
+ "version": "0.5.0",
+ "shell": 1,
+ "files": {
+  "data/scene.json": {
+   "size": 7256699,
+   "sha256": "230095f5505a68d288209b6768a9326dd80a958708ab9a0068e25dc62c4e6e9f"
+  },
+  "index.html": {
+   "size": 1686,
+   "sha256": "82f9d685c84b03c8510fe67220702c8e1b4379de2a0443663961fa109dcbdd38"
+  },
+  "lib/LICENSE": {
+   "size": 1081,
+   "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+  },
+  "lib/build/three.module.js": {
+   "size": 1314681,
+   "sha256": "ce1fa418de16a19495a9f72495580e3015d7745c296d3ce0485897f902ddedfb"
+  },
+  "lib/build/three.module.min.js": {
+   "size": 691648,
+   "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+  },
+  "lib/examples/jsm/controls/OrbitControls.js": {
+   "size": 32134,
+   "sha256": "80efaadea4f8a636a65fb0bd08bfef62f3d93a0bb94e2e7500f23176c5c07f4e"
+  },
+  "lib/examples/jsm/environments/RoomEnvironment.js": {
+   "size": 3606,
+   "sha256": "85869bdd22f7cf0b22e68dcefe6cb710480af0f5c901a76f7a7764fd07fc8014"
+  },
+  "lib/examples/jsm/geometries/RoundedBoxGeometry.js": {
+   "size": 4625,
+   "sha256": "d20aeaf7077c459a8d952d215738d7b44fba028440bb862d84b622a34f0c80bb"
+  },
+  "lib/examples/jsm/math/SimplexNoise.js": {
+   "size": 14351,
+   "sha256": "9b8d541b77b0ddc79afaa6a1de8941452c191b8b9006f04e7b8fc422e2b263f7"
+  },
+  "lib/examples/jsm/objects/Sky.js": {
+   "size": 6819,
+   "sha256": "eacd17d5debec3b909d1208304d70024a59c38c58b6533fcd4711f8a6a0b63bc"
+  },
+  "lib/examples/jsm/postprocessing/AfterimagePass.js": {
+   "size": 2567,
+   "sha256": "94e09c05292bd23edf817dac65d86d844c0ede8c13b670daa8896d3cca1d68b7"
+  },
+  "lib/examples/jsm/postprocessing/BloomPass.js": {
+   "size": 4001,
+   "sha256": "08bf2db46cbf428cb2e57eef58c9f20afb347f8965b861de859306f4c5803ec4"
+  },
+  "lib/examples/jsm/postprocessing/BokehPass.js": {
+   "size": 3394,
+   "sha256": "581ad606035764f92a6c5124980ddeb78c09cb076d2bdeb6c760ca9d0a8332ec"
+  },
+  "lib/examples/jsm/postprocessing/ClearPass.js": {
+   "size": 875,
+   "sha256": "b2a7e0a47231d96c91509016b4b67e23b3aea5f2f1fc30d38c7ed614f9bf354c"
+  },
+  "lib/examples/jsm/postprocessing/CubeTexturePass.js": {
+   "size": 1940,
+   "sha256": "b9a1962de0f1c680dbfb37d7db3252548faf54e1e8b7da3b83c5af88d0ee4866"
+  },
+  "lib/examples/jsm/postprocessing/DotScreenPass.js": {
+   "size": 1368,
+   "sha256": "730669469fc5bfa71c1f6cf57f0e15dfc216c712f78d0d99356cb41758caf27d"
+  },
+  "lib/examples/jsm/postprocessing/EffectComposer.js": {
+   "size": 4651,
+   "sha256": "d234e578618fa816955ebdc059c049c577e203e650e33cf22bde3f232c29e669"
+  },
+  "lib/examples/jsm/postprocessing/FilmPass.js": {
+   "size": 1236,
+   "sha256": "d9b5aafe5cb1b6ed953613fd4befe1a2ab06c8832048aca8d5299f004af014b2"
+  },
+  "lib/examples/jsm/postprocessing/GTAOPass.js": {
+   "size": 16582,
+   "sha256": "980b036767c439cf2aadd0e869b2e51b2ec00736a75a5ad1bb69dddb03254fe8"
+  },
+  "lib/examples/jsm/postprocessing/GlitchPass.js": {
+   "size": 2950,
+   "sha256": "58789a6186ef16e20c0fd6ff6f2c7ee433a7af4263ab1fec290d52763e025ab1"
+  },
+  "lib/examples/jsm/postprocessing/HalftonePass.js": {
+   "size": 1522,
+   "sha256": "6a88432e447c011a64a830225f28e2f6b4c7560eba0f694ea40791e276c72019"
+  },
+  "lib/examples/jsm/postprocessing/LUTPass.js": {
+   "size": 1664,
+   "sha256": "7939088c8b4dd87a80e4db7ddebfbc0d63d72cdb590c737401a06991ac6bda3c"
+  },
+  "lib/examples/jsm/postprocessing/MaskPass.js": {
+   "size": 2231,
+   "sha256": "328cf7db0da5d9be83ffe39d54b01d5ac1fddf108cc98182ddbb056f5c8b537f"
+  },
+  "lib/examples/jsm/postprocessing/OutlinePass.js": {
+   "size": 20116,
+   "sha256": "e8c321139fcbdd86872f50d40f0210303e060bd54e5e9c50ecf305b8af4a43f0"
+  },
+  "lib/examples/jsm/postprocessing/OutputPass.js": {
+   "size": 2524,
+   "sha256": "32f879d2179087676631c799857a885586b3cdd13b9731bd3b13f06428bd58b7"
+  },
+  "lib/examples/jsm/postprocessing/Pass.js": {
+   "size": 1706,
+   "sha256": "b3c6128340eaa37e40a6a2f1b738e894c855239417d50959759b34a2b5e89f92"
+  },
+  "lib/examples/jsm/postprocessing/RenderPass.js": {
+   "size": 1941,
+   "sha256": "6c9b8a539ea16e898f65e4760f14937ef9ea94043bd9842c141e0301f41903e8"
+  },
+  "lib/examples/jsm/postprocessing/RenderPixelatedPass.js": {
+   "size": 6228,
+   "sha256": "6baa0d748dda9cb800730f5168f16e66b149ce652dbfd2aac21e270ba52e3363"
+  },
+  "lib/examples/jsm/postprocessing/RenderTransitionPass.js": {
+   "size": 3163,
+   "sha256": "9dbfa48efb5c2f86515c77914ff7e0c70da5a23cc913bc25a72bbf84fde04731"
+  },
+  "lib/examples/jsm/postprocessing/SAOPass.js": {
+   "size": 11339,
+   "sha256": "9fc615e0ae7a7d050accca359d869dd3e12fe6939fdd9a064476a13f255b43d3"
+  },
+  "lib/examples/jsm/postprocessing/SMAAPass.js": {
+   "size": 49467,
+   "sha256": "f3508e3e17f40c1358921b5c7eb3ab60460d97b06fdadf6b0d40b52d3842c44a"
+  },
+  "lib/examples/jsm/postprocessing/SSAARenderPass.js": {
+   "size": 6113,
+   "sha256": "f19335e2246ce140a66f337d2d17e17225620482d458e81b9e51c0f4ec362ebd"
+  },
+  "lib/examples/jsm/postprocessing/SSAOPass.js": {
+   "size": 11116,
+   "sha256": "e7be94aeecfb6af31e0d1227bb1b0a8ca4f42629dfd8952c584e5a1557bcdd15"
+  },
+  "lib/examples/jsm/postprocessing/SSRPass.js": {
+   "size": 18770,
+   "sha256": "f4c5bc731035c7f174a87817e694e768f01a47cb2fb9184b1921606306165ab6"
+  },
+  "lib/examples/jsm/postprocessing/SavePass.js": {
+   "size": 1440,
+   "sha256": "1df86199043b9bc82d2025f3dc93446fc4ce72c0c2b157109f5ad90b98153d56"
+  },
+  "lib/examples/jsm/postprocessing/ShaderPass.js": {
+   "size": 1576,
+   "sha256": "3b28a1ee27e0eb96c0eab137a1f442ccf127a926904eced2d51e125ec44af781"
+  },
+  "lib/examples/jsm/postprocessing/TAARenderPass.js": {
+   "size": 4878,
+   "sha256": "8ccf7e2c45a364ae2bc610f89efb58f19eaa8c4f834504ff1a54ddaaa8e284a2"
+  },
+  "lib/examples/jsm/postprocessing/TexturePass.js": {
+   "size": 1345,
+   "sha256": "25e5e500c1dcdc7c4cf9706c7adebf6f9033da3d22d06753173fb88dc45e3d1b"
+  },
+  "lib/examples/jsm/postprocessing/UnrealBloomPass.js": {
+   "size": 12410,
+   "sha256": "3bd23a1097af75c7002d0ffc21a6c14f45c4dd701dbaf737030dfc61fb7c64d9"
+  },
+  "lib/examples/jsm/renderers/CSS2DRenderer.js": {
+   "size": 4701,
+   "sha256": "7de0bb70e3c1d6da58416353ed7140a7a7743ece99d73b56eb62bc2dd79bfed5"
+  },
+  "lib/examples/jsm/shaders/ACESFilmicToneMappingShader.js": {
+   "size": 1910,
+   "sha256": "89c260d14baeca95ccb9446989a29582b00b938eccd238c23f9520bb3a72df98"
+  },
+  "lib/examples/jsm/shaders/AfterimageShader.js": {
+   "size": 903,
+   "sha256": "cc97e9abf49de21aed313f69a1faafbc0ba91bbd4739735a60dd9d4e569cc86b"
+  },
+  "lib/examples/jsm/shaders/BasicShader.js": {
+   "size": 351,
+   "sha256": "35a4869476224379c0d6be4ff89b266034eb9e012c02ac447ceaeb7ecce74614"
+  },
+  "lib/examples/jsm/shaders/BleachBypassShader.js": {
+   "size": 1164,
+   "sha256": "43a6b963f155d7c79556bbb32dd1116fcd8b4486f4447104f47a62a9c9f51ea2"
+  },
+  "lib/examples/jsm/shaders/BlendShader.js": {
+   "size": 754,
+   "sha256": "6cf2d069f5c28d33b30e99487797d5c16d5fca8211d715c16619e4c8522b42ea"
+  },
+  "lib/examples/jsm/shaders/BokehShader.js": {
+   "size": 5769,
+   "sha256": "a6558cc4baf2c372c192828e9fffcf088d22f80291ac72a13a5be6d3b7a18ddc"
+  },
+  "lib/examples/jsm/shaders/BokehShader2.js": {
+   "size": 9678,
+   "sha256": "d6b85194a6373645ceb5f721011586ee1e154d7fdbf34840233996b41b44c73d"
+  },
+  "lib/examples/jsm/shaders/BrightnessContrastShader.js": {
+   "size": 1066,
+   "sha256": "2c46e1cb27675f2a5dbe78f48d42be56ed5ef5a70c3a15e702fdaa4673f826fd"
+  },
+  "lib/examples/jsm/shaders/ColorCorrectionShader.js": {
+   "size": 822,
+   "sha256": "873d3e1656a8c3e8f7376ac19a9eff32cd8e1d6e64e7e6ac4c2af5e3f23ba548"
+  },
+  "lib/examples/jsm/shaders/ColorifyShader.js": {
+   "size": 660,
+   "sha256": "7a8dd6e1d77689d86bf9a167ebf49fa6f776c1d4cc20eab80db85c88f653499c"
+  },
+  "lib/examples/jsm/shaders/ConvolutionShader.js": {
+   "size": 1809,
+   "sha256": "c7a7cab01cba2cd52194a666456bd1ad255537dc72e679eaacd3d7d00d9987af"
+  },
+  "lib/examples/jsm/shaders/CopyShader.js": {
+   "size": 571,
+   "sha256": "4e3346db194db56a596cd074e9bdb39fb5eb52040c333e0d29dc4eb1324d3b1d"
+  },
+  "lib/examples/jsm/shaders/DOFMipMapShader.js": {
+   "size": 918,
+   "sha256": "a553b699bfccff6ea7cd0fc12b541e9fd493761d953cadb85384362b5c848d67"
+  },
+  "lib/examples/jsm/shaders/DepthLimitedBlurShader.js": {
+   "size": 3707,
+   "sha256": "8eadec80ac7f53e4dcdb7bec462c23d09f5ad0607be60671beed6c74001be996"
+  },
+  "lib/examples/jsm/shaders/DigitalGlitch.js": {
+   "size": 2574,
+   "sha256": "5c059f7b87b8e5a1bf40826d5868f60a770cb4ca72d4b01e83607a6c282aea25"
+  },
+  "lib/examples/jsm/shaders/DotScreenShader.js": {
+   "size": 1204,
+   "sha256": "19387f17f3b6074af88d59a4fa0d98fe60e5f82f6ace8eae34501d40bfeebbad"
+  },
+  "lib/examples/jsm/shaders/ExposureShader.js": {
+   "size": 567,
+   "sha256": "ae8a5bfe0945fbe93bb5184fd79cf2dc6e5a2c7fa6fb9bcccd1bbb98ab155476"
+  },
+  "lib/examples/jsm/shaders/FXAAShader.js": {
+   "size": 6621,
+   "sha256": "b2c45ad02565a8e6b6fe8e11de18a4f25294fb845777d20651592864614ae310"
+  },
+  "lib/examples/jsm/shaders/FilmShader.js": {
+   "size": 923,
+   "sha256": "4c29573e2e49c3da33ed5071e08f1dd45726a5e84c6e3c7f67f0f4433be8be6c"
+  },
+  "lib/examples/jsm/shaders/FocusShader.js": {
+   "size": 2305,
+   "sha256": "11f0e99b2cf145422d230c7e8a3b8aeb70a7f50faa5c1745088e322d2c2fa426"
+  },
+  "lib/examples/jsm/shaders/FreiChenShader.js": {
+   "size": 2970,
+   "sha256": "144d4b256fb880086a843cda15cf1add803be87efa0803369675bec2d4b1b948"
+  },
+  "lib/examples/jsm/shaders/GTAOShader.js": {
+   "size": 12990,
+   "sha256": "e1f5dd89bca4ee679a4aca50c3ef3513926be71f6860c38e31a62cc9d7120b39"
+  },
+  "lib/examples/jsm/shaders/GammaCorrectionShader.js": {
+   "size": 595,
+   "sha256": "2c4be26ffe907ea9b7486d29c89b3113602ff8b6dd819600d9fee44aa05c2b05"
+  },
+  "lib/examples/jsm/shaders/GodRaysShader.js": {
+   "size": 6826,
+   "sha256": "98321a26b72ed87cb30b06056841c236f633781b343d1fc505ca1e0ada52d3ba"
+  },
+  "lib/examples/jsm/shaders/HalftoneShader.js": {
+   "size": 8584,
+   "sha256": "8b4b1bfd35c20f4aa41288b58e2c31cd3cdffd9d39437aa7cfafde7f9d0a93c1"
+  },
+  "lib/examples/jsm/shaders/HorizontalBlurShader.js": {
+   "size": 1452,
+   "sha256": "e8cec0d56a044755e010a1a14e5232900e3f0eef7d214e82511d3fd327f281fe"
+  },
+  "lib/examples/jsm/shaders/HorizontalTiltShiftShader.js": {
+   "size": 1585,
+   "sha256": "f733ecf595f8eb186e0af47cc935d0544b45e6d2f238631860126f73573b8230"
+  },
+  "lib/examples/jsm/shaders/HueSaturationShader.js": {
+   "size": 1480,
+   "sha256": "ba960bb1c0598eaea11af0d91e2a4ffa1eda0d13dd35ef7e3fca4dc212222432"
+  },
+  "lib/examples/jsm/shaders/KaleidoShader.js": {
+   "size": 1014,
+   "sha256": "c5f0bae91442692752acb0a27851070e298e734ec0972f98ce89e441fc14d2bd"
+  },
+  "lib/examples/jsm/shaders/LuminosityHighPassShader.js": {
+   "size": 1147,
+   "sha256": "9f4866f9abb2d96fd83eec46ba4bf2165b22155a7a37ff425c0f60eba18007cb"
+  },
+  "lib/examples/jsm/shaders/LuminosityShader.js": {
+   "size": 624,
+   "sha256": "bd9850de54d357a5b27ab863a4b64732df203d693c23596638f2823272dbd55c"
+  },
+  "lib/examples/jsm/shaders/MMDToonShader.js": {
+   "size": 3466,
+   "sha256": "b1e01ab0442c3c04ec7fbfb024c15d7636c1ff94de260a839ab4ecbd69ffca5b"
+  },
+  "lib/examples/jsm/shaders/MirrorShader.js": {
+   "size": 914,
+   "sha256": "aec9c8d51eff48acd6e2c622f7820344d606c815f487a7eb26565e61fc4a6b58"
+  },
+  "lib/examples/jsm/shaders/NormalMapShader.js": {
+   "size": 995,
+   "sha256": "65a7a09c2cbe73dbf011ade21cb0b5518de359a2e5f678a45f04d5cb9e415ca7"
+  },
+  "lib/examples/jsm/shaders/OutputShader.js": {
+   "size": 1490,
+   "sha256": "4944cecd49c0d4d1520a4d927bde8a590fd43f041ee913252b9451855a01d0f0"
+  },
+  "lib/examples/jsm/shaders/PoissonDenoiseShader.js": {
+   "size": 6614,
+   "sha256": "3dab419b23529f8fd59e2713458502f9f51d2dd3af3e1285dc671fcc451d49fb"
+  },
+  "lib/examples/jsm/shaders/RGBShiftShader.js": {
+   "size": 1115,
+   "sha256": "b3d756910ecc52cecc388a0201dea6d257374d6285c3b4239bba4168775484b1"
+  },
+  "lib/examples/jsm/shaders/SAOShader.js": {
+   "size": 4879,
+   "sha256": "ea612bd0e94f37eaa8b28572bb8a1d6284886bd0b9f0317333e47824cb15338a"
+  },
+  "lib/examples/jsm/shaders/SMAAShader.js": {
+   "size": 14628,
+   "sha256": "3c7e942a25cb09dd431e395e6e91904715a834b2a6e62ec0b9b77c2f8655c369"
+  },
+  "lib/examples/jsm/shaders/SSAOShader.js": {
+   "size": 6478,
+   "sha256": "bd5cda34d6b52941c1121b77947664848af10dc68febd453dfdc56c59e58ba06"
+  },
+  "lib/examples/jsm/shaders/SSRShader.js": {
+   "size": 9405,
+   "sha256": "89af520f75efdf71146a94d3315fd24f8164263813f6c90ad34e5e585b604c12"
+  },
+  "lib/examples/jsm/shaders/SepiaShader.js": {
+   "size": 936,
+   "sha256": "b2410131c866ae100a85219cc71f6378863e1a121174af132e1b39866e097a86"
+  },
+  "lib/examples/jsm/shaders/SobelOperatorShader.js": {
+   "size": 2352,
+   "sha256": "8c05b27af385d799909b1c8e02db912b157801b46fc6c1ffff875891ac75668e"
+  },
+  "lib/examples/jsm/shaders/SubsurfaceScatteringShader.js": {
+   "size": 3238,
+   "sha256": "928fcd768893b34e9b846518e061f2f909914895c97aad734d2b92bb2027324d"
+  },
+  "lib/examples/jsm/shaders/TechnicolorShader.js": {
+   "size": 864,
+   "sha256": "9955296180bb4ed8c72fa3781ad4ae2947c53fd184b3deec7c0dd7cd4fdd9544"
+  },
+  "lib/examples/jsm/shaders/ToonShader.js": {
+   "size": 6779,
+   "sha256": "63ce45397f4cd3eb003835a4b6e0fa3be6c26525936f30cf76b4012f7f003e6c"
+  },
+  "lib/examples/jsm/shaders/TriangleBlurShader.js": {
+   "size": 1278,
+   "sha256": "15a55da6652447f09ff1a2865fe2f40e9d3dd3aa7c5c69692df790fa9ccaa1b6"
+  },
+  "lib/examples/jsm/shaders/UnpackDepthRGBAShader.js": {
+   "size": 709,
+   "sha256": "50d69438a19835067fa46f10d2e83a54b340525941ae9786ad9d5f7f6cc6ad7f"
+  },
+  "lib/examples/jsm/shaders/VelocityShader.js": {
+   "size": 2996,
+   "sha256": "2610ed7c95635d7d4098a43f5d5bdd4a2a730605eb114191cc1cebb743abbec1"
+  },
+  "lib/examples/jsm/shaders/VerticalBlurShader.js": {
+   "size": 1446,
+   "sha256": "2453354690a83991ceb76253d62393ab5feeec537e12ecb6aac06ca90d046661"
+  },
+  "lib/examples/jsm/shaders/VerticalTiltShiftShader.js": {
+   "size": 1579,
+   "sha256": "ad1184ac6ff50cf6f9110f7cf07c542bbb23ddff9d8538564a39425ef40fa172"
+  },
+  "lib/examples/jsm/shaders/VignetteShader.js": {
+   "size": 893,
+   "sha256": "e162f38b113d87015ac1e7304b1946bf7883d4c4cfd8fd4a001604a907f93f67"
+  },
+  "lib/examples/jsm/shaders/VolumeShader.js": {
+   "size": 9745,
+   "sha256": "e991be02a4a9a758ddef48c5f73f7b834b34a01502e9a19aa462602b4d577af1"
+  },
+  "lib/examples/jsm/shaders/WaterRefractionShader.js": {
+   "size": 1809,
+   "sha256": "401f1511adc027891128a68bf03f6d6891e29bf72557eca2fbcc237a205597be"
+  },
+  "lib/examples/jsm/utils/BufferGeometryUtils.js": {
+   "size": 31768,
+   "sha256": "c25b7930e570e9ec56173cd3b866ec8d2e10016630db3937efb439daf1cedbf6"
+  },
+  "src/boats.js": {
+   "size": 14217,
+   "sha256": "4272e56ebc5d9410b106ff43df1ef6fc401fc737b1f5797bb033a881c1ea54dd"
+  },
+  "src/bridges.js": {
+   "size": 33519,
+   "sha256": "85464533bc36efa7e9f712ade8549ea3e724ad421a08271c55d1b4a48ae8d2c1"
+  },
+  "src/buildings.js": {
+   "size": 41691,
+   "sha256": "290796983c2ed264ae2b1c561cad9a158e7228e98d3a97f22410f30782f0d7aa"
+  },
+  "src/crowds.js": {
+   "size": 4665,
+   "sha256": "d8a6a4b235aa3b1280bf82eea911f8a187507603906c560cd424146800990d4a"
+  },
+  "src/escalators.js": {
+   "size": 18173,
+   "sha256": "1cddd2bcb90efb81bba15b08c1cd14c2d9d89e57782a1d9a42dba13349ad8b8f"
+  },
+  "src/extras.js": {
+   "size": 12391,
+   "sha256": "972bea53a5fcdb9896e523b8b8752f626b488e9325645c0b5fbe8f5ab8ba7112"
+  },
+  "src/figure.js": {
+   "size": 2689,
+   "sha256": "20d2a93762f0c66ca4bc6979ab4553268aedc12548401d046bf2a5fdf953b84b"
+  },
+  "src/green.js": {
+   "size": 23035,
+   "sha256": "f00c1db90094c8d71f6c9bb000fed13eecdf3a0f66bcf7861977fed79824aab9"
+  },
+  "src/interior.js": {
+   "size": 42681,
+   "sha256": "50e4b7eef500aa02863ccca4bd00b827f6e19af5dd65499e2762ddf13bda985f"
+  },
+  "src/kerbside.js": {
+   "size": 11346,
+   "sha256": "5290dae85a65910eaa0e5f2cdfc0a8d7380070674e848baf53a8a9afc0bfa5f8"
+  },
+  "src/landmarks.js": {
+   "size": 21959,
+   "sha256": "452e783ea50bfff64d8c0a6273acf3fe3e6cc3d84156da8940daf351c18133b6"
+  },
+  "src/landmarks2.js": {
+   "size": 19467,
+   "sha256": "4392a36fd32094589330710ecaba2c6fb48a5e1c3e5350a67efd38a3c9724077"
+  },
+  "src/life.js": {
+   "size": 35098,
+   "sha256": "055316e7fd5823c31321fae04ce697b7c4c48d957fb89ff071fe3955c96519ea"
+  },
+  "src/main.js": {
+   "size": 22338,
+   "sha256": "a877cd4c757f85078e13d11a6718134ae85328e16aacb49d422c1e0806b7a792"
+  },
+  "src/nightfx.js": {
+   "size": 3040,
+   "sha256": "5da2697780599862e5af9ed56900496c74ce3eb1979070bcc0d2a9c46f9a7059"
+  },
+  "src/panel.js": {
+   "size": 13751,
+   "sha256": "3553e08bdb2a0c9027606a5f1bb9d9718a79bd472c90ec3b62baab1f0e008b23"
+  },
+  "src/parkland.js": {
+   "size": 7707,
+   "sha256": "ae6354ba28fe919301cfef726049ff49ba673f355628aeb7946e077ccb62c0ea"
+  },
+  "src/platfit.js": {
+   "size": 5795,
+   "sha256": "5d6f898c55b29c79c20735f5a9edbfaf7a9b28641f1695477edc9803f49ee268"
+  },
+  "src/railclear.js": {
+   "size": 1771,
+   "sha256": "1cd408adfc423cbbcbb53246a713d4c33efe63a90e48a52813da91f0904cd0b8"
+  },
+  "src/river.js": {
+   "size": 7759,
+   "sha256": "31d89aa84e309674a7f33dfe0220cc6e242f62ef95f721629ff6e9bb749c0931"
+  },
+  "src/roadsigns.js": {
+   "size": 37866,
+   "sha256": "43aaecd19f460b7d1190374ac944ad4399e0edd04de099b81a9c183cc10fd216"
+  },
+  "src/service.js": {
+   "size": 11165,
+   "sha256": "db932341b36116d28702af17fe5f8b25d025da4ca9de7dbf82dd86334517ea87"
+  },
+  "src/shell.js": {
+   "size": 20694,
+   "sha256": "44c2b233fed4f00ef244f71d7ced9aa31a6e5a79b483f476408d49f5bb2aecb7"
+  },
+  "src/sim.js": {
+   "size": 28446,
+   "sha256": "5509d12367359f3295015301426f1e23f727e4f054febc28b5d508ee4dcd38ec"
+  },
+  "src/stations.js": {
+   "size": 68795,
+   "sha256": "51925f4f01e97f6fe2ed6405784b787b48b58ad1b7f497562e108d7a1f767f28"
+  },
+  "src/tiles.js": {
+   "size": 3526,
+   "sha256": "48edb9c6c8426588462c443f506b6757b0d97a2f87da61e1ee466c7453b47f44"
+  },
+  "src/track.js": {
+   "size": 7360,
+   "sha256": "22977d95e17793095677d097dba130de25666afee0266c9a32be8f26ecf94bde"
+  },
+  "src/traininfo.js": {
+   "size": 11412,
+   "sha256": "a805eed0988fc66695489a312f7e2352edbfd71f391baf159f1db25999e47cc4"
+  },
+  "src/trains.js": {
+   "size": 46124,
+   "sha256": "b35aef3abf1be186fd58510daee4ce5b8287016f17e249bdfd50e3a2bf518cbd"
+  },
+  "src/views.js": {
+   "size": 26129,
+   "sha256": "f484e92e002406b0bb5e1f25b9608fcc5eb5da0cefcba2d4ee4068eb9e36b82e"
+  },
+  "src/weather.js": {
+   "size": 16559,
+   "sha256": "0baee8768dfa0d215f766049135a6145655901b97acccdeaabac5ac7fe8f6449"
+  },
+  "src/windows.js": {
+   "size": 7635,
+   "sha256": "0b7263662bae190509fac12f403ebeb7fd6553271b547f28965d4aa84b1af38f"
+  },
+  "src/world.js": {
+   "size": 20392,
+   "sha256": "4480af91ba6e09a1ba94c887272ba9f21181e0eada89c90f7c854182e2558540"
+  },
+  "style.css": {
+   "size": 18796,
+   "sha256": "623688b1376369697021708c6fe76d5b3396e36f90b938a8a892898b533928c8"
+  }
+ }
+}

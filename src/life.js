@@ -1,4 +1,5 @@
 // Street life: name signs on buildings, road vehicles, pedestrians and waiting passengers.
+import { railClear, clearRuns } from './railclear.js';
 import * as THREE from 'three';
 import { figureBody, figureHead, lampLit } from './figure.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -246,7 +247,17 @@ function mallWidth(S, pts) {
 }
 export function buildPeople(scene, S, stationOf, green) {
   const r = rng(555), walkers = [], standing = [];
-  const paths = S.roads.filter(rd => (rd.k === 'footway' || rd.k === 'pedestrian' || rd.k === 'path') && !rd.br && !(rd.layer < 0)).map(rd => {
+  // ---- nobody walks on the railway: footpaths are cut where they meet the tracks or run under a platform. Paths over tunnels and under rail bridges stay whole.
+  const { onTrack } = railClear(S);
+  const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+  const plats = S.platforms.filter(pl => !(pl.layer < 0)).map(pl => ({ p: pl.p, x0: Math.min(...pl.p.map(q => q[0])), x1: Math.max(...pl.p.map(q => q[0])), z0: Math.min(...pl.p.map(q => q[1])), z1: Math.max(...pl.p.map(q => q[1])) }));
+  const barred = (x, z) => onTrack(x, hAt(x, z), z, 3.6) || plats.some(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && inside(q.p, x, z));
+  const keepOff = L => L.flatMap(p => {
+    const off = p.side ? [0, p.side + 0.6, -p.side - 0.6] : [0, p.mall || 0.8, -(p.mall || 0.8)], fine = [];
+    for (let i = 0; i < p.pts.length - 1; i++) { const a = p.pts[i], b = p.pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l, n = Math.ceil(l / 2.5); let ok = true; for (let j = 0; j <= n && ok; j++) for (const o of off) if (barred(a[0] + (b[0] - a[0]) * j / n + nx * o, a[1] + (b[1] - a[1]) * j / n + nz * o)) { ok = false; break; } fine.push(ok); }
+    return clearRuns(p.pts, fine, onTrack, hAt).map(([a, b]) => { const d0 = p.D[a], L2 = p.D[b] - d0; return { ...p, pts: p.pts.slice(a, b + 1), D: p.D.slice(a, b + 1).map(q => q - d0), L: L2, wgt: p.wgt * L2 / p.L }; }).filter(q => q.L > 12);
+  });
+  let paths = S.roads.filter(rd => (rd.k === 'footway' || rd.k === 'pedestrian' || rd.k === 'path') && !rd.br && !(rd.layer < 0)).map(rd => {
     const pts = resample(rd.p, 5), D = [0]; for (let i = 1; i < pts.length; i++) D.push(D[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     const mid = pts[pts.length >> 1], L = D[D.length - 1]; return { mall: rd.k === 'pedestrian' ? mallWidth(S, pts) : 0, pts, D, L, wgt: L * (green && green.inPark(mid[0], mid[1]) ? 5 : 1) };
   }).filter(p => p.L > 25);
@@ -255,6 +266,7 @@ export function buildPeople(scene, S, stationOf, green) {
     const pts = resample(rd.p, 5), D = [0]; for (let i = 1; i < pts.length; i++) D.push(D[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     const L = D[D.length - 1]; if (L > 40) paths.push({ pts, D, L, wgt: L * (st === 'city' || st === 'cityP' ? 2.2 : 0.45), side: rd.w / 2 + KERB[st].walk, main: /primary|secondary|tertiary|trunk/.test(rd.k) });
   }
+  paths = keepOff(paths);
   // where people go: CBD streets, the night-time areas, parks, and everywhere else. Each place fills and empties at its own hours.
   const NIGHT = [[741, 244, 330], [-1600, 920, 260], [790, 720, 210]], CITY = [[-198, 1640, 620], [250, 1150, 420], [-750, 1080, 260]];
   const zoneAt = (x, z) => NIGHT.some(q => Math.hypot(x - q[0], z - q[1]) < q[2]) ? 'bars' : CITY.some(q => Math.hypot(x - q[0], z - q[1]) < q[2]) ? 'city' : 'street';
@@ -305,7 +317,7 @@ export function buildPeople(scene, S, stationOf, green) {
     for (const m of [body, head]) { m.count = k; for (const a of [m.instanceMatrix, m.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, k * a.itemSize); a.needsUpdate = true; } }
   }
   const shift = f => { for (const p of standing) p[1] += f(p[0], p[1], p[2]); };
-  const clearOut = f => { for (const p of standing) if (f(p[0], p[2])) p[4] = 9; };      // nobody stands here (escalator openings)
+  const clearOut = f => { for (const p of standing) if (f(p[0], p[2]) || onTrack(p[0], p[1], p[2], p[3] === 'platform' ? 2.2 : 3.6)) p[4] = 9; };      // nobody stands here (escalator openings)
   const setLevels = f => { for (const q in lev) lev[q] = f(q); };
-  return { update, shift, clearOut, setLevels, lev, count: N, platform: nPlat, drawn: () => k };
+  return { update, shift, clearOut, setLevels, lev, onTrack, walkers, standing, count: N, platform: nPlat, drawn: () => k };
 }
