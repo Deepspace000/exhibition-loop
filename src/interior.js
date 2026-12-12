@@ -2,6 +2,7 @@
 // and the passengers, who sit, stand, get off and get on while the doors are open.
 // Coordinates are those of the car body: +z towards the cab end of the model, floor at y = 1.
 import * as THREE from 'three';
+import { settle } from './device.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SPEC } from './trains.js';
 import { rng } from './world.js';
@@ -43,7 +44,7 @@ function atlas() {
   lab('exting', 0, '#c4161c', '#fff', '🧯', 'Fire', 'extinguisher'); lab('release', 1, '#0f7f3f', '#fff', '↺', 'Emergency', 'door release'); lab('help', 2, '#f2c200', '#111', '☎', 'Help point', 'Press to talk to the guard'); lab('aid', 3, '#0f7f3f', '#fff', '✚', 'First aid kit');
   lab('tools', 4, '#c4161c', '#fff', '⚒', 'Emergency', 'tools: break glass'); lab('prio2', 5, '#1d4f9f', '#fff', '♿', 'Priority', 'seats'); lab('nosmoke', 6, '#fff', '#c4161c', '⊘', 'No smoking', 'on trains'); lab('cctv', 7, '#22303c', '#fff', '◉', 'Cameras', 'operate here');
   lab('staff', 8, '#e8eaec', '#b01418', '⛔', 'Train crew only'); lab('exitw', 9, '#0f7f3f', '#fff', '⇥', 'Emergency', 'exit window'); lab('call', 10, '#1d4f9f', '#fff', '↔', 'Doors', 'Press to open');
-  atlasTex = new THREE.CanvasTexture(c); atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.anisotropy = 8; return atlasTex;
+  atlasTex = new THREE.CanvasTexture(c); atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.anisotropy = 8; return settle(atlasTex);
 }
 
 // ------------------------------------------------------------------ geometry collector (colour x picture, all in one draw)

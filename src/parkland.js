@@ -1,5 +1,6 @@
 // Roma Street Parkland: the Spectacle Garden's patterned flower beds, the lake fountain, the garden pond with floating flower pots, pavilions.
 import * as THREE from 'three';
+import { settle } from './device.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hAt, rng } from './world.js';
 
@@ -30,7 +31,7 @@ function gardenTexture(poly, x0, z0, w, h) {
   const img = g.getImageData(0, 0, W, H), d = img.data; for (let i = 0; i < d.length; i += 4) { const k = 0.5 + r() * 0.42, m = (d[i] * 0.3 + d[i + 1] * 0.5 + d[i + 2] * 0.2), leaf = r() < 0.3 ? 0.55 : 0.22; d[i] = (d[i] * 0.78 + m * 0.22) * k * (1 - leaf) + 52 * leaf; d[i + 1] = (d[i + 1] * 0.78 + m * 0.22) * k * (1 - leaf) + 84 * leaf; d[i + 2] = (d[i + 2] * 0.78 + m * 0.22) * k * (1 - leaf) + 34 * leaf; } g.putImageData(img, 0, 0); g.restore();
   // keep only the garden outline
   g.globalCompositeOperation = 'destination-in'; g.beginPath(); poly.forEach((q, i) => g[i ? 'lineTo' : 'moveTo']((q[0] - x0) * px, (q[1] - z0) * px)); g.fill();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 16; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 16; return settle(t);
 }
 
 export function buildParkland(scene, S) {

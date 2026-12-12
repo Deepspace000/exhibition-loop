@@ -19,7 +19,17 @@ export const gpu = { renderer: null };
 // Send a finished drawing to the graphics card now and give its memory back (tablets only). Call after every setting of the texture is made.
 export function settle(tex) { if (LITE && gpu.renderer) { gpu.renderer.initTexture(tex); const c = tex.image; if (c?.getContext) c.width = c.height = 1; } return tex; }
 // The same for a big mesh that never changes: its numbers are dropped once the graphics card has them.
-export function slim(geo) { if (LITE) for (const a of [...Object.values(geo.attributes), geo.index]) if (a && a.array && a.onUpload && a.array.byteLength > 20000) a.onUpload(function () { this.array = null; }); }
+export function slim(geo) { if (LITE) for (const a of [...Object.values(geo.attributes), geo.index].map(q => q?.isInterleavedBufferAttribute ? q.data : q)) if (a && a.array && a.onUpload && a.array.byteLength > 20000) a.onUpload(function () { this.array = null; }); }
+// Directions and colours of the big fixed meshes in 1 byte a number instead of 4 (tablets only).
+export function pack(scene, BufferAttribute) {
+  if (!LITE) return; const seen = new Set();
+  scene.traverse(o => { const g = o.geometry; if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !g || seen.has(g)) return; seen.add(g);
+    for (const k of ['normal', 'color']) { const a = g.attributes[k]; if (!a || a.isInterleavedBufferAttribute || a.itemSize !== 3 || a.count < 3000 || !(a.array instanceof Float32Array) || k === 'color' && /^tunnel-/.test(o.name)) continue;
+      const s = a.array, n = a.count, K = k === 'normal' ? 127 : 255, d = k === 'normal' ? new Int8Array(n * 4) : new Uint8Array(n * 4); let ok = true;
+      for (let i = 0; i < n && ok; i++) for (let j = 0; j < 3; j++) { const v = s[i * 3 + j]; if (k === 'color' && (v > 1.001 || v < 0)) { ok = false; break; } d[i * 4 + j] = Math.round(v * K); }
+      if (!ok) continue; if (k === 'color') for (let i = 0; i < n; i++) d[i * 4 + 3] = 255; g.setAttribute(k, new BufferAttribute(d, 4, true)); }
+  });
+}
 // Safari has no canvas blur: shrink and enlarge the picture instead
 export const CANVAS_BLUR = !forced && 'filter' in CanvasRenderingContext2D.prototype;
 export function soften(c, px) {

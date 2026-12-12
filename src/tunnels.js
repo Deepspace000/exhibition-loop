@@ -2,6 +2,7 @@
 // The lining only faces inwards, so from above (Cutaway on) you still look down onto the trains.
 import * as THREE from 'three';
 import { hAt, rng } from './world.js';
+import { slim } from './device.js';
 import { Kit, clamp, mix, inPoly } from './tipkit.js';
 
 const STEP = 2, ROOF = 6.1, LOW = -0.64, WALL = 4.4, TOP = 6.5;      // metres from the rails
@@ -69,7 +70,7 @@ export function buildTunnels(scene, S) {
   const plan = tunnelPlan(S), root = new THREE.Group(); root.name = 'tunnels';
   const mk = () => ({ p: [], c: [], t: [], i: [] }), plain = new THREE.MeshBasicMaterial({ vertexColors: true, map: liningTexture() }), tiled = new THREE.MeshBasicMaterial({ vertexColors: true, map: tileTexture() });
   const thin = new Kit(), glow = new Kit();      // cables, rail and lamps
-  const mesh = (b, mat, name) => { if (!b.i.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.t, 2)); g.setIndex(b.i); const m = new THREE.Mesh(g, mat); m.name = name; root.add(m); };
+  const mesh = (b, mat, name) => { if (!b.i.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.t, 2)); g.setIndex(b.i); const m = new THREE.Mesh(g, mat); m.name = name; slim(g); root.add(m); };
   const at = (c, s, o, h) => [c.x - c.tz * o * s, c.y + h, c.z + c.tx * o * s];
   const lum = (c, h) => c.hall ? 0.62 + 0.12 * clamp(h / 5, 0, 1) : 0.1 + 0.62 * Math.exp(-Math.pow(((c.d % 16) - 8) / 3.6, 2)) * (h > 5.5 ? 0.6 : h < 0 ? 0.45 : 0.6 + 0.4 * Math.exp(-Math.pow((h - 3.6) / 1.6, 2))) + 0.3 * Math.pow(c.day || 0, 2);
   for (const { P, r } of plan.lines) {
@@ -97,7 +98,7 @@ export function buildTunnels(scene, S) {
     if (r.elec) for (let i = 0; i < P.length - 1; i++) { const a = at(P[i], 1, 0.05, 5.32), b = at(P[i + 1], 1, 0.05, 5.32), c = at(P[i + 1], 1, -0.05, 5.32), d = at(P[i], 1, -0.05, 5.32); thin.quad(a, b, c, d, 0x4a3426); thin.quad(a, [a[0], a[1] + 0.14, a[2]], [b[0], b[1] + 0.14, b[2]], b, 0x5a5f62); }      // the overhead power rail
     mesh(A, plain, 'tunnel-lining'); mesh(B, tiled, 'tunnel-hall');
   }
-  const tm = thin.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'tunnel-fittings', false), gm = glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.4, 2.4, 2.4) }), 'tunnel-lamps', false); root.add(tm, gm);
+  const tm = thin.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'tunnel-fittings', false), gm = glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.4, 2.4, 2.4) }), 'tunnel-lamps', false); slim(tm.geometry); slim(gm.geometry); root.add(tm, gm);
 
   // ---- mouths
   const K = new Kit(), CON = 0xb7b1a4, CAP = 0xcfcabd, DK = 0x8f8a7f; let n = 0;

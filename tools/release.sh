@@ -1,0 +1,11 @@
+set -e
+V=$1; MSG=$2; G="git -c user.name=Deepspace000 -c user.email=Deepspace000@users.noreply.github.com"
+git fetch -q; git merge-base --is-ancestor origin/main HEAD || { echo "REMOTE AHEAD"; exit 1; }
+node tools/stamp.js; git add -A; npm run -s manifest | tail -1; git add -A
+$G commit -q -m "$MSG
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"; git push -q origin HEAD:main; git log --oneline | head -1
+npm run -s pack 2>&1 | tail -2
+for f in index.html style.css README.md app.webmanifest; do cp "$f" dist/itch-html5/; done; for d in src lib icons sounds; do cp -r "$d" dist/itch-html5/; done; mkdir -p dist/itch-html5/data; cp data/scene.json dist/itch-html5/data/
+cd dist; ~/butler-dl/butler.exe push itch-html5 bickering-goat/brisbane-trains-the-exhibition-loop:html5 --userversion $V 2>&1 | tail -1
+~/butler-dl/butler.exe push "Brisbane Trains - Exhibition Loop-win32-x64" bickering-goat/brisbane-trains-the-exhibition-loop:windows --userversion $V 2>&1 | tail -1

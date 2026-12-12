@@ -1,5 +1,5 @@
 {
- "version": "0.8.0",
+ "version": "0.8.1",
  "shell": 1,
  "files": {
   "data/scene.json": {
@@ -7,8 +7,8 @@
    "sha256": "0031baff8872fefd233f75f6d4f9917bef33ab9d4f46a2079efc5f657c36653b"
   },
   "index.html": {
-   "size": 2374,
-   "sha256": "f84fbae1f9094fffbee701dcebefc236f65eccc26c6116a60b12dc16dbd61fd0"
+   "size": 5889,
+   "sha256": "269d3b1a858e962710bfa4cd3a8388774a51c9b16f1ab1abdc22ed47d4355d68"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -483,28 +483,28 @@
    "sha256": "d8a6a4b235aa3b1280bf82eea911f8a187507603906c560cd424146800990d4a"
   },
   "src/device.js": {
-   "size": 3063,
-   "sha256": "c21b9fd7eacd5e16ba34101034dda41f24542cd1e05380662cb9ad1ce91ac5a5"
+   "size": 4195,
+   "sha256": "7060b3e31d8005d6255ceec50edc51182f96bc65754331afdad0d0ffc9996a7d"
   },
   "src/escalators.js": {
    "size": 18173,
    "sha256": "1cddd2bcb90efb81bba15b08c1cd14c2d9d89e57782a1d9a42dba13349ad8b8f"
   },
   "src/extras.js": {
-   "size": 15036,
-   "sha256": "2344992c308011ea0b34308a19d2e33abad4d763f1451e946b4f5f299aca64fa"
+   "size": 15292,
+   "sha256": "caac43f68f1e7801b1b9809cfe84c8557d4273b0397a5d19d4bca19e62390b32"
   },
   "src/figure.js": {
    "size": 2689,
    "sha256": "20d2a93762f0c66ca4bc6979ab4553268aedc12548401d046bf2a5fdf953b84b"
   },
   "src/green.js": {
-   "size": 23283,
-   "sha256": "7e62c8177293ad12d7729a9946107616377323f37ee54ded04479fbbbe9c08cf"
+   "size": 23532,
+   "sha256": "ebc63ad98ff1ade9723a34c177973b808ae03a668587a180ef67f2d6bf3b897f"
   },
   "src/interior.js": {
-   "size": 46894,
-   "sha256": "faffa05b39c3ecee5433be5e706098b31613f3f99e5cfe297fb7c2b6e5e36eca"
+   "size": 46940,
+   "sha256": "93cb5bd0503ecfd1a4a2f0a7b716c0654138814aef09376097c121c607f40f5b"
   },
   "src/kerbside.js": {
    "size": 11346,
@@ -523,8 +523,8 @@
    "sha256": "69007baf0e2a97f744cf980c7f5b573610c47cb6e2480738528668c80114d001"
   },
   "src/main.js": {
-   "size": 26422,
-   "sha256": "41750924199fcb2e67cabc3d3fc23c56e658e8c8529fc47cf3d43e615d615d42"
+   "size": 26466,
+   "sha256": "34cde041667113b89291e8db4c439d3cf05666aab9309cfadeb1a346eb0841dc"
   },
   "src/nightfx.js": {
    "size": 3381,
@@ -535,8 +535,8 @@
    "sha256": "3553e08bdb2a0c9027606a5f1bb9d9718a79bd472c90ec3b62baab1f0e008b23"
   },
   "src/parkland.js": {
-   "size": 7939,
-   "sha256": "87abbbbf3696a53cee751ba1425be0496086c4a1cf178446e67d0c5951c5996d"
+   "size": 7928,
+   "sha256": "7e331c512832a1c24c31b6d9ad7f43a279af0b7f436ab1f29687c904906f2b29"
   },
   "src/photo.js": {
    "size": 2920,
@@ -555,8 +555,8 @@
    "sha256": "68a7464d46c1673c1d5cf9854202ffec37c0d8218fd5b7ce0ed58ea96f629bff"
   },
   "src/roadsigns.js": {
-   "size": 38104,
-   "sha256": "3181becc36feac110192bfab7f0aeabeabeff3035b972a008aa9550796e7b1b9"
+   "size": 37861,
+   "sha256": "65340fcc0e7a92af061192d0ee81453c3555cfc4a80f5a1b4f902ba0d982effc"
   },
   "src/service.js": {
    "size": 11165,
@@ -607,8 +607,8 @@
    "sha256": "74d510e6965f23aedf8ddb8b218518f4d840f42a14e0fd83bafe7975fc75228b"
   },
   "src/tunnels.js": {
-   "size": 19876,
-   "sha256": "625c28fc3122616c5c1db6bb898f893554da8a9fe88524ffd27b7475de2965be"
+   "size": 19959,
+   "sha256": "796fed144dc97b03a01644d825ae4ed0093d50e842a77dd5b10e89fee926d7a9"
   },
   "src/views.js": {
    "size": 35862,
@@ -627,8 +627,8 @@
    "sha256": "0b7263662bae190509fac12f403ebeb7fd6553271b547f28965d4aa84b1af38f"
   },
   "src/world.js": {
-   "size": 28334,
-   "sha256": "957b88a55ae96bd6bea01311a33813e26c8466148d506357768d118539793816"
+   "size": 28765,
+   "sha256": "370892db0ff596bda2b74ce51c58aaa43b6b86eb5a0ba57b68ebb6325a2b2af5"
   },
   "style.css": {
    "size": 21370,

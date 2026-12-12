@@ -2,6 +2,7 @@
 // Signals: clustered from OSM traffic_signals nodes, two-phase cycle per junction, read by buildTraffic (life.js).
 // Signs: one canvas atlas, InstancedMesh plates facing oncoming drivers (never mirrored), poles on the left kerb.
 import * as THREE from 'three';
+import { settle } from './device.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { poleCheck } from './railclear.js';
 import { W, hAt, rng, kerbOf, KERB, onCarriageway, roadLift } from './world.js';
@@ -27,8 +28,8 @@ export function buildRoadSigns(scene, S, green) {
   hg.lineWidth = 1.4 * sx; for (const b of S.buildings) { path(b.p, true); hg.fill(); hg.stroke(); }
   for (const pl of S.platforms) { path(pl.p, true); hg.fill(); }
   hg.lineWidth = 9 * sx; for (const rl of S.rails) if (rl.kind !== 'tunnel') { hg.beginPath(); rl.pts.forEach((q, i) => i ? hg.lineTo((q.x - m.xmin) * sx, (q.z - m.zmin) * sz) : hg.moveTo((q.x - m.xmin) * sx, (q.z - m.zmin) * sz)); hg.stroke(); }
-  const HD = hg.getImageData(0, 0, SZ, SZ).data;
-  const hazard = (x, z) => { const i = Math.floor((x - m.xmin) * sx), j = Math.floor((z - m.zmin) * sz); if (i < 2 || j < 2 || i >= SZ - 2 || j >= SZ - 2) return true; return HD[(j * SZ + i) * 4] > 100 || (green && green.blocked && false); };
+  const HD = (() => { const d = hg.getImageData(0, 0, SZ, SZ).data, o = new Uint8Array(SZ * SZ); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; hc.width = hc.height = 1; return o; })();
+  const hazard = (x, z) => { const i = Math.floor((x - m.xmin) * sx), j = Math.floor((z - m.zmin) * sz); if (i < 2 || j < 2 || i >= SZ - 2 || j >= SZ - 2) return true; return HD[j * SZ + i] > 100 || (green && green.blocked && false); };
 
   // ---- road info and vertex index
   const RI = new Map(), vmap = new Map(), grid = new Map(), CELL = 25;
@@ -388,7 +389,7 @@ export function buildRoadSigns(scene, S, green) {
   if (np) {
     const pg = new THREE.PlaneGeometry(1, 1), uvr = new Float32Array(np * 4);
     pg.setAttribute('uvRect', new THREE.InstancedBufferAttribute(uvr, 4));
-    const tex = new THREE.CanvasTexture(ac); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const tex = new THREE.CanvasTexture(ac); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; settle(tex);
     const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.5, alphaTest: 0.5 });
     mat.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 uvRect;')

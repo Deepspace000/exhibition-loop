@@ -81,11 +81,11 @@ export function buildGreen(scene, S) {
   g.strokeStyle = '#0000ff'; for (const rd of S.roads) { if (rd.layer < 0) continue; g.lineWidth = (rd.w + (rd.w > 4 ? 1.6 : 0.8)) * sx; path(rd.p); g.stroke(); }
   g.strokeStyle = '#ff0000'; g.lineWidth = 15 * sx; for (const rl of S.rails) if (rl.kind !== 'tunnel') { g.beginPath(); rl.pts.forEach((q, i) => i ? g.lineTo(X(q.x), Z(q.z)) : g.moveTo(X(q.x), Z(q.z))); g.stroke(); }
   g.fillStyle = '#00ffff'; for (const a of openLawns(S)) { path(a.p); g.fill(); }      // open lawns and flower gardens: no trees
-  const D = g.getImageData(0, 0, SZ, SZ).data;
-  const at = (x, z) => { const i = Math.floor(X(x)), j = Math.floor(Z(z)); return (i < 3 || j < 3 || i >= SZ - 3 || j >= SZ - 3) ? -1 : (j * SZ + i) * 4; };
-  const blocked = (x, z) => { if (Math.hypot(x + 314, z - 1518) < 24) return true; const o = at(x, z); return o < 0 || D[o] > 60 || D[o + 2] > 60; };
-  const hard = (x, z) => { const o = at(x, z); return o < 0 || D[o] > 60; };            // buildings, water, track: not just road
-  const inPark = (x, z) => { const o = at(x, z); return o >= 0 && D[o + 1] > 128 && D[o] < 60; };
+  const D = (() => { const d = g.getImageData(0, 0, SZ, SZ).data, o = new Uint8Array(SZ * SZ); for (let i = 0; i < o.length; i++) o[i] = (d[i * 4] > 60 ? 1 : 0) | (d[i * 4 + 1] > 128 ? 2 : 0) | (d[i * 4 + 2] > 60 ? 4 : 0); c.width = c.height = 1; return o; })();      // one byte a spot: 1 = blocked, 2 = park, 4 = road
+  const at = (x, z) => { const i = Math.floor(X(x)), j = Math.floor(Z(z)); return (i < 3 || j < 3 || i >= SZ - 3 || j >= SZ - 3) ? -1 : j * SZ + i; };
+  const blocked = (x, z) => { if (Math.hypot(x + 314, z - 1518) < 24) return true; const o = at(x, z); return o < 0 || (D[o] & 5) > 0; };
+  const hard = (x, z) => { const o = at(x, z); return o < 0 || (D[o] & 1) > 0; };            // buildings, water, track: not just road
+  const inPark = (x, z) => { const o = at(x, z); return o >= 0 && (D[o] & 3) === 2; };
 
   // ---- placement
   const T = { broad: [], fig: [], gum: [], palm: [], poin: [], shrub: [], flower: [], bed: [] };

@@ -16,7 +16,7 @@ import { nightGlow } from './world.js';
 import { buildSigns, buildTraffic, buildPeople, signMats, lifeMats } from './life.js';
 import { buildRoadSigns } from './roadsigns.js';
 import { buildCrossings } from './crossings.js';
-import { LITE, TOUCH, pick, gpu, running, dropLow } from './device.js';
+import { LITE, TOUCH, pack, pick, gpu, running, dropLow } from './device.js';
 import { buildGreen } from './green.js';
 import { buildBoats } from './boats.js';
 import { buildKerbside } from './kerbside.js';
@@ -207,6 +207,7 @@ async function boot() {
   await loader.step('Cutaway view', 0.96);
   try { const m = await import('./tunnels.js'); APP.tunnels = m.buildTunnels(scene, world.S); } catch (e) { console.error('tunnels not built', e); }
   buildCutaway(scene, world.S);
+  pack(scene, THREE.BufferAttribute);
   const tiles = APP.tiles = tileWorld(scene, green.LOW); tiles.detail = pick(1, 0.55, 0.35);
   addButton('Cutaway', () => (APP.views?.cutWas ?? cut.uCut.value) > 0.5, v => { if (APP.views?.cutWas != null) APP.views.cutWas = v ? 1 : 0; else cut.uCut.value = v ? 1 : 0; }, 'x');      // on foot the ground is always closed
   addButton('Tilt-shift', () => env.tilt, v => env.tilt = v, 't');

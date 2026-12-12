@@ -53,7 +53,7 @@ export function deckLine(r, pts) {
 // ------------------------------------------------------------------ ground paint
 const AREA_COL = { park: '#4c7238', grass: '#587c3c', pitch: '#4f8a40', wood: '#3e6a34', scrub: '#58764a', water: '#6f6b60', pool: '#4fb2d4', railway: '#6b655d', construction: '#a8926f' };
 function paintGround(scene, S) {
-  const m = W.meta, SZ = 4096, c = document.createElement('canvas'), fine = pick(1, 0.75, 0.5), tall = m.edge ? 1.25 : 1; c.width = SZ * fine; c.height = SZ * fine * tall;
+  const m = W.meta, SZ = 4096, c = document.createElement('canvas'), fine = pick(1, 0.625, 0.5), tall = m.edge ? 1.25 : 1; c.width = SZ * fine; c.height = SZ * fine * tall;
   const g = c.getContext('2d'); g.scale(fine, fine * tall); const sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin);
   const X = x => (x - m.xmin) * sx, Z = z => (z - m.zmin) * sz;
   g.fillStyle = '#7d796f'; g.fillRect(0, 0, SZ, SZ);
@@ -83,7 +83,7 @@ function paintGround(scene, S) {
   const c2 = document.createElement('canvas'); c2.width = c2.height = 1024; const g2 = c2.getContext('2d'), k = 1024 / SZ;
   g2.fillStyle = '#000'; g2.fillRect(0, 0, 1024, 1024); g2.filter = 'blur(3px)'; g2.lineCap = g2.lineJoin = 'round'; g2.strokeStyle = 'rgb(150,105,60)';
   for (const r of S.roads) if (!r.br && r.w > 4.5 && !(r.layer < 0)) { g2.lineWidth = (r.w + 16) * sx * k; g2.beginPath(); r.p.forEach((q, i) => i ? g2.lineTo(X(q[0]) * k, Z(q[1]) * k) : g2.moveTo(X(q[0]) * k, Z(q[1]) * k)); g2.stroke(); }
-  soften(c2, 3); paintGround.glow = new THREE.CanvasTexture(c2); paintGround.glow.colorSpace = THREE.SRGBColorSpace; paintGround.glow.flipY = false;
+  soften(c2, 3); paintGround.glow = new THREE.CanvasTexture(c2); paintGround.glow.colorSpace = THREE.SRGBColorSpace; paintGround.glow.flipY = false; settle(paintGround.glow);
   return t;
 }
 
@@ -252,20 +252,20 @@ export function resample(p, step) {
   return out;
 }
 // the drawn road surface, so traffic can be set down exactly on it: deckAt gives the top road surface near height y (or null)
-const DECK = new Map(), DC = 10;
+const DECK = new Map(), DC = 10; let TRI = new Float32Array(1 << 18), nTri = 0;      // nine numbers for each triangle
 export function addDeck(arr) {
   const ix = arr.idx || []; for (let i = 0; i < ix.length; i += 3) {
-    const t = []; for (let k = 0; k < 3; k++) { const o = ix[i + k] * 8; t.push(arr[o], arr[o + 1], arr[o + 2]); }
+    if (nTri * 9 + 9 > TRI.length) { const b = new Float32Array(Math.ceil(TRI.length * 1.5 / 9) * 9); b.set(TRI); TRI = b; } const n = nTri++, t = TRI.subarray(n * 9, n * 9 + 9); for (let k = 0; k < 3; k++) { const o = ix[i + k] * 8; t[k * 3] = arr[o]; t[k * 3 + 1] = arr[o + 1]; t[k * 3 + 2] = arr[o + 2]; }
     const x0 = Math.floor(Math.min(t[0], t[3], t[6]) / DC), x1 = Math.floor(Math.max(t[0], t[3], t[6]) / DC), z0 = Math.floor(Math.min(t[2], t[5], t[8]) / DC), z1 = Math.floor(Math.max(t[2], t[5], t[8]) / DC);
-    for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) { const k = a * 100003 + b; let L = DECK.get(k); if (!L) DECK.set(k, L = []); L.push(t); }
+    for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) { const k = a * 100003 + b; let L = DECK.get(k); if (!L) DECK.set(k, L = []); L.push(n * 9); }
   }
 }
 export function deckAt(x, z, y) {
   let best = null; const L = DECK.get(Math.floor(x / DC) * 100003 + Math.floor(z / DC)); if (!L) return null;
-  for (const t of L) {
-    const d = (t[5] - t[8]) * (t[0] - t[6]) + (t[6] - t[3]) * (t[2] - t[8]); if (Math.abs(d) < 1e-9) continue;
-    const u = ((t[5] - t[8]) * (x - t[6]) + (t[6] - t[3]) * (z - t[8])) / d, v = ((t[8] - t[2]) * (x - t[6]) + (t[0] - t[6]) * (z - t[8])) / d, w = 1 - u - v; if (u < -0.001 || v < -0.001 || w < -0.001) continue;
-    const h = u * t[1] + v * t[4] + w * t[7]; if (h < y + 1.6 && h > y - 2 && (best === null || h > best)) best = h;
+  const T = TRI; for (const q of L) {
+    const ax = T[q], az = T[q + 2], bx = T[q + 3], bz = T[q + 5], cx = T[q + 6], cz = T[q + 8], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-9) continue;
+    const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v; if (u < -0.001 || v < -0.001 || w < -0.001) continue;
+    const h = u * T[q + 1] + v * T[q + 4] + w * T[q + 7]; if (h < y + 1.6 && h > y - 2 && (best === null || h > best)) best = h;
   }
   return best;
 }
@@ -320,7 +320,7 @@ function buildRoads(scene, S) {
 
 export async function buildWorld(scene) {
   const S = await (async () => {   // streamed so the loading screen can show download progress
-    const r = await fetch('data/scene.json'), cb = globalThis.btelDownload; if (!r.body || !cb) return r.json();
+    const r = await fetch('data/scene.json' + (window.BTEL_V ? '?v=' + window.BTEL_V : '')), cb = globalThis.btelDownload; if (!r.body || !cb) return r.json();
     const tot = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let n = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; cb(n, tot); }
     await globalThis.btelPaint?.(); return JSON.parse(await new Blob(parts).text());

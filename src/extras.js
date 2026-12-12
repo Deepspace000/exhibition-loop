@@ -1,6 +1,7 @@
 // Cutaway over the tunnels, overhead wiring, platform dressing.
 import { poleCheck } from './railclear.js';
 import * as THREE from 'three';
+import { pick, settle, LITE } from './device.js';
 import { W, hAt0, hAt, resample, kerbOf, KERB, onCarriageway } from './world.js';
 import { tunnelPlan } from './tunnels.js';
 
@@ -38,7 +39,7 @@ class Hash {
 }
 
 export function buildCutaway(scene, S) {
-  const m = W.meta, SZ = 4096, c = document.createElement('canvas'); c.width = c.height = SZ; const g = c.getContext('2d');
+  const m = W.meta, SZ = pick(4096, 2048, 1536), c = document.createElement('canvas'); c.width = c.height = SZ; const g = c.getContext('2d');
   const sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin), X = x => (x - m.xmin) * sx, Z = z => (z - m.zmin) * sz;
   g.fillStyle = '#000'; g.fillRect(0, 0, SZ, SZ); g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 13 * sx;
   for (const r of S.rails) if (r.kind === 'tunnel') { g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(X(p.x), Z(p.z)) : g.moveTo(X(p.x), Z(p.z))); g.stroke(); }
@@ -48,8 +49,8 @@ export function buildCutaway(scene, S) {
   // green: ground, road and walls that hang into a tunnel are always taken out, up to the height in blue
   g.globalCompositeOperation = 'lighter'; g.lineJoin = 'miter'; const done = document.createElement('canvas'); done.width = done.height = SZ; const dg = done.getContext('2d');
   for (const q of S.tunnelLow || []) { dg.fillStyle = `rgb(0,255,${Math.round((q[4] + 20) / 80 * 255)})`; dg.strokeStyle = dg.fillStyle; dg.lineWidth = 1; dg.beginPath(); for (let i = 0; i < 4; i++) i ? dg.lineTo(X(q[i][0]), Z(q[i][2])) : dg.moveTo(X(q[i][0]), Z(q[i][2])); dg.closePath(); dg.fill(); dg.stroke(); }
-  g.drawImage(done, 0, 0);
-  const tex = new THREE.CanvasTexture(c); tex.flipY = false; tex.colorSpace = THREE.NoColorSpace; tex.magFilter = THREE.LinearFilter;
+  g.drawImage(done, 0, 0); done.width = done.height = 1;      // a tablet runs out of memory if drawings this big are kept
+  const tex = new THREE.CanvasTexture(c); tex.flipY = false; tex.colorSpace = THREE.NoColorSpace; tex.magFilter = THREE.LinearFilter; if (LITE) { tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; } settle(tex);
   cut.cutMask.value = tex; cut.cutMin.value.set(m.xmin, m.zmin); cut.cutSize.value.set(m.xmax - m.xmin, m.zmax - m.zmin);
   // earth walls from the top of the tunnel lining up to the street, seen when the ground is cut away
   const V = [], I = [], WALL = [0.36, 0.35, 0.33];
