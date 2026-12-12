@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { openLawns } from './parkland.js';
-import { W, hAt, rng, resample, kerbOf, KERB } from './world.js';
+import { W, hAt, rng, resample, kerbOf, KERB, onCarriageway } from './world.js';
 
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 const polyArea = p => { let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(A) / 2; };
@@ -165,6 +165,8 @@ export function buildGreen(scene, S) {
   const tg = new THREE.CylinderGeometry(0.72, 1, 1, 6); tg.translate(0, 0.5, 0);
   const trunk = new THREE.InstancedMesh(tg, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), nTrunk); let ti = 0;
   const counts = {};
+  const pad = { broad: 0.5, fig: 0.9, gum: 0.5, palm: 0.4, poin: 0.5, shrub: 0.5, flower: 0.2, bed: 0.2 }; counts.offRoad = 0;
+  for (const sp of Object.keys(T)) { const n = T[sp].length; T[sp] = T[sp].filter(q => !onCarriageway(S, q[0], q[1], pad[sp])); counts.offRoad += n - T[sp].length; }      // nothing grows in the road
   for (const sp of Object.keys(T)) {
     const list = T[sp]; counts[sp] = list.length; if (!list.length) continue;
     const mat = sp === 'flower' || sp === 'bed' ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }) : leaf(sp !== 'palm'); if (sp === 'palm') mat.side = THREE.DoubleSide;

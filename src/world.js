@@ -181,6 +181,24 @@ export function kerbOf(r, S) {           // which kerbside layout a road gets, o
   if (r.kerb === undefined) { const q = r.p[r.p.length >> 1], dense = isDense(S, q[0], q[1]); r.kerb = dense ? (BIG.has(r.k) ? 'city' : 'cityP') : (BIG.has(r.k) ? 'subNP' : 'sub'); }
   return r.kerb;
 }
+// Is (x, z) on a carriageway or its parking strip? Exact distance to every ground-level drivable road; pad widens the test. Used by everything that stands on a pole.
+let roadGrid = null;
+export function onCarriageway(S, x, z, pad = 0, skip = -1) {
+  const C = 30;
+  if (!roadGrid) {
+    roadGrid = new Map(); const WALK = new Set(['footway', 'path', 'steps', 'cycleway', 'pedestrian', 'bridleway', 'corridor', 'track']);
+    S.roads.forEach((o, oi) => {
+      if (o.br || o.layer || WALK.has(o.k)) return; const st = kerbOf(o, S), hw = o.w / 2 + (st ? KERB[st].park : 0);
+      for (let i = 0; i < o.p.length - 1; i++) { const a = o.p[i], b = o.p[i + 1], sg = [a[0], a[1], b[0], b[1], hw, oi];
+        for (let gx = Math.floor(Math.min(a[0], b[0]) / C) - 1; gx <= Math.floor(Math.max(a[0], b[0]) / C) + 1; gx++) for (let gz = Math.floor(Math.min(a[1], b[1]) / C) - 1; gz <= Math.floor(Math.max(a[1], b[1]) / C) + 1; gz++) { const k = gx + ',' + gz; let l = roadGrid.get(k); if (!l) roadGrid.set(k, l = []); l.push(sg); } }
+    });
+  }
+  for (const g of roadGrid.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || []) {
+    if (g[5] === skip) continue; const dx = g[2] - g[0], dz = g[3] - g[1], t = Math.max(0, Math.min(1, ((x - g[0]) * dx + (z - g[1]) * dz) / (dx * dx + dz * dz || 1)));
+    if (Math.hypot(g[0] + dx * t - x, g[1] + dz * t - z) < g[4] + pad) return true;
+  }
+  return false;
+}
 export function resample(p, step) {
   const out = [p[0]];
   for (let i = 1; i < p.length; i++) {

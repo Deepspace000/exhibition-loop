@@ -98,6 +98,6 @@ export async function cover() {
     g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8;
     g.font = '700 58px "Segoe UI", Arial, sans-serif'; g.fillText('Brisbane Trains', w / 2, h - 118);
     g.font = '600 38px "Segoe UI", Arial, sans-serif'; g.fillStyle = '#ffd24a'; g.fillText('Exhibition Loop', w / 2, h - 70);
-    g.font = '400 17px "Segoe UI", Arial, sans-serif'; g.fillStyle = '#d7dde6'; g.fillText('Bickering Goat Studios', w / 2, h - 30);
+    g.font = '400 12px "Segoe UI", Arial, sans-serif'; g.fillStyle = '#d7dde6'; g.fillText('Bickering Goat Studios', w / 2, h - 30);
   });
 }

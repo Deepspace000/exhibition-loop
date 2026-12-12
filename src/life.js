@@ -121,7 +121,7 @@ export function buildTraffic(scene, S, count = 900, rs = null) {
   }
   if (rs) { const byRi = new Map(roads.map(R => [R.ri, R])); for (const a of rs.approaches) { const R = byRi.get(a.ri); if (R && !R.loop && (a.dir > 0 || !R.ow)) R.sg.push(a); } }
   const tot = roads.reduce((a, b) => a + b.wgt, 0), pickRoad = () => { let t = r() * tot; for (const rd of roads) { t -= rd.wgt; if (t <= 0) return rd; } return roads[0]; };
-  const lane = (R) => R.ow ? (r() - 0.5) * Math.max(0, R.w - 3) : Math.min(R.w / 4, 3.4) * (R.w > 12 && r() < 0.5 ? 0.45 : 1);
+  const lane = (R) => R.ow ? (r() - 0.5) * Math.max(0, R.w - 3) : Math.min(R.w / 4, 3.4) * (R.w > 12 && r() < 0.5 ? 0.6 : 1);
   const types = ['car', 'car', 'car', 'car', 'suv', 'suv', 'suv', 'ute', 'ute', 'van', 'truck', 'bus'], veh = [], per = {};
   const DYN = { car: 2.2, suv: 2.0, ute: 1.9, van: 1.8, truck: 1.2, bus: 1.3 };
   const clear = (v) => { for (const o of veh) if (o.rd === v.rd && o.dir === v.dir && Math.abs(o.d - v.d) < 14 && Math.abs(o.lane - v.lane) < 2.4) return false; return true; };

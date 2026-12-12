@@ -3,7 +3,7 @@
 // Signs: one canvas atlas, InstancedMesh plates facing oncoming drivers (never mirrored), poles on the left kerb.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { W, hAt, rng, kerbOf, KERB } from './world.js';
+import { W, hAt, rng, kerbOf, KERB, onCarriageway, roadLift } from './world.js';
 
 export const roadSignMats = [];
 const RANK = { motorway: 0, motorway_link: 0.5, trunk: 1, trunk_link: 1.5, primary: 2, primary_link: 2.5, secondary: 3, secondary_link: 3.5, tertiary: 4, tertiary_link: 4.5, unclassified: 5, residential: 6, living_street: 7 };
@@ -51,20 +51,37 @@ export function buildRoadSigns(scene, S, green) {
   // occupancy of poles (2 m)
   const occ = new Map(), ok2 = (x, z) => { const cx = Math.floor(x / 2), cz = Math.floor(z / 2); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = occ.get((cx + a) + ',' + (cz + b)); if (l) for (const q of l) if (Math.hypot(q[0] - x, q[1] - z) < 1.6) return false; } return true; };
   const occAdd = (x, z) => { const k = Math.floor(x / 2) + ',' + Math.floor(z / 2); let l = occ.get(k); if (!l) occ.set(k, l = []); l.push([x, z]); };
-  const onRoad = (x, z, self) => {   // inside the carriageway of any other drivable road?
-    const seen = new Set();
-    for (const o of nearVerts(x, z, 32)) { const info = o.e.info; if (info.ri === self || seen.has(info.ri) || info.loop) continue; seen.add(info.ri);
-      for (let i = 1; i < info.n; i++) { const a = info.p[i - 1], b = info.p[i], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
-        if (Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < info.hw + 0.6) return true; } }
-    return false;
-  };
+  const onRoad = (x, z) => onCarriageway(S, x, z, 0.3);
   // kerb position: left of travel direction (dir) at road distance d; tries a few offsets to avoid hazards
-  const kerb = (info, d, dir, offs = [1.3, 2.1, 3.0], force = false) => {
+  const kerb = (info, d, dir, offs = [1.3, 2.1, 3.0]) => {
     const P = pointAt(info, d), tx = P.tx * dir, tz = P.tz * dir, lx = tz, lz = -tx, st = kerbOf(info.rd, S), pk = st ? KERB[st].park : 0;      // stand behind the kerb, past any parking strip
     offs = offs.map(o => o + pk - (pk ? 0.75 : 0));
-    for (const o of offs) { const x = P.x + lx * (info.hw + o), z = P.z + lz * (info.hw + o); if (!hazard(x, z) && ok2(x, z) && !onRoad(x, z, info.ri)) return { x, z, tx, tz, lx, lz, P }; }
-    if (force) { const o = offs[0], x = P.x + lx * (info.hw + o), z = P.z + lz * (info.hw + o); return { x, z, tx, tz, lx, lz, P, forced: true }; }
+    for (const o of offs) { const x = P.x + lx * (info.hw + o), z = P.z + lz * (info.hw + o); if (!hazard(x, z) && ok2(x, z) && !onRoad(x, z)) return { x, z, tx, tz, lx, lz, P }; }
     return null;
+  };
+  // raised concrete island on the centre line of a two-way road: the only place a pole may stand inside the carriageway
+  const islands = [];
+  const island = (info, d, dir) => {
+    if (info.ow || info.rd.w < 8 || info.rd.br) return null;
+    for (const back of [2.6, 4, 6, 8, 11]) {
+      const dd = d - dir * back; if (dd < 3 || dd > info.L - 3) continue; const P = pointAt(info, dd), tx = P.tx * dir, tz = P.tz * dir;
+      let free = true; for (const u of [-3.6, -1.8, 0, 1.8, 3.2]) if (onCarriageway(S, P.x + tx * u, P.z + tz * u, 0.8, info.ri) || hazard(P.x + tx * u, P.z + tz * u)) free = false;
+      const A = pointAt(info, dd - 2.6), B = pointAt(info, dd + 2.6); if (A.tx * B.tx + A.tz * B.tz < 0.995) free = false;      // straight stretch only
+      const near = islands.find(q => Math.hypot(q.x - P.x, q.z - P.z) < 9); if (near && near.info !== info) free = false;
+      if (near && near.info === info) return { ...near.k, tx, tz, lx: tz, lz: -tx };
+      if (!free) continue;
+      const k = { x: P.x, z: P.z, tx, tz, lx: tz, lz: -tx, P, isl: true }; islands.push({ x: P.x, z: P.z, tx, tz, info, k, y: roadLift(info.rd.k, 6) }); return k;
+    }
+    return null;
+  };
+  // signal pole: search along and out from the left kerb, then the right kerb on one-way roads, then an island
+  const signalSpot = (info, d, dir) => {
+    const st = kerbOf(info.rd, S), pk = st ? KERB[st].park : 0;
+    for (const sd of info.ow ? [1, -1] : [1]) for (const back of [0, 1.5, 3, 5, 7, 9.5, 12]) {
+      const dd = d - dir * back; if (dd < 0 || dd > info.L) continue; const P = pointAt(info, dd), tx = P.tx * dir, tz = P.tz * dir, lx = tz * sd, lz = -tx * sd;
+      for (const o of [0.7, 1.3, 2.1, 3.1, 4.4]) { const x = P.x + lx * (info.hw + pk + o), z = P.z + lz * (info.hw + pk + o); if (!hazard(x, z) && ok2(x, z) && !onRoad(x, z)) return { x, z, tx, tz, lx, lz, P, lat: info.hw + pk + o }; }
+    }
+    return island(info, d, dir);
   };
 
   // ================================================================= traffic signals
@@ -105,12 +122,13 @@ export function buildRoadSigns(scene, S, green) {
     junctions.push(j);
     for (const a of arr) {
       a.j = j; approaches.push(a);
-      const k = kerb(a.info, a.d, a.dir, [1.35, 2.2, 3.1], true), P = k.P, mast = a.info.rd.w >= 11, ph = mast ? 6.8 : 4.0, y0 = hAt(k.x, k.z);
+      const k = signalSpot(a.info, a.d, a.dir); if (!k) { bump('signalNoSpot'); continue; }
+      const mast = !k.isl && a.info.rd.w >= 11, ph = mast ? 6.8 : 4.0, y0 = hAt(k.x, k.z);
       occAdd(k.x, k.z);
       poleI.push({ x: k.x, y: y0 - 0.1, z: k.z, h: ph + 0.1, r: mast ? 0.11 : 0.075 });
       headI.push({ x: k.x - k.tx * 0.15, y: y0 + (mast ? 3.3 : 3.15), z: k.z - k.tz * 0.15, tx: k.tx, tz: k.tz, j, g: a.g });
       if (mast) {   // arm across the road to the middle of the travel lanes, with a second head hanging at its end
-        const rx = -k.lx, rz = -k.lz, lat = a.info.ow ? 0 : a.info.hw * 0.5, len = a.info.hw + 1.35 - lat;
+        const rx = -k.lx, rz = -k.lz, lat = a.info.ow ? 0 : a.info.hw * 0.5, len = k.lat - lat;
         armI.push({ x: k.x, y: y0 + 6.3, z: k.z, rx, rz, len });
         headI.push({ x: k.x + rx * len - k.tx * 0.1, y: y0 + 5.35, z: k.z + rz * len - k.tz * 0.1, tx: k.tx, tz: k.tz, j, g: a.g });
       }
@@ -234,7 +252,7 @@ export function buildRoadSigns(scene, S, green) {
     for (const c of cand) {
       const kk = c.info.ri + ':' + c.dir; if (used.has(kk)) continue; if (nearSignal(c.info.p[c.i][0], c.info.p[c.i][1], 30)) continue;
       let ow = 0; for (const o of vs) if (o.info !== c.info) ow = Math.max(ow, o.info.rd.w);
-      const dS = Math.min(Math.max(c.info.D[c.i] - c.dir * (2.5 + 0.5 * ow), 0.5), c.info.L - 0.5), k = kerb(c.info, dS, c.dir);
+      const dS = Math.min(Math.max(c.info.D[c.i] - c.dir * (2.5 + 0.5 * ow), 0.5), c.info.L - 0.5), k = kerb(c.info, dS, c.dir) || kerb(c.info, dS - c.dir * 4, c.dir) || island(c.info, dS, c.dir);
       if (kind === 'stop' ? place(fStop(), k, 2.4) : place(fGive(), k, 2.4)) { used.add(kk); bump(kind); }
     }
   };
@@ -247,7 +265,7 @@ export function buildRoadSigns(scene, S, green) {
       const info = o.info; if (info.mot || info.loop || info.rk < 5 || o.i !== info.n - 1 || info.L < 25) continue;
       const big = list.find(q => q.info !== info && !q.info.mot && q.info.rk <= info.rk - 1.5); if (!big || used.has(info.ri + ':1')) continue;
       const q = info.p[o.i]; if (nearSignal(q[0], q[1], 35)) continue;
-      const kb = kerb(info, Math.max(0.5, info.L - (3 + 0.5 * big.info.rd.w)), 1);
+      const dk = Math.max(0.5, info.L - (3 + 0.5 * big.info.rd.w)), kb = kerb(info, dk, 1) || kerb(info, dk - 4, 1) || island(info, dk, 1);
       if (place(fGive(), kb, 2.4)) { used.add(info.ri + ':1'); bump('give'); }
     }
   }
@@ -325,7 +343,7 @@ export function buildRoadSigns(scene, S, green) {
     let placed = false;
     for (const c of pick) {
       const dist = Math.min(14, (Math.max(c.a.info.hw, c.b.info.hw) + 1.4) / Math.sin(c.gap / 2)), x = q0[0] + c.bx * dist, z = q0[1] + c.bz * dist;
-      if (hazard(x, z) || !ok2(x, z) || onRoad(x, z, -1)) continue;
+      if (hazard(x, z) || !ok2(x, z) || onRoad(x, z)) continue;
       const fa = fBlade(nameOf(c.a.info.name)), fb = fBlade(nameOf(c.b.info.name)); if (!fa || !fb) continue;
       const y0 = hAt(x, z); post(x, z, 3.0);
       // blade for street A faces drivers on street B (they read the name of the street they reach), and vice versa
@@ -334,6 +352,24 @@ export function buildRoadSigns(scene, S, green) {
       bump('blade'); placed = true;
     }
   }
+  // ---- keep-left signs on the ends of the islands, and the islands themselves
+  const fKeep = () => newFace('keepleft', 128, 160, 0.5, 0.62, 'box', (g, w, h) => {
+    g.fillStyle = '#f4f4f0'; rrect(2, 2, w - 4, h - 4, 10); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#111'; g.font = 'bold 26px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KEEP', w / 2, 24); g.fillText('LEFT', w / 2, 50);
+    g.lineWidth = 13; g.strokeStyle = '#111'; g.beginPath(); g.moveTo(92, 74); g.lineTo(52, 122); g.stroke(); g.beginPath(); g.moveTo(34, 144); g.lineTo(36, 100); g.lineTo(74, 132); g.closePath(); g.fill();
+  });
+  const ip = [], ic = [], ii = [];
+  for (const q of islands) {
+    for (const e of [-1, 1]) { const x = q.x + q.tx * 1.9 * e, z = q.z + q.tz * 1.9 * e; place(fKeep(), { x, z, tx: -q.tx * e, tz: -q.tz * e }, 1.35); }
+    const N = 20, ring = (w, l, dy, c) => { const o = ip.length / 3; for (let i = 0; i < N; i++) { const a = i / N * 6.28319, u = Math.cos(a) * w + Math.sign(Math.cos(a)) * (l - w), v = Math.sin(a) * w, x = q.x + q.tx * u + q.tz * v, z = q.z + q.tz * u - q.tx * v; ip.push(x, hAt(x, z) + q.y + dy, z); ic.push(c, c, c); } return o; };
+    const a = ring(0.6, 2.7, -0.4, 0.75), b = ring(0.58, 2.68, 0.15, 0.85), c = ring(0.45, 2.5, 0.17, 0.85), d = ring(0.45, 2.5, 0.172, 0.5); for (const [m0, m1] of [[a, b], [b, c]]) for (let i = 0; i < N; i++) { const j = (i + 1) % N; ii.push(m0 + i, m0 + j, m1 + i, m0 + j, m1 + j, m1 + i); }
+    for (let i = 1; i < N - 1; i++) ii.push(d, d + i, d + i + 1);
+  }
+  if (islands.length) {
+    const ig = new THREE.BufferGeometry(); ig.setAttribute('position', new THREE.Float32BufferAttribute(ip, 3)); ig.setAttribute('color', new THREE.Float32BufferAttribute(ic, 3)); ig.setIndex(ii); ig.computeVertexNormals();
+    const im = new THREE.Mesh(ig, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })); im.name = 'street-islands'; im.receiveShadow = true; scene.add(im);
+  }
+  counts.islands = islands.length;
+  counts.polesOnRoad = [...poleI, ...signPoleI].filter(p => onCarriageway(S, p.x, p.z) && !islands.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 3)).length;      // must be 0
   counts.plates = plates.length;
 
   // ================================================================= build meshes for signs
@@ -382,5 +418,5 @@ export function buildRoadSigns(scene, S, green) {
     for (const mm of roadSignMats) mm.emissiveIntensity = 0.5 * night;
   }
   update(0, 0);
-  return { update, approaches, junctions, counts, plates, faces, mats: roadSignMats, time: () => t, stateAt };
+  return { update, approaches, junctions, counts, islands, poles: poleI, plates, faces, mats: roadSignMats, time: () => t, stateAt };
 }

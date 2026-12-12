@@ -1,6 +1,6 @@
 // Cutaway over the tunnels, overhead wiring, platform dressing.
 import * as THREE from 'three';
-import { W, hAt0, hAt, resample, kerbOf, KERB } from './world.js';
+import { W, hAt0, hAt, resample, kerbOf, KERB, onCarriageway } from './world.js';
 
 export const cut = { uCut: { value: 1 }, cutMask: { value: null }, cutMin: { value: new THREE.Vector2() }, cutSize: { value: new THREE.Vector2(1, 1) } };
 
@@ -165,8 +165,8 @@ export function buildStreetLights(scene, S) {
     const pts = resample(rd.p, gap / 2);
     for (let i = 1; i < pts.length - 1; i += 2) {
       const a = pts[i - 1], b = pts[i + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
-      const s = ((i >> 1) + ri) % 2 ? 1 : -1, st = kerbOf(rd, S), off = rd.w / 2 + (st ? KERB[st].park + 0.6 : 1.1), x = pts[i][0] - tz * off * s, z = pts[i][1] + tx * off * s;
-      pos.push([x, hAt(x, z), z, -tz * -s, tx * -s]);
+      const s = ((i >> 1) + ri) % 2 ? 1 : -1, st = kerbOf(rd, S), off = rd.w / 2 + (st ? KERB[st].park + 0.6 : 1.1);
+      for (const q of [s, -s]) { const x = pts[i][0] - tz * off * q, z = pts[i][1] + tx * off * q; if (onCarriageway(S, x, z, 0.2)) continue; pos.push([x, hAt(x, z), z, -tz * -q, tx * -q]); break; }      // try the other side if this one is on a side road
     }
   });
   const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.1, 8.6, 5), new THREE.MeshStandardMaterial({ color: 0x7b8084, metalness: 0.6, roughness: 0.5 }), pos.length);

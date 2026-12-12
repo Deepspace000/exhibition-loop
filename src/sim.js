@@ -17,7 +17,7 @@ const DWELL = { RS: 45, C: 45, FV: 30, BH: 30, EX: 40 };
 const ASPECT = ['R', 'Y', 'YY', 'G'];
 
 export async function initSim(APP) {
-  const { scene, camera, controls, env, hooks, world } = APP, S = world.S, sim = APP.sim = { trains: [], t: 0, routes: {}, signals: S.signals, show: { sig: false, trn: true, stn: true, panel: false } };
+  const { scene, camera, controls, env, hooks, world } = APP, S = world.S, sim = APP.sim = { trains: [], t: 0, routes: {}, held: new Set(), DWELL, signals: S.signals, show: { sig: false, trn: true, stn: true, panel: false } };
   const mod = (a, n) => ((a % n) + n) % n;
 
   // ------------------------------------------------------------ routes
@@ -114,7 +114,8 @@ export async function initSim(APP) {
     const T = { id: ++serial, R, d: d0, v: 0, A: 0, sj: 0, si: 0, state: 'run', dwell: 0, model, len: model.length, run, dest: dest[0], sets, kind, wait: 0 };
     while (R.sigD(T.sj) < T.d) T.sj++; T.A = T.sj; while (R.stopD(T.si) < T.d - 1) T.si++;
     T.v = Math.min(R.msAt(T.d), 11);
-    model.setDest(dest[0]); model.setLights(); scene.add(model.group); sim.trains.push(T); place(T); return T;
+    T.formation = () => { const B = model.spec, n = B.cars.length; return model.cars.map((c, k) => ({ num: String(B.prefix[k % n]) + sets[Math.floor(k / n)], role: B.cars[k % n] })); };
+    model.setDest(dest[0]); model.setLights(); scene.add(model.group); sim.trains.push(T); place(T); sim.onEvent?.('enter', T); return T;
   }
   const p1 = new THREE.Vector3(), p2 = new THREE.Vector3();
   const PLAT = S.platforms.map(pl => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of pl.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } return { p: pl.p, x0, x1, z0, z1 }; });
@@ -124,10 +125,10 @@ export async function initSim(APP) {
     for (const car of T.model.cars) if (car.obj.visible) for (const sd of [-1, 1]) { p2.set(sd * 2.7, 0, 0).applyQuaternion(car.obj.quaternion).add(car.obj.position); if (onPlatform(p2.x, p2.z)) sd > 0 ? a++ : b++; }
     return a + b < 2 ? 0 : a >= b ? 1 : -1;
   }
-  function place(T) {
-    let off = 0;
+  function place(T, lead = 0) {
+    let off = 0; T.ds = T.d + (T.state === 'run' ? T.v * lead : 0);      // drawn position, smooth between simulation steps
     for (const car of T.model.cars) {
-      const c = T.d - off - car.len / 2; off += car.len + TRAIN_GAP;
+      const c = T.ds - off - car.len / 2; off += car.len + TRAIN_GAP;
       const vis = T.R.loop || (c + 8.5 > 0 && c - 8.5 < T.R.L); car.obj.visible = vis; if (!vis) continue;
       T.R.pos(c + 8.5, p1); T.R.pos(c - 8.5, p2);
       car.obj.position.copy(p1).add(p2).multiplyScalar(0.5); car.obj.lookAt(p1);
@@ -138,6 +139,8 @@ export async function initSim(APP) {
     own.clear();
     for (const T of sim.trains) { const lim = Math.min(T.R.sigD(T.A) - 1, T.d + 3000); for (const id of T.R.range(T.d - T.len - TAIL_MARGIN, Math.max(T.d + 4, lim))) if (!own.has(id)) own.set(id, T); }
   }
+  // a followed train that leaves the map hands over to the newest train on the same line, else the next one anywhere
+  function nextFollow(T) { const on = sim.trains.filter(t => t.R === T.R); return on.length ? on.reduce((a, b) => b.d < a.d ? b : a) : sim.trains.find(t => !t.R.loop && t.d < t.R.L * 0.5) || sim.trains[0] || null; }
   function step(dt) {
     sim.t += dt;
     // timetable
@@ -155,6 +158,7 @@ export async function initSim(APP) {
       while (R.sigD(T.sj) < T.d) T.sj++;
       if (T.A < T.sj) T.A = T.sj;
       for (let guard = 0; guard < 4 && T.A < T.sj + 4; guard++) {
+        if (sim.held.has(R.sigS(T.A))) break;            // held at red from the signal panel
         const sd = R.sigD(T.A); if (sd === Infinity || sd - T.d > LOOKAHEAD) break;
         const st = R.stopD(T.si);
         if (st < sd && !(T.state === 'dwell' && T.dwell < 12)) break;            // starter stays at stop until nearly ready to depart
@@ -169,6 +173,7 @@ export async function initSim(APP) {
       if (!sg.ctl && sg.prim) { const { R, j } = sg.prim, a = R.sigD(j), b = R.sigD(j + 1), blk = R.range(a - 1, b === Infinity ? R.L : b - 1); level[i] = blk.some(id => own.has(id)) ? 0 : 3; }
     }
     for (const T of sim.trains) for (let j = T.sj; j < T.A; j++) { const s = T.R.sigS(j); if (s >= 0) level[s] = T.R.sigD(T.A) === Infinity ? 3 : Math.min(3, T.A - j); }
+    for (const i of sim.held) if (!sim.trains.some(T => { for (let j = T.sj; j < T.A; j++) if (T.R.sigS(j) === i) return true; return false; })) level[i] = 0;
     for (let pass = 0; pass < 3; pass++) for (let i = 0; i < S.signals.length; i++) {
       const sg = S.signals[i]; if (sg.ctl || !sg.prim || level[i] === 0) continue;
       const nx = sg.prim.R.sigS(sg.prim.j + 1); if (nx >= 0) level[i] = Math.min(level[i], level[nx] + 1);
@@ -176,7 +181,7 @@ export async function initSim(APP) {
     // driving
     for (const T of sim.trains) {
       const R = T.R, sp = T.model.spec, brk = 0.72;
-      if (T.state === 'dwell') { T.dwell -= dt; if (T.dwell <= 0) { T.state = 'run'; T.si++; } else continue; }
+      if (T.state === 'dwell') { T.dwell -= dt; if (T.dwell <= 0) { T.state = 'run'; T.si++; sim.onEvent?.('depart', T); } else continue; }
       let vmax = Math.min(R.msAt(T.d), sp.vmax);
       const lim = (dist, vt) => { vmax = Math.min(vmax, Math.sqrt(vt * vt + 2 * brk * Math.max(0, dist))); };
       for (let a = 40; a <= 420; a += 40) lim(a - 10, R.msAt(T.d + a));          // lower speed boards ahead
@@ -186,14 +191,14 @@ export async function initSim(APP) {
       if (vmax > 0 && vmax < 0.7 && Math.min(stopDist, sigDist) > 0.4) vmax = 0.7;       // creep up to the mark
       if (T.v < vmax) T.v = Math.min(vmax, T.v + sp.acc * (1 - 0.55 * T.v / sp.vmax) * dt); else T.v = Math.max(vmax, T.v - sp.brk * dt);
       T.d += T.v * dt;
-      if (stopDist <= 0.45 && T.v < 0.75) { T.v = 0; T.state = 'dwell'; T.dwell = DWELL[R.stop(T.si).st] || 30; T.doorSide = platformSide(T); }
-      T.wait = T.v < 0.1 && T.state === 'run' ? T.wait + dt : 0;
-      if (T.wait > 3 && stopDist > 0 && stopDist < 45 && sigDist < stopDist) { T.state = 'dwell'; T.dwell = DWELL[R.stop(T.si).st] || 30; T.doorSide = platformSide(T); }   // held short of the mark by the starter
+      if (stopDist <= 0.45 && T.v < 0.75) { T.v = 0; T.state = 'dwell'; T.dwell = DWELL[R.stop(T.si).st] || 30; T.doorSide = platformSide(T); sim.onEvent?.('arrive', T); }
+      const w0 = T.wait; T.wait = T.v < 0.1 && T.state === 'run' ? T.wait + dt : 0; if (w0 < 12 && T.wait >= 12) sim.onEvent?.('wait', T);
+      if (T.wait > 3 && stopDist > 0 && stopDist < 45 && sigDist < stopDist) { T.state = 'dwell'; T.dwell = DWELL[R.stop(T.si).st] || 30; T.doorSide = platformSide(T); sim.onEvent?.('arrive', T); }   // held short of the mark by the starter
     }
     // leave the map
-    for (let i = sim.trains.length - 1; i >= 0; i--) { const T = sim.trains[i]; if (!T.R.loop && T.d - T.len > T.R.L + 5) { scene.remove(T.model.group); sim.trains.splice(i, 1); T.R.count--; if (APP.follow === T) APP.follow = null; } }
+    for (let i = sim.trains.length - 1; i >= 0; i--) { const T = sim.trains[i]; if (!T.R.loop && T.d - T.len > T.R.L + 5) { scene.remove(T.model.group); sim.trains.splice(i, 1); T.R.count--; sim.onEvent?.('leave', T); if (APP.follow === T) APP.follow = nextFollow(T); } }
   }
-  sim.step = step; sim.level = level; sim.own = own;
+  sim.onPlatform = onPlatform; sim.step = step; sim.level = level; sim.own = own;
   for (let i = 0; i < 1500; i++) step(0.5);     // pre-run 12.5 minutes so the network is already busy
 
   APP.lookT = (t, along = 26, side = 13, up = 6) => {   // dev helper: frame a train
@@ -220,29 +225,8 @@ export async function initSim(APP) {
     used = 0;
     if (sim.show.stn) for (const s of stations) label('stn', s.n, s.p.x, s.p.y + 22, s.p.z);
     if (sim.show.sig) for (let i = 0; i < S.signals.length; i++) { const sg = S.signals[i]; if (camera.position.distanceToSquared(v3.set(sg.lx, sg.ly, sg.lz)) < 700 * 700) label('sig', sg.name + (sg.real ? '' : '*'), sg.lx, sg.ly + 1.3, sg.lz); }
-    if (sim.show.trn) for (const T of sim.trains) { const c = T.model.cars[0].obj; if (c.visible) label('trn', `${T.run} ${T.dest}`, c.position.x, c.position.y + 6.5, c.position.z, () => { APP.follow = T; }); }
+    if (sim.show.trn) for (const T of sim.trains) { const c = T.model.cars[0].obj; if (c.visible) label('trn', `${T.run} ${T.dest}`, c.position.x, c.position.y + 6.5, c.position.z, () => { APP.follow = T; APP.trainInfo?.show(T); }); }
     for (let i = used; i < pool.length; i++) pool[i].style.display = 'none';
-  }
-
-  // ------------------------------------------------------------ signaller's panel (one row per running line)
-  const panel = document.getElementById('panel'), pc = document.createElement('canvas'); pc.width = 1440; pc.height = 520; panel.appendChild(pc);
-  const COL = ['#ff3b30', '#ffcc00', '#ffcc00', '#30d158'];
-  function drawPanel() {
-    const g = pc.getContext('2d'), rows = Object.values(sim.routes), rh = pc.height / rows.length, x0 = 170, w = pc.width - x0 - 20;
-    g.fillStyle = '#05080a'; g.fillRect(0, 0, pc.width, pc.height); g.font = '15px Consolas, monospace'; g.textBaseline = 'middle';
-    rows.forEach((R, ri) => {
-      const y = rh * (ri + 0.55), X = d => x0 + (R.loop ? mod(d, R.L) : d) / R.L * w;
-      g.fillStyle = '#8fa3ad'; g.textAlign = 'left'; g.fillText(R.svc ? R.svc.label : R.id, 8, y);
-      g.strokeStyle = '#3d4b52'; g.lineWidth = 4; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + w, y); g.stroke();
-      for (const s of R.stops) { g.fillStyle = '#17323d'; g.fillRect(X(s.d0), y + 6, X(s.d1) - X(s.d0), 9); g.fillStyle = '#7fd0e8'; g.textAlign = 'center'; g.font = '12px Consolas, monospace'; g.fillText(s.st + s.plat, (X(s.d0) + X(s.d1)) / 2, y + 24); }
-      // locked route sections and occupied sections
-      for (const T of sim.trains) if (T.R === R) {
-        const seg = (a, b, col, lw) => { g.strokeStyle = col; g.lineWidth = lw; const parts = R.loop && mod(a, R.L) > mod(b, R.L) ? [[mod(a, R.L), R.L], [0, mod(b, R.L)]] : [[R.loop ? mod(a, R.L) : Math.max(0, a), R.loop ? mod(b, R.L) : Math.min(R.L, b)]]; for (const [p, q] of parts) { g.beginPath(); g.moveTo(X(p), y); g.lineTo(X(q), y); g.stroke(); } };
-        const lim = R.sigD(T.A); seg(T.d, lim === Infinity ? R.L : lim, '#e8e8e8', 4); seg(T.d - T.len, T.d, '#ff453a', 7);
-        g.fillStyle = '#ffd60a'; g.textAlign = 'center'; g.font = 'bold 13px Consolas, monospace'; g.fillText(T.run, X(T.d - T.len / 2), y - 26);
-      }
-      R.sg.forEach(sgn => { const a = level[sgn.s]; g.fillStyle = COL[a]; g.beginPath(); g.arc(X(sgn.d), y - 10, 4.5, 0, 7); g.fill(); if (a === 2) { g.beginPath(); g.arc(X(sgn.d), y - 20, 4.5, 0, 7); g.fill(); } g.strokeStyle = '#75858c'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(sgn.d), y - 5); g.lineTo(X(sgn.d), y); g.stroke(); });
-    });
   }
 
   // ------------------------------------------------------------ HUD
@@ -250,30 +234,31 @@ export async function initSim(APP) {
   mkBtn('Signal IDs', 's', () => sim.show.sig, v => sim.show.sig = v);
   mkBtn('Run numbers', 'r', () => sim.show.trn, v => sim.show.trn = v);
   mkBtn('Stations', 'n', () => sim.show.stn, v => sim.show.stn = v);
-  mkBtn('Panel', 'p', () => sim.show.panel, v => { sim.show.panel = v; panel.hidden = !v; });
-  const fb = document.createElement('button'); fb.textContent = 'Follow next train [F]'; document.getElementById('buttons').appendChild(fb);
-  fb.onclick = () => { const i = sim.trains.indexOf(APP.follow); APP.follow = sim.trains[(i + 1) % sim.trains.length] || null; };
   const lb = document.createElement('button'); lb.textContent = 'Follow loop train [L]'; document.getElementById('buttons').appendChild(lb);
   lb.onclick = () => { APP.follow = sim.trains.find(t => t.R.loop && t !== APP.follow) || sim.trains.find(t => t.R.loop) || null; };
-  addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'f') fb.onclick(); if (k === 'l') lb.onclick(); if (k === 'escape') APP.follow = null; });
-  const info = document.getElementById('info'), fpos = new THREE.Vector3();
-  let acc = 0, frame = 0;
+  addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'l') lb.onclick(); if (k === 'escape') APP.follow = null; });
+  const info = document.getElementById('info'), fpos = new THREE.Vector3(), fold = new THREE.Vector3(), fvec = new THREE.Vector3(); let fT = null, fk = 1;
+  let acc = 0;
   hooks.tick.push((dtSim, dtReal) => {
     acc += Math.min(dtSim, 2); while (acc > 0.05) { const h = Math.min(acc, 0.25); step(h); acc -= h; }
-    for (const T of sim.trains) place(T);
+    for (const T of sim.trains) place(T, Math.max(0, acc));
     paintLamps();
-    for (const m of trainMaterials) m.emissiveIntensity = 0.06 + 1.5 * env.night;
+    for (const m of trainMaterials) m.emissiveIntensity = 0.06 + 0.75 * env.night;
     for (const T of sim.trains) {
       T.model.setNight(env.night);
       const want = T.state === 'dwell' && T.doorSide && T.dwell > 6 ? 1 : 0, was = T.door || 0;      // doors open on the platform side, shut 6 s before departure
       T.door = was + Math.max(-dtSim * 0.45, Math.min(dtSim * 0.45, want - was)); if (T.door !== was) T.model.setDoors(T.doorSide, T.door);
     }
     const T = APP.follow;
-    if (T) {
-      T.R.pos(T.d - Math.min(40, T.len / 2), fpos); controls.target.lerp(fpos.setY(fpos.y + 2), 0.12);
-      const nx = T.R.sigS(T.sj), st = T.R.stop(T.si);
-      info.textContent = `${T.run}  ${T.dest}\n${T.kind === 'NGR' ? 'NGR ' + T.sets[0] : T.sets.map(s => (s < 200 ? 'IMU' : 'SMU') + s).join(' + ')}\n${Math.round(T.v * 3.6)} km/h  (line ${Math.round(T.R.msAt(T.d) * 3.6)})\nNext signal: ${nx >= 0 ? S.signals[nx].name + '  ' + ASPECT[level[nx]] : 'none'}\n${T.state === 'dwell' ? 'Standing at ' + st.name + ' P' + st.plat + '  ' + Math.ceil(T.dwell) + ' s' : st ? 'Next stop: ' + st.name + ' P' + st.plat : 'Leaving the map'}\n[Esc] stop following`;
-    } else info.textContent = `${sim.trains.length} trains running\nClick a yellow tag to follow a train.\n* = signal ID placed by rule, not surveyed`;
-    drawLabels(); if (sim.show.panel && frame++ % 6 === 0) drawPanel();
+    info.hidden = !!T;
+    if (T) { const free = !APP.camLock;
+      // the camera travels with the train: the view angle and distance stay as the user left them
+      T.R.pos(T.ds - Math.min(40, T.len / 2), fpos); fpos.y += 2;
+      if (!free) { fT = T; fk = 1; } else if (fT !== T) { fT = T; fk = 0; }
+      fold.copy(controls.target); fvec.copy(camera.position).sub(fold);
+      if (fk < 1) { fk = Math.min(1, fk + dtReal / 1.6); const len = fvec.length(); if (len > 170) fvec.multiplyScalar(1 + (170 / len - 1) * Math.min(1, fk * fk * 1.1)); fold.lerp(fpos, fk * fk * (3 - 2 * fk)); } else fold.copy(fpos);      // glide over and move in close, then stay locked
+      if (free) { controls.target.copy(fold); camera.position.copy(fold).add(fvec); }
+    } else { fT = null; info.textContent = `${sim.trains.length} trains running\nClick a yellow tag, or open the list of trains, to follow one.\n* = signal ID placed by rule, not surveyed`; }
+    drawLabels();
   });
 }

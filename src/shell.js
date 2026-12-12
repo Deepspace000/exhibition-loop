@@ -70,7 +70,7 @@ export function initShell(APP) {
   let weatherApplied = false;
   function applyWeather() {
     const W = APP.weather; if (!W) return false;
-    if (S.weatherMode) { W.setMode?.(S.weatherMode); if (S.weatherMode === 'manual' && S.weather) W.set?.(S.weather); }
+    { W.setMode?.(S.weatherMode || 'live'); if (S.weatherMode === 'manual' && S.weather) W.set?.(S.weather); }
     return true;
   }
 
@@ -86,13 +86,15 @@ export function initShell(APP) {
     const W = APP.weather;
     return { v: 1, name, savedAt: Date.now(), minutes: env.minutes, rate: env.rate, clockMode: S.clockMode,
       weatherMode: W?.mode ?? S.weatherMode, weather: W?.state ? { ...W.state } : S.weather,
-      cam: camera.position.toArray(), target: controls.target.toArray(), toggles: readToggles() };
+      cam: camera.position.toArray(), target: controls.target.toArray(), follow: APP.follow?.R.loop ? 'loop' : null, view: APP.views?.mode, toggles: readToggles() };
   }
   function restore(d) {
-    APP.follow = null;
+    APP.views?.set('orbit'); APP.follow = null;
     env.minutes = d.minutes; S.clockMode = d.clockMode || 'manual'; setRate(S.clockMode === 'real' ? 1 : d.rate || 1);
     if (d.weatherMode) { S.weatherMode = d.weatherMode; S.weather = d.weather || S.weather; applyWeather(); }
     camera.position.fromArray(d.cam); controls.target.fromArray(d.target); controls.update();
+    if (d.follow === 'loop') APP.follow = APP.sim?.trains.find(t => t.R.loop) || null;
+    if (APP.follow && d.view) APP.views?.set(d.view);
     writeToggles(d.toggles); applyClock(); S.toggles = readToggles(); saveSettings();
   }
   async function catchUp(sec) {
@@ -104,10 +106,11 @@ export function initShell(APP) {
 
   const api = {
     settings: S,
+    openWeather() { api.open(); view = 'settings'; render(); syncWeather(); menu.querySelector('input[id^=wx-]')?.scrollIntoView({ block: 'center' }); },
     open() { isOpen = true; view = 'main'; note = ''; S.toggles = readToggles(); saveSettings(); render(); menu.hidden = false; document.body.classList.add('menu-open'); focusFirst(); },
     close() { running = true; isOpen = false; menu.hidden = true; document.body.classList.remove('menu-open'); saveSettings(); },
     newSession() {
-      APP.follow = null; env.minutes = DEF.minutes; setRate(1);
+      APP.views?.set('orbit'); APP.follow = null; env.minutes = DEF.minutes; setRate(1);
       camera.position.fromArray(DEF.cam); controls.target.fromArray(DEF.target); controls.update(); applyClock();
       api.close();
     },
@@ -144,7 +147,7 @@ export function initShell(APP) {
 
   function mainView() {
     const auto = read(slotKey('auto')), box = h('div', { class: 'mn-box' });
-    box.append(h('div', { class: 'mn-title' }, NAME), h('div', { class: 'mn-by' }, 'by ' + STUDIO));
+    box.append(h('div', { class: 'mn-title' }, NAME), h('div', { class: 'mn-by' }, STUDIO));
     const list = h('div', { class: 'mn-list' });
     if (running) list.append(h('button', { class: 'primary', onclick: api.close }, 'Back to the diorama'));
     if (auto) list.append(h('button', { class: running ? '' : 'primary', onclick: () => api.load('auto') }, 'Continue'), h('div', { class: 'mn-note' }, `Last session: saved ${when(auto.savedAt)}, time of day ${hhmm(auto.minutes)}.`));
@@ -188,7 +191,7 @@ export function initShell(APP) {
       choice([['real', 'Real time (Brisbane time now)'], ['manual', 'Set the time yourself']], S.clockMode, v => { S.clockMode = v; saveSettings(); applyClock(); }),
       h('div', { class: 'mn-note' }, S.clockMode === 'real' ? 'The clock follows the current time in Brisbane (UTC+10, no daylight saving). The time slider and clock speed are locked.' : 'Use the time slider and the Clock button in the top-left panel.'));
     // weather
-    const W = APP.weather, live = W ? (W.mode === 'live') : S.weatherMode === 'live';
+    const W = APP.weather, live = W ? (W.mode === 'live') : S.weatherMode !== 'manual';
     box.append(h('div', { class: 'mn-sec' }, 'Weather'),
       choice([['live', 'Live Brisbane weather'], ['manual', 'Set the weather yourself']], live ? 'live' : 'manual', v => { S.weatherMode = v; saveSettings(); APP.weather?.setMode?.(v); if (v === 'manual' && S.weather) APP.weather?.set?.(S.weather); }));
     wStatus = h('div', { class: 'mn-note' }, ''); box.append(wStatus);

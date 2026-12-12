@@ -98,6 +98,13 @@ export function buildWeather(scene, camera) {
     } catch (e) { failed = true; }
     finally { liveBusy = false; lastPick = ''; pick(); }
   };
+  // the report on the main panel: conditions for the time shown, then the next hours
+  W.report = () => {
+    const d = W.details;
+    if (W.mode !== 'live' || !d) { const s = state, p = [s.storm > 0.05 ? 'Thunderstorm' : s.rain > 0.5 ? 'Heavy rain' : s.rain > 0.2 ? 'Rain' : s.rain > 0.02 ? 'Light rain' : s.fog > 0.15 ? 'Fog' : s.cloud > 0.8 ? 'Overcast' : s.cloud > 0.45 ? 'Mostly cloudy' : s.cloud > 0.15 ? 'Partly cloudy' : 'Clear']; return W.mode === 'live' ? '<b>Weather</b><br>Fetching the weather in Brisbane' : `<b>${p[0]}</b><br>Wind about ${Math.round(s.wind * 50)} km/h, cloud ${Math.round(s.cloud * 100)}%<br><i>Weather set by hand. Click to change.</i>`; }
+    let next = ''; if (data && d.kind !== 'typical') { const now = brisbaneNow(), base = dioMinutes == null ? now.getUTCHours() : Math.floor(dioMinutes / 60), i0 = data.hourly.time.indexOf(now.toISOString().slice(0, 11) + String(base % 24).padStart(2, '0') + ':00'); if (i0 >= 0) next = [3, 6, 9].map(k => i0 + k).filter(i => data.hourly.temperature_2m[i] != null).map(i => `<tr><td>${data.hourly.time[i].slice(11)}</td><td>${Math.round(data.hourly.temperature_2m[i])} °C</td><td>${WMO(data.hourly.weather_code[i])}</td></tr>`).join(''); }
+    return `<b>${Math.round(d.temp)} °C  ${d.text}</b><br>` + [d.feels != null && `Feels like ${Math.round(d.feels)} °C`, d.humidity != null && `humidity ${Math.round(d.humidity)}%`].filter(Boolean).join(', ') + `<br>Wind ${d.windDir} ${Math.round(d.wind)} km/h` + (d.gust != null ? `, gusts ${Math.round(d.gust)}` : '') + `<br>Rain ${d.rain.toFixed(1)} mm an hour` + (next ? `<table>${next}</table>` : '') + `<br><i>${d.label.replace(/:$/, '')}</i>`;
+  };
   W.setClock = (minutes, real) => { dioMinutes = minutes; dioReal = real; };
   W.setMode = m => { W.mode = m === 'live' ? 'live' : 'manual'; lastPick = ''; if (W.mode === 'live') { W.status = 'Fetching the weather in Brisbane…'; liveTimer = 0; pick(); fetchLive(); } else { W.status = 'Weather set by hand.'; W.details = null; W.short = ''; Object.assign(target, manual); Object.assign(state, manual); } };
 

@@ -151,7 +151,7 @@ function hudClock() {
   const real = window.APP && APP.shell && APP.shell.settings && APP.shell.settings.clockMode === 'real', bn = brisbaneNow();
   if (real || env.day == null) env.day = bn.getUTCDay();
   $('clock').textContent = `${DAYNAMES[env.day]} ${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  if (weather) { weather.setClock(env.minutes, real); const wx = $('wx'); if (wx) { const tx = weather.mode === 'live' ? weather.short : ''; if (wx.textContent !== tx) wx.textContent = tx; } }
+  if (weather) { weather.setClock(env.minutes, real); const wx = $('wx'); if (wx) { const tx = weather.report(); if (wx._t !== tx) { wx._t = tx; wx.innerHTML = tx; } if (!wx.onclick) wx.onclick = () => APP.shell?.openWeather?.(); } }
   if (document.activeElement !== $('time')) $('time').value = m;
 }
 
@@ -193,21 +193,24 @@ async function boot() {
   const rb = document.createElement('button'); rb.textContent = 'Clock ×1'; rb.onclick = () => { ri = (ri + 1) % rates.length; env.rate = rates[ri]; rb.textContent = 'Clock ×' + env.rate; }; $('buttons').appendChild(rb);
   await loader.step('Trains and signals', 0.97);
   try { const m = await import('./sim.js'); await m.initSim(APP); } catch (e) { console.warn('sim not loaded', e); }
+  try { const s = await import('./service.js'); s.buildService(APP); const m = await import('./traininfo.js'); m.buildTrainInfo(APP); } catch (e) { console.error('train info not loaded', e); }
+  try { const m = await import('./panel.js'); m.buildPanel(APP); } catch (e) { console.error('panel not loaded', e); }
+  try { const m = await import('./views.js'); m.buildViews(APP); } catch (e) { console.error('views not loaded', e); }
   initShell(APP);
   let last = performance.now();
   const frame = now => {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     { const nm = env.minutes + dt * env.rate / 60; if (nm >= 1440 && env.day != null) env.day = (env.day + 1) % 7; env.minutes = nm % 1440; }      // past midnight: the next weekday
     for (const f of hooks.tick) f(dt * Math.min(env.rate, 60), dt);
-    controls.update();
+    const lock = APP.camLock; if (!lock) controls.update();
     const ty = hAt(controls.target.x, controls.target.z) + 1.5; if (!APP.follow) controls.target.y += (ty - controls.target.y) * 0.1;
-    const gy = hAt(camera.position.x, camera.position.z) + 3; if (camera.position.y < gy) camera.position.y = gy;
+    const gy = hAt(camera.position.x, camera.position.z) + 3; if (!lock && camera.position.y < gy) camera.position.y = gy;
     const nearWant = THREE.MathUtils.clamp(Math.min(camera.position.y - gy + 3, camera.position.distanceTo(controls.target) * 0.25) * 0.2, 0.4, 40);
-    if (Math.abs(nearWant - camera.near) > camera.near * 0.15) { camera.near = nearWant; camera.updateProjectionMatrix(); }
-    updateSun(); updateShadow(); hudClock();
+    if (!lock && Math.abs(nearWant - camera.near) > camera.near * 0.15) { camera.near = nearWant; camera.updateProjectionMatrix(); }
+    updateSun(); if (APP.tunnelDark > 0.01) { const k = 1 - 0.8 * APP.tunnelDark * (1 - 0.7 * env.night); sun.intensity *= 1 - APP.tunnelDark; hemi.intensity *= k; scene.environmentIntensity *= k; } updateShadow(); hudClock();
     const dist = camera.position.distanceTo(controls.target);
-    tilt.uniforms.strength.value += ((env.tilt ? 15 * innerHeight * renderer.getPixelRatio() / 1080 : 0) - tilt.uniforms.strength.value) * 0.15;
-    tilt.uniforms.sat.value = env.tilt ? 1.22 : 1.06;
+    tilt.uniforms.strength.value += ((env.tilt && !lock ? 15 * innerHeight * renderer.getPixelRatio() / 1080 : 0) - tilt.uniforms.strength.value) * 0.15;
+    tilt.uniforms.sat.value = env.tilt && !lock ? 1.22 : 1.06;
     tilt.uniforms.band.value = THREE.MathUtils.clamp(0.07 + dist / 9000, 0.07, 0.3);
     bloom.strength = 0.22 + 0.34 * env.night; bloom.radius = 0.45 + 0.3 * env.night; bloom.threshold = 1.05 - 0.1 * env.night;
     platformLamps.mat.color.setRGB(5 * env.night, 4.4 * env.night, 3.2 * env.night);
