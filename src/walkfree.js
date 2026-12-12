@@ -1,0 +1,68 @@
+// Walking outside: streets, parks, bridges, platforms and the railway itself. Used by the "Walk freely" view and when leaving a train on foot.
+import * as THREE from 'three';
+import { hAt, deckAt, resample } from './world.js';
+
+const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+const edge = (p, x, z) => { let d = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0; d = Math.min(d, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return d; };
+
+export function buildWalk(APP) {
+  const { world, sim } = APP, S = world.S, EYE = 1.64, STEP = 1.25, v = new THREE.Vector3(), q = new THREE.Vector3();
+  const W = { x: 0, y: 0, z: 0, vx: 0, vz: 0, fall: 0, bob: 0, on: false, under: false, line: null };
+  // ---- buildings, platforms and tunnel floors in a coarse grid
+  const C = 30, cell = new Map(), put = (kind, p, o) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const e of p) { x0 = Math.min(x0, e[0]); x1 = Math.max(x1, e[0]); z0 = Math.min(z0, e[1]); z1 = Math.max(z1, e[1]); } for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = i * 100003 + j; let c = cell.get(k); if (!c) cell.set(k, c = { b: [], p: [], r: [] }); c[kind].push(o); } };
+  const at = (x, z) => cell.get(Math.floor(x / C) * 100003 + Math.floor(z / C));
+  for (const b of S.buildings) { if (/^(roof|shelter|carport)$/.test(b.c) || b.over || b.p.length < 3) continue; const base = Math.min(...b.p.map(e => hAt(e[0], e[1]))); put('b', b.p, { p: b.p, lo: base + (b.mh || -3), hi: base + b.h }); }
+  for (const pl of S.platforms) put('p', pl.p, pl);
+  for (const r of S.rails) if (r.kind !== 'surface') for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1]; put('r', [[a.x - 4, a.z - 4], [a.x + 4, a.z + 4], [b.x - 4, b.z - 4], [b.x + 4, b.z + 4]], { a, b, w: r.kind === 'tunnel' ? 3.6 : 2.3 }); }
+  const top = (pl, x, z) => pl.y + 1 + (pl.hf ? pl.hf(x, z) : 0);
+  const wall = (x, y, z) => { for (const b of at(x, z)?.b || []) if (y + 1.7 > b.lo && y < b.hi - 0.5 && inside(b.p, x, z)) return true; return false; };
+  // the highest surface that can be reached with one step from height y; null = nothing to stand on
+  function floor(x, z, y) {
+    let best = null; const t = h => { if (h !== null && h <= y + STEP && (best === null || h > best)) best = h; }, g = hAt(x, z), c = at(x, z);
+    if (g > 0.6) t(g + 0.2); t(deckAt(x, z, y - 0.6)); let h = y; for (let k = 0; k < 3 && best === null; k++) { h -= 3; t(deckAt(x, z, h)); }
+    if (c) { for (const pl of c.p) if (inside(pl.p, x, z)) t(top(pl, x, z)); for (const r of c.r) { const dx = r.b.x - r.a.x, dz = r.b.z - r.a.z, l = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - r.a.x) * dx + (z - r.a.z) * dz) / l)); if (Math.hypot(r.a.x + dx * u - x, r.a.z + dz * u - z) < r.w) t(r.a.y + (r.b.y - r.a.y) * u - 0.1); } }
+    return best;
+  }
+  // ---- trains are solid, apart from their open doors
+  function train(x, z) {
+    for (const T of sim.trains) { const cars = T.model.cars; if (Math.hypot(cars[0].obj.position.x - x, cars[0].obj.position.z - z) > T.len + 30) continue;
+      for (let i = 0; i < cars.length; i++) { const c = cars[i], o = c.obj; if (Math.hypot(o.position.x - x, o.position.z - z) > c.len / 2 + 4) continue; v.set(x, W.y + 1, z); o.worldToLocal(v); if (Math.abs(v.x) < 1.68 && Math.abs(v.z) < c.len / 2 + 0.3 && Math.abs(v.y - 1.5) < 3) return { T, i, c, x: v.x, z: v.z }; } }
+    return null;
+  }
+  const doorOpen = (T, c, x, z) => { if (T.state !== 'dwell' || !T.doorSide || !((T.door || 0) > 0.55) || Math.sign(x) !== T.doorSide) return false; const D = APP.interiors.saloon(T.model.base, c.role).D, zi = z * (c.flip ? -1 : 1); return D.some(d => Math.abs(d - zi) < 0.85); };
+  W.doorOpen = doorOpen;
+  // ---- places to start from
+  let streets = null, plats = null;
+  const street = (x, z) => {
+    if (!streets) { streets = []; for (const r of S.roads) if (/^(primary|secondary|tertiary|residential|unclassified|living_street|pedestrian)$/.test(r.k) && !r.br && !(r.layer < 0)) { const P = resample(r.p, 6); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l, o = r.k === 'pedestrian' ? 0 : r.w / 2 + 1.4; for (const s of o ? [1, -1] : [1]) streets.push([a[0] + tz * o * s, a[1] - tx * o * s, tx, tz]); } } }
+    let best = null, bd = 1e9; for (const s of streets) { const d = Math.hypot(s[0] - x, s[1] - z); if (d >= bd) continue; const g = hAt(s[0], s[1]); if (g < 0.9 || wall(s[0], g, s[1]) || S.rails.some(r => r.kind !== 'tunnel' && r.pts.some(p => Math.hypot(p.x - s[0], p.z - s[1]) < 4))) continue; bd = d; best = { x: s[0], z: s[1], y: g + 0.1, tx: s[2], tz: s[3], d }; } return best;
+  };
+  const platform = (x, z, y) => {
+    if (!plats) { plats = []; for (const pl of S.platforms) { const xs = pl.p.map(e => e[0]), zs = pl.p.map(e => e[1]); for (let a = Math.min(...xs); a < Math.max(...xs); a += 1.5) for (let b = Math.min(...zs); b < Math.max(...zs); b += 1.5) if (inside(pl.p, a, b) && edge(pl.p, a, b) > 1.2) plats.push([a, b, top(pl, a, b), pl]); } }
+    let best = null, bd = 1e9; for (const p of plats) { const d = Math.hypot(p[0] - x, p[1] - z) + (y === undefined ? 0 : Math.abs(p[2] - y) * 2); if (d < bd) { bd = d; best = { x: p[0], z: p[1], y: p[2], pl: p[3], d }; } } return best;
+  };
+  const go = (x, y, z) => { W.x = x; W.z = z; W.y = floor(x, z, y + 0.3) ?? y; W.vx = W.vz = W.fall = 0; W.on = true; };
+  W.start = (x, z) => { const p = platform(x, z), s = street(x, z), k = p && p.d < 12 && (!s || p.d < s.d) ? p : s || p; go(k.x, k.y, k.z); return k; };
+  W.place = go;
+  W.onPlatform = () => (at(W.x, W.z)?.p || []).some(pl => inside(pl.p, W.x, W.z) && Math.abs(top(pl, W.x, W.z) - W.y) < 0.6);
+  // E: from a platform or a tunnel up to the street, from the street to the nearest platform
+  W.swap = () => { if (W.under || W.onPlatform()) { const s = street(W.x, W.z); if (s) go(s.x, s.y, s.z); return 'street'; } const p = platform(W.x, W.z); if (p) go(p.x, p.y, p.z); return p?.pl.name || 'platform'; };
+  // ---- which tunnel the walker is in, for its roof and lamps
+  let lines = null, lt = 0; const nearestLine = () => { if (!lines) { lines = []; for (const R of Object.values(sim.routes)) for (let d = 0; d < R.L; d += 5) { R.pos(d, q); lines.push([q.x, q.y, q.z, R, d]); } } let b = null, bd = 25; for (const l of lines) { const e = Math.hypot(l[0] - W.x, l[2] - W.z) + Math.abs(l[1] - W.y); if (e < bd) { bd = e; b = l; } } return b && { R: b[3], d: b[4] }; };
+
+  W.step = (dt, kx, kz, fast, yaw) => {
+    const sp = (fast ? 7 : 2.2) / (Math.hypot(kx, kz) || 1), sy = Math.sin(yaw), cy = Math.cos(yaw), k = Math.min(1, dt * 9); W.vx += ((sy * kz - cy * kx) * sp - W.vx) * k; W.vz += ((cy * kz + sy * kx) * sp - W.vz) * k;
+    const was = wall(W.x, W.y, W.z), n = Math.max(1, Math.ceil(Math.hypot(W.vx, W.vz) * dt / 0.25));
+    for (let i = 0; i < n; i++) for (const ax of [0, 1]) {
+      const nx = W.x + (ax ? 0 : W.vx * dt / n), nz = W.z + (ax ? W.vz * dt / n : 0); if (nx === W.x && nz === W.z) continue; if (Math.abs(nx) > 1860 || Math.abs(nz) > 2090) continue;
+      const px = nx + Math.sign(W.vx) * (ax ? 0 : 0.3), pz = nz + Math.sign(W.vz) * (ax ? 0.3 : 0); if (!was && wall(px, W.y, pz)) continue; if (floor(nx, nz, W.y) === null) continue;
+      const h = train(nx, nz); if (h && !train(W.x, W.z)) { if (doorOpen(h.T, h.c, h.x, h.z)) return { board: h }; continue; } W.x = nx; W.z = nz;
+    }
+    const hit = train(W.x, W.z); if (hit) { if (doorOpen(hit.T, hit.c, hit.x, hit.z) && Math.hypot(W.vx, W.vz) > 0.5) return { board: hit }; const s = Math.sign(hit.x) || 1; v.set(s * 1.72, 0, hit.z); hit.c.obj.localToWorld(v); W.x = v.x; W.z = v.z; }      // stepped aside for a passing train
+    const f = floor(W.x, W.z, W.y); if (f === null || f >= W.y) { if (f !== null) W.y += Math.min(f - W.y, dt * (3 + (f - W.y) * 8)); W.fall = 0; } else { const gap = W.y - f; if (gap < 0.45) { W.y -= Math.min(gap, dt * 4); W.fall = 0; } else { W.fall += 9.8 * dt; W.y = Math.max(f, W.y - W.fall * dt); } }
+    W.bob += Math.hypot(W.vx, W.vz) * dt * 4; lt -= dt; if (lt <= 0) { lt = 0.3; W.under = W.y < hAt(W.x, W.z) - 1.5; W.line = W.under ? nearestLine() : null; }
+    return null;
+  };
+  W.eye = out => out.set(W.x, W.y + EYE + Math.sin(W.bob) * 0.018, W.z);
+  return W;
+}

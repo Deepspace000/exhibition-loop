@@ -22,7 +22,7 @@ function atlas() {
   const weave = (w, h) => { for (let y = 0; y < h; y += 2) { g.fillStyle = y % 4 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.1)'; g.fillRect(0, y, w, 1); } for (let x = 0; x < w; x += 3) { g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(x, 0, 1, h); } };
   cell('IMU', 320, 0, 256, 256, (w, h) => { fill('#1c3f6e', w, h); for (let i = 0; i < 150; i++) { const x = r() * w, y = r() * h, l = 10 + r() * 22; g.strokeStyle = ['#2f9aa0', '#e0a62a', '#5d8fc9', '#b23a3f', '#7fb7d8'][r() * 5 | 0]; g.lineWidth = 3 + r() * 3; for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + l, y + oy - l * 0.7); g.stroke(); } } weave(w, h); });
   cell('NGR', 576, 0, 256, 256, (w, h) => { fill('#26365f', w, h); for (let y = 16; y < h; y += 32) for (let x = 16; x < w; x += 32) { const o = (y / 32 | 0) % 2 * 16; g.fillStyle = ['#4aa3b8', '#7f5fa8', '#3f64a6', '#5fb08a'][r() * 4 | 0]; g.beginPath(); g.ellipse((x + o) % w, y, 11, 6, 0.6, 0, 7); g.fill(); g.fillStyle = '#16213f'; g.beginPath(); g.ellipse((x + o) % w, y, 4, 2.5, 0.6, 0, 7); g.fill(); } weave(w, h); });
-  cell('prio', 832, 0, 256, 256, (w, h) => { fill('#a3302f', w, h); for (let i = 0; i < 90; i++) { g.fillStyle = ['#c9514a', '#7f2224', '#e0a08a'][r() * 3 | 0]; g.beginPath(); g.arc(r() * w, r() * h, 3 + r() * 6, 0, 7); g.fill(); } weave(w, h); });
+  cell('prio', 832, 0, 256, 256, (w, h) => { fill('#a3302f', w, h); for (let i = 0; i < 90; i++) { g.fillStyle = ['#c9514a', '#7f2224', '#e0a08a'][r() * 3 | 0]; const x = r() * w, y = r() * h, q = 3 + r() * 6; for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { g.beginPath(); g.arc(x + ox, y + oy, q, 0, 7); g.fill(); } } weave(w, h); });
   // the network map: a plain line diagram
   cell('map', 1088, 0, 960, 480, (w, h) => {
     fill('#f7f8f6', w, h); g.fillStyle = '#17324f'; g.fillRect(0, 0, w, 44); T('South East Queensland train network', w / 2, 23, 25, '#fff');
@@ -50,7 +50,7 @@ function atlas() {
 class Bag {
   constructor() { this.p = []; this.n = []; this.c = []; this.t = []; this.i = []; }
   quad(a, b, c, d, col, cell = 'white', k = null) {           // corners counter-clockwise from bottom left; k = part of the cell [u0, v0, u1, v1]
-    const o = this.p.length / 3, e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n) || 1, [x, y, w, h] = CELL[cell], [u0, v0, u1, v1] = cell === 'white' ? [.4, .4, .6, .6] : k || [0.005, 0.005, 0.995, 0.995], C = this.col(col);
+    const o = this.p.length / 3, e = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], f = [d[0] - b[0], d[1] - b[1], d[2] - b[2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n) || 1, [x, y, w, h] = CELL[cell], [u0, v0, u1, v1] = cell === 'white' ? [.4, .4, .6, .6] : k || [0.005, 0.005, 0.995, 0.995], C = this.col(col);
     for (const [q, u, v] of [[a, u0, v0], [b, u1, v0], [c, u1, v1], [d, u0, v1]]) { this.p.push(...q); this.n.push(n[0] / l, n[1] / l, n[2] / l); this.c.push(C.r, C.g, C.b); this.t.push((x + w * u) / AT, 1 - (y + h * (1 - v)) / AT); }
     this.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }
@@ -114,13 +114,23 @@ export function saloon(type, role) {
   for (const s of [-1, 1]) { g.rod([s * 0.42, 2.98, z0 + 0.7], [s * 0.42, 2.98, end - 0.6], 0.016, YEL); for (let z = z0 + 1.4; z < end - 0.8; z += 1.9) g.rod([s * 0.42, 2.98, z], [s * 0.42, 3.2, z], 0.011, YEL); for (let z = z0 + 1.0; z < end - 0.8; z += 0.95) if (D.some(d => Math.abs(d - z) < 1.7)) { g.rod([s * 0.42, 2.97, z], [s * 0.42, 2.86, z], 0.008, 0x23272b); { const X = s * 0.42, t = [X, 2.87, z], u = [X, 2.78, z - 0.06], v = [X, 2.78, z + 0.06]; g.rod(t, u, 0.007, YEL); g.rod(t, v, 0.007, YEL); g.rod(u, v, 0.009, 0x23272b); } } }
   // seats, two and two
   const fabric = ngr ? 'NGR' : 'IMU';
-  const seat = (x, z, f, prio) => {       // f = the way it faces
-    const cel = prio ? 'prio' : fabric, w = 0.43, P = (y, d) => [y, z + f * d], strip = (a, b, t0, t1, c = 'fab') => { const A = [x - f * w / 2, a[0], a[1]], B = [x + f * w / 2, a[0], a[1]], C = [x + f * w / 2, b[0], b[1]], E = [x - f * w / 2, b[0], b[1]]; c === 'fab' ? g.quad(A, B, C, E, 0xffffff, cel, [0.02, t0, 0.8, t1]) : g.quad(A, B, C, E, c); };
-    const SH = ngr ? 0x7d858c : 0x9aa0a3, y = FLOOR;
-    strip(P(y + 0.36, 0.43), P(y + 0.43, 0.44), 0, 0.12); strip(P(y + 0.43, 0.44), P(y + 0.47, 0.38), 0.12, 0.25); strip(P(y + 0.47, 0.38), P(y + 0.44, 0.02), 0.25, 0.95);                     // cushion
-    strip(P(y + 0.44, 0.04), P(y + 0.62, -0.02), 0, 0.3); strip(P(y + 0.62, -0.02), P(y + 0.95, -0.07), 0.3, 0.72); strip(P(y + 0.95, -0.07), P(y + 1.12, -0.13), 0.72, 0.95); strip(P(y + 1.12, -0.13), P(y + 1.15, -0.17), 0.95, 1);      // back
-    strip(P(y + 1.15, -0.17), P(y + 0.95, -0.155), 0, 0, SH); strip(P(y + 0.95, -0.155), P(y + 0.36, -0.07), 0, 0, SH); strip(P(y + 0.36, -0.07), P(y + 0.34, 0.43), 0, 0, SH); strip(P(y + 0.34, 0.43), P(y + 0.36, 0.43), 0, 0, SH);
-    for (const s of [-1, 1]) { const X = x + s * w / 2, q = (a, b, c, d) => g.quad([X, ...a], [X, ...b], [X, ...c], [X, ...d], SH); q(P(y + 0.34, -0.06), P(y + 0.34, 0.43), P(y + 0.46, 0.42), P(y + 0.45, 0.02)); q(P(y + 0.42, -0.08), P(y + 0.44, 0.03), P(y + 0.95, -0.07), P(y + 0.95, -0.155)); q(P(y + 0.95, -0.155), P(y + 0.95, -0.07), P(y + 1.14, -0.14), P(y + 1.14, -0.17)); }
+  // a piece of fabric: its place in the pattern is given in pattern repeats and may run past 1, where the pattern starts again
+  const lerp = (p, q, t) => p.map((v, i) => v + (q[i] - v) * t), cloth = (A, B, C, E, cel, u0, v0, u1, v1) => {
+    const cut = (a, b) => { const lo = Math.min(a, b), n = Math.floor(lo + 1e-6) + 1; return Math.max(a, b) > n + 1e-6 ? (n - a) / (b - a) : 0; }, tu = cut(u0, u1), tv = tu ? 0 : cut(v0, v1);
+    if (tu) { const M = lerp(A, B, tu), N = lerp(E, C, tu), m = u0 + (u1 - u0) * tu; cloth(A, M, N, E, cel, u0, v0, m, v1); cloth(M, B, C, N, cel, m, v0, u1, v1); return; }
+    if (tv) { const M = lerp(A, E, tv), N = lerp(B, C, tv), m = v0 + (v1 - v0) * tv; cloth(A, B, N, M, cel, u0, v0, u1, m); cloth(M, N, C, E, cel, u0, m, u1, v1); return; }
+    const bu = Math.floor(Math.min(u0, u1) + 1e-6), bv = Math.floor(Math.min(v0, v1) + 1e-6), k = t => Math.min(0.996, Math.max(0.004, t)); g.quad(A, B, C, E, 0xffffff, cel, [k(u0 - bu), k(v0 - bv), k(u1 - bu), k(v1 - bv)]);
+  };
+  const seat = (x, z, f, prio) => {       // f = the way it faces. One cover: up the front, over the top, down the back and round both sides
+    const cel = prio ? 'prio' : fabric, w = 0.43, S = 1.81, SH = ngr ? 0x7d858c : 0x9aa0a3, at = (e, q) => [x + e * f * w / 2, FLOOR + q[0], z + f * q[1]], len = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) * S, U0 = 0.02, U1 = U0 + w * S;
+    // pts: the line down the middle of the cover. rim: where the side panel ends, opposite each point (only where there is a side)
+    const cover = (pts, rim, v) => { for (let i = 0; i < pts.length - 1; i++) {
+      const p = pts[i], q = pts[i + 1], v1 = v + len(p, q); cloth(at(-1, p), at(1, p), at(1, q), at(-1, q), cel, U0, v, U1, v1);
+      if (rim[i + 1]) { const d = Math.max(len(p, rim[i]), len(q, rim[i + 1])); cloth(at(1, p), at(1, rim[i]), at(1, rim[i + 1]), at(1, q), cel, U1, v, U1 + d, v1); cloth(at(-1, rim[i]), at(-1, p), at(-1, q), at(-1, rim[i + 1]), cel, U0 - d, v, U0, v1); }
+      v = v1; } return v; };
+    const v = cover([[0.35, 0.43], [0.43, 0.44], [0.47, 0.38], [0.44, 0.02]], [[0.35, 0.43], [0.35, 0.425], [0.345, 0.38], [0.34, -0.06]], 0);      // cushion
+    cover([[0.44, 0.04], [0.62, -0.02], [0.95, -0.07], [1.12, -0.13], [1.15, -0.17], [0.95, -0.155], [0.34, -0.068]], [[0.4, -0.077], [0.62, -0.108], [0.95, -0.155], [1.12, -0.168], [1.15, -0.17]], v);      // back rest, front and rear
+    g.quad(at(-1, [0.34, -0.068]), at(1, [0.34, -0.068]), at(1, [0.35, 0.43]), at(-1, [0.35, 0.43]), SH);      // the tray underneath
     seats.push({ x, z: z + f * 0.07, f, prio });
   };
   const PITCH = 0.84;

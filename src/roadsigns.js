@@ -3,6 +3,7 @@
 // Signs: one canvas atlas, InstancedMesh plates facing oncoming drivers (never mirrored), poles on the left kerb.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { poleCheck } from './railclear.js';
 import { W, hAt, rng, kerbOf, KERB, onCarriageway, roadLift } from './world.js';
 
 export const roadSignMats = [];
@@ -11,6 +12,7 @@ const ABBR = [[/\bStreet\b/g, 'St'], [/\bRoad\b/g, 'Rd'], [/\bAvenue\b/g, 'Ave']
 const A = 4, RED = 2;      // amber and all-red seconds
 
 export function buildRoadSigns(scene, S, green) {
+  const onRail = poleCheck(S);
   const r = rng(913), V3 = THREE.Vector3, M4 = new THREE.Matrix4(), X = new V3(), Y = new V3(), Z = new V3();
   const key = q => Math.round(q[0] * 2) + ',' + Math.round(q[1] * 2);
   const counts = {};
@@ -123,6 +125,7 @@ export function buildRoadSigns(scene, S, green) {
     junctions.push(j);
     const missed = [], lit = [0, 0];
     const stand = (a, k) => {
+      if (onRail(k.x, k.z, hAt(k.x, k.z), hAt(k.x, k.z) + 7)) return;      // never in the way of trains
       lit[a.g]++;
       const mast = !k.isl && a.info.rd.w >= 11, ph = mast ? 6.8 : 4.0, y0 = hAt(k.x, k.z);
       occAdd(k.x, k.z);
@@ -232,7 +235,7 @@ export function buildRoadSigns(scene, S, green) {
 
   // ================================================================= sign posts
   const plates = [];    // {f, x, y, z, nx, nz, w, h}
-  const post = (x, z, ytop) => { occAdd(x, z); signPoleI.push({ x, y: hAt(x, z) - 0.1, z, h: ytop + 0.1, r: 0.04 }); };
+  const post = (x, z, ytop) => { if (onRail(x, z, hAt(x, z), hAt(x, z) + ytop)) return; occAdd(x, z); signPoleI.push({ x, y: hAt(x, z) - 0.1, z, h: ytop + 0.1, r: 0.04 }); };
   const place = (f, k, yc, extra = 0) => {   // k = kerb result; plate faces the driver (normal = -travel)
     if (!f || !k) return false; const y0 = hAt(k.x, k.z); post(k.x, k.z, yc + f.h / 2 + 0.2);
     plates.push({ f, x: k.x - k.tx * 0.045, y: y0 + yc, z: k.z - k.tz * 0.045, nx: -k.tx, nz: -k.tz, w: f.w, h: f.h }); return true;

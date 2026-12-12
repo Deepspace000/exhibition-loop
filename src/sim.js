@@ -1,4 +1,5 @@
 // Train simulation: routes, timetable, driving, 4-aspect signalling with route locking, labels and panel.
+import { besideTrack } from './railclear.js';
 import * as THREE from 'three';
 import { makeTrain, trainMaterials } from './trains.js';
 import { rng } from './world.js';
@@ -40,7 +41,8 @@ export async function initSim(APP) {
       if (!r.loop && (d < 0 || d > L)) { const e = d < 0 ? 0 : L; curve.getPoint(e ? 1 : 0, out); R.pos(e ? L - 4 : 4, qe); const k = (e ? d - L : -d) / 4; return out.set(out.x + (out.x - qe.x) * k, out.y, out.z + (out.z - qe.z) * k); }      // past the edge of the map: straight on
       d = r.loop ? mod(d, L) : d;
       let lo = 0, hi = arcD.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (arcD[m] <= d) lo = m; else hi = m; }
-      return curve.getPoint(arcU[lo] + (arcU[hi] - arcU[lo]) * Math.min(1, (d - arcD[lo]) / Math.max(1e-6, arcD[hi] - arcD[lo])), out);
+      curve.getPoint(arcU[lo] + (arcU[hi] - arcU[lo]) * Math.min(1, (d - arcD[lo]) / Math.max(1e-6, arcD[hi] - arcD[lo])), out);
+      const yi = Math.min(N - 2, R.idx(d)); out.y = r.pts[yi][1] + (r.pts[yi + 1][1] - r.pts[yi][1]) * Math.min(1, Math.max(0, (d - D[yi]) / Math.max(1e-6, D[yi + 1] - D[yi]))); return out;      // the height of the drawn track
     };
     R.range = (a, b) => {   // node ids touched between two distances
       const out = [], add = (x, y) => { const i0 = R.idx(x), i1 = Math.min(N - 1, R.idx(y) + 1); for (let i = i0; i <= i1; i++) out.push(r.nid[i]); };
@@ -82,7 +84,7 @@ export async function initSim(APP) {
   const level = new Int8Array(S.signals.length);
 
   // ------------------------------------------------------------ lineside equipment
-  let lampMesh;
+  const beside = besideTrack(S); let lampMesh;
   const LIT = [new THREE.Color(9, 5.2, 0.25), new THREE.Color(0.3, 8, 2.2), new THREE.Color(9, 5.2, 0.25), new THREE.Color(10, 0.35, 0.25)], OFF = new THREE.Color(0.025, 0.025, 0.025);
   buildSignals(); buildBoards();
   function left(o, dist) { return [o.x + o.hz * dist, o.z - o.hx * dist]; }
@@ -94,11 +96,12 @@ export async function initSim(APP) {
     const aws = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.09, 0.7), new THREE.MeshStandardMaterial({ color: 0xe8c400, roughness: 0.6 }), n);
     lampMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.105, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), n * 4);
     S.signals.forEach((sg, i) => {
-      const off = sg.tun ? 1.8 : 2.15, hgt = sg.tun ? 3.0 : 4.3, [x, z] = left(sg, off), ang = Math.atan2(-sg.hx, -sg.hz);
+      const off = beside(sg, sg.tun ? 1.8 : 2.15, 0.22, true), hgt = sg.tun ? 3.0 : 4.3, [x, z] = left(sg, off), ang = Math.atan2(-sg.hx, -sg.hz);
       Q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, ang);
       const ph = sg.tun ? 0.01 : hgt + 0.2; M.compose(P.set(x, sg.y - 0.5 + ph / 2, z), Q, new THREE.Vector3(1, ph, 1)); post.setMatrixAt(i, M);
-      M.compose(P.set(x, sg.y + hgt, z), Q, One); head.setMatrixAt(i, M);
-      M.compose(P.set(x - sg.hx * 0.14, sg.y + hgt - 1.0, z - sg.hz * 0.14), Q, One); plate.setMatrixAt(i, M);
+      const thin = beside(sg, sg.tun ? 1.8 : 2.15, 0.22) === null ? new THREE.Vector3(0.55, 1, 1) : One;      // between two close tracks
+      M.compose(P.set(x, sg.y + hgt, z), Q, thin); head.setMatrixAt(i, M);
+      M.compose(P.set(x - sg.hx * 0.14, sg.y + hgt - 1.0, z - sg.hz * 0.14), Q, thin); plate.setMatrixAt(i, M);
       M.compose(P.set(sg.ax, sg.ay - 0.1, sg.az), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(sg.hx, sg.hz)), One); aws.setMatrixAt(i, M);
       sg.lx = x; sg.lz = z; sg.ly = sg.y + hgt;
       [0.54, 0.18, -0.18, -0.54].forEach((dy, k) => { M.compose(P.set(x - sg.hx * 0.17, sg.y + hgt + dy, z - sg.hz * 0.17), Q, One); lampMesh.setMatrixAt(i * 4 + k, M); lampMesh.setColorAt(i * 4 + k, new THREE.Color(0.02, 0.02, 0.02)); });
@@ -120,7 +123,8 @@ export async function initSim(APP) {
       g.fillStyle = '#111'; g.font = 'bold 66px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 64, 68);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 });
     };
-    const place = (b, text, round, off, hgt) => {
+    const place = (b, text, round, off0, hgt) => {
+      const off = beside(b, off0, round ? 0.4 : 0.26); if (off === null) return;        // no room between the tracks here
       const key = text + round, m = tex[key] || (tex[key] = mk(text, round)), [x, z] = left(b, off), grp = new THREE.Group();
       const face = new THREE.Mesh(round ? disc : new THREE.PlaneGeometry(0.5, 0.5), m); face.position.y = hgt; grp.add(face);
       if (!b.tun) { const p = new THREE.Mesh(postG, pm); p.scale.y = hgt / 2.4; p.position.set(0, hgt / 2 - 0.3, -0.03); grp.add(p); }

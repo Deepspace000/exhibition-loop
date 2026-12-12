@@ -13,6 +13,24 @@ export function railClear(S) {
   };
   return { onTrack };
 }
+// would a pole here (from y0 up to y1) stand in the way of trains?
+export function poleCheck(S) {
+  const g = new Map(), C = 4; const add = p => { const k = Math.floor(p.x / C) * 100003 + Math.floor(p.z / C); let L = g.get(k); if (!L) g.set(k, L = []); L.push(p); };
+  for (const rl of S.rails) { const P = rl.pts || rl.p.map(q => ({ x: q[0], y: q[1], z: q[2] })); for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z))); for (let j = 0; j <= n; j++) add({ x: a.x + (b.x - a.x) * j / n, y: a.y + (b.y - a.y) * j / n, z: a.z + (b.z - a.z) * j / n }); } }
+  return (x, z, y0, y1) => { const i0 = Math.floor(x / C), j0 = Math.floor(z / C); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const q of g.get(i * 100003 + j) || []) if (Math.hypot(q.x - x, q.z - z) < 2.3 && y1 > q.y && y0 < q.y + 4.6) return true; return false; };
+}
+// a clear spot beside the track for something about `half` metres wide: the wanted distance out, or the nearest one that no train on any line touches
+export function besideTrack(S) {
+  const g = new Map(), C = 4, put = (x, y, z) => { const k = Math.floor(x / C) * 100003 + Math.floor(z / C); let L = g.get(k); if (!L) g.set(k, L = []); L.push([x, y, z]); };
+  for (const rl of S.rails) { const P = rl.pts; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], n = Math.max(1, Math.ceil(a.distanceTo(b) / 0.8)); for (let j = 0; j < n; j++) put(a.x + (b.x - a.x) * j / n, a.y + (b.y - a.y) * j / n, a.z + (b.z - a.z) * j / n); } }
+  const gap = (x, y, z) => { let b = 9; const i0 = Math.floor(x / C), j0 = Math.floor(z / C); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const q of g.get(i * 100003 + j) || []) if (Math.abs(q[1] - y) < 4.5) b = Math.min(b, Math.hypot(q[0] - x, q[2] - z)); return b; };
+  // o: a point on the track with its heading hx, hz. Positive = left of the driver
+  return (o, off, half, always) => {
+    const want = 1.48 + half, ok = s => gap(o.x + o.hz * s, o.y, o.z - o.hx * s) >= want; let best = off, bg = -1;
+    for (const s of [off, 2.0, 1.9, 1.8, 2.2, 2.4, 2.8, 3.2, 3.6, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, -2.0, -2.2, -2.5, -3, -3.5, -4, -5, -6]) { if (ok(s)) return s; const q = gap(o.x + o.hz * s, o.y, o.z - o.hx * s); if (q > bg) { bg = q; best = s; } }
+    return always || bg > 1.45 + half * 0.6 ? best : null;
+  };
+}
 // good runs of a path: ok[i] says whether the piece from point i to i + 1 is clear. Pieces that lie wholly between tracks (never 14 m clear) are left out too.
 export function clearRuns(pts, ok, onTrack, hAt) {
   if (ok.every(Boolean)) return [[0, pts.length - 1]]; const out = []; let s = -1;

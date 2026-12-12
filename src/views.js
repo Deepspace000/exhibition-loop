@@ -2,9 +2,11 @@
 // Keys: V = next view, 1-9 and 0 = pick a view. Drag looks around, the wheel zooms.
 import * as THREE from 'three';
 import { hAt } from './world.js';
+import { buildWalk } from './walkfree.js';
+import { cut } from './extras.js';
 
 export const VIEWS = [['orbit', 'Free'], ['cab', "Driver's cab"], ['front', 'Front, outside'], ['guard', "Guard's cab"], ['seat', 'Passenger window'], ['wheels', 'Wheels'], ['chase', 'Behind'], ['side', 'Alongside'],
-  ['above', 'Above'], ['heli', 'Helicopter'], ['platform', 'Platform'], ['pass', 'Trackside'], ['cine', 'Cinematic'], ['walk', 'Walk inside']];
+  ['above', 'Above'], ['heli', 'Helicopter'], ['platform', 'Platform'], ['pass', 'Trackside'], ['cine', 'Cinematic'], ['walk', 'Walk inside'], ['free', 'Walk freely']];
 const INSIDE = new Set(['cab', 'guard', 'seat', 'walk']), V3 = THREE.Vector3;
 
 // ---------------------------------------------------------------- interiors (car frame: +z forward, +x left, floor at y = 1)
@@ -71,7 +73,7 @@ export function buildViews(APP) {
     g.fillStyle = ['#ff3b30', '#ffcc00', '#ffcc00', '#30d158'][lv]; g.beginPath(); g.arc(184, 56, 11, 0, 7); g.fill(); if (T.state === 'dwell') { g.fillStyle = '#ffcc00'; g.font = 'bold 26px Arial'; g.textAlign = 'right'; g.fillText(Math.max(0, Math.ceil(T.dwell)) + ' s', 500, 118); } u.t.needsUpdate = true;
   };
   // ---- looking around and zooming with the mouse
-  let yaw = 0, pitch = 0, zoom = 1, drag = null;
+  let yaw = 0, yaw0 = 0, pitch = 0, zoom = 1, drag = null;
   canvas.addEventListener('pointerdown', e => { if (V.mode !== 'orbit') { drag = [e.clientX, e.clientY]; canvas.setPointerCapture?.(e.pointerId); } });
   canvas.addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - drag[0]) * 0.003 * zoom; pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - drag[1]) * -0.003 * zoom)); drag = [e.clientX, e.clientY]; });
   for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => drag = null);
@@ -97,6 +99,8 @@ export function buildViews(APP) {
       if (st.ci == null) { st.ci = Math.min(1, cars.length - 1); const S = I.saloon(T.model.base, cars[st.ci].role); st.x = 0; st.z = (cars[st.ci].flip ? -1 : 1) * S.D[0]; st.bob = 0; }
       let car = cars[st.ci], S = I.saloon(T.model.base, car.role), fl = car.flip ? -1 : 1; const kx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0), kz = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
       const free = (x, z) => { const zi = z * fl, ax = Math.abs(x); if (zi > S.end - 0.32 && S.cab) return false; if (Math.abs(zi) > S.L / 2 - 0.5) return ax < 0.26; if (S.D.some(d => Math.abs(d - zi) < 0.82)) return ax < 1.06; return ax < 0.25; };
+      if (V.mode === 'walk') { const open = T.state === 'dwell' && T.doorSide && T.door > 0.55; if (open && st.told !== T.si) { st.told = T.si; APP.shell?.toast('The doors are open. Walk out through a door to get off the train.', 6000); }
+        if (open && W.doorOpen(T, car, st.x, st.z) && Math.abs(st.x) > 0.8 && (Math.sin(yaw) * kz - Math.cos(yaw) * kx) * Math.sign(st.x) > 0.3) { pos.set(Math.sign(st.x) * 2.25, 1.1, st.z); car.obj.localToWorld(pos); getOff(pos, car); return 68; } }
       const sp = (keys.has('shift') ? 2.6 : 1.35) / (Math.hypot(kx, kz) || 1), sy = Math.sin(yaw), cy = Math.cos(yaw); st.vx = (st.vx || 0) + ((sy * kz - cy * kx) * sp - (st.vx || 0)) * Math.min(1, dt * 10); st.vz = (st.vz || 0) + ((cy * kz + sy * kx) * sp - (st.vz || 0)) * Math.min(1, dt * 10);
       const nx = st.x + st.vx * dt, nz = st.z + st.vz * dt; if (free(nx, st.z)) st.x = nx; else if (Math.abs(nx) < Math.abs(st.x)) st.x = nx; if (free(st.x, nz)) st.z = nz; else if (Math.abs(st.vz) > 0.2) { if (free(0, nz)) st.x -= Math.sign(st.x) * Math.min(Math.abs(st.x), dt * 1.2); }      // steered into the aisle
       const half = car.len / 2 + 0.17; if (Math.abs(st.z) > half) { const d = Math.sign(st.z), nb = st.ci - d; if (I.joined(T, st.ci, nb)) { st.z -= d * half; st.ci = nb; car = cars[nb]; st.z -= d * (car.len / 2 + 0.17); } else st.z = d * (half - 0.01); }
@@ -138,7 +142,27 @@ export function buildViews(APP) {
     if (cT <= 0 || (tun && !ok(cur))) { for (let k = 0; k < SHOTS.length; k++) { ci = (ci + 1) % SHOTS.length; if (ok(SHOTS[ci][0])) break; } cur = SHOTS[ci][0]; cT = SHOTS[ci][1]; st = { s: ci % 2 ? 1 : -1, cut: true }; if (cur === 'platform') st.s = undefined; if (!INSIDE.has(cur)) restore(); }
     return cur;
   }
+  // ---- on foot outside
+  const W = buildWalk(APP); V.walker = W; V.cutWas = null; const dirv = new V3();
+  const bar2 = document.createElement('div'); bar2.id = 'walkbar'; bar2.hidden = true; document.body.appendChild(bar2);
+  const eb = document.createElement('button'); eb.textContent = 'Street or platform [E]'; eb.title = 'On a platform: go to the nearest street. On a street: go to the nearest platform'; bar2.appendChild(eb);
+  eb.onclick = () => { eb.blur(); if (V.mode !== 'free') return; const p = W.swap(); st.cut = true; APP.shell?.toast(p === 'street' ? 'You are on the nearest street.' : 'You are on the nearest platform: ' + p.replace(/ station/, '') + '.', 4000); };
+  if (matchMedia('(pointer: coarse)').matches) { const wb = document.createElement('button'); wb.textContent = 'Hold to walk'; wb.className = 'hold'; wb.addEventListener('pointerdown', e => { keys.add('w'); wb.setPointerCapture?.(e.pointerId); e.preventDefault(); }); for (const n of ['pointerup', 'pointercancel']) wb.addEventListener(n, () => keys.delete('w')); bar2.appendChild(wb); }
+  addEventListener('keydown', e => { if (V.mode === 'free' && e.key.toLowerCase() === 'e' && !e.repeat && !document.body.classList.contains('menu-open')) eb.onclick(); });
+  function getOff(p, car) { dirv.set(Math.sin(yaw), 0, Math.cos(yaw)).applyQuaternion(car.obj.quaternion); const y0 = Math.atan2(dirv.x, dirv.z), pt = pitch; W.place(p.x, p.y, p.z); set('free', true); yaw = y0; pitch = pt; APP.shell?.toast('You are off the train. Walk anywhere. Walk into any open train door to get back on.', 7000); }
+  function getOn(h) {
+    const o = h.c.obj; dirv.set(Math.sin(yaw), 0, Math.cos(yaw)).applyQuaternion(o.quaternion.clone().invert()); const y0 = Math.atan2(dirv.x, dirv.z), pt = pitch, zs = APP.interiors.saloon(h.T.model.base, h.c.role).D.map(d => d * (h.c.flip ? -1 : 1)), z = zs.reduce((a, b) => Math.abs(b - h.z) < Math.abs(a - h.z) ? b : a);
+    APP.follow = h.T; set('walk', true); curT = h.T; shown = 'walk'; yaw = y0; pitch = pt; st = { ci: h.i, x: Math.sign(h.x) * 0.7, z: z + Math.max(-0.6, Math.min(0.6, h.z - z)), bob: 0, told: h.T.si, cut: true }; APP.shell?.toast('You are on the train to ' + h.T.dest.replace(/^\S+ /, '') + '.', 5000);
+  }
+  function freeWalk(dt) {
+    const kx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0), kz = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
+    const r = W.step(dt, kx, kz, keys.has('shift'), yaw); if (r?.board) { getOn(r.board); return; }
+    cut.uCut.value = W.under ? 1 : 0; tunnel(W.line, W.under, dt); APP.tunnelDark *= 0.7; W.eye(pos); E.set(pitch - 0.03, yaw, 0); camera.position.copy(pos); camera.up.set(0, 1, 0); camera.quaternion.copy(QY).multiply(new THREE.Quaternion().setFromEuler(E));
+    const fw = 68 * zoom; fov = fov === fw || st.cut ? fw : fov + (fw - fov) * Math.min(1, dt * 6); st.cut = false; if (Math.abs(camera.fov - fov) > 0.001 || camera.near !== 0.1) { camera.fov = fov; camera.near = 0.1; camera.updateProjectionMatrix(); }
+    camera.getWorldDirection(dirv); controls.target.copy(pos).addScaledVector(dirv.setY(0).normalize(), 40); controls.target.y = W.y;
+  }
   function update(dtSim, dt) {
+    if (V.mode === 'free') { t += dt; freeWalk(dt); return; }
     let T = APP.follow;
     if (!T) { if (V.mode !== 'orbit') set('orbit'); return; }
     if (V.mode === 'orbit') { if (roof) tunnel(null, false, dt); return; }
@@ -146,7 +170,7 @@ export function buildViews(APP) {
     let n = V.mode === 'cine' ? cine(T, dt) : V.mode;
     if (n !== 'cab' && n !== 'front' && n !== 'guard' && n !== 'seat' && n !== 'walk' && n !== 'wheels' && n !== 'above' && !(n === 'platform' && st.d !== undefined) && inTun(T.R, D(T) - (n === 'chase' ? T.len : 0))) { n = 'front'; }      // outside views ride at the front while the train is underground
     V.now = n; if (n !== shown) { if (!INSIDE.has(n)) restore(); const cineNew = V.mode === 'cine' && n === cur && st.cut; shown = n; if (!cineNew) st = {}; st.cut = true; }
-    if (st.sw > 0) st.sw -= dt; pitch0 = 0; const f = F[n](T, dt), riding = INSIDE.has(n) || n === 'front';
+    if (st.sw > 0) st.sw -= dt; pitch0 = 0; const f = F[n](T, dt); if (V.mode === 'free') { freeWalk(0); return; } const riding = INSIDE.has(n) || n === 'front';
     tunnel(T, riding || n === 'wheels', dt);
     if (!riding) { camera.position.copy(pos); camera.up.set(0, 1, 0); camera.lookAt(look); Q.copy(camera.quaternion); }
     E.set(pitch + pitch0, yaw, 0); camera.position.copy(pos); camera.quaternion.copy(Q).multiply(new THREE.Quaternion().setFromEuler(E));
@@ -156,11 +180,16 @@ export function buildViews(APP) {
     at(T.R, D(T) - Math.min(30, T.len / 2), 0, 2, controls.target);
     if (riding || n === 'pass' || n === 'platform') { q.copy(controls.target).sub(camera.position); if (q.length() > 120) controls.target.copy(camera.position).addScaledVector(q.normalize(), 60); }      // keeps the sharp shadow area near the camera
   }
-  function set(mode) {
-    if (!VIEWS.some(v => v[0] === mode)) return; if (mode !== 'orbit' && !APP.follow) APP.follow = sim.trains.find(x => x.R.loop) || sim.trains[0] || null;
-    const was = V.mode; V.mode = mode; yaw = pitch = 0; zoom = 1; st = {}; shown = null; cT = 0; restore(); controls.enabled = mode === 'orbit'; APP.camLock = mode !== 'orbit';
-    if (mode === 'orbit' && was !== 'orbit') { camera.fov = FOV0; camera.near = 2; camera.up.set(0, 1, 0); const T = APP.follow || curT; if (T) { at(T.R, T.d - Math.min(40, T.len / 2), 0, 2, controls.target); at(T.R, T.d + 40, 70, 48, camera.position); } camera.updateProjectionMatrix(); controls.update(); }
-    document.body.classList.toggle('view-on', mode !== 'orbit'); document.body.classList.toggle('view-cine', mode === 'cine'); sync(); if (mode === 'walk') APP.shell?.toast('Walk with W A S D or the arrow keys. Drag to look around. Shift walks faster.', 6000);
+  function set(mode, keep) {
+    if (!VIEWS.some(v => v[0] === mode)) return; const free = mode === 'free', from = V.mode; W.on = free;
+    if (free && !keep) { const T = from === 'orbit' ? null : APP.follow || curT; if (from !== 'free') { const tx = T ? T.model.cars[1].obj.position : controls.target; const k = W.start(tx.x, tx.z); yaw0 = k.tx !== undefined ? Math.atan2(k.tx, k.tz) : Math.atan2(tx.x - k.x, tx.z - k.z); } }
+    if (free && V.cutWas === null) V.cutWas = cut.uCut.value; if (!free && V.cutWas !== null) { cut.uCut.value = V.cutWas; V.cutWas = null; } bar2.hidden = !free; if (free) APP.follow = null;
+    if (mode !== 'orbit' && !free && !APP.follow) APP.follow = sim.trains.find(x => x.R.loop) || sim.trains[0] || null;
+    const was = V.mode, yaw1 = yaw; V.mode = mode; yaw = pitch = 0; zoom = 1; st = {}; shown = null; cT = 0; restore(); controls.enabled = mode === 'orbit'; APP.camLock = mode !== 'orbit';
+    if (free && !keep) { yaw = yaw0; APP.shell?.toast('Walk with W A S D or the arrow keys. Drag to look around. Shift runs. E goes between the street and the nearest platform.', 8000); }
+    if (mode === 'orbit' && was === 'free') { camera.fov = FOV0; camera.near = 2; controls.target.set(W.x, W.y + 1, W.z); camera.position.set(W.x - Math.sin(yaw1) * 60, W.y + 42, W.z - Math.cos(yaw1) * 60); camera.updateProjectionMatrix(); controls.update(); }
+    else if (mode === 'orbit' && was !== 'orbit') { camera.fov = FOV0; camera.near = 2; camera.up.set(0, 1, 0); const T = APP.follow || curT; if (T) { at(T.R, T.d - Math.min(40, T.len / 2), 0, 2, controls.target); at(T.R, T.d + 40, 70, 48, camera.position); } camera.updateProjectionMatrix(); controls.update(); }
+    document.body.classList.toggle('view-on', mode !== 'orbit'); document.body.classList.toggle('view-cine', mode === 'cine'); sync(); if (mode === 'walk' && !keep) APP.shell?.toast('Walk with W A S D or the arrow keys. Drag to look around. Shift walks faster. When the doors open at a station you can get off.', 7000);
   }
   // ---- buttons
   const el = document.createElement('div'); el.id = 'views'; document.body.appendChild(el); new ResizeObserver(() => document.documentElement.style.setProperty('--vb', el.offsetHeight + 44 + 'px')).observe(el);      // the signal panel sits above this bar

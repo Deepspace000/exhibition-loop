@@ -79,7 +79,7 @@ function lineFn(P, w = 2) {     // P = [[x,y,z],...]
 function roadFn(S, idx) {       // same formula as world.js buildRoads / life.js
   const r = S.roads[idx], pts = resample(r.p, 5), n = pts.length, D = [0];
   for (let i = 1; i < n; i++) D.push(D[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  const L = D[n - 1], y0 = hAt0(pts[0][0], pts[0][1]), y1 = hAt0(pts[n - 1][0], pts[n - 1][1]);
+  const L = D[n - 1], y0 = r.ye?.[0] ?? hAt0(pts[0][0], pts[0][1]), y1 = r.ye?.[1] ?? hAt0(pts[n - 1][0], pts[n - 1][1]);
   return lineFn(pts.map((p, i) => [p[0], Math.max(y0 + (y1 - y0) * (L ? D[i] / L : 0), hAt(p[0], p[1])) + 0.5, p[1]]), r.w);
 }
 function waterExt(rf) {         // first and last distance where the terrain is river bed

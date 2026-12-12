@@ -1,4 +1,5 @@
 // Permanent way: ballast, sleepers, rails, bridges, platforms.
+import { poleCheck } from './railclear.js';
 import * as THREE from 'three';
 import { hAt, rng } from './world.js';
 
@@ -71,6 +72,9 @@ export function buildTrack(scene, S) {
       rails.sweep(pts, [[c - hw, -0.17, 0], [c - hw, 0, 0]], 1, [RS, RS]);
       rails.sweep(pts, [[c + hw, 0, 0], [c + hw, -0.17, 0]], 1, [RS, RS]);
     }
+    if (r.kind === 'surface') {            // a road runs under the line here: carry the track on a deck
+      let a = -1; for (let i = 0; i <= pts.length; i++) { const gap = i < pts.length && pts[i].y - hAt(pts[i].x, pts[i].z) > 1.7; if (gap && a < 0) a = i; if (!gap && a >= 0) { const q = pts.slice(Math.max(0, a - 2), Math.min(pts.length, i + 2)); if (q.length > 1) deck.sweep(q, [[-1.55, -0.55, 0], [-1.55, -1.3, 0], [1.55, -1.3, 0], [1.55, -0.55, 0]], 1, null); a = -1; } }
+    }
     if (r.kind === 'bridge') {
       deck.sweep(pts, [[-2.6, -0.6, 0], [-2.6, -1.9, 0], [2.6, -1.9, 0], [2.6, -0.6, 0]], 1, null);
       let d = 0; for (let i = 1; i < pts.length; i++) { d += pts[i].distanceTo(pts[i - 1]); if (d > 22) { d = 0; piers.push(pts[i]); } }
@@ -84,7 +88,8 @@ export function buildTrack(scene, S) {
     const dm = deck.mesh(new THREE.MeshStandardMaterial({ color: 0x9c978d, roughness: .9, side: THREE.DoubleSide })); dm.castShadow = dm.receiveShadow = true; scene.add(dm);
     const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 1, 3.6), new THREE.MeshStandardMaterial({ color: 0x8f8a80, roughness: .9 }), piers.length);
     const M = new THREE.Matrix4();
-    pm.name = 'rail-pier'; piers.forEach((p, i) => { const g = hAt(p.x, p.z), h = Math.max(0.1, p.y - 1.9 - g); M.makeScale(1, h, 1); M.setPosition(p.x, g + h / 2, p.z); pm.setMatrixAt(i, M); });
+    const onRail = poleCheck(S); pm.name = 'rail-pier'; piers.forEach((p, i) => { if (onRail(p.x, p.z, hAt(p.x, p.z), p.y - 1.9) || [-1.7, 1.7].some(e => onRail(p.x + e, p.z, hAt(p.x, p.z), p.y - 1.9) || onRail(p.x, p.z + e, hAt(p.x, p.z), p.y - 1.9))) { pm.setMatrixAt(i, M.makeScale(0, 0, 0)); return; }        // no pier on another line
+      const g = hAt(p.x, p.z), h = Math.max(0.1, p.y - 1.9 - g); M.makeScale(1, h, 1); M.setPosition(p.x, g + h / 2, p.z); pm.setMatrixAt(i, M); });
     pm.castShadow = true; scene.add(pm);
   }
   buildPlatforms(scene, S);

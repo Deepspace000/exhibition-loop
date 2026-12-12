@@ -1,5 +1,6 @@
 // Static world: terrain, ground paint, roads, buildings, water, trees.
 import { railClear, clearRuns } from './railclear.js';
+import { prepareCrossings } from './crossings.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
@@ -208,21 +209,39 @@ export function resample(p, step) {
   }
   return out;
 }
+// the drawn road surface, so traffic can be set down exactly on it: deckAt gives the top road surface near height y (or null)
+const DECK = new Map(), DC = 10;
+export function addDeck(arr) {
+  const ix = arr.idx || []; for (let i = 0; i < ix.length; i += 3) {
+    const t = []; for (let k = 0; k < 3; k++) { const o = ix[i + k] * 8; t.push(arr[o], arr[o + 1], arr[o + 2]); }
+    const x0 = Math.floor(Math.min(t[0], t[3], t[6]) / DC), x1 = Math.floor(Math.max(t[0], t[3], t[6]) / DC), z0 = Math.floor(Math.min(t[2], t[5], t[8]) / DC), z1 = Math.floor(Math.max(t[2], t[5], t[8]) / DC);
+    for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) { const k = a * 100003 + b; let L = DECK.get(k); if (!L) DECK.set(k, L = []); L.push(t); }
+  }
+}
+export function deckAt(x, z, y) {
+  let best = null; const L = DECK.get(Math.floor(x / DC) * 100003 + Math.floor(z / DC)); if (!L) return null;
+  for (const t of L) {
+    const d = (t[5] - t[8]) * (t[0] - t[6]) + (t[6] - t[3]) * (t[2] - t[8]); if (Math.abs(d) < 1e-9) continue;
+    const u = ((t[5] - t[8]) * (x - t[6]) + (t[6] - t[3]) * (z - t[8])) / d, v = ((t[8] - t[2]) * (x - t[6]) + (t[0] - t[6]) * (z - t[8])) / d, w = 1 - u - v; if (u < -0.001 || v < -0.001 || w < -0.001) continue;
+    const h = u * t[1] + v * t[4] + w * t[7]; if (h < y + 1.6 && h > y - 2 && (best === null || h > best)) best = h;
+  }
+  return best;
+}
 function buildRoads(scene, S) {
   const groups = { marked: [], plain: [], path: [] };
   const MARK = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'busway']);
   const PATH = new Set(['footway', 'cycleway', 'path', 'steps', 'pedestrian']);
-  let ri = -1; const { onTrack } = railClear(S);
+  let ri = -1; const { onTrack } = railClear(S), SK = { p: [], n: [], i: [] };
   for (const r of S.roads) {
     ri++; if (PATH.has(r.k) && !r.br && r.layer < 0) continue;        // subways are not drawn on the ground
     const grp = PATH.has(r.k) ? groups.path : MARK.has(r.k) ? groups.marked : groups.plain;
     const pts = resample(r.p, 5), n = pts.length, hw = r.w / 2, lift = roadLift(r.k, ri);
     let y0 = 0, y1 = 0, total = 0;
     if (r.br) {
-      y0 = hAt0(pts[0][0], pts[0][1]); y1 = hAt0(pts[n - 1][0], pts[n - 1][1]);
+      y0 = r.ye?.[0] ?? hAt0(pts[0][0], pts[0][1]); y1 = r.ye?.[1] ?? hAt0(pts[n - 1][0], pts[n - 1][1]);
       for (let i = 1; i < n; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     }
-    let d = 0; const base = grp.length / 8; // 8 floats per vertex
+    let d = 0; const base = grp.length / 8, sk = [[], []]; // 8 floats per vertex
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
       let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
@@ -233,8 +252,10 @@ function buildRoads(scene, S) {
         if (r.br) { const f = total ? d / total : 0; y = Math.max(y0 + (y1 - y0) * f, hAt(x, z)) + 0.5; }
         else y = Math.max(hAt(x, z), hAt(pts[i][0], pts[i][1])) + lift;
         grp.push(x, y, z, 0, 1, 0, s < 0 ? 0 : 1, d / 12);
+        if (!r.br && !PATH.has(r.k)) sk[s < 0 ? 0 : 1].push([x, y, z, hAt(x, z), tz * -s, tx * s]);
       }
     }
+    for (const E of sk) for (let i = 1; i < E.length; i++) { const a = E[i - 1], b = E[i]; if (a[1] - a[3] < lift + 0.12 && b[1] - b[3] < lift + 0.12) continue; const o = SK.p.length / 3; for (const [e, y] of [[a, a[1] - 0.01], [b, b[1] - 0.01], [a, a[3] - 0.6], [b, b[3] - 0.6]]) { SK.p.push(e[0], y, e[2]); SK.n.push(e[4], 0, e[5]); } SK.i.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }      // a low wall under road edges that stand above a slope
     grp.idx = grp.idx || [];
     let runs = [[0, n - 1]];        // footpaths stop at the railway
     if (PATH.has(r.k) && !r.br) { const at = (i, f) => { const x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, z = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f; return onTrack(x, hAt(x, z), z, 3.4); }, ok = []; for (let i = 0; i < n - 1; i++) ok.push(!at(i, 0) && !at(i, 0.5) && !at(i, 1)); runs = clearRuns(pts, ok, onTrack, hAt); }
@@ -252,6 +273,8 @@ function buildRoads(scene, S) {
   const o = { roughness: .93, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: new THREE.Color(1, 0.7, 0.4), emissiveIntensity: 0 };
   const t1 = roadTexture(false), t2 = roadTexture(true), m1 = new THREE.MeshStandardMaterial({ ...o, map: t1, emissiveMap: t1 }), m2 = new THREE.MeshStandardMaterial({ ...o, map: t2, emissiveMap: t2, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   nightGlow.push([m1, 0.5], [m2, 0.5]);
+  addDeck(groups.plain); addDeck(groups.marked);
+  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(SK.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(SK.n, 3)); g.setIndex(SK.i); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x8e8b85, roughness: 0.95, side: THREE.DoubleSide })); m.name = 'road-edge'; m.receiveShadow = true; scene.add(m); }
   mk(groups.plain, m1);
   mk(groups.marked, m2);
   mk(groups.path, new THREE.MeshStandardMaterial({ ...o, color: 0xb9b4a8, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
@@ -265,7 +288,7 @@ export async function buildWorld(scene) {
     await globalThis.btelPaint?.(); return JSON.parse(await new Blob(parts).text());
   })();
   W.meta = S.meta; W.H = decodeGrid(S.height); W.H0 = decodeGrid(S.height0);
-  lowerWater(S);
+  prepareCrossings(S); lowerWater(S);
   const terrain = buildTerrain(scene, S);
   buildWater(scene, S);
   buildRoads(scene, S);

@@ -1,4 +1,5 @@
 // Cutaway over the tunnels, overhead wiring, platform dressing.
+import { poleCheck } from './railclear.js';
 import * as THREE from 'three';
 import { W, hAt0, hAt, resample, kerbOf, KERB, onCarriageway } from './world.js';
 
@@ -78,6 +79,11 @@ export function buildOverhead(scene, S) {
   S.rails.forEach((r, ri) => { for (let i = 0; i < r.pts.length; i += 2) hash.add(r.pts[i].x, r.pts[i].z, ri); });
   const masts = [], beams = [], arms = [];
   const WIRE = 5.3, SPAN = 54;
+  // steel never stands in, or hangs across, the space a train passes through on any line, and never stands on a road
+  const G = new Map(), gk = (x, z) => Math.floor(x / 5) * 100003 + Math.floor(z / 5), put = (x, z, v) => { const k = gk(x, z); let L = G.get(k); if (!L) G.set(k, L = []); L.push([x, z, v]); };
+  S.rails.forEach(r => r.pts.forEach((p, i) => { const b = r.pts[i + 1] || p, n = Math.max(1, Math.ceil(Math.hypot(b.x - p.x, b.z - p.z) / 1.5)); for (let j = 0; j < n; j++) put(p.x + (b.x - p.x) * j / n, p.z + (b.z - p.z) * j / n, p.y + (b.y - p.y) * j / n); })); for (const rd of S.roads) if (rd.w > 3 && !rd.br && !(rd.layer < 0)) for (const q of resample(rd.p, 2.5)) put(q[0], q[1], { w: rd.w / 2 + 0.5 });
+  const foul = (x, y0, y1, z, foot) => { const i0 = Math.floor(x / 5), j0 = Math.floor(z / 5); for (let i = i0 - 2; i <= i0 + 2; i++) for (let j = j0 - 2; j <= j0 + 2; j++) for (const q of G.get(i * 100003 + j) || []) { const d = Math.hypot(q[0] - x, q[1] - z); if (typeof q[2] === 'number' ? d < 2.2 && y1 > q[2] + 0.2 && y0 < q[2] + 4.9 : foot && d < q[2].w) return true; } return false; };
+  const across = (x1, y, z1, x2, z2) => { const n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 1.2); for (let i = 0; i <= n; i++) if (foul(x1 + (x2 - x1) * i / n, y - 0.2, y + 0.2, z1 + (z2 - z1) * i / n)) return true; return false; };
   S.rails.forEach((r, ri) => {
     if (!r.elec || r.kind === 'tunnel') return; const pts = r.pts; let d = 0, next = SPAN * 0.5;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -93,12 +99,13 @@ export function buildOverhead(scene, S) {
         const L0 = side(-1), R0 = side(1);
         if (L0 && R0) continue;                         // a middle road: carried by its neighbour's portal
         const s = L0 ? 1 : -1;                          // free side
-        if (!(L0 || R0) || r.service) { const [x, z] = at(s * 2.9); masts.push([x, b.y, z, 7.2]); arms.push([x, b.y + 6.5, z, b.x + tz * s * 0.4, b.y + 6.5, b.z - tx * s * 0.4]); continue; }
+        if (!(L0 || R0) || r.service) { const [x, z] = at(s * 2.9); if (foul(x, b.y, b.y + 7.2, z, true) || across(x, b.y + 6.5, z, b.x + tz * s * 0.4, b.z - tx * s * 0.4)) { next = d + 6; continue; } masts.push([x, b.y, z, 7.2]); arms.push([x, b.y + 6.5, z, b.x + tz * s * 0.4, b.y + 6.5, b.z - tx * s * 0.4]); continue; }
         // portal across the neighbouring roads
         let far = 0;
         for (let o = 3; o <= 34; o += 0.7) if (occupied(-s * o)) far = o;
-        if (far > 30) { const [x, z] = at(s * 2.9); masts.push([x, b.y, z, 7.2]); arms.push([x, b.y + 6.5, z, b.x + tz * s * 0.4, b.y + 6.5, b.z - tx * s * 0.4]); continue; }
+        if (far > 30) { const [x, z] = at(s * 2.9); if (foul(x, b.y, b.y + 7.2, z, true) || across(x, b.y + 6.5, z, b.x + tz * s * 0.4, b.z - tx * s * 0.4)) { next = d + 6; continue; } masts.push([x, b.y, z, 7.2]); arms.push([x, b.y + 6.5, z, b.x + tz * s * 0.4, b.y + 6.5, b.z - tx * s * 0.4]); continue; }
         const [x1, z1] = at(s * 2.9), [x2, z2] = at(-s * (far + 2.9));
+        if (foul(x1, b.y, b.y + 8.2, z1, true) || foul(x2, b.y, b.y + 8.2, z2, true) || across(x1, b.y + 7.9, z1, x2, z2)) { next = d + 6; continue; }
         masts.push([x1, b.y, z1, 8.2], [x2, b.y, z2, 8.2]); beams.push([x1, b.y + 7.9, z1, x2, b.y + 7.9, z2]);
       }
     }
@@ -131,14 +138,14 @@ export function dressPlatforms(scene, S, stationOf) {
 // ---------------------------------------------------------------- street lights
 export const streetLamps = { mat: new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false }) };
 export function buildStreetLights(scene, S) {
-  const OK = { residential: 44, tertiary: 38, secondary: 34, primary: 32, unclassified: 44, trunk: 32, motorway: 36, living_street: 44, busway: 36 }, pos = [];
+  const OK = { residential: 44, tertiary: 38, secondary: 34, primary: 32, unclassified: 44, trunk: 32, motorway: 36, living_street: 44, busway: 36 }, pos = [], onRail = poleCheck(S);
   S.roads.forEach((rd, ri) => {
     const gap = OK[rd.k]; if (!gap || rd.layer < 0 || rd.br) return;
     const pts = resample(rd.p, gap / 2);
     for (let i = 1; i < pts.length - 1; i += 2) {
       const a = pts[i - 1], b = pts[i + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
       const s = ((i >> 1) + ri) % 2 ? 1 : -1, st = kerbOf(rd, S), off = rd.w / 2 + (st ? KERB[st].park + 0.6 : 1.1);
-      for (const q of [s, -s]) { const x = pts[i][0] - tz * off * q, z = pts[i][1] + tx * off * q; if (onCarriageway(S, x, z, 0.2)) continue; pos.push([x, hAt(x, z), z, -tz * -q, tx * -q]); break; }      // try the other side if this one is on a side road
+      for (const q of [s, -s]) { const x = pts[i][0] - tz * off * q, z = pts[i][1] + tx * off * q; if (onCarriageway(S, x, z, 0.2) || onRail(x, z, hAt(x, z) - 0.5, hAt(x, z) + 8.6)) continue; pos.push([x, hAt(x, z), z, -tz * -q, tx * -q]); break; }      // try the other side if this one is on a side road
     }
   });
   const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.1, 8.6, 5), new THREE.MeshStandardMaterial({ color: 0x7b8084, metalness: 0.6, roughness: 0.5 }), pos.length);

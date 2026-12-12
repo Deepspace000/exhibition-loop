@@ -12,6 +12,8 @@ A living 3D diorama of Brisbane's inner-city railway: Roma Street, Central, Fort
 - A signaller's panel, signal IDs, run-number tags, a tunnel cutaway, a day-night clock and a tilt-shift lens.
 - About 9,600 buildings from their real footprints, 24,000 trees, street traffic, pedestrians, birds, CityCats and other boats on the river.
 - Crowds and traffic that follow the time and day: packed trains and full platforms in the weekday peaks, busy footpaths at lunch, a very busy Friday night in Fortitude Valley, and empty streets at 3 am. Pick the day and jump to a time from the panel.
+- Walk inside any train, get off at a station, walk the platforms and the streets, and get on another train. Cars stop for you.
+- Three level crossings with flashing lights and boom gates: one on the Exhibition line at Mayne and two on sidings, where a works locomotive crosses. Cars wait at the stop line.
 - Every panel can be moved by its title bar, resized from any corner and minimised. The layout is remembered. "Put panels back" returns everything to its normal place.
 - The Windows app checks for an update every time it starts, downloads it and offers a restart. The main menu shows how the check went and has a "Check for update" button.
 
@@ -21,7 +23,8 @@ A living 3D diorama of Brisbane's inner-city railway: Roma Street, Central, Fort
 | --- | --- |
 | Drag / right-drag / wheel | Orbit / pan / zoom |
 | L | Follow a loop train and stay on it |
-| W A S D or arrows | Move the map (Shift is faster). In the "Walk inside" view: walk through the train |
+| W A S D or arrows | Move the map (Shift is faster). In the "Walk inside" view: walk through the train, and get off when the doors are open at a station. In the "Walk freely" view: walk anywhere, and into any open train door to get on (Shift runs) |
+| E | In "Walk freely": go between the street and the nearest platform |
 | G / R / N | Signal IDs / run numbers / station names |
 | P | Signal panel: track diagram, trains, departures. Click a signal to hold it at red |
 | F | List of trains on the map |
@@ -37,6 +40,8 @@ A living 3D diorama of Brisbane's inner-city railway: Roma Street, Central, Fort
 - Track layout, platforms, roads, parks and building footprints come from OpenStreetMap and Overture Maps.
 - Building heights use OpenStreetMap storey counts where tagged, otherwise machine-estimated heights from Overture, otherwise a default for the building type. A few Kelvin Grove Urban Village heights are estimates.
 - Only two signal names come from map data. All other signals are placed by rule (starters, homes, and automatics roughly every 400 m) and marked with `*`.
+- The two crossings on sidings are in the map data with lights only. The boom gates and the works locomotive are additions, and so is the public access road over the Mayne crossing on the Exhibition line.
+- Some road bridges over the railway were too low in the source data. They are raised so that trains fit under them.
 - The loop service is shown running all day. In reality Exhibition station only opens for events.
 - Shop and building names are real names on plain signs. No logos are copied.
 

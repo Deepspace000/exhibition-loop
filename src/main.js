@@ -15,6 +15,7 @@ import { buildCutaway, buildOverhead, dressPlatforms, buildStreetLights, streetL
 import { nightGlow } from './world.js';
 import { buildSigns, buildTraffic, buildPeople, signMats, lifeMats } from './life.js';
 import { buildRoadSigns } from './roadsigns.js';
+import { buildCrossings } from './crossings.js';
 import { buildGreen } from './green.js';
 import { buildBoats } from './boats.js';
 import { buildKerbside } from './kerbside.js';
@@ -181,7 +182,8 @@ async function boot() {
   await loader.step('Trees', 0.78);
   const green = APP.green = buildGreen(scene, world.S);
   await loader.step('Traffic and people', 0.86);
-  APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, 4600, APP.roadsigns = buildRoadSigns(scene, world.S, green)), people: buildPeople(scene, world.S, stationOf, green) };
+  const xing = APP.crossings = buildCrossings(scene, world.S, APP);
+  APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, 4600, APP.roadsigns = buildRoadSigns(scene, world.S, green), xing), people: buildPeople(scene, world.S, stationOf, green) };
   await loader.step('Street details', 0.91);
   APP.kerb = buildKerbside(scene, world.S);
   APP.bridges = buildBridges(scene, world.S); hooks.tick.push(() => APP.bridges.update(env.night, env.minutes));
@@ -196,12 +198,13 @@ async function boot() {
   let crowdMin = null, crowdDay = null, crowdT = 0;
   const crowd = () => { const d = env.day ?? 3, jump = crowdMin == null || d !== crowdDay && Math.abs(env.minutes - crowdMin) < 1400 || Math.abs(env.minutes - crowdMin) > 25 && Math.abs(env.minutes - crowdMin) < 1415; if (!jump && ++crowdT % 6) return; crowdMin = env.minutes; crowdDay = d;
     APP.life.traffic.setLevel(level('road', env.minutes, d), camera.position, jump); APP.life.people.setLevels(k => level(k, env.minutes, d)); if (jump) APP.service?.repack?.(); };
-  let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); APP.life.traffic.update(sdt); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); boats.update(sdt, lifeT); });
+  let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); boats.update(sdt, lifeT); });
   await loader.step('Cutaway view', 0.96);
   buildCutaway(scene, world.S);
   const tiles = APP.tiles = tileWorld(scene, green.LOW);
-  addButton('Cutaway', () => cut.uCut.value > 0.5, v => cut.uCut.value = v ? 1 : 0, 'x');
+  addButton('Cutaway', () => (APP.views?.cutWas ?? cut.uCut.value) > 0.5, v => { if (APP.views?.cutWas != null) APP.views.cutWas = v ? 1 : 0; else cut.uCut.value = v ? 1 : 0; }, 'x');      // on foot the ground is always closed
   addButton('Tilt-shift', () => env.tilt, v => env.tilt = v, 't');
+  { const b = document.createElement('button'); b.textContent = 'Level crossing'; b.title = 'Show the next level crossing'; b.onclick = () => { APP.follow = null; APP.views?.set('orbit'); const X = xing.look(camera, controls); APP.shell?.toast?.(X.name, 3500); b.blur(); }; $('buttons').appendChild(b); }
   const speed = document.createElement('div'), sb = [1, 2, 5, 10, 60, 600].map(r => { const b = document.createElement('button'); b.textContent = '×' + r; b.title = r === 1 ? 'Clock and trains at normal speed' : `Clock and trains ${r} times faster` + (r > 60 ? ' (trains 60 times)' : ''); b.onclick = () => { APP.shell?.manualClock(); APP.setRate(r); }; b._r = r; speed.appendChild(b); return b; });
   speed.className = 'speed'; speed.prepend(Object.assign(document.createElement('span'), { textContent: 'Speed' })); $('buttons').appendChild(speed);
   APP.setRate = r => { env.rate = r; for (const b of sb) b.classList.toggle('on', b._r === r); }; APP.setRate(env.rate);
@@ -216,6 +219,7 @@ async function boot() {
     const st = APP.stations, meshes = [scene.getObjectByName('platforms')]; for (const q of st?.P || []) if (q.esc && q.pl.bend) { const b = q.pl.bend, E = q.esc; q.pl.flat = (E.O[0] + E.U[0] * 6.5 - b.cx) * b.ax + (E.O[1] + E.U[1] * 6.5 - b.cz) * b.az; }
     st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift); APP.life.people.clearOut(APP.escalators?.blocked || (() => false));
   } catch (e) { console.error('platform slopes not applied', e); }
+  try { const m = await import('./trainspace.js'); APP.trainSpace = m.clearTrainSpace(scene, APP.sim); } catch (e) { console.error('train space not checked', e); }
   try { const m = await import('./windows.js'); m.buildWindows(APP); } catch (e) { console.error('windows not loaded', e); }
   initShell(APP);
   // W A S D or the arrow keys slide the map, Shift goes faster

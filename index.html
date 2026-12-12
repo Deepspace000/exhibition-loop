@@ -5,6 +5,7 @@
 <title>Brisbane Trains: Exhibition Loop</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
+<script>addEventListener('contextmenu', e => e.preventDefault());   // a right click never opens the browser menu (right drag moves the camera)</script>
 <script type="importmap">
 { "imports": { "three": "./lib/build/three.module.min.js", "three/addons/": "./lib/examples/jsm/" } }
 </script>
@@ -30,7 +31,7 @@
   <div id="busy"></div>
   <div id="buttons"></div>
   <div id="info"></div>
-  <div id="credits">Drag to orbit, right-drag or W A S D to move, wheel to zoom. "Walk inside" lets you walk through a train with the same keys.<br>Map data &copy; OpenStreetMap contributors (ODbL). Buildings: Overture Maps. Track check: Queensland Government (CC BY 4.0). Terrain: Mapzen terrain tiles. Not affiliated with Queensland Rail or TransLink.</div>
+  <div id="credits">Drag to orbit, right-drag or W A S D to move, wheel to zoom. "Walk inside" lets you walk through a train with the same keys and get off at a station. "Walk freely" lets you walk the streets.<br>Map data &copy; OpenStreetMap contributors (ODbL). Buildings: Overture Maps. Track check: Queensland Government (CC BY 4.0). Terrain: Mapzen terrain tiles. Not affiliated with Queensland Rail or TransLink.</div>
 </div>
 <div id="panel" hidden></div>
 <div id="menu" hidden></div>

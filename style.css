@@ -158,3 +158,8 @@ body.panel-on #tcard, body.panel-on #tlist { max-height: calc(54vh - 124px); }
 #readout .ro-body { display: flex; overflow: hidden; } #readout.win-free { border: 1px solid #3a3208; border-radius: 5px; } #readout.win-min { right: auto; }
 .win-body, .win .ti-scroll, .win .ti-body, .win .sp-main, .win .sp-side { scrollbar-width: thin; scrollbar-color: #4a5868 transparent; } .win-body { overflow-x: hidden; }
 #views .vw-body > .sp-open + span { display: none; }
+
+#walkbar { position: fixed; left: 50%; bottom: calc(var(--vb, 110px) + 8px); transform: translateX(-50%); z-index: 11; display: flex; gap: 8px; } #walkbar[hidden], body.menu-open #walkbar { display: none; }
+#walkbar button { background: rgba(12,16,22,.8); color: #dfe4ea; border: 1px solid #3a4656; border-radius: 5px; padding: 6px 12px; font-size: 13px; cursor: pointer; } #walkbar .hold { background: #f2c200; color: #111; padding: 14px 22px; touch-action: none; user-select: none; }
+
+body.view-on:not(.menu-open) #toast { bottom: calc(var(--vb, 110px) + 46px); }
