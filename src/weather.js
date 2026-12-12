@@ -126,7 +126,7 @@ export function buildWeather(scene, camera) {
     CU.uShade.value.setRGB(b * 0.42, b * 0.46, b * 0.54).lerp(new THREE.Color(0.012, 0.02, 0.06), night * 0.92);
     sun.intensity *= 1 - 0.9 * cover; hemi.intensity *= 1 + (2.2 * cover - 0.9 * dark * cover) * day + W.flash * 6;
     hemi.color.lerp(new THREE.Color(0.8, 0.84, 0.9), cover * 0.7); 
-    for (const s of sky) { const u = s.material.uniforms; u.turbidity.value = 2.2 + 16 * cover; u.rayleigh.value *= 1 - 0.6 * cover; }
+    for (const s of sky) { const u = s.material.uniforms; u.turbidity.value = 2.2 + 16 * cover; u.rayleigh.value *= 1 - 0.6 * cover; if (u.uBlue) u.uBlue.value *= (1 - cover) * (1 - Math.min(1, state.fog * 1.6)); }
     const grey = new THREE.Color(0.66, 0.69, 0.73).multiplyScalar((0.04 + 0.96 * day) * (1 - 0.45 * dark));
     scene.fog.color.lerp(grey, Math.max(cover * 0.85, state.fog)); if (W.flash > 0) scene.fog.color.lerp(new THREE.Color(0.8, 0.85, 1), W.flash * 0.35);
     scene.fog.density = 0.00007 + state.fog * state.fog * 0.0016 + state.rain * 0.00028 + cover * 0.00003;

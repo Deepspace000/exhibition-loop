@@ -50,7 +50,7 @@ export function initShell(APP) {
   const inElectron = /Electron/i.test(navigator.userAgent);
 
   // ---- toggles (the HUD buttons)
-  const toggleButtons = () => [...$('buttons').children].filter(b => b.tagName === 'BUTTON' && !/^(Reset|Follow)/.test(b.textContent));
+  const toggleButtons = () => [...$('buttons').children].filter(b => b.tagName === 'BUTTON' && !/^(Reset|Follow|Weather)/.test(b.textContent));
   const readToggles = () => Object.fromEntries(toggleButtons().map(b => [b.textContent, b.classList.contains('on')]));
   const writeToggles = t => { for (const b of toggleButtons()) if (t && b.textContent in t && b.classList.contains('on') !== !!t[b.textContent]) b.click(); };
 
@@ -96,7 +96,7 @@ export function initShell(APP) {
   const FRESH = { clockMode: 'manual', weatherMode: null, weather: null, quality: LITE ? 'medium' : 'high', offline: false }, TOG = readToggles();
   // everything back to how it was the first time the app was opened, except the saved sessions
   function resetAll() {
-    APP.views?.set('orbit'); APP.follow = null; APP.panel?.show(false); Object.assign(S, FRESH); env.minutes = DEF.minutes; env.day = DEF.day; setRate(1);
+    APP.views?.set('orbit'); APP.follow = null; APP.panel?.show(false); Object.assign(S, FRESH); if (APP.traf) { APP.traf.mode = 'day'; APP.crowd?.(true); } APP.control?.show(false); env.minutes = DEF.minutes; env.day = DEF.day; setRate(1);
     applyWeather(); applyQuality(); writeToggles(TOG); applyClock(); APP.sim?.reset(); camera.position.fromArray(DEF.cam); controls.target.fromArray(DEF.target); controls.update();
     S.toggles = readToggles(); saveSettings(); running = true; APP.windows?.reset(); api.close(); showToast('Everything has been reset.', 4000);
   }
@@ -108,7 +108,8 @@ export function initShell(APP) {
   }
 
   const api = {
-    settings: S,
+    settings: S, saveSettings, applyClock, toggleButtons, saveToggles() { S.toggles = readToggles(); saveSettings(); }, openSettings() { api.open(); view = 'settings'; render(); focusFirst(); },
+    setQuality(v) { S.quality = v; APP.autoScale = 1; forgetLow(); saveSettings(); applyQuality(); },
     openWeather() { api.open(); view = 'settings'; render(); syncWeather(); menu.querySelector('input[id^=wx-]')?.scrollIntoView({ block: 'center' }); },
     open() { isOpen = true; view = 'main'; note = ''; S.toggles = readToggles(); saveSettings(); render(); menu.hidden = false; document.body.classList.add('menu-open'); focusFirst(); },
     close() { running = true; isOpen = false; menu.hidden = true; document.body.classList.remove('menu-open'); saveSettings(); },

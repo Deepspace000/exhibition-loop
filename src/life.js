@@ -3,6 +3,7 @@ import { railClear, clearRuns } from './railclear.js';
 import { streetGrid } from './nearby.js';
 import * as THREE from 'three';
 import { pick, settle } from './device.js';
+import { buildBuses, BUS } from './buses.js';
 import { figureBody, figureHead, lampLit } from './figure.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { W, deckAt, hAt, deckLine, roadLine, rng, resample, roadLift, kerbOf, KERB } from './world.js';
@@ -130,25 +131,35 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     let d = 0; rd.p.forEach((q, i) => { if (i) d += Math.hypot(q[0] - rd.p[i - 1][0], q[1] - rd.p[i - 1][1]); const k = key(q) + (rd.tn && i && i < rd.p.length - 1 ? 't' : ''); let a = joins.get(k); if (!a) joins.set(k, a = []); const end = loop ? -1 : i === 0 ? 0 : i === rd.p.length - 1 ? 1 : -1; a.push({ R, d: Math.min(d, R.L), end }); if (end < 0 && !(loop && i === rd.p.length - 1)) R.x.push({ d: Math.min(d, R.L), k }); });
   }
   if (rs) { const byRi = new Map(roads.map(R => [R.ri, R])); for (const a of rs.approaches.concat(cx ? cx.approaches : [])) { const R = byRi.get(a.ri); if (R && !R.loop && (a.dir > 0 || !R.ow)) R.sg.push(a); } }
+  {     // bus stops: on the left-hand side of the nearest road
+    const cell = new Map(); for (const R of roads) { R.st = []; if (/residential|motorway|service/.test(R.k) || R.loop) continue; R.pts.forEach((p, i) => { const k = Math.floor(p[0] / 20) + ',' + Math.floor(p[1] / 20); let a = cell.get(k); if (!a) cell.set(k, a = []); a.push([R, i]); }); }
+    for (const q of S.roadnodes) if (q.k === 'bus_stop') { let b = null, bd = 15; const i0 = Math.floor(q.x / 20), j0 = Math.floor(q.z / 20); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const [R, k] of cell.get(i + ',' + j) || []) { const p = R.pts[k], d = Math.hypot(p[0] - q.x, p[1] - q.z) - (R.k === 'busway' ? 1 : 0); if (d < bd) { bd = d; b = [R, k]; } }
+      if (!b) continue; const [R, k] = b, a = R.pts[Math.max(0, k - 1)], c = R.pts[Math.min(R.pts.length - 1, k + 1)], dir = R.ow || (q.x - R.pts[k][0]) * (c[1] - a[1]) - (q.z - R.pts[k][1]) * (c[0] - a[0]) > 0 ? 1 : -1, d = Math.max(14, Math.min(R.L - 14, R.D[k])); if (R.L > 40 && !R.st.some(s => s.dir === dir && Math.abs(s.d - d) < 25)) R.st.push({ d, dir, n: q.n }); }
+  }
+  for (const R of roads) { R.pk = /residential|service|living/.test(R.k); R.bw = R.k === 'busway'; } const CBD = /Victoria Bridge|Adelaide Street|North Quay|Melbourne Street|Roma Street/;
+  const fits = (v, R) => v.type === 'bus' ? !R.pk && !(R.bw && v.bus === 'glider') : !R.bw && !(v.type === 'truck' && R.pk);
+  const busRoads = roads.filter(R => !R.pk && !/motorway/.test(R.k) && !R.loop && R.L > 30), metroRoads = busRoads.filter(R => R.k === 'busway' || CBD.test(S.roads[R.ri].n || ''));
+  const pickFor = v => { if (v.type !== 'bus') { for (let t = 0; t < 40; t++) { const R = pickRoad(); if (fits(v, R)) return R; } return pickRoad(); } const A = v.bus === 'metro' ? metroRoads : busRoads; for (let t = 0; t < 60; t++) { const R = A[(r() * A.length) | 0]; if (fits(v, R) && r() < R.L * (R.k === 'busway' ? 1.4 : R.rank) / 260) return R; } return A[0]; };
   const tot = roads.reduce((a, b) => a + b.wgt, 0), pickRoad = () => { let t = r() * tot; for (const rd of roads) { t -= rd.wgt; if (t <= 0) return rd; } return roads[0]; };
   const lane = (R, dir, was) => {       // the middle of one of the painted lanes, measured left from the middle of the road
     const n = S.roads[R.ri].ln || [0, 0, 0], T = n[0] + n[1] + n[2]; if (!T || R.loop) return R.ow ? 0 : Math.min(R.w / 4, 3.4);
     const k = R.ow || dir > 0 ? n[0] : n[1], lw = R.w / T; if (!k) return Math.min(R.w / 4, 3.4); let j = (r() * k) | 0; if (was !== undefined && r() < 0.75) j = Math.min(k - 1, Math.max(0, Math.round((R.w / 2 - was) / lw - 0.5))); return R.w / 2 - lw * (j + 0.5); };
-  const types = ['car', 'car', 'car', 'car', 'suv', 'suv', 'suv', 'ute', 'ute', 'van', 'truck', 'bus'], veh = [], per = {};
+  const types = ['car', 'car', 'car', 'car', 'suv', 'suv', 'suv', 'ute', 'ute', 'van', 'truck'], veh = [], per = {};
   const DYN = { car: 2.2, suv: 2.0, ute: 1.9, van: 1.8, truck: 1.2, bus: 1.3 };
-  const clear = (v) => { for (const o of veh) if (o.rd === v.rd && o.dir === v.dir && Math.abs(o.d - v.d) < 14 && Math.abs(o.lane - v.lane) < 2.4) return false; return true; };
+  const clear = (v) => { for (const o of veh) if (o.rd === v.rd && o.dir === v.dir && Math.abs(o.d - v.d) < 14 + (o.tail || 0) + (v.tail || 0) && Math.abs(o.lane - v.lane) < 2.4) return false; return true; };
+  const nBus = metroRoads.length ? Math.round(count * 0.075) : 0, KINDS = ['metro', 'std', 'glider', 'std', 'bendy', 'std', 'std', 'maroon', 'metro', 'std', 'std', 'bendy'];
   for (let i = 0; i < count; i++) {
     let v;
     for (let tries = 0; tries < 30; tries++) {
-      const rd = pickRoad(); let type = types[(r() * types.length) | 0]; if (rd.k === 'busway') type = 'bus'; if ((rd.k === 'residential' || rd.k === 'service' || rd.k === 'living_street') && (type === 'truck' || type === 'bus')) type = 'car';
-      v = { rd, type, d: r() * rd.L, dir: rd.ow ? 1 : (r() < 0.5 ? 1 : -1), f: 0.82 + r() * 0.3, lane: 0 }; v.lane = lane(rd, v.dir); if (clear(v)) break;
+      const kind = i < nBus ? KINDS[i % KINDS.length] : null, type = kind ? 'bus' : types[(r() * types.length) | 0], w = { type, bus: kind }, rd = pickFor(w);
+      v = { ...w, tail: kind ? BUS[kind].tail : 0, rd, type, d: r() * rd.L, dir: rd.ow ? 1 : (r() < 0.5 ? 1 : -1), f: 0.82 + r() * 0.3, lane: 0 }; v.lane = lane(rd, v.dir); if (clear(v)) break;
     }
-    v.k = (per[v.type] = (per[v.type] || 0) + 1) - 1; v.len = VT[v.type].len; v.wd = VT[v.type].w; v.a = DYN[v.type]; v.s = v.rd.v * v.f * 0.7; v.stopT = 0; v.commit = null; v.x = v.z = v.tx = v.tz = 0;
+    v.k = (per[v.type] = (per[v.type] || 0) + 1) - 1; v.len = v.bus ? BUS[v.bus].L : VT[v.type].len; v.wd = VT[v.type].w; v.a = DYN[v.type]; v.s = v.rd.v * v.f * 0.7; v.stopT = 0; v.commit = null; v.x = v.z = v.tx = v.tz = 0;
     veh.push(v);
   }
   const meshes = {}, c = new THREE.Color();
   for (const t of Object.keys(VT)) {
-    const n = per[t] || 0; if (!n) continue; const T = VT[t], L = T.len / 2, hw = T.w / 2 - 0.3, hy = t === 'truck' ? 1.0 : t === 'bus' ? 0.75 : t === 'car' ? 0.66 : 0.82;
+    const n = per[t] || 0; if (!n || t === 'bus') continue; const T = VT[t], L = T.len / 2, hw = T.w / 2 - 0.3, hy = t === 'truck' ? 1.0 : t === 'bus' ? 0.75 : t === 'car' ? 0.66 : 0.82;
     const paint = new THREE.InstancedMesh(mergeGeometries(T.paint()), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.4, clearcoat: 0.9, clearcoatRoughness: 0.12 }), n);
     const dark = new THREE.InstancedMesh(mergeGeometries(T.dark()), new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.2, metalness: 0.6 }), n);
     const head = new THREE.InstancedMesh(mergeGeometries([box(-hw, hy, L, 0.34, 0.16, 0.05), box(hw, hy, L, 0.34, 0.16, 0.05)]), lifeMats.head, n);
@@ -158,16 +169,17 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     paint.castShadow = true; for (const m of [paint, dark, head, tail]) { m.userData.cuttable = true; m.frustumCulled = false; scene.add(m); }
     meshes[t] = { parts: [paint, dark, head, tail], m: paint.instanceMatrix, c: paint.instanceColor, tint, n: 0 };
   }
+  const buses = nBus ? buildBuses(scene, veh.filter(v => v.bus), lifeMats) : null; let frame = 0;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), One = new THREE.Vector3(1, 1, 1), F = new THREE.Vector3(), Zp = new THREE.Vector3(0, 0, 1);
   const onRoad = roads.map(() => []);      // vehicles by road, rebuilt each step
   const room = (v, o) => {   // is there space to join road o.R at o.d (no vehicle within a car length, either way)?
     const dir = o.end === 0 ? 1 : o.end === 1 ? -1 : 0;
-    for (const q of onRoad[o.R.id]) if (q !== v && q.rd === o.R && Math.abs(q.d - o.d) < (q.len + v.len) / 2 + 1.0 && (dir === 0 || q.dir === dir || o.R.ow)) return false;
+    for (const q of onRoad[o.R.id]) if (q !== v && q.rd === o.R && Math.abs(q.d - o.d) < (q.len + v.len) / 2 + 1.0 + (q.tail || 0) + (v.tail || 0) * 0.5 && (dir === 0 || q.dir === dir || o.R.ow)) return false;
     return true;
   };
   function turn(v) {     // at the end of a road, carry on along a road that joins here
-    const rd = v.rd, end = v.dir > 0 ? rd.pts[rd.pts.length - 1] : rd.pts[0], opts = (joins.get(key(end)) || []).filter(o => o.R !== rd && !(o.R.ow && o.end === 1) && !((v.type === 'bus' || v.type === 'truck') && (o.R.k === 'residential' || o.R.k === 'service')));
-    v.commit = null;
+    const rd = v.rd, end = v.dir > 0 ? rd.pts[rd.pts.length - 1] : rd.pts[0], opts = (joins.get(key(end)) || []).filter(o => o.R !== rd && !(o.R.ow && o.end === 1) && fits(v, o.R));
+    v.commit = null; if (v.bus === 'metro') { const b = opts.filter(o => metroRoads.includes(o.R)); if (b.length) { opts.length = 0; opts.push(...b); } }
     if (opts.length) { const fr = opts.filter(o => room(v, o)); if (!fr.length) { if ((v.wait = (v.wait || 0) + curDt) > (near && Math.hypot(v.x - near.x, v.z - near.z) < 400 ? 45 : 15)) { v.wait = 0; respawn(v); return; } v.d = v.dir > 0 ? rd.L + 0.001 : -0.001; v.s = 0; return; } v.wait = 0; opts.length = 0; opts.push(...fr); }
     if (!opts.length) { if (rd.ow) { respawn(v); return; } else { const o = { R: rd, d: v.dir > 0 ? rd.L : 0, end: v.dir > 0 ? 1 : 0 }; if (!room(v, o)) { v.d = o.d + v.dir * 0.001; v.s = 0; if ((v.wait = (v.wait || 0) + curDt) > 15) { v.wait = 0; respawn(v); } return; } v.wait = 0; v.dir = -v.dir; v.d = Math.min(Math.max(v.d, 0), rd.L); } v.lane = lane(v.rd, v.dir); return; }
     enter(v, choose(opts));
@@ -175,17 +187,19 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
   const choose = L => { let t = 0; for (const o of L) t += o.R.rank; t *= r(); for (const o of L) { t -= o.R.rank; if (t <= 0) return o; } return L[0]; };       // drivers mostly stay on the main roads
   const enter = (v, o) => { v.rd = o.R; onRoad[o.R.id].push(v); v.d = o.d; v.dir = o.end === 0 ? 1 : o.end === 1 ? -1 : (o.R.ow || r() < 0.5 ? 1 : -1); v.lane = lane(o.R, v.dir, v.lane); v.commit = null; };
   // ---- car following (IDM) with signals acting as a stopped vehicle at the stop line
-  const pool = veh.slice(), spare = [], keys = new Float64Array(pool.length), grp = new Int32Array(pool.length); let n = veh.length, ord = Array.from({ length: n }, (_, i) => i), target = n;
+  const pool = veh.slice(), spare = [], spareB = [], cars = count - nBus, keys = new Float64Array(pool.length), grp = new Int32Array(pool.length); let n = veh.length, ord = Array.from({ length: n }, (_, i) => i), target = n;
   // the number of vehicles follows the time of day: they come and go away from the camera
-  function setLevel(f, cam, jump) {
-    near = cam;
-    target = Math.round(pool.length * Math.max(0.02, f)); let left = jump ? 1e9 : 4, changed = false;
-    while (veh.length > target && left-- > 0) { let i = -1; for (let t = 0; t < (jump ? 1 : 12); t++) { const j = (r() * veh.length) | 0; if (jump || !cam || Math.hypot(veh[j].x - cam.x, veh[j].z - cam.z) > 350) { i = j; break; } } if (i < 0) break; const v = veh[i]; veh[i] = veh[veh.length - 1]; veh.pop(); spare.push(v); changed = true; }
-    while (veh.length < target && spare.length && left-- > 0) { const v = spare.splice((r() * spare.length) | 0, 1)[0]; let ok = false; for (let t = 0; t < 12 && !ok; t++) { const rd = pickRoad(); if (rd.k === 'busway' && v.type !== 'bus' || rd.k === 'service' && v.type === 'bus') continue; v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : r() < 0.5 ? 1 : -1; v.lane = lane(rd, v.dir); const p = rd.pts[Math.min(rd.pts.length - 1, Math.floor(v.d / 5))]; ok = clear(v) && (jump || !cam || Math.hypot(p[0] - cam.x, p[1] - cam.z) > 350); } if (!ok) { spare.push(v); continue; } v.s = v.rd.v * v.f * 0.6; v.stopT = 0; v.wait = 0; v.commit = null; veh.push(v); changed = true; }
-    if (changed) { n = veh.length; ord = Array.from({ length: n }, (_, i) => i); }
+  function setLevel(f, cam, jump, fb = f) {
+    near = cam; const A = fill(veh, spare, false, Math.round(cars * f), cam, jump), B = fill(veh, spareB, true, Math.round(nBus * Math.min(1, fb)), cam, jump); if (A || B) { n = veh.length; ord = Array.from({ length: n }, (_, i) => i); }
+  }
+  function fill(veh, spare, bus, target, cam, jump) {
+    let have = 0; for (const v of veh) if (!!v.bus === bus) have++; let left = jump ? 1e9 : 4, changed = false;
+    while (have > target && left-- > 0) { let i = -1; for (let t = 0; t < (jump ? 400 : 40); t++) { const j = (r() * veh.length) | 0; if (!!veh[j].bus !== bus) continue; if (jump || !cam || Math.hypot(veh[j].x - cam.x, veh[j].z - cam.z) > 350) { i = j; break; } } if (i < 0) break; const v = veh[i]; veh[i] = veh[veh.length - 1]; veh.pop(); have--; spare.push(v); changed = true; }
+    while (have < target && spare.length && left-- > 0) { const v = spare.splice((r() * spare.length) | 0, 1)[0]; let ok = false; for (let t = 0; t < 12 && !ok; t++) { const rd = pickFor(v); v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : r() < 0.5 ? 1 : -1; v.lane = lane(rd, v.dir); const p = rd.pts[Math.min(rd.pts.length - 1, Math.floor(v.d / 5))]; ok = clear(v) && (jump || !cam || Math.hypot(p[0] - cam.x, p[1] - cam.z) > 350); } if (!ok) { spare.push(v); continue; } v.s = v.rd.v * v.f * 0.6; v.stopT = 0; v.wait = 0; v.commit = v.due = v.past = null; v.dwell = 0; veh.push(v); have++; changed = true; }
+    return changed;
   }
   const stats = { maxStop: 0, respawns: 0 };
-  const respawn = (v) => { stats.respawns++; for (let t = 0; t < 12; t++) { const rd = pickRoad(); v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : (r() < 0.5 ? 1 : -1); v.lane = lane(rd, v.dir); if (clear(v)) break; } v.s = 0; v.stopT = 0; v.commit = null; };
+  const respawn = (v) => { stats.respawns++; v.due = v.past = null; v.dwell = 0; for (let t = 0; t < 12; t++) { const rd = pickFor(v); v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : (r() < 0.5 ? 1 : -1); v.lane = lane(rd, v.dir); if (clear(v)) break; } v.s = 0; v.stopT = 0; v.commit = null; };
   let curDt = 0.1, near = null, foot = null;
   function step(dt) {
     curDt = dt; for (const L of onRoad) L.length = 0; for (const v of veh) onRoad[v.rd.id].push(v);
@@ -198,7 +212,7 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
       else { for (let q = p - 1, c = 0; q >= 0 && c < 5; q--, c++) { const j = ord[q]; if (grp[j] !== grp[i]) break; if (Math.abs(veh[j].lane - v.lane) < (veh[j].wd + v.wd) * 0.52) { lead = veh[j]; break; } } }
       let acc = a * (1 - Math.pow(s / v0, 4)), maxMove = 1e9;
       if (lead) {
-        const gap = (lead.d - v.d) * v.dir - (v.len + lead.len) / 2;
+        const gap = (lead.d - v.d) * v.dir - (v.len + lead.len) / 2 - (lead.tail || 0);
         if (gap < 80) { const ss = 2.0 + Math.max(0, s * 1.2 + s * (s - lead.s) / sq); acc = Math.min(acc, a * (1 - Math.pow(s / v0, 4) - (ss / Math.max(gap, 0.1)) ** 2)); maxMove = Math.max(0, gap - 0.5); }
       }
       for (const e of R.sg) {
@@ -210,6 +224,12 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
         const ss = 2.0 + Math.max(0, s * 1.2 + s * s / sq); acc = Math.min(acc, a * (1 - Math.pow(s / v0, 4) - (ss / Math.max(dist + 1.0, 0.1)) ** 2));
         maxMove = Math.min(maxMove, Math.max(0, dist - 0.3 + 0.3));
       }
+      if (v.bus && R.st.length) for (const q of R.st) {      // pull up at the bus stops
+        if (q.dir !== v.dir || v.past === q) continue; const dist = (q.d - v.d) * v.dir - v.len / 2 + 3; if (dist < -3 || dist > 75) continue; if (v.skip !== q && v.due !== q) { if (r() < (v.bus === 'metro' || R.k === 'busway' ? 0.9 : 0.5)) v.due = q; else v.skip = q; } if (v.due !== q) continue;
+        if (v.dwell > 0) { v.dwell -= dt; maxMove = 0; acc = -9; v.stopT = 0; if (v.dwell <= 0) { v.past = q; v.due = null; } break; }
+        if (dist < 1.2 && s < 0.6) { v.dwell = 9 + r() * 13; maxMove = 0; acc = -9; break; }
+        const ss = 0.6 + Math.max(0, s * 1.1 + s * s / (2 * Math.sqrt(a * 1.6))); acc = Math.min(acc, a * (1 - (ss / Math.max(dist + 0.6, 0.1)) ** 2)); maxMove = Math.min(maxMove, Math.max(0, dist + 0.2)); const kl = R.w / 2 - v.wd / 2 - 0.25; if (kl > v.lane && dist < 40) v.lane += (kl - v.lane) * Math.min(1, dt * 0.5 * Math.min(1, s)); break;
+      }
       if (foot && v.x) { const fx = foot.x - v.x, fz = foot.z - v.z, al = fx * v.tx + fz * v.tz; if (al > 0 && al < 45 && Math.abs(fx * v.tz - fz * v.tx) < v.wd / 2 + 0.9 && Math.abs(foot.y - (v.y ?? foot.y)) < 3) { const g = al - v.len / 2 - 1.2, ss = 1.5 + s * 1.2 + s * s / sq; acc = Math.min(acc, a * (1 - (ss / Math.max(g, 0.1)) ** 2)); maxMove = Math.min(maxMove, Math.max(0, g)); } }      // cars stop for whoever is on foot in front of them
       let ns = Math.max(0, s + Math.max(acc, -9) * dt); ns = Math.min(ns, v0 * 1.15); let ds = ns * dt; if (ds > maxMove) { ds = maxMove; ns = ds / dt; }
       v.ns = ns; v.ds = ds;
@@ -220,7 +240,7 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
       const d0 = v.d, R0 = v.rd; v.d += v.ds * v.dir;
       let moved = false;
       for (const x of R0.x) if ((x.d - d0) * (x.d - v.d) <= 0 && x.d !== d0 && r() < (R0.loop ? 0.45 : 0.3)) {     // side road here: maybe take it
-        const opts = joins.get(x.k).filter(o => o.R !== R0 && !(o.R.ow && o.end === 1) && !(o.R.loop && R0.loop) && !((v.type === 'bus' || v.type === 'truck') && (o.R.k === 'residential' || o.R.k === 'service')));
+        const opts = joins.get(x.k).filter(o => o.R !== R0 && !(o.R.ow && o.end === 1) && !(o.R.loop && R0.loop) && fits(v, o.R));
         const fr = opts.filter(o => room(v, o)); if (fr.length) { const o = choose(fr); if (r() > o.R.rank / R0.rank) continue; enter(v, o); moved = true; break; }
       }
       if (!moved && (v.d > v.rd.L || v.d < 0)) { if (v.rd.loop) v.d -= v.rd.L; else turn(v); }
@@ -232,23 +252,23 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
   };
   let ahead = 0; const fr = new THREE.Frustum(), fm = new THREE.Matrix4();
   function write(cam) {
-    if (cam) { cam.updateMatrixWorld(); fr.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); } for (const t in meshes) meshes[t].n = 0; const pl = fr.planes, cp = cam?.position;
+    if (cam) { cam.updateMatrixWorld(); fr.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); } for (const t in meshes) meshes[t].n = 0; const pl = fr.planes, cp = cam?.position; buses?.begin(); frame++;
     for (const v of veh) {
       const rd = v.rd, at = v.d + v.s * v.dir * ahead; const nD = rd.D.length; let lo = Math.min(nD - 2, Math.max(0, v.i | 0)); while (lo < nD - 2 && rd.D[lo + 1] <= at) lo++; while (lo > 0 && rd.D[lo] > at) lo--; v.i = lo; const hi = lo + 1;
       const a = rd.pts[lo], b = rd.pts[hi], f = (at - rd.D[lo]) / Math.max(1e-6, rd.D[hi] - rd.D[lo]);
       let tx = (b[0] - a[0]) * v.dir, tz = (b[1] - a[1]) * v.dir; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
       v.x = a[0] + (b[0] - a[0]) * f + tz * v.lane; v.z = a[1] + (b[1] - a[1]) * f - tx * v.lane; v.tx = tx; v.tz = tz;
       if (cam) {      // out of the picture (with room for its shadow): nothing to draw
-        const y = v.y ?? rd.Y[lo]; let out = false; for (let q = 0; q < 4; q++) { const n = pl[q].normal; if (n.x * v.x + n.y * y + n.z * v.z + pl[q].constant < -22) { out = true; break; } }
+        const y = v.y ?? rd.Y[lo]; let out = false; for (let q = 0; q < 4; q++) { const n = pl[q].normal; if (n.x * v.x + n.y * y + n.z * v.z + pl[q].constant < (v.bus ? -36 : -22)) { out = true; break; } }
         if (out && (Math.abs(v.x - cp.x) > 70 || Math.abs(v.z - cp.z) > 70)) continue;
       }
       const ax = v.len * 0.3, off = v.lane * v.dir, d0 = Math.max(0, at - ax), d1 = Math.min(rd.L, at + ax), h0 = surf(rd, d0, off), h1 = surf(rd, d1, off), hl = surf(rd, at, off + v.dir * 0.8), hr = surf(rd, at, off - v.dir * 0.8);      // wheels: rear, front, and either side
       const y = (h0 + h1) / 2, dy = (h1 - h0) / Math.max(0.5, d1 - d0) * v.dir, ro = Math.max(-0.2, Math.min(0.2, (hl - hr) / 1.6));
       v.y = y;
-      const q = 1 / Math.sqrt(1 + dy * dy), fx = tx * q, fy = dy * q, fz = tz * q, G = meshes[v.type], g = G.n++, o = g * 16, e = G.m.array, u = G.c.array, w = G.tint; u[g * 3] = w[v.k * 3]; u[g * 3 + 1] = w[v.k * 3 + 1]; u[g * 3 + 2] = w[v.k * 3 + 2];      // keep left; forward = (fx, fy, fz)
+      const q = 1 / Math.sqrt(1 + dy * dy), fx = tx * q, fy = dy * q, fz = tz * q; if (v.bus) { buses.place(v, v.x, y, v.z, fx, fy, fz, ro, frame); continue; } const G = meshes[v.type], g = G.n++, o = g * 16, e = G.m.array, u = G.c.array, w = G.tint; u[g * 3] = w[v.k * 3]; u[g * 3 + 1] = w[v.k * 3 + 1]; u[g * 3 + 2] = w[v.k * 3 + 2];      // keep left; forward = (fx, fy, fz)
       e[o] = tz; e[o + 1] = ro; e[o + 2] = -tx; e[o + 3] = 0; e[o + 4] = -fy * tx - ro * tz; e[o + 5] = fz * tz + fx * tx; e[o + 6] = -fy * tz + ro * tx; e[o + 7] = 0; e[o + 8] = fx; e[o + 9] = fy; e[o + 10] = fz; e[o + 11] = 0; e[o + 12] = v.x; e[o + 13] = y; e[o + 14] = v.z; e[o + 15] = 1;
     }
-    for (const t in meshes) { const G = meshes[t]; for (const m of G.parts) { m.count = G.n; m.visible = G.n > 0; } for (const b of [G.m, G.c]) { b.clearUpdateRanges(); b.addUpdateRange(0, G.n * b.itemSize); b.needsUpdate = true; } }
+    buses?.end(); for (const t in meshes) { const G = meshes[t]; for (const m of G.parts) { m.count = G.n; m.visible = G.n > 0; } for (const b of [G.m, G.c]) { b.clearUpdateRanges(); b.addUpdateRange(0, G.n * b.itemSize); b.needsUpdate = true; } }
   }
   function update(dt, cam) {
     ahead += dt; if (ahead >= 0.045) { const k = Math.ceil(ahead / 0.4), h = ahead / k; for (let i = 0; i < k; i++) step(h); ahead = 0; }      // about 20 steps a second; in between, cars are drawn a little further along

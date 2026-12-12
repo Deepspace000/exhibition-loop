@@ -19,6 +19,7 @@ import { buildCrossings } from './crossings.js';
 import { LITE, TOUCH, pack, pick, gpu, running, dropLow } from './device.js';
 import { buildGreen } from './green.js';
 import { buildBoats } from './boats.js';
+import { ferryMats } from './ferries.js';
 import { buildBarriers } from './barriers.js';
 import { buildGores } from './gores.js';
 import { buildRoadTunnels } from './roadtunnels.js';
@@ -51,7 +52,7 @@ controls.zoomToCursor = true; controls.screenSpacePanning = false;
 
 // ---------------------------------------------------------------- sky and light
 const nightSky = { value: 0 };      // deep blue after dark, a little lighter at the horizon
-const skyPatch = s => { s.material.uniforms.uNightSky = nightSky; s.material.fragmentShader = 'uniform float uNightSky;\n' + s.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'retColor = mix(retColor, mix(vec3(0.030, 0.055, 0.16), vec3(0.006, 0.013, 0.055), smoothstep(0.0, 0.5, normalize(vWorldPosition - cameraPosition).y)), uNightSky); gl_FragColor = vec4( retColor, 1.0 );'); return s; };
+const skyPatch = s => { s.material.uniforms.uNightSky = nightSky; s.material.uniforms.uBlue = { value: 0 }; s.material.fragmentShader = 'uniform float uNightSky, uBlue;\n' + s.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', '{ vec3 d = normalize(vWorldPosition - cameraPosition); float h = max(d.y, 0.0), q = max(dot(d, vSunDirection), 0.0); vec3 blue = mix(vec3(0.46, 1.0, 1.9), vec3(0.085, 0.37, 1.42), smoothstep(0.0, 0.2, h)); blue = mix(blue, vec3(0.03, 0.15, 0.85), smoothstep(0.16, 0.85, h)); blue += vec3(1.0, 0.95, 0.85) * (0.3 * pow(q, 12.0) + 1.6 * pow(q, 180.0)); retColor = mix(retColor, max(blue, retColor * step(6.0, retColor.r)), uBlue); }      // the deep clear blue of a fine Brisbane day\nretColor = mix(retColor, mix(vec3(0.030, 0.055, 0.16), vec3(0.006, 0.013, 0.055), smoothstep(0.0, 0.5, normalize(vWorldPosition - cameraPosition).y)), uNightSky); gl_FragColor = vec4( retColor, 1.0 );'); return s; };
 const sky = new Sky(); sky.scale.setScalar(45000); scene.add(sky);
 skyPatch(sky); const skyEnv = new Sky(); skyEnv.scale.setScalar(1000);
 skyEnv.material.fragmentShader = skyEnv.material.fragmentShader.replace('L0 += ( vSunE * 19000.0 * Fex ) * sundisk;', '');
@@ -98,13 +99,14 @@ function updateSun() {
   hemi.groundColor.setRGB(0.42 * day + 0.04, 0.4 * day + 0.04, 0.34 * day + 0.05);
   renderer.toneMappingExposure = THREE.MathUtils.lerp(1.1, 0.45, day);
   stars.material.opacity = env.night * 0.9;
-  const fogDay = new THREE.Color(0xc4d6e8), fogDusk = new THREE.Color(0xe3a878), fogNight = new THREE.Color(0x0c1530);
+  const fogDay = new THREE.Color(0xb4d0ee), fogDusk = new THREE.Color(0xe3a878), fogNight = new THREE.Color(0x0c1530);
   scene.fog.color.copy(fogNight).lerp(fogDusk, THREE.MathUtils.smoothstep(el, -8, 2)).lerp(fogDay, THREE.MathUtils.smoothstep(el, 2, 18));
   const key = Math.round(el * 2) + ':' + Math.round(Math.atan2(east, north) * 30);
   if (key !== lastEnvKey) {
     lastEnvKey = key; const rt = pmrem.fromScene(envScene, 0, 1, 2000); if (envRT) envRT.dispose(); envRT = rt;
     scene.environment = rt.texture; scene.environmentIntensity = 0.15 + 0.75 * day;
   }
+  for (const s of [sky, skyEnv]) s.material.uniforms.uBlue.value = THREE.MathUtils.smoothstep(el, 3, 20) * (s === sky ? 0.92 : 0.45);
   if (weather) weather.apply({ sun, hemi, sky: [sky, skyEnv], renderer, day, night: env.night, sunDir });
 }
 function updateShadow() {
@@ -169,7 +171,7 @@ function hudClock() {
   const real = window.APP && APP.shell && APP.shell.settings && APP.shell.settings.clockMode === 'real', bn = brisbaneNow();
   if (real || env.day == null) env.day = bn.getUTCDay();
   $('clock').textContent = `${DAYNAMES[env.day]} ${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  if (weather) { weather.setClock(env.minutes, real); const wx = $('wx'); if (wx) { const tx = weather.report(); if (wx._t !== tx) { wx._t = tx; wx.innerHTML = tx; } if (!wx.onclick) wx.onclick = () => APP.shell?.openWeather?.(); } }
+  if (weather) { weather.setClock(env.minutes, real); const wx = $('wx'); if (wx) { const tx = weather.report(); if (wx._t !== tx) { wx._t = tx; wx.innerHTML = tx; } if (!wx.onclick) wx.onclick = () => APP.control ? APP.control.show(true, 'weather') : APP.shell?.openWeather?.(); } }
   if (document.activeElement !== $('time')) $('time').value = m;
   if (document.activeElement !== $('day')) $('day').value = env.day; const bz = describe(env.minutes, env.day); if ($('busy')._t !== bz) $('busy').textContent = $('busy')._t = bz;
 }
@@ -199,6 +201,7 @@ async function boot() {
   APP.marks = buildRoadMarks(scene, world.S, APP.roadsigns);
   APP.kerb = buildKerbside(scene, world.S);
   APP.bridges = buildBridges(scene, world.S); hooks.tick.push(() => APP.bridges.update(env.night, env.minutes));
+  try { const m = await import('./arts.js'), ar = APP.arts = m.buildArts(scene, world.S); hooks.tick.push((sdt, dt) => ar.update(dt, env.night)); } catch (e) { console.error('arts precinct not loaded', e); }
   try { const m = await import('./tip.js'), tp = APP.tip = m.buildTip(scene, world.S); hooks.tick.push(() => tp.update(env.night)); } catch (e) { console.error('southern tip not built', e); }
   await loader.step('Boats and river', 0.94);
   const boats = APP.boats = buildBoats(scene, world.S, APP.tip);
@@ -210,8 +213,9 @@ async function boot() {
   if (LITE) { const S = world.S; S._bg = S._sg = S.fronts = null; S.streets = {}; for (const b of S.buildings) delete b.front; }       // only needed while building
   // the number of cars and people follows the hour and the weekday
   let crowdMin = null, crowdDay = null, crowdT = 0;
-  const crowd = () => { const d = env.day ?? 3, jump = crowdMin == null || d !== crowdDay && Math.abs(env.minutes - crowdMin) < 1400 || Math.abs(env.minutes - crowdMin) > 25 && Math.abs(env.minutes - crowdMin) < 1415; if (!jump && ++crowdT % 6) return; crowdMin = env.minutes; crowdDay = d;
-    APP.life.traffic.setLevel(level('road', env.minutes, d), camera.position, jump); APP.life.people.setLevels(k => level(k, env.minutes, d)); if (jump) APP.service?.repack?.(); };
+  const own = k => APP.traf?.mode === 'own' ? APP.traf[k] : null; APP.trafNow = k => k === 'boats' ? 1 : level(k === 'people' ? 'city' : k === 'bus' ? 'bus' : 'road', env.minutes, env.day ?? 3);
+  const crowd = APP.crowd = now => { const d = env.day ?? 3, jump = now === true || crowdMin == null || d !== crowdDay && Math.abs(env.minutes - crowdMin) < 1400 || Math.abs(env.minutes - crowdMin) > 25 && Math.abs(env.minutes - crowdMin) < 1415; if (!jump && ++crowdT % 6) return; crowdMin = env.minutes; crowdDay = d;
+    APP.life.traffic.setLevel(own('road') ?? level('road', env.minutes, d), camera.position, jump, own('bus') ?? level('bus', env.minutes, d)); APP.life.people.setLevels(k => own('people') ?? level(k, env.minutes, d)); boats.setLevel?.(own('boats') ?? 1); if (jump) APP.service?.repack?.(); };
   let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt, camera); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); boats.update(sdt, lifeT); });
   await loader.step('Cutaway view', 0.96);
   try { const m = await import('./tunnels.js'); APP.tunnels = m.buildTunnels(scene, world.S); } catch (e) { console.error('tunnels not built', e); }
@@ -245,6 +249,7 @@ async function boot() {
     const c = $('credits').firstChild; if (c) c.textContent = 'One finger turns the view. Two fingers move the map and zoom. "Walk inside" lets you walk through a train and get off at a station. "Walk freely" lets you walk the streets. Both show a round stick for walking.';
   }
   initShell(APP);
+  try { const m = await import('./control.js'); m.buildControl(APP, DAYNAMES); APP.windows?.add(document.getElementById('ctl'), { bar: '.ti-head', minW: 260, minH: 130, reopen: true }); if (TOUCH) { const b = document.querySelector('.ct-open'); b.textContent = b.textContent.replace(/ \[\w+\]$/, ''); } } catch (e) { console.error('weather and traffic window not loaded', e); }
   // W A S D or the arrow keys slide the map, Shift goes faster
   const held = new Set(), WAY = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0], arrowup: [0, 1], arrowdown: [0, -1], arrowleft: [-1, 0], arrowright: [1, 0] }, vel = new THREE.Vector3(), want = new THREE.Vector3(), fwd = new THREE.Vector3();
   addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!WAY[k] || e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('menu-open') || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName || '')) return; held.add(k); e.preventDefault(); });
@@ -275,7 +280,7 @@ async function boot() {
     tilt.uniforms.band.value = THREE.MathUtils.clamp(0.07 + dist / 9000, 0.07, 0.3);
     bloom.strength = 0.22 + 0.34 * env.night; bloom.radius = 0.45 + 0.3 * env.night; bloom.threshold = 1.05 - 0.1 * env.night;
     platformLamps.mat.color.setRGB(5 * env.night, 4.4 * env.night, 3.2 * env.night);
-    lifeMats.head.color.setRGB(6 * env.night + 0.9, 5.6 * env.night + 0.9, 4.6 * env.night + 0.85); lifeMats.tail.color.setRGB(4 * env.night + 0.5, 0.02, 0.02);
+    lifeMats.head.color.setRGB(6 * env.night + 0.9, 5.6 * env.night + 0.9, 4.6 * env.night + 0.85); lifeMats.tail.color.setRGB(4 * env.night + 0.5, 0.02, 0.02); ferryMats.glass.emissiveIntensity = 0.7 * env.night; ferryMats.label?.color.setScalar(0.85 - 0.6 * env.night); if (lifeMats.bus) lifeMats.bus.emissiveIntensity = 0.85 * env.night;
     for (const m of signMats) m.emissiveIntensity = 0.55 * env.night;
     for (const g of nightGlow) g[0].emissiveIntensity = g[1] * env.night;
     streetLamps.mat.color.setRGB(6 * env.night, 4.6 * env.night, 2.6 * env.night);

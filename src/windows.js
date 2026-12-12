@@ -71,5 +71,5 @@ export function buildWindows(APP) {
   for (const w of wins) show(w); fit(); addEventListener('resize', fit);
   const reset = () => { clearTimeout(saveT); localStorage.removeItem(KEY); state = {}; $('panel').style.removeProperty('--vb'); $('readout').style.removeProperty('--roh'); for (const w of wins) { w.s = {}; w.auto = false; w.el.classList.remove('win-free'); for (const p of ['left', 'top', 'right', 'bottom', 'width', 'height', 'maxWidth', 'maxHeight', 'transform', 'zIndex']) w.el.style[p] = ''; show(w); } fit(); };
   const b = mk('button', '', 'Put panels back'); b.title = 'Every panel goes back to its normal place and size'; b.onclick = () => { reset(); b.blur(); }; $('buttons').append(b);
-  return APP.windows = { wins, reset };
+  return APP.windows = { wins, reset, add: (el, o) => { const w = win(el, o); show(w); return w; } };
 }

@@ -1,4 +1,5 @@
 // Buildings and sights on the southern tip: Parliament House, Old Government House, Riverstage, South Bank, the jetties and the old ship.
+import { TERMINALS } from './boats.js';
 import { hAt, inMap, rng, resample } from './world.js';
 import { clamp, mix, area, ccw, inPoly, grow, tidy } from './tipkit.js';
 
@@ -82,7 +83,9 @@ export function buildTipLand(S, own, { K, F, win, lamp, neon, fine }) {
       for (let t = 0; t < (fine ? 16 : 6); t++) { const f = r(), o = (r() - 0.5) * 4.4, w = 1.1 + r() * 1.1; F.cone(a[0] + tx * L * f - tz * o, y + 3.8 + r() * 0.8, a[1] + tz * L * f + tx * o, w * 0.6, w * 0.25, 0.35 + r() * 0.3, 6, r() < 0.5 ? 0xb01870 : r() < 0.4 ? 0xd94a9b : 0x3f7a2e); }
     } }
   }
+  const near = q => { const c = [0, 1].map(i => (Math.min(...q.p.map(a => a[i])) + Math.max(...q.p.map(a => a[i]))) / 2); return !/Marina/.test(q.n || '') && TERMINALS.some(t => Math.hypot(c[0] - (t[2] - 153.027) * 98782.386, c[1] + (t[1] + 27.455) * 110750) < 45); };      // the ferry terminals are built in ferries.js
   for (const q of S.piers || []) {        // pontoons and jetties
+    if (near(q)) continue;
     const c = ccw(tidy(q.p, 0.5)), [lo] = floorOf(c), y = 0.95; if (lo > 1.2) continue; K.prism(c, -0.4, y, 0x8f938f, 0xb3aea2); let d = 0, long = 0, yaw = 0;
     for (let i = 0; i < c.length; i++) { const a = c[i], b = c[(i + 1) % c.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > long) { long = L; yaw = Math.atan2(b[0] - a[0], b[1] - a[1]); } for (; d < L; d += 14) { const x = mix(a[0], b[0], d / L), z = mix(a[1], b[1], d / L); if (hAt(x, z) < 0.3) K.cone(x, -4, z, 0.28, 0.28, 7.2, 8, 0xe9ebe8); } d -= L; }
     if (/Ferry|Quay|South Bank|Garden/.test(q.n || '') && Math.abs(area(c)) > 80) { const [cx, cz] = mid(c); if (inPoly(c, cx, cz)) { K.box(cx, y + 3, cz, 5, 0.25, 13, yaw, 0xf2f4f4); for (const u of [-5, 5]) K.box(cx + Math.sin(yaw) * u, y, cz + Math.cos(yaw) * u, 0.25, 3, 0.25, yaw, 0x2a5f9e); } }

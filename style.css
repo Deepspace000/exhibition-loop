@@ -184,3 +184,13 @@ select { -webkit-appearance: none; appearance: none; }
 #daypick select { background: rgba(255,255,255,.08) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%23aeb8c2'/%3E%3C/svg%3E") no-repeat right 8px center; padding-right: 22px; }
 .touch #views .vw-body > span { display: none; }
 @media (min-width: 1000px) { .touch #views:not(.win-free):not(.win-min) { left: calc(50% + 158px); max-width: calc(100vw - 340px); } }
+
+/* Weather / Traffic / Settings */
+#ctl { position: fixed; z-index: 12; left: 298px; top: 12px; width: 372px; max-width: calc(100vw - 24px); max-height: min(74vh, 640px); background: rgba(10,14,19,.94); border: 1px solid rgba(255,255,255,.16); border-radius: 8px; color: #dfe4ea; font-size: 12px; overflow: hidden; display: flex; flex-direction: column; }
+#ctl[hidden] { display: none; } body.menu-open #ctl { visibility: hidden; }
+#ctl button, #ctl select { background: #1d2530; color: #dfe4ea; border: 1px solid #3a4656; border-radius: 4px; padding: 4px 9px; font-size: 12px; cursor: pointer; font-family: inherit; } #ctl button:hover { border-color: #f2c200; } #ctl button.on { background: #f2c200; color: #111; border-color: #f2c200; }
+#ctl .ti-tabs button { flex: 1; padding: 6px 9px; font-weight: 600; } #ctl .ti-body h5 { margin: 12px 0 5px; } .ct-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0; } .ct-note { color: #a3adb8; font-size: 11.5px; line-height: 1.4; margin: 5px 0; }
+.ct-s { display: grid; grid-template-columns: 92px 1fr 42px; align-items: center; gap: 8px; min-height: 26px; } .ct-s input { width: 100%; min-width: 0; accent-color: #f2c200; } .ct-s input:disabled { opacity: .45; } .ct-v { text-align: right; font-variant-numeric: tabular-nums; }
+#hud .ct-open { width: 100%; font-weight: 600; } .touch #ctl button, .touch #ctl select { min-height: 36px; padding: 7px 11px; font-size: 13px; } .touch .ct-s { min-height: 38px; }
+@media (max-width: 760px) { #ctl { left: 12px; } }
+.touch #ctl { left: 316px; } @media (max-width: 760px) { .touch #ctl { left: 12px; } }

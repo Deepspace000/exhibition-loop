@@ -1,4 +1,5 @@
 // Static world: terrain, ground paint, roads, buildings, water, trees.
+import { TERMINALS } from './boats.js';
 import { planRoadTunnels } from './roadtunnels.js';
 import { planFronts } from './streetfronts.js';
 import { prepareStreets, junctionGap, roadCode, roadMaterial } from './roadpaint.js';
@@ -9,6 +10,7 @@ import * as THREE from 'three';
 import { pick, settle, soften, slim } from './device.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { prepTip } from './tip.js';
+import { prepArts } from './arts.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
 export { buildingUniforms };
 
@@ -209,10 +211,11 @@ function buildTerrain(scene, S) {
 
 // ------------------------------------------------------------------ water
 function buildWater(scene, S) {
-  const parts = [];
+  const parts = [], pools = [];
   for (const a of S.areas) if (a.k === 'water' || a.k === 'pool') {
-    const g = new THREE.ShapeGeometry(new THREE.Shape(a.p.map(q => new THREE.Vector2(q[0], -q[1])))); g.rotateX(-Math.PI / 2); g.translate(0, a.wy - 0.25, 0); parts.push(g);
+    const g = new THREE.ShapeGeometry(new THREE.Shape(a.p.map(q => new THREE.Vector2(q[0], -q[1])))); g.rotateX(-Math.PI / 2); g.translate(0, a.wy - 0.25, 0); (a.k === 'pool' ? pools : parts).push(g);
   }
+  if (pools.length) { const m = new THREE.Mesh(mergeGeometries(pools), new THREE.MeshPhysicalMaterial({ color: 0x1fa3b8, roughness: 0.12, ior: 1.33, envMapIntensity: 0.55 })); m.position.y = 0.25; m.receiveShadow = true; m.name = 'pools'; scene.add(m); }      // clear blue swimming water
   if (!parts.length) return;
   const geo = mergeGeometries(parts);
   const mat = new THREE.MeshPhysicalMaterial({ color: 0x24505e, roughness: 0.06, metalness: 0.0, ior: 1.33, reflectivity: 1, envMapIntensity: 1.4 });
@@ -349,7 +352,10 @@ export async function buildWorld(scene) {
     await globalThis.btelPaint?.(); return JSON.parse(await new Blob(parts).text());
   })();
   W.meta = S.meta; W.H = decodeGrid(S.height); W.H0 = decodeGrid(S.height0);
-  levelStory(S); prepareCrossings(S); prepareStreets(S, await streets); planFronts(S); lowerWater(S); prepTip(S); planRoadTunnels(S);
+  { const T = TERMINALS.map(t => [(t[2] - 153.027) * 98782.386, -(t[1] + 27.455) * 110750]);      // the ferry terminals have their own pontoons and bridges: end the mapped walkways at the bank
+    for (const r of S.roads) if (/footway|path|steps|pedestrian/.test(r.k) && r.p.some(q => T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 60))) { const wet = r.p.map(q => hAt(q[0], q[1]) < 0.45 && T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 75)); if (!wet.includes(true)) continue; let a = 0, b = r.p.length; while (a < b && wet[a]) a++; while (b > a && wet[b - 1]) b--; if (b - a < 2) { r.layer = -1; delete r.br; } else if (!r.br) { if (Array.isArray(r.vy) && r.vy.length === r.p.length) r.vy = r.vy.slice(a, b); if (!r.vy || Array.isArray(r.vy)) r.p = r.p.slice(a, b); } } }
+
+  levelStory(S); prepareCrossings(S); prepareStreets(S, await streets); planFronts(S); lowerWater(S); prepTip(S); prepArts(S); planRoadTunnels(S);
   const terrain = buildTerrain(scene, S);
   buildWater(scene, S);
   buildRoads(scene, S);

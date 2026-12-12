@@ -24,7 +24,7 @@ export function buildRiver(scene, renderer, keep = () => false) {
   const soft = new THREE.WebGLRenderTarget(rt.width, rt.height, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const capCam = new THREE.Camera(), capScene = new THREE.Scene(), capMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: rt.texture } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 v; uniform sampler2D t; void main() { vec3 c = texture2D(t, v).rgb; c = vec3(c.r >= 0.0 ? c.r : 0.0, c.g >= 0.0 ? c.g : 0.0, c.b >= 0.0 ? c.b : 0.0); gl_FragColor = vec4(min(c, vec3(6.0)), 1.0); }' })); capMesh.frustumCulled = false; capScene.add(capMesh);
   const U = { uRefl: { value: soft.texture }, uReflMat: { value: new THREE.Matrix4() }, uRip: { value: rippleTexture() }, uT: { value: 0 }, uChop: { value: 1 }, uReflK: { value: 1 }, uRain: { value: 0 }, uNt: { value: 0 } };
-  const mat = new THREE.MeshPhysicalMaterial({ color: 0x174a86, roughness: 0.09, metalness: 0, ior: 1.33, reflectivity: 1, envMapIntensity: 1.1 });
+  const mat = new THREE.MeshPhysicalMaterial({ color: 0x1f5078, roughness: 0.09, metalness: 0, ior: 1.33, reflectivity: 1, envMapIntensity: 1.1 });
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec4 vRefl; varying vec3 vWp; uniform mat4 uReflMat;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xyz; vRefl = uReflMat * wp4;');
@@ -35,7 +35,7 @@ export function buildRiver(scene, renderer, keep = () => false) {
           vec3 d = texture2D(uRip, p * 0.31 + uT * vec2(0.05, -0.04)).rgb - 0.5;
           wRip = (a * 1.0 + b * 1.3 + c * 0.55 * (1.0 - far) + d * (0.25 + 1.6 * uRain) * (1.0 - far)) * uChop;
           diffuseColor.rgb *= 0.86 + 0.5 * wRip.z;                                   // darker troughs, lighter crests
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.24, 0.42), 0.25 + 0.3 * b.z); if (vWp.y > 2.0) diffuseColor.rgb = vec3(0.035, 0.075, 0.06);      // ponds and lakes are dark green
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.25, 0.31), 0.35 + 0.3 * b.z); if (vWp.y > 2.0) diffuseColor.rgb = vec3(0.035, 0.075, 0.06);      // ponds and lakes are dark green
             // lighter and darker patches of blue
         }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -51,7 +51,7 @@ export function buildRiver(scene, renderer, keep = () => false) {
           rc /= ws;
           float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), fres = (0.3 + 0.7 * pow(1.0 - ndv, 2.2)) * uReflK;
           vec3 glint = reflectedLight.directSpecular; rc *= 1.0 + 1.6 * uNt;
-          outgoingLight = mix(outgoingLight - glint, rc * (0.86 + 0.5 * wRip.z) * vec3(0.8, 0.9, 1.06), clamp(fres, 0.0, 1.0) * 0.86) + min(glint, vec3(6.0)) * (1.0 - 0.97 * uNt);
+          rc = mix(rc, vec3(dot(rc, vec3(0.3, 0.55, 0.15))) * vec3(0.92, 1.0, 1.02), 0.3 * (1.0 - uNt)); outgoingLight = mix(outgoingLight - glint, rc * (0.86 + 0.5 * wRip.z) * vec3(0.8, 0.9, 1.06), clamp(fres, 0.0, 1.0) * 0.86) + min(glint, vec3(6.0)) * (1.0 - 0.97 * uNt);
         }
         #include <opaque_fragment>`);
   };

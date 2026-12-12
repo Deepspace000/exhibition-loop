@@ -13,6 +13,10 @@ A living 3D diorama of Brisbane's inner-city railway: Roma Street, Central, Fort
 - Lined railway tunnels with concrete mouths, lamps, walkways and tiled station halls.
 - A signaller's panel, signal IDs, run-number tags, a tunnel cutaway, a day-night clock and a tilt-shift lens.
 - About 9,600 buildings from their real footprints, 24,000 trees, street traffic, pedestrians, birds, CityCats and other boats on the river.
+- A **Weather / Traffic / Settings** window (button in the panel, or the O key): set the weather, the time, and how many cars, buses, people and boats there are, without leaving the view.
+- Brisbane buses that stop at their stops: the blue, white and yellow city bus, the blue and the maroon CityGlider, the 18 m articulated bus and the three-car Brisbane Metro.
+- CityCats (one deck and two decks) and KittyCats that run between the river terminals in the real order.
+- The South Bank arts precinct: the Gallery of Modern Art, the State Library, the Art Gallery, the Museum, QPAC, the Glasshouse Theatre, and Streets Beach.
 - Crowds and traffic that follow the time and day: packed trains and full platforms in the weekday peaks, busy footpaths at lunch, a very busy Friday night in Fortitude Valley, and empty streets at 3 am. Pick the day and jump to a time from the panel.
 - Walk inside any train, get off at a station, walk the platforms and the streets, and get on another train. Cars stop for you.
 - Three level crossings with flashing lights and boom gates: one on the Exhibition line at Mayne and two on sidings, where a works locomotive crosses. Cars wait at the stop line.
