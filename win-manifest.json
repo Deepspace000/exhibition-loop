@@ -1,5 +1,5 @@
 {
- "version": "0.20.3",
+ "version": "0.21.0",
  "shell": 1,
  "files": {
   "data/airfield.json": {
@@ -48,7 +48,7 @@
   },
   "index.html": {
    "size": 8152,
-   "sha256": "879afead065ef652d71dade379bb4251844ccfd4b27c17adcad10d048ff3b7c0"
+   "sha256": "612940ad2077170ee88e1c4605e2ce545dd6509fed9bcd2a780fd59919141855"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -555,8 +555,8 @@
    "sha256": "f845cfa764a829aecc9f889ac812cfd972101694690ea6f636c02125d3f7ac18"
   },
   "src/bridges.js": {
-   "size": 36451,
-   "sha256": "f19dd12da6cf7d7345e795da6ca8654890c02cef0eafd86eafa6e00f8547b044"
+   "size": 36855,
+   "sha256": "5a416fd24ec688c22b7a2ff3790b8076b8cca837f6703ecdd35150dcb6829819"
   },
   "src/buildings.js": {
    "size": 47053,
@@ -571,8 +571,8 @@
    "sha256": "3d66396c4ca3eebc3d810314faa95ab2d7a79bb1cdcdc4fae389f2c5a0d87c7b"
   },
   "src/control.js": {
-   "size": 7811,
-   "sha256": "0f06cfda36f9dd56f225c9fee0c1cb9a444c0da8075626b9885dfeb5e1f58f8b"
+   "size": 13103,
+   "sha256": "5ae0f19ba2b8ff14258165bac7ee5735976a093dc915aca63261058079680367"
   },
   "src/crossings.js": {
    "size": 18103,
@@ -623,8 +623,8 @@
    "sha256": "16d002ee5b14403e49be64384d9f2776190122b266494f817e46670e27f55c88"
   },
   "src/green.js": {
-   "size": 25935,
-   "sha256": "481373c44acda89d9c992cb089075cd6fc6f4d7e940210006023a5b0288db723"
+   "size": 40575,
+   "sha256": "8e52c28bee1b2446979c18f0f0f51cdc810768abff952eb2d30e5ab70e38b394"
   },
   "src/groundpack.js": {
    "size": 2286,
@@ -635,8 +635,8 @@
    "sha256": "31f0edaf17842d451b575dffbbb63f918fc70635513282b7a6fbb44f7ed8910f"
   },
   "src/kerbside.js": {
-   "size": 12014,
-   "sha256": "9d4599138bedfb40e559d818ae09fe5dba1eb03133fa4c42a622cf3c54453435"
+   "size": 12237,
+   "sha256": "303b78c5834f1cc9ca23fc1c9a7d1a2dd3e92af49cecd1033f22399c36288da6"
   },
   "src/lampcolour.js": {
    "size": 1192,
@@ -655,8 +655,8 @@
    "sha256": "4392a36fd32094589330710ecaba2c6fb48a5e1c3e5350a67efd38a3c9724077"
   },
   "src/life.js": {
-   "size": 46217,
-   "sha256": "514d85bf1bc861023a208e5a31f234b15536ce34ce4f7c2ff916544a6c332d25"
+   "size": 48542,
+   "sha256": "d3f11a94c9991f4bb42184d15d68a6dd9698ae9188abe8c623cf9a446e0ee80a"
   },
   "src/lines.js": {
    "size": 1949,
@@ -671,8 +671,8 @@
    "sha256": "329adf482abdf5de456c8a38936735eeeeb6c4bc2c6ba745a9239d947968d71c"
   },
   "src/main.js": {
-   "size": 40664,
-   "sha256": "ee3571bf851f1b2640184279dae9d3f9b6d32cfaba3ea36671b823aa931954bb"
+   "size": 41067,
+   "sha256": "c458b3ad6fb07ecd93fdac6240dcc8046bec40e6dcd44be2740fdd79cf04461f"
   },
   "src/mall.js": {
    "size": 18498,
@@ -735,8 +735,8 @@
    "sha256": "a7099dd8162e3b342abe0d71fa90e19d01a08340ca41be452cc3424669347217"
   },
   "src/roadsigns.js": {
-   "size": 40860,
-   "sha256": "cd49eb731b320857af3bd5db3326167d8ed0ed3c84b94633032e7d7e04d918d5"
+   "size": 42554,
+   "sha256": "1086fa5e9aa128d99c2f6687b255f9eee83ee363d2a6f363d73719c9bbade5e1"
   },
   "src/roadtunnels.js": {
    "size": 12952,
@@ -835,8 +835,8 @@
    "sha256": "c24c81e57fbb9d5a0fc4c02d1333b405d41f90890ad129aa0fd54c776000aff1"
   },
   "src/weather.js": {
-   "size": 20686,
-   "sha256": "656f5de708b115c7ac67449df9d7176f17f70504de9e569a6cf2a1bfecb1c207"
+   "size": 23349,
+   "sha256": "d5a7925c8a47d4f32c6dae2bab6f2bf80c0078316f5c40683600d3a9c014dccf"
   },
   "src/windows.js": {
    "size": 7697,
@@ -847,8 +847,8 @@
    "sha256": "6a67623f2f4214e9749c111ed6673a54508e58a7ba09b2c608b88ed600cbf808"
   },
   "style.css": {
-   "size": 24370,
-   "sha256": "447b8439b542bc7f19e4fa6081e59d0bb9f9e48469e76ce20403ee64fabd1c45"
+   "size": 24405,
+   "sha256": "0c5307d81a004c82955dae52333a87fb77b938e3f4a7c6ecdf097c1d29143b19"
   }
  }
 }
