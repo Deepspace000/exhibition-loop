@@ -14,12 +14,14 @@ export const forgetLow = () => put(LOW, null);
 export const dropLow = () => put(LOW, '1');
 if (TOUCH) document.documentElement.classList.add('touch');
 
+// Finished drawings and mesh numbers are given back once the graphics card has them, on every device. ?keep leaves them in memory, for development tools that read them back.
+export const KEEP = q.has('keep');
 export const pick = (full, tablet, small) => LITE === 2 ? small : LITE ? tablet : full;
 export const gpu = { renderer: null };
-// Send a finished drawing to the graphics card now and give its memory back (tablets only). Call after every setting of the texture is made.
-export function settle(tex) { if (LITE && gpu.renderer) { gpu.renderer.initTexture(tex); const c = tex.image; if (c?.getContext) c.width = c.height = 1; } return tex; }
+// Send a finished drawing to the graphics card now and give its memory back. Call after every setting of the texture is made.
+export function settle(tex) { if (!KEEP && gpu.renderer) { gpu.renderer.initTexture(tex); const c = tex.image; if (c?.getContext) c.width = c.height = 1; } return tex; }
 // The same for a big mesh that never changes: its numbers are dropped once the graphics card has them.
-export function slim(geo) { if (LITE) for (const a of [...Object.values(geo.attributes), geo.index].map(q => q?.isInterleavedBufferAttribute ? q.data : q)) if (a && a.array && a.onUpload && a.array.byteLength > 20000) a.onUpload(function () { this.array = null; }); }
+export function slim(geo) { if (!KEEP) for (const a of [...Object.values(geo.attributes), geo.index].map(q => q?.isInterleavedBufferAttribute ? q.data : q)) if (a && a.array && a.onUpload && a.array.byteLength > 20000) a.onUpload(function () { this.array = null; }); }
 // Directions and colours of the big fixed meshes in 1 byte a number instead of 4 (tablets only).
 export function pack(scene, BufferAttribute) {
   if (!LITE) return; const seen = new Set();

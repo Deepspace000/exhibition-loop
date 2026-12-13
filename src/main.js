@@ -17,7 +17,7 @@ import { nightGlow } from './world.js';
 import { buildSigns, buildTraffic, buildPeople, signMats, lifeMats } from './life.js';
 import { buildRoadSigns } from './roadsigns.js';
 import { buildCrossings } from './crossings.js';
-import { LITE, TOUCH, pack, pick, gpu, running, dropLow } from './device.js';
+import { LITE, KEEP, TOUCH, pack, pick, gpu, running, dropLow } from './device.js';
 import { buildGreen } from './green.js';
 import { buildBoats } from './boats.js';
 import { ferryMats } from './ferries.js';
@@ -40,7 +40,11 @@ const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !LITE }); gpu.renderer = renderer;
 renderer.setPixelRatio(Math.min(devicePixelRatio, pick(2, 1.2, 0.85)));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = LITE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-canvas.addEventListener('webglcontextlost', () => { if (!LITE) return; if (!document.hidden) dropLow(); const again = () => { if (!document.hidden) location.reload(); }; again(); document.addEventListener('visibilitychange', again); });      // Safari took the graphics memory back: start again
+canvas.addEventListener('webglcontextlost', () => {      // the graphics memory was taken back (Safari short of memory, or a graphics card reset): the drawings are no longer kept here, so start again
+  if (KEEP) return; const K = 'btel.gpu'; let last = 0; try { last = +sessionStorage.getItem(K) || 0; } catch { /* private window */ }
+  if (LITE) { if (!document.hidden) dropLow(); } else { if (Date.now() - last < 60e3) return; try { sessionStorage.setItem(K, String(Date.now())); } catch { /* private window */ } }      // a computer starts again at most once a minute
+  const again = () => { if (!document.hidden) location.reload(); }; again(); document.addEventListener('visibilitychange', again);
+});
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 
 const scene = new THREE.Scene();
@@ -221,7 +225,7 @@ async function boot() {
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
   hooks.tick.push((sdt, dt) => river.update(dt, APP.weather ? APP.weather.state.wind : 0.2, APP.weather ? APP.weather.state.rain : 0, env.night));
   APP.power = buildPower(scene, world.S, APP.roadsigns.poles); buildStreetLights(scene, world.S, APP.power.list); delete APP.power.list; APP.lamps = buildLampLight(streetLamps.list, world.S.meta.bounds);
-  if (LITE) { const S = world.S; S.airfield = null; S._bg = S._sg = S.fronts = null; S.streets = {}; for (const b of S.buildings) delete b.front; }       // only needed while building
+  if (!KEEP) { const S = world.S; S.airfield = null; S._bg = S._sg = S.fronts = null; S.streets = {}; for (const b of S.buildings) delete b.front; }       // only needed while building
   // the number of cars and people follows the hour and the weekday
   let crowdMin = null, crowdDay = null, crowdT = 0;
   const own = k => APP.traf?.mode === 'own' ? APP.traf[k] : null; APP.trafNow = k => k === 'boats' ? 1 : level(k === 'people' ? 'city' : k === 'bus' ? 'bus' : 'road', env.minutes, env.day ?? 3);

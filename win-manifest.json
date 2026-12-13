@@ -1,5 +1,5 @@
 {
- "version": "0.19.0",
+ "version": "0.19.1",
  "shell": 1,
  "files": {
   "data/airfield.json": {
@@ -44,7 +44,7 @@
   },
   "index.html": {
    "size": 7941,
-   "sha256": "ef4c598943dacf80fd5f1bf90088cf050741adfac9d67b04f5728378cb67a930"
+   "sha256": "0ae1e7d75fc68d5b914e94259afa15580330f743de0fbcdbaa3dc5197506a6d7"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -575,8 +575,8 @@
    "sha256": "e2d728759884cf5f675657ce9520c52732e534794dc96d9878de36e789ced58d"
   },
   "src/device.js": {
-   "size": 4195,
-   "sha256": "7060b3e31d8005d6255ceec50edc51182f96bc65754331afdad0d0ffc9996a7d"
+   "size": 4392,
+   "sha256": "e580b339d8577cd865ef59fe25bd4186eedc8fbb49a6dc7a070a5ef8a7e28cec"
   },
   "src/escalators.js": {
    "size": 17436,
@@ -659,8 +659,8 @@
    "sha256": "329adf482abdf5de456c8a38936735eeeeb6c4bc2c6ba745a9239d947968d71c"
   },
   "src/main.js": {
-   "size": 34288,
-   "sha256": "7222df2305cf71283319cd4ae3d547ba54c733cce6be249303e2059fc04775a2"
+   "size": 34706,
+   "sha256": "296382f49bf462f0fa0514d64ecb47eb1b857ac07e076ce3d9b8195a6ac05d20"
   },
   "src/mall.js": {
    "size": 18498,
