@@ -379,16 +379,37 @@ export function buildBuildings(scene, S) {
           base *= 0.8 + 0.2 * step(0.5, fract(v / 0.3 + 0.01)); bRo = 0.5; bMe = 0.4;
         }
         diffuseColor.rgb = base;
-        {                                                           // which windows are lit: by building, by floor, by hour, and changing through the night
-          float bld = h21(vec2(seed, 4.2)), shop = (st == 3.0 && v < 3.4) ? 1.0 : 0.0, frac;
-          if (shop > 0.5) frac = mix(0.55, 0.2, uLate);
-          else if (bKind > 0.5) frac = mix(0.3, 0.035, uLate) * (0.35 + 0.9 * bld);
-          else { frac = mix(0.008, 0.15, bld * bld) * mix(1.0, 0.4, uLate) * step(0.14, bld); if (h21(vec2(cell.y, seed * 1.7)) < 0.035 * (1.0 - 0.6 * uLate) * step(0.14, bld)) frac = 0.8; }
-          float per = 22.0 + 60.0 * h21(cell * 1.3 + seed), slot = floor(uClock / per + h21(cell + seed * 2.1));
-          float on = step(h21(cell + seed * 3.7 + slot * 0.618), frac * uNight) * step(0.02, uNight), k = h21(cell.yx + seed);
+        {      // which windows are lit. Every window keeps its own hours. Offices: each desk has its own going-home time, the cleaners light a floor room by room, a few rooms stay lit all night, the early starters come in before dawn.
+               // Homes: each household comes home, eats, and goes to bed at its own times, and each room does its part: living room all evening, kitchen until after dinner, bedroom the last while, bathroom in short visits.
+          float bld = h21(vec2(seed, 4.2)), shop = (st == 3.0 && v < 3.4) ? 1.0 : 0.0, on = 0.0;
+          float hr = uClock / 60.0, e = hr < 12.0 ? hr + 24.0 : hr;                                   // the hour, counted on past midnight (25 is 1 am)
+          float r1 = h21(cell + seed * 3.7), r2 = h21(cell * 1.3 + seed), r3 = h21(cell.yx * 2.1 + seed * 0.7), k = h21(cell.yx + seed);
+          float blip = h21(cell + seed * 2.1 + floor(uClock / 7.0 + r2));                             // a new number every seven minutes, for short visits
+          if (shop > 0.5) on = (r1 < 0.22 || e < 17.5 + 4.5 * r2 || e > 30.0 + 2.0 * r3) ? 1.0 : 0.0;      // shops: closing time differs, some leave the window lit
+          else if (bKind > 0.5) {
+            vec2 home = st == 1.0 ? vec2(seed, 1.0) : vec2(floor(cell.x / 3.0), cell.y) + seed;       // a house is one household; in flats, three windows side by side
+            float a1 = h21(home * 1.7), a2 = h21(home.yx * 2.3 + 1.1), a3 = h21(home + 5.3);
+            float back = 16.5 + 3.0 * a1, bed = 21.0 + 3.5 * a2 * a2 + (a3 > 0.94 ? 2.5 : 0.0), wake = 28.5 + 2.5 * a3;      // home from work, bedtime (a few stay up late), getting up
+            float up = step(back, e) * step(e, bed);
+            if (r1 < 0.36) on = step(back + 0.3 * r2, e) * step(e, bed - 0.3 * r2);                   // living room
+            else if (r1 < 0.5) on = step(back + 0.2, e) * step(e, min(bed, 19.8 + 1.4 * r2));         // kitchen
+            else if (r1 < 0.8) on = step(bed - 0.3 - 1.6 * r2 * r2, e) * step(e, bed + 0.1 * r3);     // bedroom
+            else on = up * step(blip, 0.07);                                                         // bathroom and hall
+            on = max(on, up * step(blip, 0.012));
+            if (r1 >= 0.36) on = max(on, step(wake, e) * step(e, wake + 1.2) * step(r3, 0.7));        // the morning: kitchen, bathroom, bedroom
+            on = max(on, step(blip, 0.004)) * step(0.12, a3);                                        // someone up in the night; and some households are away
+          } else {
+            float leave = 16.8 + 5.2 * r2 * r2 * (0.6 + 0.8 * bld), come = 28.8 + 3.4 * r3;           // going home: most by seven, a few near ten; and the early starters
+            on = step(r1, 0.72) * max(step(e, leave), step(come, e));
+            float fl = h21(vec2(cell.y, seed * 1.7)), start = 18.8 + 6.5 * h21(vec2(cell.y * 1.9, seed)) + 0.5 * r3;      // the cleaners: this floor's turn, then room by room
+            on = max(on, step(fl, 0.6) * step(start, e) * step(e, start + 0.35));
+            on = max(on, step(r1, mix(0.01, 0.1, bld * bld)));                                       // left on all night: security, plant, a forgotten switch
+            if (fl < 0.03) on = max(on, step(r1, 0.8));                                              // a floor that works all night
+            on = max(on, step(blip, 0.006)) * step(0.1, bld);                                        // a short visit; and some buildings are empty at night
+          }
           float bc = h21(vec2(seed, 9.1)); vec3 tone = bc < 0.6 ? vec3(1.0, 0.68, 0.34) : bc < 0.82 ? vec3(1.0, 0.86, 0.62) : bc < 0.92 ? vec3(0.78, 0.9, 1.0) : vec3(0.84, 1.0, 0.9);
-          if (bKind > 0.5) tone = k < 0.08 ? vec3(0.45, 0.6, 1.0) : mix(vec3(1.0, 0.7, 0.4), vec3(1.0, 0.86, 0.66), k);
-          bLitC = tone * (0.16 + 0.95 * k * k); bLit = bGlass * on;
+          if (bKind > 0.5) { tone = k < 0.08 ? vec3(0.45, 0.6, 1.0) : mix(vec3(1.0, 0.7, 0.4), vec3(1.0, 0.86, 0.66), k); if (k < 0.08) tone *= 0.75 + 0.5 * h21(cell + floor(uClock * 18.0)); }      // a television flickers
+          bLitC = tone * (0.16 + 0.95 * k * k); bLit = bGlass * on * smoothstep(0.02, 0.22, uNight);
           if (abs(seed - 777.0) < 0.5) { bLitC = vec3(1.0, 0.9, 0.72) * (0.5 + 0.35 * k); bLit = bGlass * uNight; }      // the airport terminals stay lit all night
         }
       }`)
