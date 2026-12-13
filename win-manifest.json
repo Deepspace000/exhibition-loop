@@ -1,5 +1,5 @@
 {
- "version": "0.20.0",
+ "version": "0.20.1",
  "shell": 1,
  "files": {
   "data/airfield.json": {
@@ -47,8 +47,8 @@
    "sha256": "410388b2f904f147dd56abb0ebb750873c01adc7d4415ea4a534fb737e4906a2"
   },
   "index.html": {
-   "size": 8060,
-   "sha256": "3733960ad99334f96035c2f721100d9a9bb814fed6cb14d025764a22555afc79"
+   "size": 8152,
+   "sha256": "ffa2cd8abe2ed23ebffaa20ea9d7a8367dd0cdf6ad30924100a03e162eb3b64e"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -546,6 +546,10 @@
    "size": 4552,
    "sha256": "125e3a1e83f3ccd6508847030b6f7069fbcec291ccbf2a1caae90fee83b0e094"
   },
+  "src/bc1.js": {
+   "size": 7663,
+   "sha256": "c41a1c9b12d3104da1bf2aba1297cf8e4aaf04973e583337e0c00f216a5f6693"
+  },
   "src/boats.js": {
    "size": 21093,
    "sha256": "f845cfa764a829aecc9f889ac812cfd972101694690ea6f636c02125d3f7ac18"
@@ -579,8 +583,8 @@
    "sha256": "e2d728759884cf5f675657ce9520c52732e534794dc96d9878de36e789ced58d"
   },
   "src/device.js": {
-   "size": 4392,
-   "sha256": "e580b339d8577cd865ef59fe25bd4186eedc8fbb49a6dc7a070a5ef8a7e28cec"
+   "size": 4661,
+   "sha256": "ca2bf922cb3b67fd1bf2454988b7e1e03a5e713fba607eabf3f3deb5418ccb83"
   },
   "src/escalators.js": {
    "size": 17436,
@@ -621,6 +625,10 @@
   "src/green.js": {
    "size": 25935,
    "sha256": "481373c44acda89d9c992cb089075cd6fc6f4d7e940210006023a5b0288db723"
+  },
+  "src/groundpack.js": {
+   "size": 2110,
+   "sha256": "d7385090b34257e02a50b6e3e0033c8171a5693f50e93b8bb8995257f7cb4c71"
   },
   "src/interior.js": {
    "size": 47440,
@@ -663,8 +671,8 @@
    "sha256": "329adf482abdf5de456c8a38936735eeeeb6c4bc2c6ba745a9239d947968d71c"
   },
   "src/main.js": {
-   "size": 35430,
-   "sha256": "96b345ec53668d738c36f3d12019cf3f86c76dc0d7c27f71a17e18d194f303bf"
+   "size": 35502,
+   "sha256": "c5a995f34cef400c8ad0e599ba379215623385311ed9e5b83486096baeea56f7"
   },
   "src/mall.js": {
    "size": 18498,
@@ -703,8 +711,8 @@
    "sha256": "6c2f9d3792dc22af28f4381fb6f8a24f1d2a350af76b17c2404e008140d56a42"
   },
   "src/platfit.js": {
-   "size": 6616,
-   "sha256": "729ef486832fade0ef4e155a2da53b82b2ec924a94799a48031a4dcfeaf8193f"
+   "size": 7787,
+   "sha256": "1eab39c7251cccbeb5fe66ccdab6cba88814dd97ae39011446b1c1d3302296ab"
   },
   "src/powerlines.js": {
    "size": 8937,
@@ -715,8 +723,8 @@
    "sha256": "e8d0fb399e119d56c6793349e7611a1119bf218eb30e852703120a5620411bdd"
   },
   "src/railclear.js": {
-   "size": 4221,
-   "sha256": "037c87745fb580423f40ab1a64d0854fa73f275fc126a01f725c565e43898fe1"
+   "size": 4296,
+   "sha256": "27aa7eac71cb4b526689e1149081fa31df8ad383f0d7f1b67a5f02751ff53d45"
   },
   "src/river.js": {
    "size": 11900,
@@ -779,16 +787,16 @@
    "sha256": "757ba7e656ed8b964b8c3ce3ac90a831d7291198fae715905db420e1dffd299d"
   },
   "src/tiles.js": {
-   "size": 4226,
-   "sha256": "e852cec30572d0c6472e9a04760960953a7cc3346a6120e404f47e33c3cb8f82"
+   "size": 4221,
+   "sha256": "9fa3586c8b21ae8e538abe42e609403290fc888fbce6ab89b8cd531b1bed556b"
   },
   "src/timetable.js": {
    "size": 1943,
    "sha256": "8297e34a379cd7c3563a99aed7a64124720f1b9a1c37e2872e6f505f3673e447"
   },
   "src/tip.js": {
-   "size": 23758,
-   "sha256": "d252dc5e1b833c996001389ed28fe68af7f8baa47c87d2b17c4339848af746e3"
+   "size": 24362,
+   "sha256": "f84994843a355651c80b5072dab2e44ae5c8bf95c87018ba5b9b52d2d1809b49"
   },
   "src/tipkit.js": {
    "size": 5916,
@@ -807,8 +815,8 @@
    "sha256": "a805eed0988fc66695489a312f7e2352edbfd71f391baf159f1db25999e47cc4"
   },
   "src/trains.js": {
-   "size": 47094,
-   "sha256": "d8ec408688d415396f1c2864192eb721f61f1da6b786f024aa990aa248b39293"
+   "size": 47490,
+   "sha256": "36a95af154665dd08c8476a1a195177f7b0b232d726b563333dc349aef7e02f5"
   },
   "src/trainspace.js": {
    "size": 4914,
@@ -835,8 +843,8 @@
    "sha256": "6042b7cb13e4de3de044e8177adb057b29295435a3e0986a4bdcc8edd50024d7"
   },
   "src/world.js": {
-   "size": 41914,
-   "sha256": "cae63bd2a93fae4a1d3739d5713b788eddf3631175ccfa781316b07d3f31dfb8"
+   "size": 41869,
+   "sha256": "6a67623f2f4214e9749c111ed6673a54508e58a7ba09b2c608b88ed600cbf808"
   },
   "style.css": {
    "size": 23887,
