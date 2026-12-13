@@ -1,5 +1,5 @@
 {
- "version": "0.14.0",
+ "version": "0.14.1",
  "shell": 1,
  "files": {
   "data/lines/doomben.json": {
@@ -20,7 +20,7 @@
   },
   "index.html": {
    "size": 7042,
-   "sha256": "426fa82f07b0d3bb04d9ef59111ad4b8b3850e57c0e9ae1b2b4817d49a700a35"
+   "sha256": "898d81bdd715c5a653c299bc81fcee80ef635db31932f049641a9fadc6a97bf2"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -499,8 +499,8 @@
    "sha256": "73df7c8f45b73256f6b8cb4de9f983e6396afcd44cfc4fcd4c5854b06ab7dafb"
   },
   "src/central.js": {
-   "size": 22246,
-   "sha256": "35b1936d599c77c4a9e0893952a0770ea415facff171a402dea4cb37ff74dc1e"
+   "size": 24379,
+   "sha256": "3d66396c4ca3eebc3d810314faa95ab2d7a79bb1cdcdc4fae389f2c5a0d87c7b"
   },
   "src/control.js": {
    "size": 7811,
