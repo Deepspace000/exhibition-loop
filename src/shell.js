@@ -264,6 +264,14 @@ export function initShell(APP) {
     else if (!APP.follow) api.open();       // while following a train, Esc first stops following (handled in sim.js)
   }, true);
   $('menubtn').onclick = () => api.open();
+  // ---- the red Live button: the time, the weather and the train timetable of this moment. Press again to leave it.
+  api.isLive = () => S.clockMode === 'real' && APP.weather?.mode === 'live' && env.rate === 1;
+  api.live = on => {
+    if (!on) { api.manualClock(); return; }
+    S.clockMode = 'real'; S.weatherMode = 'live'; saveSettings(); env.day = new Date(Date.now() + 10 * 3600e3).getUTCDay(); applyClock(); if (APP.weather?.mode !== 'live') APP.weather?.setMode('live');
+    if (APP.sim?.table) APP.sim.sync(); APP.service?.repack(); APP.crowd?.(true);
+  };
+  { const b = $('livebtn'), sync = () => { const on = api.isLive(); if (b._on !== on) { b._on = on; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }; b.onclick = () => { api.live(!api.isLive()); sync(); b.blur(); }; setInterval(sync, 250); sync(); }
   { const b = document.createElement('button'); b.textContent = 'Reset everything'; b.onclick = () => api.askReset(); $('buttons').appendChild(b); }
   const autosave = () => { if (running) write(slotKey('auto'), capture('Last session')); };
   addEventListener('pagehide', autosave); addEventListener('beforeunload', autosave);

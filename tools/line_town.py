@@ -110,10 +110,11 @@ for e in load('roads'):
         if t.get('bridge'): r['br'] = 1; r['layer'] = 1
         if r.get('br') and hw in FOOT: FB.append((r, t)); continue
         R.append(r); RTAG.append(t)
-SE = [(r, e) for r in S['roads'] for e in (r['p'][0], r['p'][-1]) if abs(e[1] - M['zmin']) < 3 or abs(e[0] - M['xmax']) < 3 and e[1] < M['edge']]; snap = 0
+onseam = (lambda q: abs(q[1] - M['zmin']) < 3 or abs(q[0] - M['xmax']) < 3 and M['zmin'] < q[1] < M['edge']) if not PREV else (lambda q, l_=prep(core.exterior.buffer(3)): l_.contains(Point(q)))
+SE = [(r, e) for r in S['roads'] for e in (r['p'][0], r['p'][-1]) if onseam(e)]; snap = 0
 for r in R:      # roads that cross the seam meet the city's roads exactly
     for k in (0, -1):
-        if abs(r['p'][k][1] - M['zmin']) < 3 or abs(r['p'][k][0] - M['xmax']) < 3 and r['p'][k][1] > M['zmin']:
+        if onseam(r['p'][k]):
             c_ = [(math.dist(e, r['p'][k]), q, e) for q, e in SE if math.dist(e, r['p'][k]) < 9 and (q['k'] in FOOT) == (r['k'] in FOOT)]
             if c_: r['p'][k] = list(min(c_, key=lambda q: q[0])[2]); snap += 1
 print('roads joined at the seam', snap)

@@ -1,10 +1,16 @@
-// Mouse in the free camera: left or right drag turns the view, middle drag or Shift and drag moves the map, and a double click flies to that spot.
+// Mouse in the free camera: left drag turns the view around the place in the middle, right drag turns it around yourself (you stay where you are and look around), middle drag or Shift and drag moves the map, and a double click flies to that spot.
 import * as THREE from 'three';
 import { hAt, inMap } from './world.js';
 
 export function buildGoto(APP) {
   const { scene, camera, controls, renderer, hooks } = APP, canvas = renderer.domElement, ray = new THREE.Raycaster(), m2 = new THREE.Vector2();
-  controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
+  controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: -1 };
+  // ---- right drag: look around from where you are
+  { const v = new THREE.Vector3(), s = new THREE.Spherical(), HIGH = controls.maxPolarAngle; let id = null, px = 0, py = 0;
+    canvas.addEventListener('pointerdown', e => { if (e.button !== 2) { if (id === null && controls.enabled) { v.subVectors(camera.position, controls.target); controls.maxPolarAngle = Math.max(HIGH, v.angleTo(camera.up)); } return; } if (!controls.enabled || e.pointerType === 'touch') return; id = e.pointerId; px = e.clientX; py = e.clientY; canvas.setPointerCapture(id); });
+    canvas.addEventListener('pointermove', e => { if (e.pointerId !== id || !controls.enabled) return; const k = 2 * Math.PI / innerHeight * 0.45, dx = e.clientX - px, dy = e.clientY - py; px = e.clientX; py = e.clientY;
+      s.setFromVector3(v.subVectors(camera.position, controls.target)); s.theta -= dx * k; s.phi = Math.max(0.05, Math.min(Math.PI * 0.6, s.phi - dy * k)); controls.maxPolarAngle = Math.max(HIGH, s.phi); controls.target.copy(camera.position).sub(v.setFromSpherical(s)); camera.lookAt(controls.target); });
+    const end = e => { if (e.pointerId === id) id = null; }; canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end); }
   // ---- what is under the pointer: draw one pixel of the scene as distance and read it back
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), px = new Uint8Array(4); depth.blending = THREE.NoBlending; let rt = null;
   function pick(x, y) {

@@ -18,8 +18,8 @@ export function buildService(APP) {
   for (const R of routes) { const n = Math.ceil(R.L / 25), c = R.cum = new Float64Array(n + 1); for (let i = 1; i <= n; i++) c[i] = c[i - 1] + 25 / (Math.max(4, R.msAt(i * 25 - 12)) * 0.88); }
   const cum = (R, d) => { const laps = R.loop ? Math.floor(d / R.L) : 0, x = Math.min(R.cum.length - 1, Math.max(0, (R.loop ? mod(d, R.L) : d) / 25)), i = Math.floor(x), k = x - i; return laps * R.cum[R.cum.length - 1] + R.cum[i] + (R.cum[Math.min(R.cum.length - 1, i + 1)] - R.cum[i]) * k; };
   const dwell = st => sim.DWELL[st] || 30, EXTRA = 14;        // extra seconds to slow down and pull away at each stop
-  const eta = (T, i) => { if (T.state === 'dwell' && i === T.si) return 0; let t = Math.max(0, cum(T.R, T.R.stopD(i)) - cum(T.R, T.d)) + (T.state === 'dwell' ? T.dwell : 0); const a = T.si + (T.state === 'dwell' ? 1 : 0); for (let j = a; j < i; j++) t += dwell(T.R.stop(j).st); return t + (i - a + 1) * EXTRA; };
-  const plan = (T, i) => { const P = T.plan; let t = P.t + Math.max(0, cum(T.R, T.R.stopD(i)) - cum(T.R, P.d)); for (let j = P.i; j < i; j++) t += dwell(T.R.stop(j).st); return t + (i - P.i + 1) * EXTRA; };      // booked arrival (simulation seconds)
+  const eta = (T, i) => { if (T.state === 'dwell' && i === T.si) return 0; let t = Math.max(0, cum(T.R, T.R.stopD(i)) - cum(T.R, T.d)) + (T.state === 'dwell' ? T.dwell : 0); const a = T.si + (T.state === 'dwell' ? 1 : 0); let n = 1; for (let j = a; j < i; j++) if (!T.sch || T.sch[j] != null) { t += dwell(T.R.stop(j).st); n++; } t += n * EXTRA; if (T.sch) for (let j = a; j < i; j++) if (T.sch[j] != null) t = Math.max(t, T.sch[j] - sim.t + cum(T.R, T.R.stopD(i)) - cum(T.R, T.R.stopD(j))); return t; };
+  const plan = (T, i) => { if (T.sch?.[i] != null) return T.sch[i]; const P = T.plan; let t = P.t + Math.max(0, cum(T.R, T.R.stopD(i)) - cum(T.R, P.d)); for (let j = P.i; j < i; j++) t += dwell(T.R.stop(j).st); return t + (i - P.i + 1) * EXTRA; };      // booked arrival (simulation seconds). With the real timetable: the time in it
   const late = T => { const i = T.si; if (T.R.stopD(i) === Infinity) return T.lastLate || 0; return T.state === 'dwell' ? (T.log.get(i)?.arr ?? sim.t) - plan(T, i) : sim.t + eta(T, i) - plan(T, i); };
   const clock = t => { const m = mod(Math.floor(env.minutes + (t - sim.t) / 60), 1440); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
   const mins = s => s < 30 ? 'now' : Math.max(1, Math.round(s / 60)) + ' min', lateText = s => s >= 60 ? `${Math.round(s / 60)} min late` : 'On time';
@@ -37,8 +37,9 @@ export function buildService(APP) {
     if (!fresh && !T.R.loop) { let t = cum(T.R, T.d); for (let j = 0; j < T.si; j++) t += dwell(T.R.stop(j).st) + EXTRA; if (T.state === 'dwell') t += EXTRA + dwell(T.R.stop(T.si).st) - T.dwell; T.plan = { t: sim.t - t, d: 0, i: 0 }; T.start = { t: sim.t - t, d: 0 }; }
   }
   // ---- events
-  const news = [], listeners = [], say = (kind, T, text) => { const e = { kind, T, text, t: sim.t }; news.unshift(e); news.length = Math.min(news.length, 40); for (const f of listeners) f(e); };
-  sim.onEvent = (kind, T) => {
+  const news = [], listeners = [], say = (kind, T, text) => { const e = { kind, T, text, t: sim.t }; news.unshift(e); news.length = Math.min(news.length, 40); if (!sim.quiet) for (const f of listeners) f(e); };
+  sim.onEvent = (kind, T, hush) => {
+    if (hush) return;
     if (kind === 'turn') { const pax = T.pax; T.log = null; T.carW = null; init(T, true); T.pax = Math.round(pax * 0.25); spread(T); T.log.set(0, { arr: sim.t, off: 0, on: 0, late: 0 }); say(kind, T, `${T.run} goes back from ${T.R.stop(0).name} to ${T.dest}`); return; }
     init(T, kind === 'enter'); const i = T.si, n = next(T);
     if (kind === 'enter') say(kind, T, `${T.run} to ${T.dest} has arrived on the map, ${T.R.svc.label} line${n ? `. Due ${n.st.name} platform ${n.st.plat} at ${clock(sim.t + n.t)}` : ''}`);
@@ -54,6 +55,7 @@ export function buildService(APP) {
     else if (kind === 'leave') say(kind, T, `${T.run} to ${T.dest} has left the map`);
   };
   for (const T of sim.trains) init(T, false);
+  sim.onSync = () => { news.length = 0; };
   // after a jump to another time, the trains already on the map carry the load of that time
   const repack = () => { for (const T of sim.trains) if (T.cap) { const k = T.R.loop ? 0.5 : Math.min(1, T.d / T.R.L); T.pax = Math.round(T.cap * (load(T, false) * (1 - k) + load(T, true) * k)); spread(T); T.packed = (T.packed || 0) + 1; } };
   // ---- acceleration, for the power reading
@@ -68,15 +70,16 @@ export function buildService(APP) {
     const out = [];
     for (const R of routes) R.stops.forEach((s, k) => {
       if (s.st !== st) return;
-      for (const T of sim.trains) if (T.R === R) for (let i = T.si; i < T.si + R.stops.length; i++) { const q = R.stop(i); if (!q || R.stopD(i) === Infinity) break; if (q === s) { out.push({ t: eta(T, i), dest: T.dest, plat: s.plat, T, at: T.state === 'dwell' && i === T.si, late: late(T) }); break; } }
-      if (!R.loop && R.svc.offset < 1e9) for (let n = 0; n < 3; n++) { const t = Math.max(0, R.lastSpawn + R.svc.headway * (n + 1) - sim.t) + cum(R, s.d) + (k + 1) * EXTRA + R.stops.slice(0, k).reduce((a, q) => a + dwell(q.st), 0), d = R.svc.dests[(R.seq + n) % R.svc.dests.length]; out.push({ t, dest: d[0], plat: s.plat }); }
+      for (const T of sim.trains) if (T.R === R) for (let i = T.si; i < T.si + R.stops.length; i++) { const q = R.stop(i); if (!q || R.stopD(i) === Infinity) break; if (q === s) { if (T.sch && T.sch[i] == null) break; out.push({ t: eta(T, i), dest: T.dest, plat: s.plat, T, at: T.state === 'dwell' && i === T.si, late: late(T) }); break; } }
+      if (sim.queue) { let n = 0; for (const q of sim.queue[R.id] || []) { const a = q.trip.stops[s.st]; if (a == null) continue; out.push({ t: Math.max(0, a - sim.off - sim.t), dest: q.trip.dest, plat: s.plat }); if (++n > 4) break; } }
+      else if (!R.loop && R.svc.offset < 1e9) for (let n = 0; n < 3; n++) { const t = Math.max(0, R.lastSpawn + R.svc.headway * (n + 1) - sim.t) + cum(R, s.d) + (k + 1) * EXTRA + R.stops.slice(0, k).reduce((a, q) => a + dwell(q.st), 0), d = R.svc.dests[(R.seq + n) % R.svc.dests.length]; out.push({ t, dest: d[0], plat: s.plat }); }
     });
     return out.sort((a, b) => a.t - b.t).slice(0, max);
   }
   function timetable(T) {
     const n = T.R.stops.length, i0 = T.R.loop ? Math.max(T.si - 2, 0) : 0, i1 = T.R.loop ? T.si + n + 1 : n, out = [];
     for (let i = i0; i < i1; i++) {
-      const s = T.R.stop(i), g = T.log.get(i), b = T.R.loop && i < T.plan.i ? (g ? g.arr - g.late : null) : plan(T, i), at = T.state === 'dwell' && i === T.si, done = i < T.si;
+      if (T.sch && T.sch[i] == null && i < T.sch.length) continue; const s = T.R.stop(i), g = T.log.get(i), b = T.R.loop && i < T.plan.i ? (g ? g.arr - g.late : null) : plan(T, i), at = T.state === 'dwell' && i === T.si, done = i < T.si;
       out.push({ s, i, booked: b == null ? '' : clock(b), actual: g ? clock(g.arr) : done ? '' : clock(sim.t + eta(T, i)), done, at, late: g ? g.late : done || b == null ? 0 : Math.max(0, sim.t + eta(T, i) - b) });
     }
     return out;

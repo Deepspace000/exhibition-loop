@@ -5,7 +5,7 @@ import { hAt, rng, resample } from './world.js';
 import { suburbHouse, suburbSpecial } from './suburbs.js';
 import { placeLandmarks, buildLandmarks } from './landmarks.js';
 
-export const buildingUniforms = { uNight: { value: 0 }, uClock: { value: 0 }, uLate: { value: 0 } };
+export const buildingUniforms = { uNight: { value: 0 }, uClock: { value: 0 }, uLate: { value: 0 }, uGold: { value: 0 }, uSunD: { value: new THREE.Vector3(0, 1, 0) } };
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 
 const BOARD = [0xf1eee6, 0xe9e4d8, 0xdfe6e8, 0xe8dcc4, 0xc3cfc0, 0xf0e6b8, 0xcdd6dc, 0xb9c7cf, 0xe6d3c4, 0xf4f1ea];
@@ -236,7 +236,7 @@ export function buildBuildings(scene, S) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 info; attribute float bh; varying vec4 vInfo; varying vec3 vWp; flat varying float vBh; flat varying float vSeed; flat varying float vSt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = position; vInfo = info; vBh = bh; vSeed = info.w; vSt = info.z;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vInfo; varying vec3 vWp; flat varying float vBh; flat varying float vSeed; flat varying float vSt; uniform float uNight, uClock, uLate; float bGlass; float bLit; float bRo; float bMe; float bGm; vec2 bPanel; float bJit; vec3 bLitC; vec3 bGlow; float bKind;
+      varying vec4 vInfo; varying vec3 vWp; flat varying float vBh; flat varying float vSeed; flat varying float vSt; uniform float uNight, uClock, uLate, uGold; uniform vec3 uSunD; float bGlass; float bLit; float bRo; float bMe; float bGm; vec2 bPanel; float bJit; vec3 bLitC; vec3 bGlow; float bKind;
       vec3 hue3(float h){ return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float aa(float period, float coord){ return 1.0 - smoothstep(0.3 * period, 0.9 * period, fwidth(coord)); }
@@ -387,6 +387,8 @@ export function buildBuildings(scene, S) {
       }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (bRo >= 0.0) roughnessFactor = bRo; roughnessFactor = mix(roughnessFactor, bJit > 0.9 ? 0.035 : 0.07, bGlass);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (bMe >= 0.0) metalnessFactor = bMe; metalnessFactor = mix(metalnessFactor, bGm, bGlass);')
+      // a low sun sets the windows on its side of the city alight: only where its light really reaches (the shadow is already in directDiffuse)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uGold > 0.0) { vec3 ir = reflectedLight.directDiffuse / max(material.diffuseColor, vec3(0.02)); vec3 sv = normalize((viewMatrix * vec4(uSunD, 0.0)).xyz); float gl = pow(max(dot(reflect(-geometryViewDir, normal), sv), 0.0), 5.0); reflectedLight.directSpecular += ir * vec3(1.0, 0.6, 0.3) * uGold * (bGlass * (0.3 + 1.1 * gl) + (1.0 - bGlass) * 0.06); }')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += bLitC * bLit * 1.25 + bGlow * uNight;')
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
       #if defined( USE_ENVMAP )

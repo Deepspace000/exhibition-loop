@@ -12,13 +12,20 @@ from shapely.prepared import prep
 from shapely.strtree import STRtree
 HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, '..', 'data'); NAME = sys.argv[1]
 CFG = {}; exec(open(os.path.join(HERE, 'lines', NAME + '.py'), encoding='utf8').read(), CFG); SRC = os.path.join(D, CFG['FOLDER'])
-S = json.load(open(os.path.join(D, 'scene.json'), encoding='utf8')); M = S['meta']; CELL = 5
+S = json.load(open(os.path.join(D, 'scene.json'), encoding='utf8')); M = S['meta']; CELL = 5; PREV = []
+for n_ in CFG.get('ON', []):      # the sections built before this one, joined the same way as src/lines.js does
+    L_ = json.load(open(os.path.join(D, 'lines', n_ + '.json'), encoding='utf8')); PREV.append(L_); assert L_['base'] == dict(roads=len(S['roads']), signals=len(S['signals']), buildings=len(S['buildings'])), 'rebuild ' + n_
+    for r in S['rails']:
+        for k_, q_ in zip(r['n'], r['p']):
+            if str(k_) in L_['railY']: q_[1] = L_['railY'][str(k_)]
+    for k_ in ('rails', 'railnodes', 'platforms', 'buildings', 'roads', 'roadnodes', 'areas', 'trees', 'pois', 'signals', 'boards', 'stopmarks'): S[k_] = S[k_] + L_[k_]
+    S['routes'] = L_['routes']; M['outline'] = L_['meta']['outline']
 xz = lambda la, lo: ((lo - 153.027) * 98782.386, -(la + 27.455) * 110750.0)
 gx = lambda c: xz(c['lat'], c['lon'])
 r1 = lambda v: round(float(v), 1)
 r2 = lambda v: round(float(v), 2)
 load = lambda n: json.load(open(os.path.join(SRC, n + '.json'), encoding='utf8'))['elements']
-POLY = [tuple(q) for q in CFG['POLY']]; PG = Polygon(POLY); assert PG.is_valid; pn = prep(PG); core = box(M['xmin'], M['zmin'], M['xmax'], M['edge'])
+POLY = [tuple(q) for q in CFG['POLY']]; PG = Polygon(POLY); assert PG.is_valid; pn = prep(PG); core = box(M['xmin'], M['zmin'], M['xmax'], M['edge']) if not PREV else Polygon(M['outline'])
 X0, Z0, X1, Z1 = CFG['GRID']; NX, NZ = round((X1 - X0) / CELL) + 1, round((Z1 - Z0) / CELL) + 1; print('section', round(PG.area / 1e6, 2), 'square km, grid', NX, NZ)
 geoms = lambda g: list(g.geoms) if hasattr(g, 'geoms') else [g]
 
@@ -67,7 +74,23 @@ for w in list(ways.values()):      # cut at the outer edge; keep what lies in th
         ids = [nid] + ids if side == 0 else ids + [nid]
     w['n'] = ids
     if len(ids) < 2: del ways[w['id']]
-loose = {n for r in S['rails'] for n, q in zip(r['n'], r['p']) if q[2] < M['zmin'] - 1 and pn.contains(Point(q[0], q[2]))}      # ends of the city's tracks that reach into this section: their height is worked out again
+EDGE = {}
+if PREV:      # tracks the last section cut off at its edge go on here under the number 9000000000000 + their own
+    full_ = {e['id']: e['nodes'] for e in RE if e['type'] == 'way'}
+    for r in S['rails']:
+        for side in (0, -1):
+            n = r['n'][side]
+            if n < 8900000000000 or r['id'] not in full_ or not PG.buffer(6).contains(Point(XY[n])): continue
+            f_ = full_[r['id']]; f_ = f_ if side == -1 else f_[::-1]; k_ = f_.index(r['n'][-2 if side == -1 else 1]); rest = [n] + f_[k_ + 1:]
+            for e in RE:
+                if e['type'] == 'way' and e['id'] == r['id']:
+                    for a_, q_ in zip(e['nodes'], e['geometry']): XY.setdefault(a_, gx(q_))
+            ids_ = rest if side == -1 else rest[::-1]; w = {k: r.get(k) for k in ('name', 'kind', 'layer', 'service', 'ms', 'elec')}; ways[9000000000000 + r['id']] = dict(w, id=9000000000000 + r['id'], n=ids_); EDGE[r['id']] = n
+    for w in [w for w in ways.values() if w['id'] > 9e12]:
+        out_ = [k for k, n in enumerate(w['n']) if n not in CY and not pn.contains(Point(XY[n]))]
+        if out_: w['n'] = w['n'][:out_[0]] if w['n'][0] in CY else w['n'][out_[-1] + 1:]
+    print('tracks taken up at the seam', {k: ways[9000000000000 + k]['name'] for k in EDGE})
+loose = set() if PREV else {n for r in S['rails'] for n, q in zip(r['n'], r['p']) if q[2] < M['zmin'] - 1 and pn.contains(Point(q[0], q[2]))}      # ends of the city's tracks that reach into this section: their height is worked out again
 allw = list(ways.values()) + [dict(id=r['id'], n=r['n'], kind=r['kind'], layer=r['layer'], city=1) for r in S['rails'] if any(n in loose for n in r['n'])]
 ids = sorted({n for w in allw for n in w['n']}); ix = {n: i for i, n in enumerate(ids)}; P = np.array([XY[n] for n in ids]); N = len(ids); cnt = collections.Counter()
 for w in allw:
@@ -104,6 +127,13 @@ for w in allw:
             if i0 >= i1 or j0 >= j1: continue
             dd = np.hypot((X0 + np.arange(i0, i1) * CELL)[None] - x, (Z0 + np.arange(j0, j1) * CELL)[:, None] - z); sb = bd[j0:j1, i0:i1]; ms = dd < sb; sb[ms] = dd[ms]; tg[j0:j1, i0:i1][ms] = yy
 f = np.clip((10 - bd) / 5, 0, 1); f = f * f * (3 - 2 * f); H = H * (1 - f) + (tg - .55) * f
+for L_ in PREV:
+    m_ = L_['meta']; hg = [np.frombuffer(base64.b64decode(L_[k]), '<i2').astype(float).reshape(m_['nz'], m_['nx']) / 10 for k in ('height', 'height0')]; pp = prep(Polygon(m_['poly']).buffer(8)); i0, j0 = round((X0 - m_['xmin']) / m_['cell']), round((Z0 - m_['zmin']) / m_['cell']); nn = 0
+    assert m_['cell'] == CELL and abs(m_['xmin'] + i0 * CELL - X0) < 1e-3 and abs(m_['zmin'] + j0 * CELL - Z0) < 1e-3
+    for j in range(max(0, -j0), min(NZ, m_['nz'] - j0)):
+        for i in range(max(0, -i0), min(NX, m_['nx'] - i0)):
+            if pp.contains(Point(X0 + i * CELL, Z0 + j * CELL)): H[j, i], H0[j, i] = hg[0][j + j0, i + i0], hg[1][j + j0, i + i0]; nn += 1
+    print('ground heights shared with', L_['id'], nn)
 ci, cj = round((X0 - M['xmin']) / CELL), round((Z0 - M['zmin']) / CELL)      # the same ground heights along the seam as in the city
 assert abs(M['xmin'] + ci * CELL - X0) < 1e-3 and abs(M['zmin'] + cj * CELL - Z0) < 1e-3
 for j in range(NZ):
@@ -134,7 +164,7 @@ for w in list(ways.values()) + S['rails']:
 exec(open(os.path.join(HERE, 'line_routes.py'), encoding='utf8').read())
 exec(open(os.path.join(HERE, 'line_town.py'), encoding='utf8').read())
 out['height'] = base64.b64encode(np.round(H * 10).astype('<i2').tobytes()).decode(); out['height0'] = base64.b64encode(np.round(H0 * 10).astype('<i2').tobytes()).decode()
-OLD = box(M['xmin'], M['zmin'], M['xmax'], M['edge']).union(Polygon([(M['tip'][0][0], M['edge'] - 60)] + [tuple(q) for q in M['tip']] + [(M['tip'][-1][0], M['edge'] - 60)]))
+OLD = Polygon(M['outline']) if PREV else box(M['xmin'], M['zmin'], M['xmax'], M['edge']).union(Polygon([(M['tip'][0][0], M['edge'] - 60)] + [tuple(q) for q in M['tip']] + [(M['tip'][-1][0], M['edge'] - 60)]))
 u = OLD.buffer(.02, join_style=2).union(PG); u = max(geoms(u), key=lambda q: q.area); assert u.geom_type == 'Polygon' and not u.interiors; out['meta']['outline'] = [[round(a, 3), round(b, 3)] for a, b in u.exterior.coords[:-1]]; b = u.bounds
 out['meta']['bounds'] = dict(xmin=b[0], zmin=b[1], xmax=b[2], zmax=b[3]); print('outline', len(out['meta']['outline']), 'points, bounds', [round(v) for v in b])
 out['base'] = dict(roads=len(S['roads']), signals=len(S['signals']), buildings=len(S['buildings']))

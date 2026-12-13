@@ -1,5 +1,6 @@
 // The southern tip of the city: Riverside Expressway, the bridges round the river bend, and the gardens. The buildings are in tipland.js.
 import * as THREE from 'three';
+import { streetLamps } from './extras.js';
 import { W, hAt, inMap, rng, onCarriageway } from './world.js';
 import { overpass, clearanceSigns } from './overpass.js';
 import { roadFn, waterExt, bridged } from './bridges.js';
@@ -58,6 +59,7 @@ export function buildTip(scene, S) {
   // ---- edge walls with a rail, and lamp posts
   const lampPost = (q, o, dir) => {
     const x = q.x + q.nx * o, z = q.z + q.nz * o; F.tube([[x, q.y + 0.3, z], [x, q.y + 7.6, z], [x + q.nx * dir * 0.5, q.y + 8.6, z + q.nz * dir * 0.5], [x + q.nx * dir * 2.6, q.y + 8.9, z + q.nz * dir * 2.6]], [0.1, 0.08, 0.07, 0.06], fine ? 5 : 3, 0xdfe2e2);
+    streetLamps.list.push({ x: x + q.nx * dir * 2.9, y: q.y, z: z + q.nz * dir * 2.9, c: streetLamps.colour(x, z, 'motorway'), h: 8.8 });
     lamp.box(x + q.nx * dir * 2.9, q.y + 8.78, z + q.nz * dir * 2.9, 0.3, 0.1, 0.9, Math.atan2(q.nx, q.nz), 0xffffff);
   };
   const walls = (i, hw, lamps = true) => {

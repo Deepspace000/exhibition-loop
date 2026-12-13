@@ -1,6 +1,7 @@
 // Street life: name signs on buildings, road vehicles, pedestrians and waiting passengers.
 import { railClear, clearRuns } from './railclear.js';
 import { streetGrid } from './nearby.js';
+import { buildStepAside } from './stepaside.js';
 import * as THREE from 'three';
 import { pick, settle } from './device.js';
 import { buildBuses, BUS } from './buses.js';
@@ -231,6 +232,7 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
         const ss = 0.6 + Math.max(0, s * 1.1 + s * s / (2 * Math.sqrt(a * 1.6))); acc = Math.min(acc, a * (1 - (ss / Math.max(dist + 0.6, 0.1)) ** 2)); maxMove = Math.min(maxMove, Math.max(0, dist + 0.2)); const kl = R.w / 2 - v.wd / 2 - 0.25; if (kl > v.lane && dist < 40) v.lane += (kl - v.lane) * Math.min(1, dt * 0.5 * Math.min(1, s)); break;
       }
       if (foot && v.x) { const fx = foot.x - v.x, fz = foot.z - v.z, al = fx * v.tx + fz * v.tz; if (al > 0 && al < 45 && Math.abs(fx * v.tz - fz * v.tx) < v.wd / 2 + 0.9 && Math.abs(foot.y - (v.y ?? foot.y)) < 3) { const g = al - v.len / 2 - 1.2, ss = 1.5 + s * 1.2 + s * s / sq; acc = Math.min(acc, a * (1 - (ss / Math.max(g, 0.1)) ** 2)); maxMove = Math.min(maxMove, Math.max(0, g)); } }      // cars stop for whoever is on foot in front of them
+      if (v.yd != null) { const g = v.yd, ss = 0.8 + s * 1.0 + s * s / sq; acc = Math.min(acc, a * (1 - (ss / Math.max(g, 0.1)) ** 2)); maxMove = Math.min(maxMove, g); }      // somebody is crossing in front (stepaside.js)
       let ns = Math.max(0, s + Math.max(acc, -9) * dt); ns = Math.min(ns, v0 * 1.15); let ds = ns * dt; if (ds > maxMove) { ds = maxMove; ns = ds / dt; }
       v.ns = ns; v.ds = ds;
     }
@@ -329,7 +331,7 @@ export function buildPeople(scene, S, stationOf, green) {
     for (let tries = 0; here.length < max && tries < 5000; tries++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (!inPoly(pl.p, x, z) || edge(pl.p, x, z) < 1.15 || here.some(q => Math.abs(q[0] - x) < 0.55 && Math.abs(q[2] - z) < 0.55)) continue; here.push([x, pl.y + 1.0, z, 'platform', 0, r() * 6.28]); }
     here.forEach((q, i) => { q[4] = (i + 0.5) / here.length; standing.push(q); });
   }
-  const nPlat = standing.length;
+  const nPlat = standing.length, step = buildStepAside(S);
   if (green) green.spots.forEach((q, i) => standing.push([q[0], hAt(q[0], q[1]) + 0.02, q[1], 'park', (i * 0.618) % 1, i * 2.4]));
   // ---- only people near the camera are drawn (they are a fraction of a pixel further out)
   const folk = new Folk(scene), MAX = 9000, NEAR = 600, lev = { city: 0.5, bars: 0.5, street: 0.5, park: 0.5, platform: 0.5 }, LOOKS = {}; for (const z in lev) LOOKS[z] = Array.from({ length: 300 }, () => makeLook(r, z)); let frame = 0, clock = 0; const near = [], lastC = [1e9, 1e9];
@@ -340,17 +342,19 @@ export function buildPeople(scene, S, stationOf, green) {
     folk.begin(camera, performance.now() / 1000 % 3600); frame++; const cx = cam ? cam.x : 0, cz = cam ? cam.z : 0, high = cam && cam.y > 750;
     clock += dt; const jump = Math.abs(cx - lastC[0]) + Math.abs(cz - lastC[1]) > 150; lastC[0] = cx; lastC[1] = cz;
     const all = jump || !near.length && frame < 3; if (all) near.length = 0;
+    step.begin(cx, cz, high ? 0 : dt);
     // everybody is looked at every twelfth time; those close to the camera are kept in a list and drawn every time
     for (let i = all ? 0 : frame % 12; i < walkers.length; i += all ? 1 : 12) { const w = walkers[i]; if (all) w.on = false; if (w.on) continue; const g = clock - (w.t || 0); w.t = clock; w.d += w.v * w.dir * g; if (w.d > w.p.L || w.d < 0) { w.dir = -w.dir; w.d = Math.min(Math.max(w.d, 0), w.p.L); } if (w.u > lev[w.z] || high) continue; const q = w.p.pts[Math.min(w.p.pts.length - 1, Math.floor(w.d / w.p.L * w.p.pts.length))]; if (Math.abs(q[0] - cx) < NEAR + 60 && Math.abs(q[1] - cz) < NEAR + 60) { w.on = true; w.n = i; near.push(w); } }
     for (let e = near.length - 1; e >= 0; e--) {
-      const w = near[e], i = w.n; w.t = clock; w.d += w.v * w.dir * dt;
+      const w = near[e], i = w.n, go = step.pace(w, i); w.t = clock; w.d += w.v * w.dir * dt * go;
       const far = w.x && (Math.abs(w.x - cx) > NEAR + 130 || Math.abs(w.zz - cz) > NEAR + 130) || high; if (far || w.u > lev[w.z]) { w.on = false; w.x = 0; near[e] = near[near.length - 1]; near.pop(); continue; }
       if (w.d > w.p.L || w.d < 0) { w.dir = -w.dir; w.d = Math.min(Math.max(w.d, 0), w.p.L); }
       const D = w.p.D, nD = D.length; let lo = w.i | 0; while (lo < nD - 2 && D[lo + 1] <= w.d) lo++; while (lo > 0 && D[lo] > w.d) lo--; w.i = lo; const hi = lo + 1;
       const a = w.p.pts[lo], b = w.p.pts[hi], f = (w.d - w.p.D[lo]) / Math.max(1e-6, w.p.D[hi] - w.p.D[lo]), tx = b[0] - a[0], tz = b[1] - a[1], L = Math.hypot(tx, tz) || 1;
-      w.x = a[0] + tx * f + tz / L * w.off; w.zz = a[1] + tz * f - tx / L * w.off; if (Math.abs(w.x - cx) > NEAR || Math.abs(w.zz - cz) > NEAR || cam && !seen(w.x, w.y || cam.y - 2, w.zz) && (w.y || 0)) continue; const gy = w.y = hAt(w.x, w.zz);
-      if (folk.n < MAX) { const L = LOOKS[w.z][i % 300]; folk.add(L, w.x, gy + 0.28, w.zz, Math.atan2(tx * w.dir, tz * w.dir), 1, w.d * w.dir * 4.8 / L.h + i + 6283.19); }
+      w.x = a[0] + tx * f + tz / L * w.off; w.zz = a[1] + tz * f - tx / L * w.off; const sh = step.aside(w, i, w.x, w.zz, tx / L * w.dir, tz / L * w.dir); if (sh) { w.x += tz / L * sh; w.zz -= tx / L * sh; } if (Math.abs(w.x - cx) > NEAR || Math.abs(w.zz - cz) > NEAR || cam && !seen(w.x, w.y || cam.y - 2, w.zz) && (w.y || 0)) continue; const gy = w.y = hAt(w.x, w.zz);
+      if (folk.n < MAX) { const L = LOOKS[w.z][i % 300]; folk.add(L, w.x, gy + 0.28, w.zz, Math.atan2(tx * w.dir, tz * w.dir) + (go && sh !== w.to ? Math.sign(w.to - sh) * w.dir * 0.5 : 0), go ? 1 : 0, w.d * w.dir * 4.8 / L.h + i + 6283.19); }
     }
+    step.end();
     if (!high) for (let i = 0; i < standing.length; i++) { const p = standing[i]; if (p[4] > lev[p[3]] || Math.abs(p[0] - cx) > NEAR || Math.abs(p[2] - cz) > NEAR || cam && !seen(p[0], p[1], p[2])) continue; const v = (i * 0.377) % 1; folk.add(p[6] || LOOKS[p[3]][(i * 7) % 300], p[0], p[1], p[2], p[5], v < 0.3 ? 4 : 0, 0, (v * 13 % 1 - 0.5) * 0.7); }
   }
   // everyone on a platform stands exactly on its surface, also where it slopes
@@ -363,5 +367,5 @@ export function buildPeople(scene, S, stationOf, green) {
   const place = L => { for (const e of L) standing.push([e[0], e[1], e[2], 'city', r() * 0.6, e[3]]); };      // people put somewhere by hand
   const clearOut = f => { for (const p of standing) if (p[6]) continue; else if (f(p[0], p[2]) || onTrack(p[0], p[1], p[2], p[3] === 'platform' ? 2.2 : 3.6)) p[4] = 9; };      // nobody stands here (escalator openings)
   const setLevels = f => { for (const q in lev) lev[q] = f(q); };
-  return { update, place, shift, ground, clearOut, setLevels, lev, onTrack, walkers, standing, folk, count: walkers.length + standing.length, platform: nPlat, drawn: () => folk.n };
+  return { step, update, place, shift, ground, clearOut, setLevels, lev, onTrack, walkers, standing, folk, count: walkers.length + standing.length, platform: nPlat, drawn: () => folk.n };
 }

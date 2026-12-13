@@ -1,6 +1,7 @@
 // Cutaway over the tunnels, overhead wiring, platform dressing.
 import { poleCheck } from './railclear.js';
 import * as THREE from 'three';
+import { lampColour } from './lampcolour.js';
 import { pick, settle, LITE } from './device.js';
 import { W, hAt0, hAt, resample, kerbOf, KERB, onCarriageway } from './world.js';
 import { tunnelPlan } from './tunnels.js';
@@ -131,7 +132,7 @@ export function dressPlatforms(scene, S, stationOf) {
 }
 
 // ---------------------------------------------------------------- street lights
-export const streetLamps = { mat: new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false }) };
+export const streetLamps = { list: [], colour: lampColour, mat: new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false }) };
 export function buildStreetLights(scene, S, timber = []) {       // timber: power poles, which carry the lights in their streets
   const TG = new Map(); for (const p of timber) { const k = Math.floor(p.x / 40) + ',' + Math.floor(p.z / 40); let l = TG.get(k); if (!l) TG.set(k, l = []); l.push(p); }
   const onTimber = (x, z) => { const a = Math.floor(x / 40), b = Math.floor(z / 40); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of TG.get((a + i) + ',' + (b + j)) || []) if (Math.hypot(p.x - x, p.z - z) < (p.lamp ? 34 : 4)) return true; return false; };
@@ -144,7 +145,7 @@ export function buildStreetLights(scene, S, timber = []) {       // timber: powe
     for (let i = 1; i < p.length - 1; i++) {
       let tx = p[i + 1][0] - p[i - 1][0], tz = p[i + 1][1] - p[i - 1][1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L; let best = null; const a = Math.floor(p[i][0] / 30), b = Math.floor(p[i][1] / 30);
       for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const q of ONE.get((a + u) + ',' + (b + v)) || []) { if (q[2] === rd || q[2].n !== rd.n) continue; const dx = q[0] - p[i][0], dz = q[1] - p[i][1], o = -dx * tz + dz * tx, al = dx * tx + dz * tz, m = o - rd.w / 2 - q[2].w / 2; if (Math.abs(al) < 4 && m > 0.9 && m < 9 && (!best || o < best[0])) best = [o, m]; }
-      if (!best) continue; const o = rd.w / 2 + best[1] / 2, x = p[i][0] - tz * o, z = p[i][1] + tx * o; if (nearMedian(x, z, 37) || onCarriageway(S, x, z, 0.35) || onRail(x, z, hAt(x, z) - 0.5, hAt(x, z) + 11)) continue; const k = mk(x, z); let l = MG.get(k); if (!l) MG.set(k, l = []); l.push([x, z]); twin.push([x, hAt(x, z), z, -tz, tx]);
+      if (!best) continue; const o = rd.w / 2 + best[1] / 2, x = p[i][0] - tz * o, z = p[i][1] + tx * o; if (nearMedian(x, z, 37) || onCarriageway(S, x, z, 0.35) || onRail(x, z, hAt(x, z) - 0.5, hAt(x, z) + 11)) continue; const k = mk(x, z); let l = MG.get(k); if (!l) MG.set(k, l = []); l.push([x, z]); twin.push([x, hAt(x, z), z, -tz, tx, rd.k]);
     }
   });
   S.roads.forEach((rd, ri) => {
@@ -154,20 +155,25 @@ export function buildStreetLights(scene, S, timber = []) {       // timber: powe
       const a = pts[i - 1], b = pts[i + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
       const s = ((i >> 1) + ri) % 2 ? 1 : -1, st = kerbOf(rd, S), off = rd.w / 2 + (st ? KERB[st].park + 0.6 : 1.1);
       if (onTimber(pts[i][0], pts[i][1]) || nearMedian(pts[i][0], pts[i][1], 26)) continue;
-      for (const q of [s, -s]) { const x = pts[i][0] - tz * off * q, z = pts[i][1] + tx * off * q; if (onCarriageway(S, x, z, 0.2) || onRail(x, z, hAt(x, z) - 0.5, hAt(x, z) + 8.6)) continue; pos.push([x, hAt(x, z), z, -tz * -q, tx * -q]); break; }      // try the other side if this one is on a side road
+      for (const q of [s, -s]) { const x = pts[i][0] - tz * off * q, z = pts[i][1] + tx * off * q; if (onCarriageway(S, x, z, 0.2) || onRail(x, z, hAt(x, z) - 0.5, hAt(x, z) + 8.6)) continue; pos.push([x, hAt(x, z), z, -tz * -q, tx * -q, rd.k]); break; }      // try the other side if this one is on a side road
     }
   });
   const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.1, 8.6, 5), new THREE.MeshStandardMaterial({ color: 0x7b8084, metalness: 0.6, roughness: 0.5 }), pos.length);
   const arm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.08, 1.6), pole.material, pos.length);
   const head = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.1, 0.6), streetLamps.mat, pos.length);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), One = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
+  // side streets: 7.5 m posts with a short arm; main roads: 9.6 m posts with a longer arm
+  const big = p => /^(primary|secondary|trunk|motorway|busway)/.test(p[5]), top = p => big(p) ? 9.6 : 7.5, arml = p => big(p) ? 2.4 : 1.5, S1 = new THREE.Vector3();
   pos.forEach((p, i) => {
-    Q.identity(); M.compose(P.set(p[0], p[1] + 4.2, p[2]), Q, One); pole.setMatrixAt(i, M);
-    Q.setFromAxisAngle(UP, Math.atan2(p[3], p[4])); M.compose(P.set(p[0] + p[3] * 0.8, p[1] + 8.45, p[2] + p[4] * 0.8), Q, One); arm.setMatrixAt(i, M);
-    M.compose(P.set(p[0] + p[3] * 1.6, p[1] + 8.38, p[2] + p[4] * 1.6), Q, One); head.setMatrixAt(i, M);
+    const H = top(p), A = arml(p); Q.identity(); M.compose(P.set(p[0], p[1] + H / 2 - 0.1, p[2]), Q, S1.set(1, (H + 0.2) / 8.6, 1)); pole.setMatrixAt(i, M);
+    Q.setFromAxisAngle(UP, Math.atan2(p[3], p[4])); M.compose(P.set(p[0] + p[3] * A / 2, p[1] + H - 0.05, p[2] + p[4] * A / 2), Q, S1.set(1, 1, A / 1.6)); arm.setMatrixAt(i, M);
+    M.compose(P.set(p[0] + p[3] * A, p[1] + H - 0.12, p[2] + p[4] * A), Q, One); head.setMatrixAt(i, M);
   });
   const tp = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.14, 11, 6), pole.material, twin.length), ta = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.08, 4.6), pole.material, twin.length), th = new THREE.InstancedMesh(head.geometry, streetLamps.mat, twin.length * 2);
   twin.forEach((p, i) => { Q.identity(); M.compose(P.set(p[0], p[1] + 5.4, p[2]), Q, One); tp.setMatrixAt(i, M); Q.setFromAxisAngle(UP, Math.atan2(p[3], p[4])); M.compose(P.set(p[0], p[1] + 10.8, p[2]), Q, One); ta.setMatrixAt(i, M); for (const s of [0, 1]) { const o = s ? 2.3 : -2.3; M.compose(P.set(p[0] + p[3] * o, p[1] + 10.73, p[2] + p[4] * o), Q, One); th.setMatrixAt(i * 2 + s, M); } });
+  // the colour of each lamp, and its light on the ground
+  const tint = (m, i, x, y, z, k, h) => { const c = lampColour(x, z, k); m.setColorAt(i, new THREE.Color(...c)); streetLamps.list.push({ x, y, z, c, h, p: h > 9 ? 1.1 : 0.9 }); };
+  pos.forEach((p, i) => tint(head, i, p[0] + p[3] * arml(p), p[1], p[2] + p[4] * arml(p), p[5], top(p))); twin.forEach((p, i) => { for (const s of [0, 1]) { const o = s ? 2.3 : -2.3; tint(th, i * 2 + s, p[0] + p[3] * o, p[1], p[2] + p[4] * o, p[5], 10.7); } });
   for (const m of [pole, arm, head, tp, ta, th]) { m.userData.cuttable = true; scene.add(m); }
   return pos.length + twin.length;
 }

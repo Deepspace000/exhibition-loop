@@ -20,7 +20,7 @@ export function buildPower(scene, S, signalPoles = []) {
     const rd = S.roads[ri]; if (!rd) continue; const st = kerbOf(rd, S);
     for (const [s0, s1, sd, hv] of D[ri]) {
       const n = Math.max(1, Math.round((s1 - s0) / 37)), row = [];
-      for (let i = 0; i <= n; i++) { const s = s1 - s0 < 14 ? (s0 + s1) / 2 : s0 + (s1 - s0) * (n === 1 ? i : (i + 0.2) / (n + 0.4)); if (s1 - s0 < 14 && i) break; const q = spot(rd, s, sd, st); if (!q) continue; if (poles.some(p => Math.abs(p.x - q.x) < 15 && Math.abs(p.z - q.z) < 15)) continue; q.hv = hv; q.id = poles.length; q.n = 0; poles.push(q); row.push(q); }
+      for (let i = 0; i <= n; i++) { const s = s1 - s0 < 14 ? (s0 + s1) / 2 : s0 + (s1 - s0) * (n === 1 ? i : (i + 0.2) / (n + 0.4)); if (s1 - s0 < 14 && i) break; const q = spot(rd, s, sd, st); if (!q) continue; if (poles.some(p => Math.abs(p.x - q.x) < 15 && Math.abs(p.z - q.z) < 15)) continue; q.hv = hv; q.k = rd.k; q.id = poles.length; q.n = 0; poles.push(q); row.push(q); }
       for (let i = 1; i < row.length; i++) if (Math.hypot(row[i].x - row[i - 1].x, row[i].z - row[i - 1].z) < 75) { links.push([row[i - 1], row[i]]); row[i].n++; row[i - 1].n++; }
       if (row.length) { ends.push(row[0]); if (row.length > 1) ends.push(row.at(-1)); else ends.push(row[0]); }
     }
@@ -41,7 +41,7 @@ export function buildPower(scene, S, signalPoles = []) {
   const trans = hv.filter((p, i) => i % 8 === 3); add(trans, mergeGeometries([new THREE.CylinderGeometry(0.34, 0.34, 0.95, 12).translate(-0.02, 6.7, -0.5), box(0.1, 0.25, 0.5, 0, 7.1, -0.3), ...[-0.18, 0.18].map(x => new THREE.CylinderGeometry(0.03, 0.04, 0.26, 6).translate(x, 7.28, -0.5))]), grey, 0);
   const lit = live.filter((p, i) => i % 2 === 0); for (const p of lit) p.lamp = true;
   // a street light on an arm over the road, on every second pole
-  if (lit.length) { const arm = new THREE.InstancedMesh(box(2.2, 0.07, 0.07, 1.1, 7.55, 0).rotateZ(0), grey, lit.length), head = new THREE.InstancedMesh(box(0.62, 0.11, 0.26, 2.35, 7.53, 0), streetLamps.mat, lit.length); lit.forEach((p, i) => { const q = { ...p, tx: -p.tx * p.sd * -1, tz: -p.tz * p.sd * -1 }; q.tx = -p.tx * p.sd; q.tz = -p.tz * p.sd; put(arm, i, q); put(head, i, q); }); for (const m of [arm, head]) { m.name = 'power-poles'; m.userData.cuttable = true; m.computeBoundingSphere(); scene.add(m); } }
+  if (lit.length) { const arm = new THREE.InstancedMesh(box(2.2, 0.07, 0.07, 1.1, 7.55, 0).rotateZ(0), grey, lit.length), head = new THREE.InstancedMesh(box(0.62, 0.11, 0.26, 2.35, 7.53, 0), streetLamps.mat, lit.length); lit.forEach((p, i) => { const q = { ...p, tx: -p.tx * p.sd * -1, tz: -p.tz * p.sd * -1 }; q.tx = -p.tx * p.sd; q.tz = -p.tz * p.sd; put(arm, i, q); put(head, i, q); const e = head.instanceMatrix.array, x = e[i * 16] * 2.35 + e[i * 16 + 12], z = e[i * 16 + 2] * 2.35 + e[i * 16 + 14], c = streetLamps.colour(x, z, p.k); head.setColorAt(i, new THREE.Color(...c)); streetLamps.list.push({ x, y: p.y, z, c, h: 7.5, p: p.hv ? 0.95 : 0.8 }); }); for (const m of [arm, head]) { m.name = 'power-poles'; m.userData.cuttable = true; m.computeBoundingSphere(); scene.add(m); } }
   // ---- wires, hanging in a curve, and a line down to the houses
   const V = [], seg = pick(7, 5, 3), span = (a, b, sag) => { let q = a; for (let i = 1; i <= seg; i++) { const f = i / seg, n = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f - sag * 4 * f * (1 - f), a[2] + (b[2] - a[2]) * f]; V.push(...q, ...n); q = n; } };
   const tip = (p, x, y) => [p.x - p.tz * x - p.tx * 0.1, p.y + y, p.z + p.tx * x - p.tz * 0.1];

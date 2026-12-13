@@ -194,3 +194,7 @@ select { -webkit-appearance: none; appearance: none; }
 #hud .ct-open { width: 100%; font-weight: 600; } .touch #ctl button, .touch #ctl select { min-height: 36px; padding: 7px 11px; font-size: 13px; } .touch .ct-s { min-height: 38px; }
 @media (max-width: 760px) { #ctl { left: 12px; } }
 .touch #ctl { left: 316px; } @media (max-width: 760px) { .touch #ctl { left: 12px; } }
+#livebtn { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; font: 600 12px/1 inherit; font-family: inherit; color: #d99a96; background: #2a1514; border: 1px solid #7a2a26; border-radius: 4px; cursor: pointer; }
+#livebtn i { width: 8px; height: 8px; border-radius: 50%; background: #7a2a26; } #livebtn:hover { border-color: #e0352b; color: #fff; }
+#livebtn.on { color: #fff; background: #d8261c; border-color: #ff6a5e; box-shadow: 0 0 10px rgba(255,60,45,.75); } #livebtn.on i { background: #fff; animation: livedot 1.6s ease-in-out infinite; }
+@keyframes livedot { 50% { opacity: .25; } } @media (prefers-reduced-motion: reduce) { #livebtn.on i { animation: none; } }

@@ -111,5 +111,6 @@ export function buildKerbside(scene, S) {
     list.forEach((c, i) => { e.set(c.pitch, c.yaw, 0); q.setFromEuler(e); M.compose(pos.set(c.x, c.y, c.z), q, one); paint.setMatrixAt(i, M); dark.setMatrixAt(i, M); col.setHex(r() < 0.5 ? V.cols[(r() * V.cols.length) | 0] : PAL[(r() * PAL.length) | 0]); paint.setColorAt(i, col); });
     paint.name = 'kerb-paint'; dark.name = 'kerb-dark'; paint.castShadow = true; for (const m of [paint, dark]) { m.userData.cuttable = true; m.frustumCulled = false; scene.add(m); }
   }
-  return { parked, metres: Math.round(metres) };
+  const list = Object.entries(cars).flatMap(([t, L]) => L.map(c => ({ x: c.x, z: c.z, tx: Math.sin(c.yaw), tz: Math.cos(c.yaw), hl: VT[t].len / 2, hw: VT[t].w / 2 })));
+  return { list, parked, metres: Math.round(metres) };
 }

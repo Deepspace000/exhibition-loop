@@ -8,6 +8,8 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 
 - Every track in the area from map data, with elevations solved so tunnels, bridges and cuttings sit correctly. Track positions were checked against the Queensland Government rail centrelines: the median difference is about 1 m.
 - NGR (700 series) and IMU/SMU trains running to a timetable on the Suburban, Main and Ferny Grove lines, plus an Exhibition loop service (Roma Street, Central, Fortitude Valley, Mayne Fork, Exhibition, Normanby, Roma Street).
+- The trains follow the real Queensland Rail timetable (Translink open data, CC BY 4.0, `tools/make_timetable.py`, about two months ahead): every train that stops on this map, its platform line and its times. The Exhibition loop train is an extra. Delays and cancellations on the day are not known to the program.
+- A red Live button: Brisbane's time, weather and train timetable of this moment.
 - The Doomben line: Albion, Wooloowin, Eagle Junction, Clayfield, Hendra, Ascot and Doomben, with each station built to look like the real one. One train at a time uses the single track, and trains turn back at Doomben.
 - The suburbs along it, with about 7,600 more buildings in the style of each suburb: workers' cottages in Albion, gabled timber houses in Wooloowin, Queenslanders, stucco houses and brick flats in Clayfield, large white houses in Ascot and new rendered houses in Hendra. Eagle Farm and Doomben racecourses have grandstands and horses on the track.
 - Central station has its concourse over the tracks, with twelve moving escalators: eight between the platforms and the concourse, and four in two flights up from Ann Street.
@@ -41,7 +43,7 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 
 | Key | Action |
 | --- | --- |
-| Drag / right-drag / wheel | Orbit / pan / zoom |
+| Left drag / right drag / middle drag / wheel | Turn around a place / look around from where you are / move the map / zoom |
 | L | Follow a loop train and stay on it |
 | W A S D or arrows | Move the map (Shift is faster). In the "Walk inside" view: walk through the train, and get off when the doors are open at a station. In the "Walk freely" view: walk anywhere, and into any open train door to get on (Shift runs) |
 | E | In "Walk freely": go between the street and the nearest platform |

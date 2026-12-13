@@ -11,6 +11,7 @@ import { buildWorld, hAt, buildingUniforms } from './world.js';
 import { buildTrack } from './track.js';
 import { level, describe, MOMENTS, NAMES as DAYNAMES } from './crowds.js';
 import { fitPlatforms, warpPlatforms } from './platfit.js';
+import { buildLampLight, lampLight } from './lamplight.js';
 import { buildCutaway, buildOverhead, dressPlatforms, buildStreetLights, streetLamps, cut, platformLamps } from './extras.js';
 import { nightGlow } from './world.js';
 import { buildSigns, buildTraffic, buildPeople, signMats, lifeMats } from './life.js';
@@ -88,17 +89,18 @@ function updateSun() {
     const u = s.material.uniforms; u.sunPosition.value.copy(sunDir);
     u.turbidity.value = 2.2; u.rayleigh.value = THREE.MathUtils.lerp(2.6, 1.1, THREE.MathUtils.smoothstep(el, 0, 30)); u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.86;
   }
-  const warm = THREE.MathUtils.smoothstep(el, 0, 28);
+  const warm = THREE.MathUtils.smoothstep(el, 3, 30);
   if (el > -3) {
     lightDir.copy(sunDir); if (lightDir.y < 0.04) { lightDir.y = 0.04; lightDir.normalize(); }
-    sun.color.setRGB(1, THREE.MathUtils.lerp(0.5, 0.96, warm), THREE.MathUtils.lerp(0.2, 0.9, warm));
-    sun.intensity = 5.2 * THREE.MathUtils.smoothstep(el, -3, 12) + 4 * THREE.MathUtils.smoothstep(el, -1, 4) * (1 - THREE.MathUtils.smoothstep(el, 8, 20));      // strong low light at golden hour
-  } else { // moonlight
+    const gold = THREE.MathUtils.smoothstep(el, -1.5, 3) * (1 - THREE.MathUtils.smoothstep(el, 7, 24)); buildingUniforms.uGold.value = gold; buildingUniforms.uSunD.value.copy(lightDir);
+    sun.color.setRGB(1, THREE.MathUtils.lerp(0.36, 0.96, warm), THREE.MathUtils.lerp(0.055, 0.9, warm));
+    sun.intensity = 6.3 * THREE.MathUtils.smoothstep(el, -3, 12) + 11 * gold;      // strong low light at golden hour
+  } else { buildingUniforms.uGold.value = 0; // moonlight
     lightDir.set(-0.45, 0.72, 0.35).normalize(); sun.color.setRGB(0.55, 0.68, 1); sun.intensity = 0.5 * THREE.MathUtils.smoothstep(-el, 3, 9);
   }
   hemi.intensity = 0.13 + 0.07 * day; hemi.color.setRGB(THREE.MathUtils.lerp(0.25, 0.74, day), THREE.MathUtils.lerp(0.33, 0.83, day), 1);
   hemi.groundColor.setRGB(0.42 * day + 0.04, 0.4 * day + 0.04, 0.34 * day + 0.05);
-  renderer.toneMappingExposure = THREE.MathUtils.lerp(1.1, 0.45, day);
+  renderer.toneMappingExposure = THREE.MathUtils.lerp(1.1, 0.45, day) * (el > -3 ? 1 + 0.12 * buildingUniforms.uGold.value : 1);
   stars.material.opacity = env.night * 0.9;
   const fogDay = new THREE.Color(0xb4d0ee), fogDusk = new THREE.Color(0xe3a878), fogNight = new THREE.Color(0x0c1530);
   scene.fog.color.copy(fogNight).lerp(fogDusk, THREE.MathUtils.smoothstep(el, -8, 2)).lerp(fogDay, THREE.MathUtils.smoothstep(el, 2, 18));
@@ -203,7 +205,7 @@ async function boot() {
   { const { mats, ...n } = buildFronts(scene, world.S); APP.front = n; for (const m of mats) nightGlow.push(m); }
   try { const ml = APP.mall = mall?.buildMall(scene, world.S); if (ml) hooks.tick.push(() => ml.update(env.night)); } catch (e) { console.error('mall not built', e); }
   APP.marks = buildRoadMarks(scene, world.S, APP.roadsigns);
-  APP.kerb = buildKerbside(scene, world.S);
+  APP.kerb = buildKerbside(scene, world.S); APP.life.people.step.park(APP.kerb.list); APP.life.people.step.traffic(APP.life.traffic);
   APP.bridges = buildBridges(scene, world.S); hooks.tick.push(() => APP.bridges.update(env.night, env.minutes));
   try { const m = await import('./arts.js'), ar = APP.arts = m.buildArts(scene, world.S); hooks.tick.push((sdt, dt) => ar.update(dt, env.night)); } catch (e) { console.error('arts precinct not loaded', e); }
   try { const m = await import('./southbris.js'), sb = APP.south = m.buildSouth(scene, world.S); hooks.tick.push((sdt, dt) => sb.update(dt, env.night)); } catch (e) { console.error('South Brisbane not loaded', e); }
@@ -216,7 +218,7 @@ async function boot() {
   const fx = APP.nightfx = buildNightFx(scene, world.S); hooks.tick.push((sdt, dt) => fx.update(dt, env.night));
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
   hooks.tick.push((sdt, dt) => river.update(dt, APP.weather ? APP.weather.state.wind : 0.2, APP.weather ? APP.weather.state.rain : 0, env.night));
-  APP.power = buildPower(scene, world.S, APP.roadsigns.poles); buildStreetLights(scene, world.S, APP.power.list); delete APP.power.list;
+  APP.power = buildPower(scene, world.S, APP.roadsigns.poles); buildStreetLights(scene, world.S, APP.power.list); delete APP.power.list; APP.lamps = buildLampLight(streetLamps.list, world.S.meta.bounds);
   if (LITE) { const S = world.S; S._bg = S._sg = S.fronts = null; S.streets = {}; for (const b of S.buildings) delete b.front; }       // only needed while building
   // the number of cars and people follows the hour and the weekday
   let crowdMin = null, crowdDay = null, crowdT = 0;
@@ -237,6 +239,7 @@ async function boot() {
   speed.className = 'speed'; speed.prepend(Object.assign(document.createElement('span'), { textContent: 'Speed' })); $('buttons').appendChild(speed);
   APP.setRate = r => { env.rate = r; for (const b of sb) b.classList.toggle('on', b._r === r); }; APP.setRate(env.rate);
   await loader.step('Trains and signals', 0.97);
+  try { const t = await import('./timetable.js'); if (await t.loadTimetable()) { APP.timetable = t.tripsFor; APP.timetableDate = d => t.dateText(t.dateOf(d)); } } catch (e) { console.warn('timetable', e); }
   try { const m = await import('./sim.js'); await m.initSim(APP); } catch (e) { console.warn('sim not loaded', e); }
   try { const s = await import('./service.js'); s.buildService(APP); const m = await import('./traininfo.js'); m.buildTrainInfo(APP); } catch (e) { console.error('train info not loaded', e); }
   try { const m = await import('./panel.js'); m.buildPanel(APP); } catch (e) { console.error('panel not loaded', e); }
@@ -295,7 +298,7 @@ async function boot() {
     lifeMats.head.color.setRGB(6 * env.night + 0.9, 5.6 * env.night + 0.9, 4.6 * env.night + 0.85); lifeMats.tail.color.setRGB(4 * env.night + 0.5, 0.02, 0.02); ferryMats.glass.emissiveIntensity = 0.7 * env.night; ferryMats.label?.color.setScalar(0.85 - 0.6 * env.night); if (lifeMats.bus) lifeMats.bus.emissiveIntensity = 0.85 * env.night;
     for (const m of signMats) m.emissiveIntensity = 0.55 * env.night;
     for (const g of nightGlow) g[0].emissiveIntensity = g[1] * env.night;
-    streetLamps.mat.color.setRGB(6 * env.night, 4.6 * env.night, 2.6 * env.night);
+    streetLamps.mat.color.setScalar(6 * env.night); lampLight.lampOn.value = env.night > 0.15 ? 5 * env.night : 0;
     if (shadeT-- <= 0) { renderer.shadowMap.needsUpdate = true; shadeT = pick(1, 2); trim(); } if (LITE) pace(dt);      // shadows are redrawn every second frame (every third on a tablet)
     cullTrains(); scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once a frame, not again for the shadows and the reflection
     river.before(camera); composer.render(); river.after();
