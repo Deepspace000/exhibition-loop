@@ -1,7 +1,7 @@
 // Kerbside: footpaths, kerbs, grass verges, parking strips and parked cars along the streets.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hAt, rng, resample, nightGlow, kerbOf, KERB } from './world.js';
+import { hAt, rng, seedAt, resample, nightGlow, kerbOf, KERB } from './world.js';
 import { VT } from './life.js';
 
 function kerbTexture(style, seed) {       // across = along the street (6 m, repeats); down = from the road edge outwards. Top half: parking allowed; bottom half: no parking.
@@ -38,7 +38,7 @@ function kerbTexture(style, seed) {       // across = along the street (6 m, rep
 
 const PAL = [0xf2f2f2, 0xd9dadb, 0x1c1c1e, 0x8a8d91, 0x2f5f9e, 0xa8261f, 0x4b4f55, 0x7c8a6e, 0xc9b28a, 0x23344f, 0x5e2a2a, 0x2f6f5a, 0xb8bcc0, 0xd8c79a, 0x3d4a6b];
 export function buildKerbside(scene, S) {
-  const r = rng(4242), bufs = {}, cars = { car: [], suv: [], ute: [], van: [] }, PICK = ['car', 'car', 'car', 'car', 'car', 'suv', 'suv', 'suv', 'ute', 'van'];
+  let r = rng(4242); const bufs = {}, cars = { car: [], suv: [], ute: [], van: [] }, PICK = ['car', 'car', 'car', 'car', 'car', 'suv', 'suv', 'suv', 'ute', 'van'];
   // buildings by grid cell, so nothing is parked inside one
   const grid = new Map(), cell = 40;
   S.buildings.forEach(b => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of b.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
@@ -63,7 +63,7 @@ export function buildKerbside(scene, S) {
   };
   let ri = -1, parked = 0, metres = 0;
   for (const rd of S.roads) {
-    ri++; const style = kerbOf(rd, S); if (!style) continue;
+    ri++; const style = kerbOf(rd, S); if (!style) continue; { const e = rd.p[rd.p.length - 1]; r = rng(seedAt(rd.p[0][0] + e[0] * 0.37, rd.p[0][1] + e[1] * 0.37, 10)); }      // each street draws from its own seed
     const K = KERB[style], B = bufs[style] || (bufs[style] = { p: [], uv: [], idx: [] }), pts = resample(rd.p, 4), n = pts.length, hw = rd.w / 2, lift = 0.12 + (ri % 9) * 0.006;
     const T = [], D = [0];
     for (let i = 0; i < n; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; T.push([tx / L, tz / L]); if (i) D.push(D[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); }
@@ -85,7 +85,7 @@ export function buildKerbside(scene, S) {
       }
       if (!K.park) continue;
       const occ = style === 'cityP' ? 0.62 : 0.4, gap = 6;
-      for (let d = 15; d < D[n - 1] - 15 && parked < 7000; d += gap) {      // bay centres line up with the painted marks (every 6 m)
+      for (let d = 15; d < D[n - 1] - 15; d += gap) {      // bay centres line up with the painted marks (every 6 m)
         if (r() > occ) continue;
         let i = 0; while (i < n - 2 && D[i + 1] < d) i++; if (np[i] || np[Math.max(0, i - 1)] || np[Math.min(n - 2, i + 1)]) continue; const f = (d - D[i]) / Math.max(1e-6, D[i + 1] - D[i]), tx = T[i][0], tz = T[i][1];
         const cx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, cz = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f, off = hw + 1.02 + r() * 0.12, x = cx - tz * off * s, z = cz + tx * off * s;
@@ -108,7 +108,7 @@ export function buildKerbside(scene, S) {
   for (const type of Object.keys(cars)) {
     const list = cars[type]; if (!list.length) continue; const V = VT[type];
     const paint = new THREE.InstancedMesh(mergeGeometries(V.paint()), paintMat, list.length), dark = new THREE.InstancedMesh(mergeGeometries(V.dark()), darkMat, list.length);
-    list.forEach((c, i) => { e.set(c.pitch, c.yaw, 0); q.setFromEuler(e); M.compose(pos.set(c.x, c.y, c.z), q, one); paint.setMatrixAt(i, M); dark.setMatrixAt(i, M); col.setHex(r() < 0.5 ? V.cols[(r() * V.cols.length) | 0] : PAL[(r() * PAL.length) | 0]); paint.setColorAt(i, col); });
+    list.forEach((c, i) => { r = rng(seedAt(c.x, c.z, 11)); e.set(c.pitch, c.yaw, 0); q.setFromEuler(e); M.compose(pos.set(c.x, c.y, c.z), q, one); paint.setMatrixAt(i, M); dark.setMatrixAt(i, M); col.setHex(r() < 0.5 ? V.cols[(r() * V.cols.length) | 0] : PAL[(r() * PAL.length) | 0]); paint.setColorAt(i, col); });
     paint.name = 'kerb-paint'; dark.name = 'kerb-dark'; paint.castShadow = true; for (const m of [paint, dark]) { m.userData.cuttable = true; m.frustumCulled = false; scene.add(m); }
   }
   const list = Object.entries(cars).flatMap(([t, L]) => L.map(c => ({ x: c.x, z: c.z, tx: Math.sin(c.yaw), tz: Math.cos(c.yaw), hl: VT[t].len / 2, hw: VT[t].w / 2 })));

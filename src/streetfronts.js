@@ -1,7 +1,7 @@
 // What you see at footpath level: real shops in their real places (names and kinds from OpenStreetMap), awnings over the footpath,
 // and the well-known old hotels and shops along the main streets, painted to match photographs of them.
 import * as THREE from 'three';
-import { hAt, rng, inMap } from './world.js';
+import { hAt, rng, seedAt, inMap } from './world.js';
 import { buildingGrid, streetGrid } from './nearby.js';
 import { pick, settle } from './device.js';
 import { KIND, LOBBY, LACE, SIGN, FONT, shopTexture, heroTexture } from './shoppaint.js';
@@ -86,11 +86,11 @@ function geometry(T) {
   g.setIndex(T.i); return g;
 }
 export function buildFronts(scene, S) {
-  const r = rng(909), F = list(), H = list(), A = list(), signs = [], heroes = [], mats = [], stats = { ...S.frontPlan, bays: 0, signs: 0, awnings: 0 }, col = new THREE.Color();
+  let r = rng(909); const F = list(), H = list(), A = list(), signs = [], heroes = [], mats = [], stats = { ...S.frontPlan, bays: 0, signs: 0, awnings: 0 }, col = new THREE.Color();
   const idx = (T, o) => T.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
   const quad = (T, P, n, v) => { const o = T.p.length / 3; for (const q of P) { T.p.push(...q); T.n.push(...n); } T.u.push(v[0], v[1], v[2], v[1], v[2], v[3], v[0], v[3]); idx(T, o); };
   const face = (P, n, hex) => { const o = A.p.length / 3; col.setHex(hex); for (const q of P) { A.p.push(...q); A.n.push(...n); A.c.push(col.r, col.g, col.b); } idx(A, o); };
-  for (const w of S.fronts) {
+  for (const w of S.fronts) { r = rng(seedAt(w.a[0] + w.q[0] * 0.37, w.a[1] + w.q[1] * 0.37, 20));      // each wall draws from its own seed
     // u runs left to right as seen from the street; d is the distance out from the wall
     const R = [w.nz, -w.nx], fl = (w.q[0] - w.a[0]) * R[0] + (w.q[1] - w.a[1]) * R[1] > 0, left = fl ? w.a : w.q, L = w.L, N = [w.nx, 0, w.nz], h = w.hero, tall = w.b.h > 30;
     const at = (u, d, y) => [left[0] + R[0] * u + w.nx * d, y, left[1] + R[1] * u + w.nz * d], ground = u => { const q = at(u, 1, 0); return hAt(q[0], q[2]); };
@@ -126,7 +126,7 @@ export function buildFronts(scene, S) {
   for (let a = 0; a < signs.length; a += PER) {
     const c = document.createElement('canvas'), T = list(); c.width = c.height = 1024 * f | 0; const g = c.getContext('2d'); g.scale(f, f);
     signs.slice(a, a + PER).forEach((s, k) => {
-      const X = (k % 4) * 256, Y = (k >> 2) * 32, fo = s.hero ? '600 {s}px Georgia' : FONT[(r() * FONT.length) | 0]; g.fillStyle = s.st[0]; g.fillRect(X, Y, 256, 32); let z = 23; g.font = fo.replace('{s}', z); while (g.measureText(s.t).width > 242 && z > 9) { z--; g.font = fo.replace('{s}', z); }
+      const X = (k % 4) * 256, Y = (k >> 2) * 32, fo = s.hero ? '600 {s}px Georgia' : FONT[(rng(seedAt(s.P[0][0], s.P[0][2], 21))() * FONT.length) | 0]; g.fillStyle = s.st[0]; g.fillRect(X, Y, 256, 32); let z = 23; g.font = fo.replace('{s}', z); while (g.measureText(s.t).width > 242 && z > 9) { z--; g.font = fo.replace('{s}', z); }
       g.fillStyle = s.st[1]; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s.t, X + 128, Y + 17); const want = Math.hypot(s.P[1][0] - s.P[0][0], s.P[1][2] - s.P[0][2]) / (s.P[2][1] - s.P[0][1]) * 32, tw = Math.min(255, Math.max(want, g.measureText(s.t).width + 10));
       quad(T, s.P, s.N, [(X + 128 - tw / 2) / 1024, 1 - (Y + 31.5) / 1024, (X + 128 + tw / 2) / 1024, 1 - (Y + 0.5) / 1024]);
     });

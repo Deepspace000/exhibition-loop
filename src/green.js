@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { openLawns } from './parkland.js';
-import { W, grounds, outside, hAt, rng, resample, kerbOf, KERB, onCarriageway } from './world.js';
+import { W, grounds, outside, hAt, rng, seedAt, resample, kerbOf, KERB, onCarriageway } from './world.js';
 
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 const polyArea = p => { let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(A) / 2; };
@@ -67,7 +67,7 @@ function birdGeo() {
 }
 
 export function buildGreen(scene, S) {
-  const r = rng(2026), SZ = 2048, GS = grounds(), GR = GS.map(g => g.meta), D = new Uint8Array(SZ * SZ * GR.length), m = W.meta;
+  let r = rng(2026); const seed = (x, z, k) => { r = rng(seedAt(x, z, k)); }, SZ = 2048, GS = grounds(), GR = GS.map(g => g.meta), D = new Uint8Array(SZ * SZ * GR.length), m = W.meta;
   // ---- mask: red = blocked (building, road, track, water), green = park
   GR.forEach((m, mi) => {
   const c = document.createElement('canvas'); c.width = c.height = SZ; const g = c.getContext('2d', { willReadFrequently: true });
@@ -94,14 +94,14 @@ export function buildGreen(scene, S) {
   const put = (x, z, sp, k = 1, col) => { if (!blocked(x, z)) T[sp].push([x, z, k, col]); };
   const pick = (w) => { let t = r(); for (const k in w) { t -= w[k]; if (t <= 0) return k; } return 'broad'; };
   const STREET = { broad: 0.42, poin: 0.22, palm: 0.14, gum: 0.1, fig: 0.12 }, PARK = { broad: 0.45, fig: 0.14, palm: 0.12, poin: 0.12, gum: 0.17 }, BUSH = { gum: 0.55, broad: 0.45 }, GARDEN = { broad: 0.4, fig: 0.24, palm: 0.2, poin: 0.12, gum: 0.04 }, tipz = m.edge ?? 1e9;
-  for (const t of S.trees) put(t[0], t[1], t[2] || pick(STREET), t[3] || 1); for (const t of S.wet || []) T[t[2]].push([t[0], t[1], t[3]]);
+  for (const t of S.trees) { seed(t[0], t[1], 1); put(t[0], t[1], t[2] || pick(STREET), t[3] || 1); } for (const t of S.wet || []) T[t[2]].push([t[0], t[1], t[3]]);
   const scatter = (a, n, fn) => {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of a.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
     for (let i = 0, tries = 0; i < n && tries < n * 6; tries++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (inPoly(a.p, x, z)) { fn(x, z); i++; } }
   };
   const spots = [], flocks = [], FLOWERS = [0xe0312c, 0xf6c21a, 0xd9368b, 0xf4f1e6, 0xf07d1a, 0x7d4fc4, 0xf48fb1, 0xc2185b];
   for (const a of S.areas) {
-    const A = polyArea(a.p), roma = /Roma Street/.test(a.n || ''), garden = roma || /Botanic|South Bank/.test(a.n || '');
+    seed(a.p[0][0], a.p[0][1], 2); const A = polyArea(a.p), roma = /Roma Street/.test(a.n || ''), garden = roma || /Botanic|South Bank/.test(a.n || '');
     if (a.k === 'wood') { scatter(a, Math.min(3000, A / 55), (x, z) => put(x, z, pick(z > tipz ? GARDEN : BUSH))); scatter(a, Math.min(1500, A / 90), (x, z) => put(x, z, 'shrub')); }
     else if (a.k === 'scrub') { scatter(a, Math.min(2000, A / 60), (x, z) => put(x, z, 'shrub')); scatter(a, Math.min(600, A / 260), (x, z) => put(x, z, pick(BUSH), 0.75)); }
     else if (a.k === 'grass') scatter(a, Math.min(300, A / 520), (x, z) => put(x, z, pick(PARK)));
@@ -121,7 +121,7 @@ export function buildGreen(scene, S) {
   // street trees: one species per street
   const LEAFY = { residential: 0.62, tertiary: 0.55, secondary: 0.5, primary: 0.42, unclassified: 0.5, living_street: 0.6, trunk: 0.25 };
   for (const rd of S.roads) {
-    const pr = LEAFY[rd.k]; if (!pr || rd.br || rd.layer < 0) continue;
+    const pr = LEAFY[rd.k]; if (!pr || rd.br || rd.layer < 0) continue; { const e = rd.p[rd.p.length - 1]; seed(rd.p[0][0] + e[0] * 0.37, rd.p[0][1] + e[1] * 0.37, 3); }
     const pts = resample(rd.p, 8), adel = rd.n === 'Adelaide Street', sp = adel ? 'fig' : pick(STREET), st = kerbOf(rd, S), off = rd.w / 2 + (st ? KERB[st].park + 0.25 + (st === 'city' || st === 'cityP' ? 0.75 : 0.65) : 2.6);
     for (let i = 1; i < pts.length - 1; i += 2) {
       const a = pts[i - 1], b = pts[i + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
@@ -137,11 +137,11 @@ export function buildGreen(scene, S) {
   const YARD = { broad: 0.34, poin: 0.16, palm: 0.2, gum: 0.14, fig: 0.16 };
   for (const b of S.buildings) {
     if (b.h > 10.5 || b.c === 'roof' || b.c === 'industrial' || b.c === 'retail' || b.c === 'commercial' || polyArea(b.p) > 420) continue;
-    let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length;
+    let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length; seed(cx, cz, 4);
     for (let i = 0; i < 5; i++) { const t = r() * 6.283, q = 7.5 + r() * 9; put(cx + Math.cos(t) * q, cz + Math.sin(t) * q, pick(YARD), 0.7 + r() * 0.45); }
     for (let i = 0; i < 6; i++) { const t = r() * 6.283, q = 6 + r() * 7; put(cx + Math.cos(t) * q, cz + Math.sin(t) * q, 'shrub', 0.8); }
     let best = null, bd = 46; const gx = Math.floor(cx / 30), gz = Math.floor(cz / 30);
-    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const q of rgrid.get((gx + i) + ',' + (gz + j)) || []) { const d = Math.hypot(q[0] - cx, q[1] - cz); if (d < bd) { bd = d; best = q; } }
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const q of rgrid.get((gx + i) + ',' + (gz + j)) || []) { const d = Math.hypot(q[0] - cx, q[1] - cz); if (d < bd || (d === bd && best && q[2] > best[2])) { bd = d; best = q; } }      // where two streets meet, the wider one wins, whatever the order of the list
     if (!best) continue;
     const dx = (best[0] - cx) / bd, dz = (best[1] - cz) / bd, px = -dz, pz = dx; let f = 0, hwid = 0;
     for (const q of b.p) { f = Math.max(f, (q[0] - cx) * dx + (q[1] - cz) * dz); hwid = Math.max(hwid, Math.abs((q[0] - cx) * px + (q[1] - cz) * pz)); }
@@ -178,7 +178,7 @@ export function buildGreen(scene, S) {
     const mat = sp === 'flower' || sp === 'bed' ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }) : leaf(sp !== 'palm'); if (sp === 'palm') mat.side = THREE.DoubleSide;
     const mesh = new THREE.InstancedMesh(GEO[sp], mat, list.length);
     list.forEach((t, i) => {
-      const x = t[0], z = t[1], k = t[2], y = hAt(x, z); let h, w, th = 0, tr = 0.25, tc = 0x4a3b2e, cy, sy;
+      const x = t[0], z = t[1], k = t[2], y = hAt(x, z); seed(x, z, 5); let h, w, th = 0, tr = 0.25, tc = 0x4a3b2e, cy, sy;
       if (sp === 'broad') { h = (7 + r() * 6) * k; w = (5.5 + r() * 3.5) * k; th = h * 0.5; cy = h * 0.66; sy = h * 0.52; col.setHSL(0.28 + r() * 0.07, 0.5 + r() * 0.2, 0.06 + r() * 0.05); }
       else if (sp === 'fig') { h = (12 + r() * 5) * k; w = (12 + r() * 6) * k; th = h * 0.5; tr = 0.75; cy = h * 0.62; sy = h * 0.5; col.setHSL(0.31 + r() * 0.05, 0.55 + r() * 0.15, 0.045 + r() * 0.03); }
       else if (sp === 'gum') { h = (13 + r() * 9) * k; w = (5 + r() * 2.5) * k; th = h * 0.7; tr = 0.24; tc = 0xb9b1a0; cy = h * 0.72; sy = h * 0.3; col.setHSL(0.25 + r() * 0.05, 0.3 + r() * 0.14, 0.08 + r() * 0.05); }
@@ -197,16 +197,16 @@ export function buildGreen(scene, S) {
   // front hedges and fences
   const bx = new THREE.BoxGeometry(1, 1, 1), hedges = fronts.filter(f => f[4] === 0), fences = fronts.filter(f => f[4] !== 0);
   const hm = new THREE.InstancedMesh(bx, leaf(false), hedges.length), fm = new THREE.InstancedMesh(bx, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), fences.length);
-  hedges.forEach((f, i) => { Q.setFromAxisAngle(UP, f[2]); const hh = 0.8 + r() * 0.6; M.compose(P.set(f[0], hAt(f[0], f[1]) + hh / 2 - 0.05, f[1]), Q, Sc.set(0.75 + r() * 0.3, hh, f[3])); hm.setMatrixAt(i, M); hm.setColorAt(i, col.setHSL(0.28 + r() * 0.06, 0.5, 0.06 + r() * 0.04)); });
-  fences.forEach((f, i) => { Q.setFromAxisAngle(UP, f[2]); const hh = f[4] === 1 ? 0.95 : 1.25; M.compose(P.set(f[0], hAt(f[0], f[1]) + hh / 2 - 0.05, f[1]), Q, Sc.set(0.07, hh, f[3])); fm.setMatrixAt(i, M); fm.setColorAt(i, col.setHex(f[4] === 1 ? [0xf2efe6, 0xe9e2cf, 0xdfe6e2][i % 3] : [0x8a6a4a, 0x6f5a45, 0x9a8b78][i % 3])); });
+  hedges.forEach((f, i) => { seed(f[0], f[1], 6); Q.setFromAxisAngle(UP, f[2]); const hh = 0.8 + r() * 0.6; M.compose(P.set(f[0], hAt(f[0], f[1]) + hh / 2 - 0.05, f[1]), Q, Sc.set(0.75 + r() * 0.3, hh, f[3])); hm.setMatrixAt(i, M); hm.setColorAt(i, col.setHSL(0.28 + r() * 0.06, 0.5, 0.06 + r() * 0.04)); });
+  fences.forEach((f, i0) => { const i = Math.abs(Math.round(f[0]) * 7 + Math.round(f[1]) * 13); Q.setFromAxisAngle(UP, f[2]); const hh = f[4] === 1 ? 0.95 : 1.25; M.compose(P.set(f[0], hAt(f[0], f[1]) + hh / 2 - 0.05, f[1]), Q, Sc.set(0.07, hh, f[3])); fm.setMatrixAt(i0, M); fm.setColorAt(i0, col.setHex(f[4] === 1 ? [0xf2efe6, 0xe9e2cf, 0xdfe6e2][i % 3] : [0x8a6a4a, 0x6f5a45, 0x9a8b78][i % 3])); });
   hm.name = 'green-hedge'; fm.name = 'green-fence'; for (const mm of [hm, fm]) { mm.receiveShadow = true; mm.userData.cuttable = true; scene.add(mm); }
   counts.hedges = hedges.length; counts.fences = fences.length;
 
   // ---- birds: flocks circling over the parks and the river
-  for (let i = 0; i < 6; i++) flocks.push({ x: m.xmin + 300 + r() * (m.xmax - m.xmin - 600), z: m.zmin + 300 + r() * (m.zmax - m.zmin - 600) });
+  r = rng(2027); for (let i = 0; i < 6; i++) flocks.push({ x: m.xmin + 300 + r() * (m.xmax - m.xmin - 600), z: m.zmin + 300 + r() * (m.zmax - m.zmin - 600) });
   const KINDS = [[0xf4f2ea, 1.5, 5, 0.9], [0x2f9d4a, 0.75, 13, 1.7], [0x17181a, 1.05, 7, 1.1], [0xe9e9e4, 0.9, 8, 1.2]];   // ibis, lorikeet, crow, corella: colour, size, flap rate, speed
   const birds = [];
-  flocks.forEach((f, fi) => {
+  flocks.forEach((f, fi) => { seed(f.x, f.z, 7);
     const K = KINDS[f.park ? (r() * 4 | 0) : (r() < 0.5 ? 0 : 2)], n = 5 + (r() * 12 | 0); f.R = 25 + r() * 70; f.w = (r() < 0.5 ? -1 : 1) * K[3] * 11 / f.R; f.y = hAt(f.x, f.z) + 16 + r() * 30; f.th = r() * 6.283;
     for (let i = 0; i < n; i++) birds.push({ f, K, ph: (r() - 0.5) * 0.7, dr: (r() - 0.5) * 12, dy: (r() - 0.5) * 6, s: r() * 6.283 });
   });

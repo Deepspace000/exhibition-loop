@@ -1,23 +1,24 @@
 // Brisbane Airport: the paving, painted lines and lights of the airfield, the control tower and the bridges to the planes. Everything is placed from the map (data/airfield.json, made by tools/make_airfield.py).
 import * as THREE from 'three';
 import { settle, LITE } from './device.js';
-import { hAt, W } from './world.js';
+import { hAt, W, rng } from './world.js';
 import { buildTower, buildBridges } from './airparts.js';
 
 const b64 = s => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return a; };
 const canvas = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return settle(t); };
-const noise = (g, w, h, n, a) => { for (let i = 0; i < n; i++) { const v = Math.random() < 0.5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},${a * Math.random()})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } };
+const RND = rng(7310);      // one fixed seed: the same stains and tyre marks on every load
+const noise = (g, w, h, n, a) => { for (let i = 0; i < n; i++) { const v = RND() < 0.5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},${a * RND()})`; g.fillRect(RND() * w, RND() * h, 1 + RND() * 2, 1 + RND() * 2); } };
 const PAVE = 0.1, PAINT = 0.16;      // heights above the ground
 
 export function buildAirport(scene, F) {
   const m = W.more.find(g => g.id === 'airport').meta, C = m.cell, out = { F, night: { value: 0 }, group: new THREE.Group() }, G = out.group; G.name = 'airport'; scene.add(G);
   // ---------------------------------------------------------------- paving
   const concrete = canvas(512, 512, (g, w, h) => {      // 30.4 m square: four by four slabs
-    g.fillStyle = '#a9a8a2'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const d = (Math.random() - 0.5) * 12; g.fillStyle = `rgba(${d > 0 ? 255 : 0},${d > 0 ? 255 : 0},${d > 0 ? 245 : 0},${Math.abs(d) / 110})`; g.fillRect(i * 128, j * 128, 128, 128); }
-    noise(g, w, h, 9000, 0.06); for (let i = 0; i < 22; i++) { const x = Math.random() * w, y = Math.random() * h, r = 5 + Math.random() * 26, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(50,46,40,.16)'); q.addColorStop(1, 'rgba(50,46,40,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    g.fillStyle = '#a9a8a2'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const d = (RND() - 0.5) * 12; g.fillStyle = `rgba(${d > 0 ? 255 : 0},${d > 0 ? 255 : 0},${d > 0 ? 245 : 0},${Math.abs(d) / 110})`; g.fillRect(i * 128, j * 128, 128, 128); }
+    noise(g, w, h, 9000, 0.06); for (let i = 0; i < 22; i++) { const x = RND() * w, y = RND() * h, r = 5 + RND() * 26, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(50,46,40,.16)'); q.addColorStop(1, 'rgba(50,46,40,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
     g.strokeStyle = 'rgba(58,57,54,.75)'; g.lineWidth = 1.6; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, h); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); }
   });
-  const tar = canvas(512, 512, (g, w, h) => { g.fillStyle = '#6f7072'; g.fillRect(0, 0, w, h); noise(g, w, h, 16000, 0.09); for (let i = 0; i < 12; i++) { g.strokeStyle = `rgba(30,30,32,${0.05 + Math.random() * 0.12})`; g.lineWidth = 1 + Math.random() * 2; const x = Math.random() * w; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 40 * Math.random(), h * 0.3, x - 40 * Math.random(), h * 0.7, x, h); g.stroke(); } });
+  const tar = canvas(512, 512, (g, w, h) => { g.fillStyle = '#6f7072'; g.fillRect(0, 0, w, h); noise(g, w, h, 16000, 0.09); for (let i = 0; i < 12; i++) { g.strokeStyle = `rgba(30,30,32,${0.05 + RND() * 0.12})`; g.lineWidth = 1 + RND() * 2; const x = RND() * w; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 40 * RND(), h * 0.3, x - 40 * RND(), h * 0.7, x, h); g.stroke(); } });
   const LOOK = [[0xb4b3aa, tar, 24], [0xd2d2d0, tar, 24], [0xffffff, concrete, 30.4], [0xc2c3c4, tar, 24]], T = new Uint16Array(b64(F.tri).buffer), K = b64(F.kind), mats = LOOK.map(([color, map], k) => new THREE.MeshStandardMaterial({ color, map, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 - k, polygonOffsetUnits: -2 - k })); out.mats = mats;
   for (let k = 0; k < 4; k++) {
     const p = [], ix = [], at = new Map(), put = (x, z) => { const key = Math.round(x * 10) * 200003 + Math.round(z * 10); let i = at.get(key); if (i === undefined) { at.set(key, i = p.length / 3); p.push(x, hAt(x, z) + PAVE + k * 0.006, z); } return i; };
@@ -52,7 +53,7 @@ export function buildAirport(scene, F) {
     const h = r.w / 2; for (const d of [-h + 1.4, h - 1.4]) bar(0, L, d - 0.45, d + 0.45); for (let s = 84; s + 30 < L - 80; s += 50) bar(s, s + 30, -0.45, 0.45);
     for (const e of [0, 1]) { const S = s => e ? L - s : s, N = r.w > 50 ? 16 : 12, mid = r.w > 50 ? 3.6 : 1.8 * 2, st = (h - 3 - mid / 2) / (N / 2);      // both ends: threshold stripes, name, touchdown marks
       for (const g of [-1, 1]) { for (let i = 0; i < N / 2; i++) { const d = g * (mid / 2 + st * (i + 0.25)); bar(S(6), S(36), d, d + g * st * 0.5); } bar(S(400), S(460), g * 9, g * 18); for (const [s, c] of [[150, 3], [300, 3], [600, 2], [750, 2], [900, 1]]) for (let i = 0; i < c; i++) bar(S(s), S(s + 22.5), g * (9 + i * 3.3), g * (9 + i * 3.3 + 1.8)); }
-      for (let i = 0; i < 90; i++) { const s = 260 + Math.abs((Math.random() + Math.random() - 1)) * 620, d = (Math.random() < 0.5 ? -1 : 1) * (2.6 + Math.random() * 2.6), l = 30 + Math.random() * 90; bar(S(s), S(s + l), d, d + 0.45, RUB, PAINT - 0.02); }      // rubber left by landing wheels
+      for (let i = 0; i < 90; i++) { const s = 260 + Math.abs((RND() + RND() - 1)) * 620, d = (RND() < 0.5 ? -1 : 1) * (2.6 + RND() * 2.6), l = 30 + RND() * 90; bar(S(s), S(s + l), d, d + 0.45, RUB, PAINT - 0.02); }      // rubber left by landing wheels
       names.push({ t: r.n[e], c: at(S(57), 0), u: e ? [-u[0], -u[1]] : u });
     }
   }

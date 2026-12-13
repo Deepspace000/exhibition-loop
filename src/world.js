@@ -35,6 +35,8 @@ function sampleGrid(key, x, z) {
 export const hAt = (x, z) => sampleGrid('H', x, z);
 export const hAt0 = (x, z) => sampleGrid('H0', x, z);
 
+// A seed from a place on the map, so that anything built there comes out the same whatever else is loaded and in whatever order. k tells different uses apart.
+export const seedAt = (x, z, k = 0) => (Math.imul(Math.round(x * 8), 73856093) ^ Math.imul(Math.round(z * 8), 19349663) ^ Math.imul(k + 1, 83492791)) >>> 0;
 export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 function inPoly(p, x, z) {
