@@ -49,6 +49,38 @@ export function buildControl(APP, DAYS) {
       out.push(row(btn('All settings', false, () => APP.shell.openSettings()))); return out;
     }],
   };
+  // ---- Stats: what is in the model, counted. The top part changes as you watch; the rest is counted once.
+  const num = v => v == null || Number.isNaN(v) ? '–' : Math.round(v).toLocaleString('en-AU'), km = m => (m / 1000).toFixed(m < 100000 ? 1 : 0) + ' km';
+  const lengthOf = L => { let t = 0; for (const o of L) { const p = o.p; if (p) for (let i = 1; i < p.length; i++) t += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); } return t; };
+  let fixed = null; const pic = { fps: 0, tri: 0, calls: 0, n: 0, t: 0, on: false };
+  const meter = () => {      // counts one frame's triangles while the Stats tab is open
+    const info = APP.renderer.info; if (el.hidden || tab !== 'stats') { info.autoReset = true; pic.on = false; return; } requestAnimationFrame(meter);
+    info.autoReset = false; pic.tri = info.render.triangles; pic.calls = info.render.calls; info.reset(); pic.n++; const now = performance.now(); if (now - pic.t >= 1000) { pic.fps = pic.n * 1000 / (now - pic.t); pic.n = 0; pic.t = now; }
+  };
+  const statsFixed = () => {
+    const S = APP.world.S, G = APP.green?.counts || {}, R = APP.roadsigns?.counts || {}, P = APP.power || {}, St = APP.stations?.counts || {}, A = APP.airport?.F || {}, K = APP.kerb || {}, gr = Object.values(APP.graffiti?.count || {}).reduce((a, b) => a + b, 0);
+    return [
+      ['Roads', [['Roads', num(S.roads.length)], ['Length of all roads', km(lengthOf(S.roads))], ['Kerb', km(K.metres)], ['Parked cars', num(K.parked)], ['Parked Uber cars', num(K.uber)], ['Junctions with traffic lights', num(R.junctions)], ['Traffic lights', num(R.heads)], ['Traffic light poles', num(R.signalPoles)], ['Road signs', num(R.plates)],
+        ['Stop signs', num(R.stop)], ['Give way signs', num(R.give)], ['Speed signs', num(R.speed)], ['Street name signs', num(R.blade)], ['Street lamps', num(APP.lamps?.lamps)], ['Level crossings', num(APP.crossings?.list?.length)], ['Big bridges', num(APP.bridges?.names?.length)]]],
+      ['Railway', [['Track', km(lengthOf(S.rails))], ['Stations', num(St.stations)], ['Platforms', num(St.platforms)], ['Signals', num(S.signals.length)], ['Tunnel mouths', num(APP.tunnels?.count)], ['Platform clocks', num(St.clocks)], ['Platform screens', num(St.monitors)], ['Escalators', num(APP.escalators?.count)], ['Railway staff', num((APP.staff?.hired?.platform || 0) + (APP.staff?.hired?.track || 0))]]],
+      ['Plants', [['Trees', num(G.trees)], ['Broad-leaf trees', num(G.broad)], ['Fig trees', num(G.fig)], ['Gum trees', num(G.gum)], ['Palms', num(G.palm)], ['Poincianas and jacarandas', num(G.poin)], ['Shrubs', num(G.shrub)], ['Flowering plants', num(G.flower)], ['Garden beds', num(G.bed)], ['Hedges', num(G.hedges)], ['Fences', num(G.fences)]]],
+      ['City', [['Buildings', num(S.buildings.length)], ['Named places', num(S.pois.length)], ['Power poles', num(P.poles)], ['Power transformers', num(P.transformers)], ['Graffiti pieces', num(gr)], ['Ferry stops', num(APP.boats?.stops?.length)], ['Airport gates', num(A.gates?.length)], ['Plane parking spots', num(A.stands?.length)], ['Airport light masts', num(APP.airport?.masts)], ['Night lights on towers', num(APP.nightfx?.count)]]],
+    ];
+  };
+  const statsLive = () => {
+    const T = APP.life?.traffic, P = APP.life?.people, tr = APP.sim?.trains || [], by = {}; for (const v of T?.veh || []) by[v.type] = (by[v.type] || 0) + 1;
+    return [['Trains running', num(tr.length)], ['Carriages', num(tr.reduce((a, t) => a + (Array.isArray(t.cars) ? t.cars.length : +t.cars || 0), 0))], ['Passengers on trains', num(tr.reduce((a, t) => a + (t.pax || 0), 0))],
+      ['Cars', num(by.car || 0)], ['SUVs', num(by.suv || 0)], ['Utes', num(by.ute || 0)], ['Vans', num(by.van || 0)], ['Trucks', num(by.truck || 0)], ['Uber cars', num(by.uber || 0)], ['Buses', num(by.bus || 0)],
+      ['People', num(P?.count)], ['People on platforms', num(P?.platform)], ['Boats', num(APP.boats?.count)], ['Planes', num(APP.planes?.now?.length)], ['Birds', num(APP.green?.counts?.birds)],
+      ['Pictures each second', pic.fps ? num(pic.fps) : '…'], ['Triangles drawn each picture', pic.tri ? num(pic.tri) : '…'], ['Things drawn each picture', pic.calls ? num(pic.calls) : '…']];
+  };
+  tabs.stats = ['Stats', () => {
+    if (!pic.on) { pic.on = true; pic.t = performance.now(); pic.n = 0; requestAnimationFrame(meter); }
+    const line = ([t, v]) => h('div', { class: 'ct-st' }, h('span', { text: t }), h('b', { text: v })), live = h('div', {}); let lastT = 0;
+    sync.push(() => { const now = performance.now(); if (now - lastT < 900 && live.childElementCount) return; lastT = now; live.replaceChildren(...statsLive().map(line)); });
+    fixed = fixed || statsFixed();
+    return [head('Right now'), live, ...fixed.flatMap(([t, rows]) => [head(t), ...rows.map(line)])];
+  }];
   const bar = h('div', { class: 'ti-head' }, h('b', { text: 'Weather / Traffic / Settings' }), h('button', { 'data-act': 'close', title: 'Close (O)', onclick: () => show(false), text: 'Close' })), tabRow = h('div', { class: 'ti-tabs' }), body = h('div', { class: 'ti-body' }); el.append(bar, tabRow, body);
   function render() { sync = []; tabRow.replaceChildren(...Object.keys(tabs).map(k => h('button', { class: k === tab ? 'on' : '', onclick: () => { tab = k; render(); body.scrollTop = 0; }, text: tabs[k][0] }))); const y = body.scrollTop; body.replaceChildren(...tabs[tab][1]()); for (const f of sync) f(); body.scrollTop = y; }
   const open = document.createElement('button'); open.textContent = 'Weather / Traffic / Settings [O]'; open.title = 'Change the weather, the time, the traffic and the settings'; open.className = 'ct-open'; open.onclick = () => { api.toggle(); open.blur(); }; document.getElementById('buttons').prepend(open);

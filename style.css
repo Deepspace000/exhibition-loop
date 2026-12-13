@@ -195,6 +195,7 @@ select { -webkit-appearance: none; appearance: none; }
 #ctl button, #ctl select { background: #1d2530; color: #dfe4ea; border: 1px solid #3a4656; border-radius: 4px; padding: 4px 9px; font-size: 12px; cursor: pointer; font-family: inherit; } #ctl button:hover { border-color: #f2c200; } #ctl button.on { background: #f2c200; color: #111; border-color: #f2c200; }
 #ctl .ti-tabs button { flex: 1; padding: 6px 9px; font-weight: 600; } #ctl .ti-body h5 { margin: 12px 0 5px; } .ct-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0; } .ct-note { color: #a3adb8; font-size: 11.5px; line-height: 1.4; margin: 5px 0; }
 .ct-s { display: grid; grid-template-columns: 92px 1fr 42px; align-items: center; gap: 8px; min-height: 26px; } .ct-s input { width: 100%; min-width: 0; accent-color: #f2c200; } .ct-s input:disabled { opacity: .45; } .ct-v { text-align: right; font-variant-numeric: tabular-nums; }
+.ct-st { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 12.5px; } .ct-st b { font-variant-numeric: tabular-nums; font-weight: 600; color: #f2c200; }
 #hud .ct-open { width: 100%; font-weight: 600; } .touch #ctl button, .touch #ctl select { min-height: 36px; padding: 7px 11px; font-size: 13px; } .touch .ct-s { min-height: 38px; }
 @media (max-width: 760px) { #ctl { left: 12px; } }
 .touch #ctl { left: 316px; } @media (max-width: 760px) { .touch #ctl { left: 12px; } }
