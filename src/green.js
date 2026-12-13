@@ -93,10 +93,12 @@ export function buildGreen(scene, S) {
   const inPark = (x, z) => { const o = at(x, z); return o >= 0 && (D[o] & 3) === 2; };
 
   // ---- placement
-  const T = { broad: [], fig: [], gum: [], palm: [], poin: [], shrub: [], flower: [], bed: [] };
+  // the trees: broad-leaf, fig, gum, palm, poinciana, jacaranda, wattle, lemon-scented gum, kauri pine, bottle tree, flame tree, Moreton Bay fig
+  const TREES = ['broad', 'fig', 'gum', 'palm', 'poin', 'jac', 'wattle', 'lemon', 'kauri', 'bottle', 'flame', 'mbf'];
+  const T = { broad: [], fig: [], gum: [], palm: [], poin: [], jac: [], wattle: [], lemon: [], kauri: [], bottle: [], flame: [], mbf: [], shrub: [], flower: [], bed: [] };
   const put = (x, z, sp, k = 1, col) => { if (!blocked(x, z)) T[sp].push([x, z, k, col]); };
   const pick = (w) => { let t = r(); for (const k in w) { t -= w[k]; if (t <= 0) return k; } return 'broad'; };
-  const STREET = { broad: 0.42, poin: 0.22, palm: 0.14, gum: 0.1, fig: 0.12 }, PARK = { broad: 0.45, fig: 0.14, palm: 0.12, poin: 0.12, gum: 0.17 }, BUSH = { gum: 0.55, broad: 0.45 }, GARDEN = { broad: 0.4, fig: 0.24, palm: 0.2, poin: 0.12, gum: 0.04 }, tipz = m.edge ?? 1e9;
+  const STREET = { broad: 0.36, poin: 0.12, jac: 0.14, palm: 0.12, gum: 0.08, fig: 0.1, flame: 0.03, lemon: 0.03, kauri: 0.02 }, PARK = { broad: 0.36, fig: 0.1, palm: 0.1, poin: 0.07, jac: 0.09, gum: 0.1, lemon: 0.08, wattle: 0.04, kauri: 0.03, flame: 0.03 }, BUSH = { gum: 0.4, broad: 0.33, lemon: 0.15, wattle: 0.12 }, GARDEN = { broad: 0.32, fig: 0.2, palm: 0.18, poin: 0.07, jac: 0.09, gum: 0.03, kauri: 0.06, bottle: 0.02, flame: 0.03 }, tipz = m.edge ?? 1e9;
   for (const t of S.trees) { if (far(t[0], t[1], t[0], t[1], 0)) continue; seed(t[0], t[1], 1); put(t[0], t[1], t[2] || pick(STREET), t[3] || 1); } for (const t of S.wet || []) T[t[2]].push([t[0], t[1], t[3]]);
   const scatter = (a, n, fn) => {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of a.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
@@ -121,6 +123,22 @@ export function buildGreen(scene, S) {
       if (A > 14000) scatter(a, Math.min(4, 1 + A / 90000) | 0, (x, z) => flocks.push({ x, z, park: true }));
     }
   }
+  // ---- trees that stand in known places. The Eagle Street figs and the Marshall Park figs are on the heritage register; the Botanic Gardens has its fig avenue, an 1864 kauri pine and old jacarandas;
+  // Anzac Square has its bottle trees; Captain Burke Park and Wilson Outlook are known for jacarandas. The other parks get the big figs and gums that Brisbane's old parks have.
+  const placed = []; let spn = 20;
+  const special = (re, sp, n, k = 1, gap = 8) => { for (const a of S.areas) { if (!a.n || !re.test(a.n) || (a.k !== 'park' && a.k !== 'grass' && a.k !== 'wood') || farP(a.p, 8)) continue; seed(a.p[0][0], a.p[0][1], spn); let c = 0;
+    scatter(a, n * 8, (x, z) => { if (c >= n || hard(x, z) || placed.some(q => Math.hypot(q[0] - x, q[1] - z) < Math.max(gap, q[2]))) return; placed.push([x, z, gap]); T[sp].push([x, z, k * (0.85 + r() * 0.3)]); c++; }); } spn++; };
+  for (const [re, n, k] of [[/Botanic Gardens/, 14, 1], [/^Victoria Park/, 12, 1], [/Marshall Park/, 7, 0.65], [/Newstead Park/, 6, 1], [/Roma Street Parkland/, 6, 0.9], [/Wickham Park/, 5, 0.9], [/Centenary Place/, 4, 0.8], [/^Bowen Park/, 4, 0.9], [/South Bank Parklands/, 4, 0.85], [/Captain Burke Park/, 3, 0.9], [/Hardgrave Park/, 3, 0.85],
+    [/Observatory Park/, 2, 0.8], [/Queen's Gardens/, 2, 0.7], [/Emma Miller Place/, 2, 0.75], [/King Edward Park/, 2, 0.75], [/Bedford Park/, 2, 0.85], [/Kurilpa Point Park/, 2, 0.85], [/Neal Macrossan Park/, 2, 0.85], [/New Farm Park/, 8, 1]]) special(re, 'mbf', n, k, 24);
+  for (const [re, n] of [[/Anzac Square/, 12], [/Roma Street Parkland/, 10], [/Botanic Gardens/, 5]]) special(re, 'bottle', n, 1, 7);
+  for (const [re, n] of [[/Botanic Gardens/, 10], [/Roma Street Parkland/, 8], [/^Victoria Park/, 10], [/Queen's Gardens/, 2]]) special(re, 'kauri', n, 1, 9);
+  for (const [re, n] of [[/Captain Burke Park/, 30], [/Wilson Outlook/, 14], [/Botanic Gardens/, 25], [/^Victoria Park/, 20], [/Roma Street Parkland/, 15], [/Teneriffe Park/, 10], [/New Farm Park/, 60]]) special(re, 'jac', n, 1, 9);
+  for (const [re, n] of [[/^Victoria Park/, 60], [/Kalinga Park/, 30], [/Downey Park/, 20], [/Roma Street Parkland/, 12], [/Finsbury Park/, 12], [/Grey Gums Park/, 10]]) special(re, 'lemon', n, 1, 8);
+  for (const [re, n] of [[/Botanic Gardens/, 6], [/Roma Street Parkland/, 6]]) special(re, 'flame', n, 1, 8);
+  { // the three old figs where Eagle Street meets Creek Street
+    const pts = n => { const m = new Map(); for (const rd of S.roads) if (rd.n === n) for (const q of rd.p) m.set(q[0] + ',' + q[1], q); return m; }, A = pts('Eagle Street'), Bq = pts('Creek Street'); let J = null; for (const [k, q] of A) if (Bq.has(k)) { J = q; break; }
+    if (J && !far(J[0], J[1], J[0], J[1], 40)) { seed(J[0], J[1], 19); let c = 0; for (let i = 0; i < 400 && c < 3; i++) { const t = r() * 6.283, d = 7 + r() * 16, x = J[0] + Math.cos(t) * d, z = J[1] + Math.sin(t) * d; if (hard(x, z) || onCarriageway(S, x, z, 1.8) || placed.some(q => Math.hypot(q[0] - x, q[1] - z) < 9)) continue; placed.push([x, z, 9]); T.mbf.push([x, z, 0.62]); c++; } }
+  }
   // street trees: one species per street
   const LEAFY = { residential: 0.62, tertiary: 0.55, secondary: 0.5, primary: 0.42, unclassified: 0.5, living_street: 0.6, trunk: 0.25 };
   for (const rd of S.roads) {
@@ -137,7 +155,7 @@ export function buildGreen(scene, S) {
     if (rd.layer < 0 || rd.br || rd.w <= 4 || !LEAFY[rd.k] || farP(rd.p, 140)) continue; const st = kerbOf(rd, S), edge = rd.w / 2 + (st ? KERB[st].w : 2.5);
     for (const q of resample(rd.p, 6)) { const k = Math.floor(q[0] / 30) + ',' + Math.floor(q[1] / 30); let a = rgrid.get(k); if (!a) rgrid.set(k, a = []); a.push([q[0], q[1], edge]); }
   }
-  const YARD = { broad: 0.34, poin: 0.16, palm: 0.2, gum: 0.14, fig: 0.16 };
+  const YARD = { broad: 0.28, poin: 0.09, jac: 0.1, palm: 0.18, gum: 0.1, fig: 0.1, wattle: 0.08, flame: 0.04, lemon: 0.03 };
   for (const b of S.buildings) {
     if (b.h > 10.5 || b.c === 'roof' || b.c === 'industrial' || b.c === 'retail' || b.c === 'commercial' || polyArea(b.p) > 420) continue;
     let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length; if (far(cx, cz, cx, cz, 70)) continue; seed(cx, cz, 4);
@@ -157,25 +175,39 @@ export function buildGreen(scene, S) {
     if (kd < 0.66) { const len = Math.min(15, hwid * 2 + 2.5) - 3.2, sd = (r() < 0.5 ? -1 : 1) * 1.6, q = at2(bound, sd); if (len > 2 && !hard(q[0], q[1])) fronts.push([q[0], q[1], Math.atan2(px, pz), len, kd < 0.3 ? 0 : kd < 0.5 ? 1 : 2]); }
   }
 
+  for (const sp of [...TREES, 'shrub']) if (sp !== 'mbf') T[sp] = T[sp].filter(q => !T.mbf.some(f => Math.abs(f[0] - q[0]) < 11 && Math.abs(f[1] - q[1]) < 11 && Math.hypot(f[0] - q[0], f[1] - q[1]) < 10 * f[2] && (q[0] !== f[0] || q[1] !== f[1])));      // a big fig shades out what would grow under it
   if (SQ.only) { for (const sp in T) T[sp] = T[sp].filter(q => sqKey(q[0], q[1]) === SQ.only); const f = fronts.filter(q => sqKey(q[0], q[1]) === SQ.only); fronts.length = 0; fronts.push(...f); }      // a thing belongs to the square it stands in
   // ---- meshes
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), col = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), col = new THREE.Color(), col2 = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
   if (!KIT) leafUni.uLeaf.value = leafTexture();
   const mats = KIT?.mats || {}, GEO = KIT?.GEO || {
     broad: cluster(11, [[0, 0, 0, 0.78], [0.52, -0.2, 0.26, 0.5], [-0.46, -0.05, 0.3, 0.54], [0.04, -0.28, -0.56, 0.5], [0.1, 0.45, 0.04, 0.5], [-0.3, 0.3, -0.3, 0.42]]), fig: cluster(21, [[0, 0, 0, 0.8], [0.55, -0.1, 0.2, 0.6], [-0.5, -0.05, 0.3, 0.62], [0.05, -0.1, -0.6, 0.6], [0, 0.35, 0, 0.55]]),
     gum: cluster(31, [[0, 0.35, 0, 0.62, 1.1], [0.35, -0.25, 0.1, 0.5, 1], [-0.3, -0.4, -0.2, 0.45, 1]]), poin: cluster(41, [[0, 0, 0, 0.85, 0.36], [0.45, -0.06, 0.25, 0.55, 0.34], [-0.45, -0.05, -0.2, 0.58, 0.34]]),
     palm: palmCrown(), shrub: cluster(51, [[0, 0, 0, 0.8, 0.75], [0.5, -0.1, 0.2, 0.5, 0.75], [-0.4, -0.1, -0.3, 0.55, 0.75]], 0), flower: blob(61, 0, 0.6),
     bed: cluster(71, [[0, 0, 0, 0.55, 0.7], [0.55, -0.05, 0.25, 0.42, 0.7], [-0.45, -0.05, -0.3, 0.45, 0.7]], 0),
+    jac: cluster(81, [[0, 0, 0, 0.7, 0.6], [0.5, 0.1, 0.2, 0.5, 0.55], [-0.5, 0.05, -0.15, 0.52, 0.55], [0.05, 0.12, -0.55, 0.46, 0.55], [-0.1, 0.3, 0.4, 0.42, 0.55]]),      // jacaranda: an open, rounded crown
+    wattle: cluster(91, [[0, 0, 0, 0.8, 0.8], [0.45, -0.15, 0.2, 0.5, 0.8], [-0.4, -0.1, -0.3, 0.52, 0.8]]),
+    lemon: cluster(101, [[0, 0.3, 0, 0.5, 0.8], [0.55, -0.2, 0.15, 0.4, 0.7], [-0.5, 0, -0.25, 0.42, 0.7], [0.1, -0.5, -0.5, 0.34, 0.7], [-0.2, 0.75, 0.3, 0.32, 0.7]]),      // lemon-scented gum: small clumps of leaves high on a bare pale trunk
+    kauri: cluster(111, [[0, 0, 0, 0.7, 1.25], [0.2, 0.6, 0.1, 0.5, 1.0], [-0.15, -0.55, -0.1, 0.6, 0.9]]),      // kauri pine: a dense upright crown
+    bottle: cluster(121, [[0, 0, 0, 0.8, 0.8], [0.45, -0.1, 0.2, 0.5, 0.8], [-0.4, -0.05, -0.3, 0.52, 0.8], [0, 0.3, 0, 0.45, 0.8]]),
+    flame: cluster(131, [[0, -0.25, 0, 0.8, 0.8], [0, 0.35, 0, 0.55, 0.9], [0, 0.85, 0, 0.3, 0.9]]),      // flame tree: a cone
+    mbf: cluster(141, [[0, 0.05, 0, 0.72, 0.75], [0.6, -0.12, 0.15, 0.5, 0.7], [-0.55, -0.1, 0.3, 0.52, 0.7], [0.1, -0.12, -0.62, 0.5, 0.7], [-0.35, -0.08, -0.45, 0.46, 0.7], [0.4, -0.1, 0.55, 0.44, 0.7], [0, 0.32, 0, 0.5, 0.7]]),      // Moreton Bay fig: a very wide dome
   };
   const LOW = KIT?.LOW || {       // far away: two or three plain lobes
     'green-broad': cluster(12, [[0.05, 0.12, 0, 0.92], [0.45, -0.22, 0.2, 0.6], [-0.42, -0.15, -0.1, 0.66]], 0), 'green-fig': cluster(22, [[0, 0.1, 0, 0.95], [0.5, -0.1, 0.1, 0.68], [-0.45, -0.1, -0.1, 0.7]], 0), 'green-gum': cluster(32, [[0, 0.3, 0, 0.68, 1.1], [0.1, -0.35, 0, 0.62, 1]], 0),
     'green-poin': cluster(42, [[0.1, 0, 0.05, 0.98, 0.36], [-0.4, -0.05, -0.15, 0.66, 0.34]], 0), 'green-shrub': blob(52, 0, 0.75), 'green-bed': blob(72, 0, 0.5),
+    'green-jac': cluster(82, [[0.05, 0.05, 0, 0.95, 0.6], [-0.4, 0.1, -0.2, 0.6, 0.55]], 0), 'green-wattle': blob(92, 0, 0.8), 'green-lemon': cluster(102, [[0, 0.3, 0, 0.6, 0.8], [0.4, -0.3, -0.1, 0.5, 0.7], [-0.4, 0, 0.2, 0.45, 0.7]], 0), 'green-kauri': cluster(112, [[0, 0, 0, 0.75, 1.3], [0.05, 0.65, 0, 0.5, 1]], 0),
+    'green-bottle': blob(122, 0, 0.8), 'green-flame': cluster(132, [[0, -0.2, 0, 0.82, 0.85], [0, 0.55, 0, 0.5, 0.95]], 0), 'green-mbf': cluster(142, [[0, 0.08, 0, 0.9, 0.75], [0.5, -0.1, 0.2, 0.6, 0.7], [-0.5, -0.1, -0.2, 0.62, 0.7]], 0),
   };
-  const nTrunk = T.broad.length + T.fig.length + T.gum.length + T.palm.length + T.poin.length;
+  const nTrunk = TREES.reduce((a, sp) => a + T[sp].length, 0);
   const tg = KIT?.tg || new THREE.CylinderGeometry(0.72, 1, 1, 6); if (!KIT) tg.translate(0, 0.5, 0);
   const trunk = new THREE.InstancedMesh(tg, mats.trunk || (mats.trunk = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 })), nTrunk); let ti = 0;
+  // a bottle tree's swollen trunk, and the root fins that stand out from the foot of a Moreton Bay fig
+  const bellyG = KIT?.bellyG || new THREE.SphereGeometry(1, 10, 8), rootG = KIT?.rootG || (() => { const pos = [], rr = rng(77); for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + rr() * 0.5, R = 0.6 + rr() * 0.4, cx = Math.cos(a), sz = Math.sin(a), px = -sz * 0.09, pz = cx * 0.09, A1 = [px, 1, pz], A2 = [-px, 1, -pz], B1 = [px, 0, pz], B2 = [-px, 0, -pz], C1 = [cx * R + px * 0.4, 0, sz * R + pz * 0.4], C2 = [cx * R - px * 0.4, 0, sz * R - pz * 0.4]; pos.push(...A1, ...C1, ...B1, ...A2, ...B2, ...C2, ...A1, ...A2, ...C2, ...A1, ...C2, ...C1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; })();
+  const belly = new THREE.InstancedMesh(bellyG, mats.trunk, Math.max(1, T.bottle.length)), roots = new THREE.InstancedMesh(rootG, mats.trunk2 || (mats.trunk2 = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, side: THREE.DoubleSide })), Math.max(1, T.mbf.length)); let bi = 0, ri = 0;
   const counts = {};
-  const pad = { broad: 0.5, fig: 0.9, gum: 0.5, palm: 0.4, poin: 0.5, shrub: 0.5, flower: 0.2, bed: 0.2 }; counts.offRoad = 0;
+  const pad = { broad: 0.5, fig: 0.9, gum: 0.5, palm: 0.4, poin: 0.5, jac: 0.5, wattle: 0.3, lemon: 0.5, kauri: 0.6, bottle: 0.9, flame: 0.4, mbf: 1.6, shrub: 0.5, flower: 0.2, bed: 0.2 }; counts.offRoad = 0;
   for (const sp of Object.keys(T)) { const n = T[sp].length; T[sp] = T[sp].filter(q => !onCarriageway(S, q[0], q[1], pad[sp])); counts.offRoad += n - T[sp].length; }      // nothing grows in the road
   for (const sp of Object.keys(T)) {
     const list = T[sp]; counts[sp] = list.length; if (!list.length) continue;
@@ -187,7 +219,16 @@ export function buildGreen(scene, S) {
       else if (sp === 'fig') { h = (12 + r() * 5) * k; w = (12 + r() * 6) * k; th = h * 0.5; tr = 0.75; cy = h * 0.62; sy = h * 0.5; col.setHSL(0.31 + r() * 0.05, 0.55 + r() * 0.15, 0.045 + r() * 0.03); }
       else if (sp === 'gum') { h = (13 + r() * 9) * k; w = (5 + r() * 2.5) * k; th = h * 0.7; tr = 0.24; tc = 0xb9b1a0; cy = h * 0.72; sy = h * 0.3; col.setHSL(0.25 + r() * 0.05, 0.3 + r() * 0.14, 0.08 + r() * 0.05); }
       else if (sp === 'palm') { h = (7 + r() * 8) * k; w = 5.6 + r() * 1.6; th = h; tr = 0.2; tc = 0x7c7265; cy = h; sy = w / 2; col.setHSL(0.27 + r() * 0.05, 0.55, 0.08 + r() * 0.05); }
-      else if (sp === 'poin') { h = (6 + r() * 2.5) * k; w = (10 + r() * 4) * k; th = h * 0.75; tr = 0.3; cy = h * 0.86; sy = w / 2; const kf = r(); if (kf < 0.16) col.setHSL(0.015 + r() * 0.02, 0.8, 0.22 + r() * 0.08); else if (kf < 0.4) col.setHSL(0.735 + r() * 0.03, 0.42, 0.3 + r() * 0.1); else col.setHSL(0.29 + r() * 0.05, 0.55, 0.07 + r() * 0.04); }
+      else if (sp === 'poin') { h = (6 + r() * 2.5) * k; w = (10 + r() * 4) * k; th = h * 0.75; tr = 0.3; cy = h * 0.86; sy = w / 2; const kf = r(); if (kf < 0.3) col.setHSL(0.015 + r() * 0.02, 0.8, 0.22 + r() * 0.08); else col.setHSL(0.29 + r() * 0.05, 0.55, 0.07 + r() * 0.04); }      // poinciana: some in red flower
+      else if (sp === 'jac') { h = (9 + r() * 4) * k; w = (9 + r() * 4) * k; th = h * 0.55; tr = 0.3; tc = 0x4a4038; cy = h * 0.72; sy = h * 0.36; if (r() < 0.88) col.setHSL(0.735 + r() * 0.03, 0.45, 0.3 + r() * 0.1); else col.setHSL(0.29 + r() * 0.05, 0.5, 0.08 + r() * 0.04); }      // jacaranda: purple
+      else if (sp === 'wattle') { h = (4 + r() * 2.5) * k; w = (3.6 + r() * 1.8) * k; th = h * 0.4; tr = 0.14; tc = 0x3b322a; cy = h * 0.62; sy = h * 0.42; if (r() < 0.75) col.setHSL(0.14 + r() * 0.02, 0.85, 0.36 + r() * 0.08); else col.setHSL(0.2 + r() * 0.04, 0.45, 0.1 + r() * 0.05); }      // wattle: small, golden yellow
+      else if (sp === 'lemon') { h = (22 + r() * 10) * k; w = (7 + r() * 3) * k; th = h * 0.78; tr = 0.3; tc = 0xe6ddd0; cy = h * 0.8; sy = h * 0.2; col.setHSL(0.24 + r() * 0.04, 0.28, 0.09 + r() * 0.04); }      // lemon-scented gum: very tall, smooth pale trunk
+      else if (sp === 'kauri') { h = (20 + r() * 9) * k; w = (7 + r() * 2.5) * k; th = h * 0.5; tr = 0.42; tc = 0x8d8477; cy = h * 0.68; sy = h * 0.36; col.setHSL(0.33 + r() * 0.03, 0.5, 0.045 + r() * 0.025); }
+      else if (sp === 'bottle') { h = (8 + r() * 3) * k; w = (5.5 + r() * 2) * k; th = h * 0.62; tr = 0.24; tc = 0x857c6f; cy = h * 0.78; sy = h * 0.26; col.setHSL(0.27 + r() * 0.04, 0.5, 0.07 + r() * 0.03);
+        const br = (0.85 + r() * 0.3) * k, by = h * 0.3; M.compose(P.set(x, y + by * 0.9, z), Q.identity(), Sc.set(br, by, br)); belly.setMatrixAt(bi, M); belly.setColorAt(bi++, col2.setHex(tc)); }
+      else if (sp === 'flame') { h = (9 + r() * 5) * k; w = (5 + r() * 2) * k; th = h * 0.45; tr = 0.25; tc = 0x5a5248; cy = h * 0.66; sy = h * 0.4; if (r() < 0.65) col.setHSL(0.0 + r() * 0.015, 0.85, 0.3 + r() * 0.06); else col.setHSL(0.3 + r() * 0.04, 0.5, 0.07 + r() * 0.04); }      // flame tree: bright red
+      else if (sp === 'mbf') { h = (15 + r() * 6) * k; w = (24 + r() * 10) * k; th = h * 0.42; tr = 1.25 * k; tc = 0x6b6258; cy = h * 0.62; sy = h * 0.42; col.setHSL(0.32 + r() * 0.03, 0.55, 0.04 + r() * 0.02);
+        const rr = w * 0.17; M.compose(P.set(x, y - 0.2, z), Q.setFromAxisAngle(UP, r() * 6.283), Sc.set(rr, h * 0.24, rr)); roots.setMatrixAt(ri, M); roots.setColorAt(ri++, col2.setHex(tc)); }
       else if (sp === 'shrub') { h = (0.9 + r() * 1.1) * k; w = (1.3 + r() * 1.6) * k; cy = h * 0.45; sy = h * 0.6; col.setHSL(0.27 + r() * 0.09, 0.45 + r() * 0.25, 0.055 + r() * 0.05); }
       else if (sp === 'bed') { h = 0.55; w = (1.5 + r() * 0.6) * k; cy = 0.2; sy = 0.42; col.setHex(t[3]); }
       else { h = 0.5; w = 0.7 + r() * 0.5; cy = 0.22; sy = 0.3; col.setHex(t[3]); }
@@ -198,13 +239,14 @@ export function buildGreen(scene, S) {
     mesh.castShadow = sp !== 'flower' && sp !== 'shrub' && sp !== 'bed'; mesh.receiveShadow = true; mesh.userData.cuttable = true; mesh.name = 'green-' + sp; scene.add(mesh);
   }
   trunk.count = ti; trunk.name = 'green-trunk'; trunk.castShadow = true; trunk.userData.cuttable = true; if (ti) scene.add(trunk);
+  belly.count = bi; belly.name = 'green-belly'; roots.count = ri; roots.name = 'green-roots'; for (const mm of [belly, roots]) { mm.castShadow = mm.receiveShadow = true; mm.userData.cuttable = true; if (mm.count) scene.add(mm); }
   // front hedges and fences
   const bx = KIT?.bx || new THREE.BoxGeometry(1, 1, 1), hedges = fronts.filter(f => f[4] === 0), fences = fronts.filter(f => f[4] !== 0);
   const hm = new THREE.InstancedMesh(bx, mats.hedge || (mats.hedge = leaf(false)), hedges.length), fm = new THREE.InstancedMesh(bx, mats.fence || (mats.fence = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })), fences.length);
   hedges.forEach((f, i) => { seed(f[0], f[1], 6); Q.setFromAxisAngle(UP, f[2]); const hh = 0.8 + r() * 0.6; M.compose(P.set(f[0], hAt(f[0], f[1]) + hh / 2 - 0.05, f[1]), Q, Sc.set(0.75 + r() * 0.3, hh, f[3])); hm.setMatrixAt(i, M); hm.setColorAt(i, col.setHSL(0.28 + r() * 0.06, 0.5, 0.06 + r() * 0.04)); });
   fences.forEach((f, i0) => { const i = Math.abs(Math.round(f[0]) * 7 + Math.round(f[1]) * 13); Q.setFromAxisAngle(UP, f[2]); const hh = f[4] === 1 ? 0.95 : 1.25; M.compose(P.set(f[0], hAt(f[0], f[1]) + hh / 2 - 0.05, f[1]), Q, Sc.set(0.07, hh, f[3])); fm.setMatrixAt(i0, M); fm.setColorAt(i0, col.setHex(f[4] === 1 ? [0xf2efe6, 0xe9e2cf, 0xdfe6e2][i % 3] : [0x8a6a4a, 0x6f5a45, 0x9a8b78][i % 3])); });
   hm.name = 'green-hedge'; fm.name = 'green-fence'; for (const mm of [hm, fm]) { mm.receiveShadow = true; mm.userData.cuttable = true; if (mm.count) scene.add(mm); }
-  KIT = { GEO, LOW, tg, bx, mats }; if (SQ.only) return null;      // one square: only its meshes are wanted
+  KIT = { GEO, LOW, tg, bx, mats, bellyG, rootG }; if (SQ.only) return null;      // one square: only its meshes are wanted
   counts.hedges = hedges.length; counts.fences = fences.length;
 
   // ---- birds: flocks circling over the parks and the river
