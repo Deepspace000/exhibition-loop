@@ -19,22 +19,41 @@ export function buildWeather(scene, camera) {
   const W = { state, mode: 'manual', status: 'Weather set by hand.', flash: 0, details: null, short: '' };
 
   // ---- cloud deck
-  const CU = { uCover: { value: 0 }, uT: { value: 0 }, uDark: { value: 0 }, uFlash: { value: 0 }, uLit: { value: new THREE.Color(1, 1, 1) }, uShade: { value: new THREE.Color(0.5, 0.55, 0.62) }, uSun: { value: new THREE.Vector2(1, 0) }, uCam: { value: new THREE.Vector3() } };
+  // The clouds are a layer 900 m thick with its flat base at 1900 m. The picture card walks each line of sight through the layer in a few steps,
+  // so the clouds have rounded tops, flat grey bases and a sunny side, and they drift with the wind. Their shapes come from one small noise picture that repeats every 50 km.
+  const cloudNoise = (() => {
+    const N = LITE ? 256 : 512, d = new Uint8Array(N * N * 4); let sd = 77; const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
+    const layer = n => { const g = new Float32Array(n * n).map(rnd); return (x, y) => { const fx = x * n, fy = y * n, ix = Math.floor(fx), iy = Math.floor(fy); let u = fx - ix, v = fy - iy; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const x0 = ix % n, x1 = (ix + 1) % n, y0 = iy % n * n, y1 = (iy + 1) % n * n, A = g[y0 + x0], B = g[y0 + x1], C = g[y1 + x0], D = g[y1 + x1]; return A + (B - A) * u + (C - A) * v + (A - B - C + D) * u * v; }; };
+    const fbm = () => { const L = [8, 16, 32, 64, 128].filter(n => n * 2 <= N).map(layer); return (x, y) => { let a = 0.5, t = 0; for (const l of L) { t += a * l(x, y); a *= 0.5; } return t; }; }, A = fbm(), B = fbm();
+    for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i += 4) { d[i] = Math.round(A(x / N, y / N) * 255); d[i + 1] = Math.round(B(x / N, y / N) * 255); d[i + 3] = 255; }
+    const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+  })();
+  const CU = { uN: { value: cloudNoise }, uCover: { value: 0 }, uT: { value: 0 }, uDark: { value: 0 }, uFlash: { value: 0 }, uLit: { value: new THREE.Color(1, 1, 1) }, uShade: { value: new THREE.Color(0.5, 0.55, 0.62) }, uSun: { value: new THREE.Vector2(1, 0) }, uCam: { value: new THREE.Vector3() } };
   const clouds = new THREE.Mesh(new THREE.PlaneGeometry(90000, 90000).rotateX(Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms: CU, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    uniforms: CU, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, defines: { STEPS: LITE ? 6 : 14 },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform float uCover, uT, uDark, uFlash; uniform vec3 uLit, uShade, uCam; uniform vec2 uSun; varying vec3 vW;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-      float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * n(p); p = p * 2.03 + 17.3; a *= 0.5; } return s; }
+    fragmentShader: `uniform sampler2D uN; uniform float uCover, uT, uDark, uFlash; uniform vec3 uLit, uShade, uCam; uniform vec2 uSun; varying vec3 vW;
+      const float BASE = 1900.0, THICK = 900.0;
+      vec2 at(vec2 xz){ return xz * 0.00005 + vec2(uT * 0.0034, uT * 0.0012); }      // one noise picture covers 20 km; the wind carries it
+      float field(vec2 xz){ vec2 p = at(xz); return texture2D(uN, p).r + 0.26 * (texture2D(uN, p * 3.7 + uT * 0.0015).g - 0.5) + 0.10 * (texture2D(uN, p * 11.0 - uT * 0.002).r - 0.5); }      // big shapes, then lumps, then crumbs
       void main(){
-        vec2 p = vW.xz * 0.00016 + vec2(uT * 0.011, uT * 0.004);
-        float d = fbm(p) + 0.18 * fbm(p * 4.3 + uT * 0.006), th = 1.02 - uCover * 0.95;
-        float a = smoothstep(th, th + 0.2, d); if (a < 0.004) discard;
-        float d2 = fbm(p + uSun * 0.035), sh = clamp(0.62 + (d2 - d) * 2.4 - 0.55 * smoothstep(th + 0.1, th + 0.6, d), 0.0, 1.0);      // lit edges, heavy bases
-        vec3 col = mix(uShade, uLit, sh) * (1.0 - 0.62 * uDark * smoothstep(th, th + 0.3, d)) + uFlash * vec3(0.8, 0.85, 1.0) * (0.4 + 0.6 * n(p * 2.0 + uT));
+        vec3 dir = normalize(vW - uCam); float up = max(abs(dir.y), 0.03), reach = min(THICK / up, 9000.0), dt = reach / float(STEPS);
+        float th = 0.70 - 0.43 * uCover - 0.2 * smoothstep(0.8, 1.0, uCover);      // how much of the sky the clouds fill: about 1 part in 6 at cover 0.25, half at 0.5, all of it at 1
+        vec3 from = dir.y >= 0.0 ? vW : vW - dir * reach;      // seen from above, the walk starts at the top of the layer
+        float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        vec3 col = vec3(0.0); float al = 0.0;
+        for (int i = 0; i < STEPS; i++) {
+          vec3 q = from + dir * ((float(i) + jit) * dt); float hr = (q.y - BASE) / THICK, d = field(q.xz), top = sqrt(smoothstep(th, th + 0.24, d));      // top: how tall the cloud is here (0 to 1)
+          float in1 = smoothstep(0.0, 0.07, top - hr) * step(-0.02, hr); if (in1 <= 0.0) continue;
+          float a = 1.0 - exp(-in1 * dt * 0.007), sunny = (d - texture2D(uN, at(q.xz + uSun * 220.0)).r - 0.26 * (texture2D(uN, at(q.xz + uSun * 220.0) * 3.7 + uT * 0.0015).g - 0.5)) * 3.2;      // denser towards the sun: this side is in shade
+          float sh = clamp(0.40 + 0.55 * clamp(hr / max(top, 0.08), 0.0, 1.0) + sunny - 0.25 * smoothstep(th + 0.2, th + 0.7, d), 0.0, 1.0);      // bright tops, grey bases, heavy middles
+          vec3 c = mix(uShade, uLit, sh) * (1.0 - 0.62 * uDark * smoothstep(th, th + 0.3, d));
+          col += (1.0 - al) * a * c; al += (1.0 - al) * a; if (al > 0.97) break;
+        }
+        if (al < 0.004) discard;
+        col = col / al + uFlash * vec3(0.8, 0.85, 1.0) * (0.4 + 0.6 * texture2D(uN, vW.xz * 0.0003 + uT).g);
         float fade = 1.0 - smoothstep(16000.0, 40000.0, length(vW.xz - uCam.xz));
-        gl_FragColor = vec4(col, a * fade * 0.97);
+        gl_FragColor = vec4(col, al * fade * 0.97);
       }`,
   }));
   clouds.position.y = 1900; clouds.renderOrder = -1; clouds.frustumCulled = false; clouds.name = 'clouds'; scene.add(clouds);
