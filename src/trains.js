@@ -48,10 +48,11 @@ function onFront(x, y) {            // point and outward normal where the front 
 
 // ---------------------------------------------------------------- painting (colour / roughness+metal / emissive in one pass)
 const FINE = pick(1, 0.5, 0.375);      // smaller pictures on tablets
+const PART = [1, 0.5, 0.5];      // the shine and glow sheets are flat patches: half the size of the colour sheet shows no difference and saves 200 MB
 class Painter {
   constructor() {
-    this.c = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = AW * FINE; c.height = AH * FINE; return c; });
-    this.g = this.c.map(c => { const g = c.getContext('2d'); g.scale(FINE, FINE); return g; });
+    this.c = [0, 1, 2].map(i => { const c = document.createElement('canvas'); c.width = AW * FINE * PART[i]; c.height = AH * FINE * PART[i]; return c; });
+    this.g = this.c.map((c, i) => { const g = c.getContext('2d'); g.scale(FINE * PART[i], FINE * PART[i]); return g; });
     this.g[0].fillStyle = '#888'; this.g[0].fillRect(0, 0, AW, AH); this.g[1].fillStyle = 'rgb(0,150,0)'; this.g[1].fillRect(0, 0, AW, AH);
     this.g[2].fillStyle = '#000'; this.g[2].fillRect(0, 0, AW, AH);
   }
@@ -156,7 +157,7 @@ function paintNose(P, type) {        // the nose is painted "unwrapped": across 
   if (type === 'NGR') {          // painted point by point from the real position on the front, so shapes line up from straight ahead and from the side
     const col = (h, r, m) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), r * 255, m * 255];
     const SIL = col('#ccd0d4', 0.3, 0.45), LOW = col('#b2b6ba', 0.36, 0.45), YEL = col('#f6b21a', 0.34, 0.05), BLK = col('#0b0c0e', 0.1, 0.25), SCR = col('#3b4c5a', 0.05, 0.6), SEAT = col('#14181c', 0.2, 0.4), LIN = col('#55595d', 0.4, 0.3), DRK = col('#050505', 0.5, 0), ROOF = col('#b9bdc0', 0.5, 0.3), LET = col('#f2f2f2', 0.4, 0);
-    const im = P.g.slice(0, 2).map(g => g.getImageData(0, ROW_F, LOFT_W, LOFT_H)), px = new Array(5);
+    const im = [0, 1].map(() => new ImageData(LOFT_W, LOFT_H)), px = new Array(5);
     const rbox = (x, y, cx, cy, hx, hy, r) => { const a = Math.abs(x - cx) - hx + r, b = Math.abs(y - cy) - hy + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r; };
     const over = (c, d) => { const k = Math.min(1, Math.max(0, 0.5 - d / 0.012)); if (k > 0) for (let i = 0; i < 5; i++) px[i] += (c[i] - px[i]) * k; };
     const maskW = y => lerpT([[1.6, 0.98], [2.0, 1.09], [2.6, 1.13], [3.1, 1.05], [3.5, 0.88], [3.78, 0.66]], y);
@@ -179,7 +180,7 @@ function paintNose(P, type) {        // the nose is painted "unwrapped": across 
         const k = (j * LOFT_W + i) * 4; for (let c = 0; c < 3; c++) im[0].data[k + c] = px[c]; im[1].data[k] = 0; im[1].data[k + 1] = px[3]; im[1].data[k + 2] = px[4]; im[0].data[k + 3] = im[1].data[k + 3] = 255;
       }
     }
-    P.g[0].putImageData(im[0], 0, ROW_F); P.g[1].putImageData(im[1], 0, ROW_F);
+    for (const i of [0, 1]) { const c = document.createElement('canvas'); c.width = LOFT_W; c.height = LOFT_H; c.getContext('2d').putImageData(im[i], 0, 0); P.g[i].drawImage(c, 0, ROW_F); c.width = c.height = 0; }      // drawn through the sheet's own scale, so it lands right on a sheet of any size
   } else {
     P.rect(0, ROW_F, LOFT_W + 8, LOFT_H, { c: '#f7b512', r: 0.34 }); band(0.955, 1, 0, NL, { c: '#9a9da0', r: 0.4, m: 0.8 });
     band(0.836, 0.955, 0, NL, { c: '#f7b512', r: 0.34 }); band(0, 0.33, 0, 0.74, { c: '#8d9194', r: 0.45, m: 0.7 }); band(0.33, 0.345, 0, 0.74, { c: '#7a1f2b', r: 0.4 });

@@ -8,8 +8,15 @@ export function fitPlatforms(S) {
     const o = []; r.nid.forEach((id, i) => { if (!id.includes('_')) o.push(i); }); const c = new THREE.CatmullRomCurve3(o.map(i => new THREE.Vector3(...r.pts[i])), false, 'centripetal'), v = new THREE.Vector3(), P = [];
     for (let k = 0; k < o.length - 1; k++) { const a = r.pts[o[k]], b = r.pts[o[k + 1]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 3)); for (let i = 0; i < n || (i === n && k === o.length - 2); i++) { c.getPoint((k + i / n) / (o.length - 1), v); const f = o[k] + (o[k + 1] - o[k]) * i / n, j = Math.min(r.pts.length - 2, Math.floor(f)); P.push([v.x, r.pts[j][1] + (r.pts[j + 1][1] - r.pts[j][1]) * (f - j), v.z]); } }
     return [r, P]; })), all = [...curved.values()];
+  const NG = new Map(); { let seq = 0; for (const L of all) for (let i = 1; i < L.length; i++) { const p = L[i - 1], k = Math.floor(p[0] / 60) * 100003 + Math.floor(p[2] / 60); let l = NG.get(k); if (!l) NG.set(k, l = []); l.push([seq++, p, L[i]]); } }      // every piece of line by 60 m cell
   const near = (x, z, lines = all) => {            // nearest point on a running line: distance, point, direction, height
-    let b = null, bd = 1e9; for (const L of lines) for (let i = 1; i < L.length; i++) { const p = L[i - 1], q = L[i], dx = q[0] - p[0], dz = q[2] - p[2], l2 = dx * dx + dz * dz; if (!l2 || Math.abs(p[0] - x) > 60 || Math.abs(p[2] - z) > 60) continue; const t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[2]) * dz) / l2)), ex = p[0] + dx * t, ez = p[2] + dz * t, d = Math.hypot(ex - x, ez - z); if (d < bd) { bd = d; const l = Math.sqrt(l2); b = { x: ex, z: ez, y: p[1] + (q[1] - p[1]) * t, ux: dx / l, uz: dz / l }; } }
+    let b = null, bd = 1e9;
+    if (lines === all) {      // all lines: look only in the cells around (same answer as going through every piece: on a tie the earlier piece wins)
+      let bs = 1e9; const ci = Math.floor(x / 60), cj = Math.floor(z / 60);
+      for (let a = ci - 1; a <= ci + 1; a++) for (let c = cj - 1; c <= cj + 1; c++) { const l = NG.get(a * 100003 + c); if (l) for (const [s, p, q] of l) { const dx = q[0] - p[0], dz = q[2] - p[2], l2 = dx * dx + dz * dz; if (!l2 || Math.abs(p[0] - x) > 60 || Math.abs(p[2] - z) > 60) continue; const t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[2]) * dz) / l2)), ex = p[0] + dx * t, ez = p[2] + dz * t, d = Math.hypot(ex - x, ez - z); if (d < bd || d === bd && s < bs) { bd = d; bs = s; const ll = Math.sqrt(l2); b = { x: ex, z: ez, y: p[1] + (q[1] - p[1]) * t, ux: dx / ll, uz: dz / ll }; } } }
+      return b && { ...b, d: bd };
+    }
+    for (const L of lines) for (let i = 1; i < L.length; i++) { const p = L[i - 1], q = L[i], dx = q[0] - p[0], dz = q[2] - p[2], l2 = dx * dx + dz * dz; if (!l2 || Math.abs(p[0] - x) > 60 || Math.abs(p[2] - z) > 60) continue; const t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[2]) * dz) / l2)), ex = p[0] + dx * t, ez = p[2] + dz * t, d = Math.hypot(ex - x, ez - z); if (d < bd) { bd = d; const l = Math.sqrt(l2); b = { x: ex, z: ez, y: p[1] + (q[1] - p[1]) * t, ux: dx / l, uz: dz / l }; } }
     return b && { ...b, d: bd };
   };
   for (const pl of S.platforms) {

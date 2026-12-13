@@ -20,7 +20,7 @@ export function tileWorld(scene, low) {
       const by = new Map(), v = i => ix ? ix.getX(i) : i, P = new THREE.Vector3();
       for (let i = 0; i < n; i += 3) { const a = v(i), b = v(i + 1), c = v(i + 2), k = key((p.getX(a) + p.getX(b) + p.getX(c)) / 3 + o.position.x, (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3 + o.position.z); let l = by.get(k); if (!l) by.set(k, l = []); l.push(a, b, c); }
       for (const l of by.values()) { const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(new THREE.BufferAttribute(new Uint32Array(l), 1)); const bx = new THREE.Box3(); for (const i of l) bx.expandByPoint(P.fromBufferAttribute(p, i)); bx.getBoundingSphere(sph); q.boundingSphere = sph.clone(); q.boundingBox = bx;
-        const t = new THREE.Mesh(q, o.material); t.position.copy(o.position); t.quaternion.copy(o.quaternion); t.scale.copy(o.scale); t.updateMatrix(); take(o, t); if (!/^(bridge-|rail-pier|station-solid)/.test(o.name)) slim(q); }
+        const t = new THREE.Mesh(q, o.material); t.position.copy(o.position); t.quaternion.copy(o.quaternion); t.scale.copy(o.scale); t.updateMatrix(); take(o, t); slim(q, /^(bridge-|rail-pier|station-solid)/.test(o.name)); }
       scene.remove(o);
     }
   }

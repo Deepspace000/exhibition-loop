@@ -21,7 +21,8 @@ export const gpu = { renderer: null };
 // Send a finished drawing to the graphics card now and give its memory back. Call after every setting of the texture is made.
 export function settle(tex) { if (!KEEP && gpu.renderer) { gpu.renderer.initTexture(tex); const c = tex.image; if (c?.getContext) c.width = c.height = 1; } return tex; }
 // The same for a big mesh that never changes: its numbers are dropped once the graphics card has them.
-export function slim(geo) { if (!KEEP) for (const a of [...Object.values(geo.attributes), geo.index].map(q => q?.isInterleavedBufferAttribute ? q.data : q)) if (a && a.array && a.onUpload && a.array.byteLength > 20000) a.onUpload(function () { this.array = null; }); }
+// shape: true keeps the corner positions and the index (for meshes that the walking view or a click still reads), and drops only directions, colours and the rest.
+export function slim(geo, shape) { if (!KEEP) for (const a of (shape ? Object.keys(geo.attributes).filter(k => k !== 'position').map(k => geo.attributes[k]) : [...Object.values(geo.attributes), geo.index]).map(q => q?.isInterleavedBufferAttribute ? q.data : q)) if (a && a.array && a.onUpload && a.array.byteLength > 20000) a.onUpload(function () { this.array = null; }); }
 // Directions and colours of the big fixed meshes in 1 byte a number instead of 4 (tablets only).
 export function pack(scene, BufferAttribute) {
   if (!LITE) return; const seen = new Set();

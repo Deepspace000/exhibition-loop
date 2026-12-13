@@ -84,7 +84,9 @@ export function buildTip(scene, S) {
   const BG = new Map(); for (const b of S.buildings) { const q = b.p[0]; if (q[1] < 1400 || q[0] < -900 || q[0] > 500) continue; const k = Math.floor(q[0] / 60) + ',' + Math.floor(q[1] / 60); let a = BG.get(k); if (!a) BG.set(k, a = []); a.push(b); }
   const inBuilding = (x, z) => { const a = Math.floor(x / 60), b = Math.floor(z / 60); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of BG.get((a + i) + ',' + (b + j)) || []) if (inPoly(q.p, x, z)) return true; return false; };
   const tun = []; S.rails.forEach(r => { for (let i = 0; i < r.pts.length; i++) { const p = r.pts[i], q = r.pts[i + 1] || p, n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 2)); for (let k = 0; k < n; k++) tun.push([mix(p.x, q.x, k / n), mix(p.y, q.y, k / n), mix(p.z, q.z, k / n), r.kind === 'tunnel']); } });
-  const inTunnel = (x, z) => { const h = hAt(x, z); return tun.some(p => Math.abs(p[0] - x) < 5.6 && Math.abs(p[2] - z) < 5.6 && h - p[1] < 10 && h - p[1] > -8 && Math.hypot(p[0] - x, p[2] - z) < (p[3] ? 5.6 : 3.3)); };      // no column goes down into a tunnel
+  const TG = new Map(), TC = 16; for (const p of tun) { const k = Math.floor(p[0] / TC) * 100003 + Math.floor(p[2] / TC); let l = TG.get(k); if (!l) TG.set(k, l = []); l.push(p); }      // the track points by 16 m cell, so a search looks only nearby
+  const tunSome = (x, z, r, f) => { const i0 = Math.floor((x - r) / TC), i1 = Math.floor((x + r) / TC), j0 = Math.floor((z - r) / TC), j1 = Math.floor((z + r) / TC); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const l = TG.get(i * 100003 + j); if (l) for (const p of l) if (f(p)) return true; } return false; };
+  const inTunnel = (x, z) => { const h = hAt(x, z); return tunSome(x, z, 5.6, p => Math.abs(p[0] - x) < 5.6 && Math.abs(p[2] - z) < 5.6 && h - p[1] < 10 && h - p[1] > -8 && Math.hypot(p[0] - x, p[2] - z) < (p[3] ? 5.6 : 3.3)); };      // no column goes down into a tunnel
   const free = (x, z, y, rad, i) => !inTunnel(x, z) && !decks(x, z, rad + 0.5, e => e[4] !== i && e[2] < y - 1.5 && e[2] > hAt(x, z) - 1) && !onCarriageway(S, x, z, rad + 0.4) && !railGround.has(Math.round(x / 8) + ',' + Math.round(z / 8)) && !inBuilding(x, z);
   const column = (x, z, y, rad, i) => { if (!free(x, z, y, rad, i)) return false; columns.push([x, z]); const y0 = bed(x, z), n = fine ? 14 : 8; K.cone(x, y0, z, rad, rad, y - y0 - 0.9, n, WHITE); K.cone(x, y - 1, z, rad, rad * 1.7, 1, n, WHITE); return true; };
   for (const i of road) {
@@ -125,7 +127,7 @@ export function buildTip(scene, S) {
   const railAt = (x, z, y, r) => { const a = Math.floor(x / RC), b = Math.floor(z / RC), n = Math.ceil(r / RC); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const p of RX.get((a + i) + ',' + (b + j)) || []) if (y - p[1] > 4 && y - p[1] < 14 && Math.hypot(p[0] - x, p[2] - z) < r) return true; return false; };
   const roadUnder = (x, z, pad) => onCarriageway(S, x, z, pad) ? { y: hAt(x, z) } : null;
   // is there a track inside a box: half length across the road, half length along it, and between two heights
-  const trackIn = (q, x, z, u, v, y0, y1) => tun.some(p => { const dx = p[0] - x, dz = p[2] - z; return Math.abs(dx) < u + v && Math.abs(dz) < u + v && Math.abs(dx * q.nx + dz * q.nz) < u && Math.abs(dx * q.tx + dz * q.tz) < v && p[1] + 5.2 > y0 && p[1] < y1; });
+  const trackIn = (q, x, z, u, v, y0, y1) => tunSome(x, z, u + v, p => { const dx = p[0] - x, dz = p[2] - z; return Math.abs(dx) < u + v && Math.abs(dz) < u + v && Math.abs(dx * q.nx + dz * q.nz) < u && Math.abs(dx * q.tx + dz * q.tz) < v && p[1] + 5.2 > y0 && p[1] < y1; });
   const signs = [], OP = { trackIn, K, F, line, up, yawOf, free, bed, fine, railAt, roadUnder, signs };
   for (const i of small) {
     const l = line(i), w = R[i].w; if (l.L < 5) continue; let high = 0; for (let d = 0; d <= l.L; d += 4) high = Math.max(high, up(l.at(d))); if (high < 1.2) continue;
