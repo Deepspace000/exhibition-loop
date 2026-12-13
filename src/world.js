@@ -15,7 +15,7 @@ import { prepArts } from './arts.js';
 import { prepMarks } from './localmarks.js';
 import { prepSouth } from './southbris.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
-import { squareMaker } from './squares.js';
+import { squareMaker, SQ, sqKey } from './squares.js';
 export { buildingUniforms };
 
 export const W = { meta: null, H: null, H0: null, more: [] };      // the ground of the first model, and of each line added to it ({ meta, H, H0 })
@@ -306,8 +306,9 @@ export function deckAt(x, z, y) {
   }
   return best;
 }
+let ROADMATS = null;      // the road materials, made once and shared by every map square
 function buildRoads(scene, S) {
-  const groups = { marked: [], plain: [], path: [] };
+  const sets = new Map(), setOf = k => { let g = sets.get(k); if (!g) sets.set(k, g = { marked: [], plain: [], path: [], SK: { p: [], n: [], i: [] } }); return g; };      // one set of meshes per map square; a road belongs to the square of its middle point
   const MARK = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'busway']);
   const PATH = new Set(['footway', 'cycleway', 'path', 'steps', 'pedestrian']);
   const dense = P => { const o = []; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2)); for (let k = 0; k <= n; k++) o.push([a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n, a.z + (b.z - a.z) * k / n]); } return o; };
@@ -315,9 +316,10 @@ function buildRoads(scene, S) {
     if (!RB) { RB = new Map(); for (const r of S.rails) for (const q of dense(r.p.map(q => ({ x: q[0], y: q[1], z: q[2] })))) { const i = Math.floor(q[0] / 9), j = Math.floor(q[2] / 9); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const k = (i + u) * 100003 + j + v; let l = RB.get(k); if (!l) RB.set(k, l = []); l.push(q); } } }
     return RB.get(Math.floor(x / 9) * 100003 + Math.floor(z / 9)) || none;
   };
-  let ri = -1; const { onTrack } = railClear(S), SK = { p: [], n: [], i: [] };
+  let ri = -1; const { onTrack } = railClear(S);
   for (const r of S.roads) {
     ri++; if (PATH.has(r.k) && !r.br && r.layer < 0 && !r.tn) continue;        // subways are not drawn on the ground
+    const sk0 = sqKey(r.p[r.p.length >> 1][0], r.p[r.p.length >> 1][1]); if (SQ.only && SQ.only !== sk0) continue; const groups = setOf(sk0), SK = groups.SK;
     const grp = PATH.has(r.k) ? groups.path : MARK.has(r.k) ? groups.marked : groups.plain;
     const pts = resample(r.p, 5), n = pts.length, hw = r.w / 2, lift = roadLift(r.k, ri);
     const YL = r.br || r.vy ? deckLine(r, pts) : null;
@@ -340,10 +342,10 @@ function buildRoads(scene, S) {
       const o = SK.p.length / 3; for (const [e, y] of [[a, a[1] - 0.01], [b, b[1] - 0.01], [a, Math.max(Math.min(a[1] - 0.1, ov), a[3] - 0.6)], [b, Math.max(Math.min(b[1] - 0.1, ov), b[3] - 0.6)]]) { SK.p.push(e[0], y, e[2]); SK.n.push(e[4], 0, e[5]); } SK.i.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }      // a low wall under road edges that stand above a slope
     grp.idx = grp.idx || [];
     let runs = [[0, n - 1]];        // footpaths stop at the railway
-    if (PATH.has(r.k) && !r.br && !r.tn) { const at = (i, f) => { const x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, z = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f; return onTrack(x, hAt(x, z), z, 3.4); }, ok = []; for (let i = 0; i < n - 1; i++) ok.push(!at(i, 0) && !at(i, 0.5) && !at(i, 1)); runs = clearRuns(pts, ok, onTrack, hAt); }
+    if (r._runs) runs = r._runs; else if (PATH.has(r.k) && !r.br && !r.tn) { const at = (i, f) => { const x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, z = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f; return onTrack(x, hAt(x, z), z, 3.4); }, ok = []; for (let i = 0; i < n - 1; i++) ok.push(!at(i, 0) && !at(i, 0.5) && !at(i, 1)); runs = clearRuns(pts, ok, onTrack, hAt); r._runs = runs; }      // kept on the road: platforms move the track a little after this, and a square built again later must stop its paths at the same places
     for (const [r0, r1] of runs) for (let i = r0; i < r1; i++) { const o = base + i * 2; grp.idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
   }
-  const mk = (arr, mat) => {
+  const mk = (arr, mat, key, kind) => {
     if (!arr.length) return;
     const f = new Float32Array(arr), ib = new THREE.InterleavedBuffer(f, 8), geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0));
@@ -351,17 +353,14 @@ function buildRoads(scene, S) {
     geo.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 6));
     if (arr.ex?.length) { const eb = new THREE.InterleavedBuffer(new Float32Array(arr.ex), 5); geo.setAttribute('road', new THREE.InterleavedBufferAttribute(eb, 3, 0)); geo.setAttribute('uv2r', new THREE.InterleavedBufferAttribute(eb, 2, 3)); }
     geo.setIndex(arr.idx);
-    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.userData.cuttable = true; scene.add(mesh);
+    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.userData.cuttable = true; mesh.userData.sq = key; mesh.userData.kind = kind; scene.add(mesh);
   };
-  const o = { roughness: .93, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: new THREE.Color(1, 0.7, 0.4), emissiveIntensity: 0 };
-  const m1 = roadMaterial(o), m2 = roadMaterial({ ...o, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-  nightGlow.push([m1, 0.9], [m2, 0.9]);
-  addDeck(groups.plain); addDeck(groups.marked); TRI = TRI.slice(0, nTri * 9);
-  for (const r of S.rails) delete r.sk;
-  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(SK.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(SK.n, 3)); g.setIndex(SK.i); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x8e8b85, roughness: 0.95, side: THREE.DoubleSide })); m.name = 'road-edge'; m.receiveShadow = true; m.userData.cuttable = true; scene.add(m); }
-  mk(groups.plain, m1);
-  mk(groups.marked, m2);
-  mk(groups.path, new THREE.MeshStandardMaterial({ ...o, color: 0xb9b4a8, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  if (!ROADMATS) { const o = { roughness: .93, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: new THREE.Color(1, 0.7, 0.4), emissiveIntensity: 0 }; ROADMATS = { m1: roadMaterial(o), m2: roadMaterial({ ...o, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), path: new THREE.MeshStandardMaterial({ ...o, color: 0xb9b4a8, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), edge: new THREE.MeshStandardMaterial({ color: 0x8e8b85, roughness: 0.95, side: THREE.DoubleSide }) }; nightGlow.push([ROADMATS.m1, 0.9], [ROADMATS.m2, 0.9]); }
+  if (!SQ.only) { for (const g of sets.values()) addDeck(g.plain); for (const g of sets.values()) addDeck(g.marked); TRI = TRI.slice(0, nTri * 9); for (const r of S.rails) delete r.sk; }      // the drawn road surface that cars are set down on: made once, kept for the whole map
+  for (const [key, G] of sets) {
+    if (G.SK.p.length) { const SK = G.SK, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(SK.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(SK.n, 3)); g.setIndex(SK.i); const m = new THREE.Mesh(g, ROADMATS.edge); m.name = 'road-edge'; m.receiveShadow = true; m.userData.cuttable = true; m.userData.sq = key; scene.add(m); }
+    mk(G.plain, ROADMATS.m1, key, 'roads-plain'); mk(G.marked, ROADMATS.m2, key, 'roads-marked'); mk(G.path, ROADMATS.path, key, 'roads-path');
+  }
 }
 
 export async function buildWorld(scene) {
@@ -388,7 +387,7 @@ export async function buildWorld(scene) {
   prepMarks(S); levelStory(S); prepareCrossings(S); prepareStreets(S, st); planFronts(S); lowerWater(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
   const terrain = buildTerrain(scene, S); W.parts = W.more.map(g => buildTerrain(scene, S, g));
   buildWater(scene, S);
-  buildRoads(scene, S);
+  buildRoads(scene, S); squareMaker(sc => buildRoads(sc, S));
   const b = buildBuildings(scene, S); squareMaker(sc => buildBuildings(sc, S));
   return { S, terrain, buildings: b };
 }
