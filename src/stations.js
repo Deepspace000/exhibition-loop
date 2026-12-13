@@ -90,7 +90,7 @@ export function buildStations(APP) {
   // ---- stations by name
   const stn = S.railnodes.filter(n => n.r === 'station' && n.name), tmp = [0, 0, 0, 0, 0];
   const stationOf = (x, z) => { let best = null, bd = 330; for (const n of stn) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n.name; } } return best; };
-  const CODE = { 'Roma Street': 'RS', 'Central': 'C', 'Fortitude Valley': 'FV', 'Bowen Hills': 'BH', 'Exhibition': 'EX', 'Wilston': 'WL' };
+  const CODE = { 'Roma Street': 'RS', 'Central': 'C', 'Fortitude Valley': 'FV', 'Bowen Hills': 'BH', 'Exhibition': 'EX', 'Wilston': 'WL', 'South Brisbane': 'SBE', 'South Bank': 'SBK' };
 
   // ---- platform analysis: polygon, track-side runs (smoothed edge curve with inward normals and widths)
   const P = [], seen = new Set();
@@ -249,11 +249,17 @@ export function buildStations(APP) {
   const bbUV = [0, 1, 4, 11].map((k, i) => { const a = adSpecs[k], line = ['Now showing: The Great Hay Dispute', 'Four pies for ten dollars', 'Fresh this week. Ask for Mike', 'Find the right home, or the right shed'][i]; return cell('bb' + i, 640, 224, (g, w, h) => { g.fillStyle = a[2]; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, h * 0.7, w, h * 0.3); glyph(g, a[5], 100, h / 2 - 8, 150, a[4]); text(g, a[0], 390, 70, 56, a[3], 'Georgia', 'bold', 'center', 440); text(g, line, 390, 134, 30, a[3], 'Arial', 'normal', 'center', 440); g.fillStyle = a[4]; g.fillRect(190, 98, 400, 3); text(g, a[6], w / 2, h - 22, 22, a[3], 'Arial', 'bold', 'center', w - 40); }); });
   const lineMap = n => cell('map:' + n, 512, 160, (g, w, h) => {
     g.fillStyle = '#f4f2ea'; g.fillRect(0, 0, w, h); g.fillStyle = BLUE; g.fillRect(0, 0, w, 32); text(g, 'STATIONS ON THIS LINE', w / 2, 17, 20, '#fff');
-    const names = ['Roma Street', 'Central', 'Fortitude Valley', 'Bowen Hills', 'Exhibition'], sx = i => 56 + i * ((w - 112) / 4);
-    g.strokeStyle = ORANGE; g.lineWidth = 8; g.beginPath(); g.moveTo(sx(0), 86); g.lineTo(sx(4), 86); g.stroke();
-    names.forEach((s, i) => { const here = s === n; g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.lineWidth = 4; g.beginPath(); g.arc(sx(i), 86, here ? 12 : 8, 0, 6.3); g.fill(); g.stroke(); text(g, s, sx(i), i % 2 ? 122 : 56, 15, here ? '#c0392b' : '#111', 'Arial', here ? 'bold' : 'normal', 'center', 100); });
+    const names = ['South Bank', 'South Brisbane', 'Roma Street', 'Central', 'Fortitude Valley', 'Bowen Hills', 'Exhibition'], sx = i => 44 + i * ((w - 88) / 6);
+    g.strokeStyle = ORANGE; g.lineWidth = 8; g.beginPath(); g.moveTo(sx(0), 86); g.lineTo(sx(6), 86); g.stroke();
+    names.forEach((s, i) => { const here = s === n; g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.lineWidth = 4; g.beginPath(); g.arc(sx(i), 86, here ? 11 : 7, 0, 6.3); g.fill(); g.stroke(); text(g, s, sx(i), i % 2 ? 118 : 56, 14, here ? '#c0392b' : '#111', 'Arial', here ? 'bold' : 'normal', 'center', i % 6 ? 122 : 84); });
     text(g, n === 'Wilston' ? 'Wilston is not in the timetable' : 'You are at ' + n, w / 2, h - 12, 16, '#111', 'Arial', 'bold');
   });
+  // the timetable poster of a station: where the trains go, from which platform, how often
+  const ttOf = (st, n) => { const R = Object.values(sim.routes).filter(r => r.svc && r.stops.some(q => q.st === st)); if (!R.length) return UVc.tt; return cell('tt:' + st, 256, 320, (g, w, h) => {
+    g.fillStyle = '#f4f2ea'; g.fillRect(0, 0, w, h); g.fillStyle = BLUE; g.fillRect(0, 0, w, 44); text(g, n, w / 2, 16, 21, '#fff', 'Arial', 'bold', 'center', w - 16); text(g, 'Train timetable', w / 2, 35, 13, '#fff', 'Arial', 'normal'); text(g, 'Trains to', 8, 55, 11, '#555', 'Arial', 'bold', 'left'); text(g, 'Platform', 196, 55, 11, '#555', 'Arial', 'bold', 'right'); text(g, 'Every', w - 8, 55, 11, '#555', 'Arial', 'bold', 'right');
+    let y = 64; const rows = R.reduce((a, r) => a + r.svc.dests.length, 0), rh = Math.min(19, 232 / rows); let k = 0; for (const r of R) { const p = r.stops.find(q => q.st === st).plat; for (const d of r.svc.dests) { if (k++ % 2) { g.fillStyle = '#e4e0d4'; g.fillRect(4, y, w - 8, rh); } text(g, d[0], 8, y + rh / 2, Math.min(13, rh - 2), '#111', 'Arial', 'bold', 'left', 150); text(g, String(p), 188, y + rh / 2, Math.min(13, rh - 2), '#111', 'Arial', 'bold', 'right'); text(g, Math.round(r.svc.headway * (r.loop ? 1 : r.svc.dests.length) / 60) + ' min', w - 8, y + rh / 2, Math.min(12, rh - 2), '#111', 'Arial', 'normal', 'right'); y += rh; } }
+    text(g, 'See the screens for the next trains.', w / 2, h - 12, 12, '#222', 'Arial', 'normal', 'center', w - 20); }); };
+  for (const n in CODE) ttOf(CODE[n], n); for (const n in CODE) lineMap(n);      // side by side on the sheet, so no room is wasted
   // ---------------------------------------------------------------- platform surface: paver texture, coping, white line and tactile strip along track edges only
   const pm = scene.getObjectByName('platforms');
   if (pm) {
@@ -286,7 +292,7 @@ export function buildStations(APP) {
   const openP = P.filter(q => !q.under && q.main);
   const ER = [];       // existing roof slabs over open-air platforms
   S.buildings.forEach((b, bi) => {
-    if (!(b.c === 'roof' || b.c === 'shelter' || b.c === 'carport') || b.p.length < 3 || b.mh) return;
+    if (b.lm || !(b.c === 'roof' || b.c === 'shelter' || b.c === 'carport') || b.p.length < 3 || b.mh) return;
     let p = b.p.slice(); if (polyArea(p) < 0) p.reverse(); let cx = 0, cz = 0, base = 0; for (const q of p) { cx += q[0]; cz += q[1]; base += hAt(q[0], q[1]); } cx /= p.length; cz /= p.length; base /= p.length;
     let near = false; for (const q of openP) if (cx > q.x0 - 40 && cx < q.x1 + 40 && cz > q.z0 - 40 && cz < q.z1 + 40 && dpoly(q.p, cx, cz) < 30) { near = true; break; } if (!near) return;
     let near2 = null, nd = 1e9; for (const q of openP) { const d = dpoly(q.p, cx, cz); if (d < nd) { nd = d; near2 = q; } }
@@ -461,7 +467,7 @@ export function buildStations(APP) {
     put(0.74 * n, dB(0.4), 0.55, 0.42, f => { lb(FA, f, 0, 0.95, 0, 0.95, 1.9, 0.78, hex(0x1c5ea0)); lpan(st.sign, f, 0, 1.1, 0.392, 0, 1, 0.85, 1.4, UVc.vend); lb(FA, f, 0, 0.12, 0.38, 0.8, 0.22, 0.04, C.dark); });
     put(0.45 * n, dB(0.2), 0.4, 0.2, f => { lc(FA, f, 0, 0, 0, 0.95, 0.04, C.grey); lb(FA, f, 0, 1.35, 0, 0.55, 0.75, 0.26, C.red); lpan(st.sign, f, 0, 1.4, 0.133, 0, 1, 0.45, 0.22, UVc.fire); });
     if (w >= 5.5) put(0.07 * n + 4, dBack - 1.3, 1.2, 1.2, f => { lb(FA, f, 0, 1.6, 0, 2.2, 3.2, 2.2, hex(0x8ea1ab)); lb(FA, f, 0, 3.28, 0, 2.5, 0.16, 2.5, C.dark); lb(FA, f, 0, 1.0, 1.11, 1.3, 2.0, 0.04, C.glass); lpan(st.sign, f, 0, 2.7, 1.12, 0, 1, 0.6, 0.6, UVc.lift); for (const k of [-0.65, 0.65]) lb(FA, f, k, 1.0, 1.12, 0.08, 2.0, 0.06, C.steel); });
-    put(0.34 * n, dB(0.1), 1.3, 0.12, f => { for (const k of [-1.25, 1.25]) lb(FA, f, k, 0.9, 0, 0.1, 1.8, 0.1, C.steel); lb(FA, f, 0, 1.3, 0, 2.6, 1.1, 0.04, C.dark); dpan(st, f, 0.8, 1.3, 0, 0, 1, 0.8, 1.0, UVc.tt, null, false); dpan(st, f, -0.5, 1.3, 0, 0, 1, 1.3, 0.4, lineMap(q.name), null, false); });
+    put(0.34 * n, dB(0.1), 1.3, 0.12, f => { for (const k of [-1.25, 1.25]) lb(FA, f, k, 0.9, 0, 0.1, 1.8, 0.1, C.steel); lb(FA, f, 0, 1.3, 0, 2.6, 1.1, 0.04, C.dark); dpan(st, f, 0.8, 1.3, 0, 0, 1, 0.8, 1.0, ttOf(q.st, q.name), null, false); dpan(st, f, -0.5, 1.3, 0, 0, 1, 1.3, 0.4, lineMap(q.name), null, false); });
     // ---- adverts and benches along the back edge
     [0.27, 0.58, 0.9, 0.42, 0.66].forEach((k, j) => { const a = adUV[(adN++) % adUV.length], b = adUV[(adN + 6) % adUV.length]; if (island && j > 1) return; put(k * n, dB(0.07), 0.62, 0.1, f => { for (const m of [-0.5, 0.5]) lb(FA, f, m, 0.27, 0, 0.07, 0.54, 0.07, C.steel); lb(FA, f, 0, 1.25, 0, 1.12, 1.62, 0.1, C.dark); lpan(st.sign, f, 0, 1.25, 0.056, 0, 1, 1.0, 1.5, a); lpan(st.sign, f, 0, 1.25, -0.056, 0, -1, 1.0, 1.5, b); }); });
     if (!island && w >= 4.6) put(0.8 * n, dBack - 0.2, 1.4, 0.2, f => { for (const m of [-1.15, 1.15]) lb(FA, f, m, 1.3, 0, 0.1, 2.6, 0.1, C.steel); lb(FA, f, 0, 2.55, 0, 2.5, 0.9, 0.12, C.dark); const a = bbUV[(bbN++) % 4], b = bbUV[(bbN + 1) % 4]; lpan(st.sign, f, 0, 2.55, 0.066, 0, 1, 2.4, 0.84, a); lpan(st.sign, f, 0, 2.55, -0.066, 0, -1, 2.4, 0.84, b); });

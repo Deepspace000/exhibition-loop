@@ -5,16 +5,17 @@ import { makeTrain, trainMaterials } from './trains.js';
 import { rng } from './world.js';
 
 const TRAIN_GAP = 0.35, STOP_SHORT = 8, LOOKAHEAD = 1100, TAIL_MARGIN = 25, FOUL = 3.2, MAX_TRAINS = 20;
+// The main pair crosses the Merivale Bridge to South Brisbane; the suburban pair goes out through Milton. Trains carry the names of the places each way really leads to.
 const SERVICES = {
-  SUB_DN: { headway: 360, offset: 20, label: 'Down Suburban', dests: [['T4 Shorncliffe', 'A', ['NGR', 'IMU']], ['T5 Brisbane Airport', 'P', ['NGR', 'IMU']], ['T3 Doomben', 'B', ['IMU']]] },
-  SUB_UP: { headway: 360, offset: 200, label: 'Up Suburban', dests: [['T4 Cleveland', '8', ['NGR', 'IMU']], ['T5 Varsity Lakes', 'G', ['NGR']], ['T6 Beenleigh', '7', ['IMU', 'NGR']]] },
-  MAIN_DN: { headway: 400, offset: 110, label: 'Down Main', dests: [['T1 Caboolture', '1', ['NGR', 'IMU']], ['T2 Kippa-Ring', 'Y', ['NGR']], ['T1 Nambour', 'L', ['IMU']]] },
-  MAIN_UP: { headway: 400, offset: 290, label: 'Up Main', dests: [['T1 Ipswich', '5', ['NGR', 'IMU']], ['T2 Springfield Central', 'K', ['NGR']], ['T1 Rosewood', '6', ['IMU']]] },
+  SUB_DN: { headway: 360, offset: 20, label: 'Down Suburban', dests: [['T1 Caboolture', '1', ['NGR', 'IMU']], ['T2 Kippa-Ring', 'Y', ['NGR']], ['T1 Nambour', 'L', ['IMU']]] },
+  SUB_UP: { headway: 360, offset: 200, label: 'Up Suburban', dests: [['T1 Ipswich', '5', ['NGR', 'IMU']], ['T2 Springfield Central', 'K', ['NGR']], ['T1 Rosewood', '6', ['IMU']]] },
+  MAIN_DN: { headway: 400, offset: 110, label: 'Down Main', dests: [['T4 Shorncliffe', 'A', ['NGR', 'IMU']], ['T5 Brisbane Airport', 'P', ['NGR', 'IMU']], ['T3 Doomben', 'B', ['IMU']]] },
+  MAIN_UP: { headway: 400, offset: 290, label: 'Up Main', dests: [['T4 Cleveland', '8', ['NGR', 'IMU']], ['T5 Varsity Lakes', 'G', ['NGR']], ['T6 Beenleigh', '7', ['IMU', 'NGR']]] },
   FG_DN: { headway: 720, offset: 500, label: 'Ferny Grove Down', dests: [['T6 Ferny Grove', 'E', ['IMU']]] },
   FG_UP: { headway: 720, offset: 640, label: 'Ferny Grove Up', dests: [['T6 Beenleigh', '7', ['IMU']]] },
   LOOP: { headway: 420, offset: 0, max: 2, label: 'Exhibition loop', dests: [['EX Exhibition', 'N', ['NGR', 'IMU']]] },
 };
-const DWELL = { RS: 45, C: 45, FV: 30, BH: 30, EX: 40 };
+const DWELL = { RS: 45, C: 45, FV: 30, BH: 30, EX: 40, SBE: 35, SBK: 35 };
 const ASPECT = ['R', 'Y', 'YY', 'G'];
 
 export async function initSim(APP) {
@@ -65,10 +66,12 @@ export async function initSim(APP) {
   {
     const RR = Object.values(sim.routes), G = new Map(), v = new THREE.Vector3(), near = (R, d) => [r_n(R, d), R.nid[Math.min(R.N - 1, R.idx(d) + 1)]];
     function r_n(R, d) { return R.nid[R.idx(d)]; }
+    const w = new THREE.Vector3(), dir = o => { o.R.pos(Math.min(o.R.L, o.d + 6), v); o.R.pos(Math.max(0, o.d - 6), w); return Math.atan2(v.z - w.z, v.x - w.x); }, sideBySide = (a, b) => Math.abs(Math.sin(dir(a) - dir(b))) < 0.03;
     for (const R of RR) for (let d = 0; d < R.L; d += 2) { R.pos(d, v); const k = Math.floor(v.x / 4) + ',' + Math.floor(v.z / 4); let l = G.get(k); if (!l) G.set(k, l = []); l.push({ R, d, x: v.x, y: v.y, z: v.z }); }
     for (const l of [...G.values()]) for (const a of l) { const cx = Math.floor(a.x / 4), cz = Math.floor(a.z / 4);
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of G.get((cx + i) + ',' + (cz + j)) || []) {
         if (b.R === a.R || Math.abs(a.y - b.y) > 3.6 || Math.hypot(a.x - b.x, a.z - b.z) > FOUL) continue;
+        if (a.z > 2138 && Math.hypot(a.x - b.x, a.z - b.z) > 2.9 && sideBySide(a, b)) continue;      // the close tracks beside Grey Street
         const A = near(a.R, a.d), B = near(b.R, b.d); if (A.some(x => B.includes(x))) continue;
         for (const x of A) { let f = foul.get(x); if (!f) foul.set(x, f = new Set()); for (const y of B) f.add(y); }
       } }
@@ -276,7 +279,7 @@ export async function initSim(APP) {
     el.style.left = ((v3.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - v3.y) / 2 * innerHeight) + 'px';
     el.style.pointerEvents = onclick ? 'auto' : 'none'; el.style.cursor = onclick ? 'pointer' : ''; el.onclick = onclick || null;
   }
-  const stations = [['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1']].map(([n, k]) => {
+  const stations = [['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1'], ['South Brisbane', 'SBE2'], ['South Bank', 'SBK2']].map(([n, k]) => {
     for (const R of Object.values(sim.routes)) { const s = R.stops.find(s => s.st + s.plat === k); if (s) { const p = R.pos(s.d - 70, new THREE.Vector3()); return { n, p }; } }
   }).filter(Boolean);
   sim.stations = stations;

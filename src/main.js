@@ -202,6 +202,7 @@ async function boot() {
   APP.kerb = buildKerbside(scene, world.S);
   APP.bridges = buildBridges(scene, world.S); hooks.tick.push(() => APP.bridges.update(env.night, env.minutes));
   try { const m = await import('./arts.js'), ar = APP.arts = m.buildArts(scene, world.S); hooks.tick.push((sdt, dt) => ar.update(dt, env.night)); } catch (e) { console.error('arts precinct not loaded', e); }
+  try { const m = await import('./southbris.js'), sb = APP.south = m.buildSouth(scene, world.S); hooks.tick.push((sdt, dt) => sb.update(dt, env.night)); } catch (e) { console.error('South Brisbane not loaded', e); }
   try { const m = await import('./tip.js'), tp = APP.tip = m.buildTip(scene, world.S); hooks.tick.push(() => tp.update(env.night)); } catch (e) { console.error('southern tip not built', e); }
   await loader.step('Boats and river', 0.94);
   const boats = APP.boats = buildBoats(scene, world.S, APP.tip);
@@ -240,13 +241,14 @@ async function boot() {
     const st = APP.stations, meshes = [scene.getObjectByName('platforms')]; for (const q of st?.P || []) if (q.esc && q.pl.bend) { const b = q.pl.bend, E = q.esc; q.pl.flat = (E.O[0] + E.U[0] * 6.5 - b.cx) * b.ax + (E.O[1] + E.U[1] * 6.5 - b.cz) * b.az; }
     st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift); APP.life.people.clearOut(APP.escalators?.blocked || (() => false));
   } catch (e) { console.error('platform slopes not applied', e); }
+  try { const m = await import('./goto.js'); m.buildGoto(APP); } catch (e) { console.error('double click not loaded', e); }
   try { const m = await import('./photo.js'); APP.photo = m.buildPhoto(APP, resize); } catch (e) { console.error('photo button not loaded', e); }
   try { const m = await import('./audio.js'); APP.audio = m.buildAudio(APP); } catch (e) { console.error('sound not loaded', e); }
   try { const m = await import('./trainspace.js'); APP.trainSpace = m.clearTrainSpace(scene, APP.sim); } catch (e) { console.error('train space not checked', e); }
   try { const m = await import('./windows.js'); m.buildWindows(APP); } catch (e) { console.error('windows not loaded', e); }
   if (TOUCH) {      // no keyboard: leave the key letters out of the buttons, and say how to use fingers
     for (const b of document.querySelectorAll('#buttons button, #views button, #walkbar button')) b.textContent = b.textContent.replace(/ \[\w+\]$/, '');
-    const c = $('credits').firstChild; if (c) c.textContent = 'One finger turns the view. Two fingers move the map and zoom. "Walk inside" lets you walk through a train and get off at a station. "Walk freely" lets you walk the streets. Both show a round stick for walking.';
+    const c = $('credits').firstChild; if (c) c.textContent = 'One finger turns the view. Tap twice to go to a place. Two fingers move the map and zoom. "Walk inside" lets you walk through a train and get off at a station. "Walk freely" lets you walk the streets. Both show a round stick for walking.';
   }
   initShell(APP);
   try { const m = await import('./control.js'); m.buildControl(APP, DAYNAMES); APP.windows?.add(document.getElementById('ctl'), { bar: '.ti-head', minW: 260, minH: 130, reopen: true }); if (TOUCH) { const b = document.querySelector('.ct-open'); b.textContent = b.textContent.replace(/ \[\w+\]$/, ''); } } catch (e) { console.error('weather and traffic window not loaded', e); }

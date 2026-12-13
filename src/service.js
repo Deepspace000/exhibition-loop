@@ -10,6 +10,7 @@ const classOf = (T, set) => T.kind === 'NGR' ? 'NGR' : set < 200 ? 'IMU' : 'SMU'
 
 import { trainLoad } from './crowds.js';
 
+const ORDER = ['SBK', 'SBE', 'RS', 'C', 'FV', 'BH', 'EX'];      // south to north
 export function buildService(APP) {
   const { sim, env, hooks, world } = APP, S = world.S, routes = Object.values(sim.routes).filter(R => R.svc), mod = (a, n) => ((a % n) + n) % n;
   let seed = 4711; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -41,7 +42,7 @@ export function buildService(APP) {
     init(T, kind === 'enter'); const i = T.si, n = next(T);
     if (kind === 'enter') say(kind, T, `${T.run} to ${T.dest} has arrived on the map, ${T.R.svc.label} line${n ? `. Due ${n.st.name} platform ${n.st.plat} at ${clock(sim.t + n.t)}` : ''}`);
     else if (kind === 'arrive') {
-      const s = T.R.stop(i), k = T.R.loop ? 0.5 : (i + 1) / T.R.stops.length, off = Math.round(T.pax * Math.min(0.8, (0.15 + 0.3 * k + 0.15 * rnd()) * (s.st === 'C' ? 1.25 : 1))), want = T.cap * (load(T, false) * (1 - k) + load(T, true) * k);
+      const s = T.R.stop(i), k = T.R.loop ? 0.5 : (i + 1) / T.R.stops.length, off = Math.round(T.pax * Math.min(0.8, (0.15 + 0.3 * k + 0.15 * rnd()) * ((s.st === 'C' ? 1.25 : s.st === 'SBK' && (env.day === 0 || env.day === 6) ? 1.3 : 1)))), want = T.cap * (load(T, false) * (1 - k) + load(T, true) * k);
       const on = Math.min(T.cap - T.pax + off, Math.max(Math.round(3 + rnd() * 12), Math.round(want - (T.pax - off)))), l = Math.max(0, sim.t - plan(T, i));
       T.pax += on - off; spread(T); T.log.set(i, { arr: sim.t, off, on, late: l }); T.lastLate = l; if (T.log.size > 24) T.log.delete(T.log.keys().next().value);
       say(kind, T, `${T.run} to ${T.dest} is at ${s.name} platform ${s.plat}. ${lateText(l)}. ${off} people off, ${on} on`);
@@ -79,6 +80,6 @@ export function buildService(APP) {
     }
     return out;
   }
-  const stations = () => { const m = new Map(); for (const R of routes) for (const s of R.stops) m.set(s.st, s.name); return [...m]; };
+  const stations = () => { const m = new Map(); for (const R of routes) for (const s of R.stops) m.set(s.st, s.name); return [...m].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])); };
   return APP.service = { repack, routes, eta, plan, late, lateText, clock, mins, type, status, next, power, departures, timetable, stations, news, listeners, classOf, SPECS };
 }

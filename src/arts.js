@@ -15,7 +15,7 @@ export function prepArts(S) {
 const CON = 0xaca592, CON2 = 0x9c9584, CON3 = 0xbab3a2, DARK = 0x2a2833, DARK2 = 0x35323f, GLS = 0x22323d, GLB = 0x8fb0bd, WHT = 0xc6c8c4, MET = 0x9ba1a3, GRN = 0x3f7a35;
 
 // walls seen from outside: a = metres to the right, y = up, b = metres out of the middle
-class Frame {
+export class Frame {
   constructor(cx, cz, nx, nz, y) { const l = Math.hypot(nx, nz); this.n = [nx / l, nz / l]; this.r = [nz / l, -nx / l]; this.c = [cx, cz]; this.y = y; this.yaw = Math.atan2(nx, nz); }
   at(a, y, b) { return [this.c[0] + this.r[0] * a + this.n[0] * b, this.y + y, this.c[1] + this.r[1] * a + this.n[1] * b]; }
   poly(q) { return q.map(([a, b]) => { const p = this.at(a, 0, b); return [p[0], p[2]]; }); }

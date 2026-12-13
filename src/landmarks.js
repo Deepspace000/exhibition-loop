@@ -30,11 +30,14 @@ export const LANDMARKS = [
     // the hotel tower on North Quay
     const w = rect(-526, 1700, 23, 11, a + Math.PI / 2); k.loft(round(w, 1), [[20], [104]], 0x2b4a5c, 5); k.cap(w, 104, 0x7b8386);
   }, extra: [[rect(-478, 1649, 27, 17, GRID), 182.2], [rect(-526, 1700, 23, 11, GRID + Math.PI / 2), 104]] },
-  { name: '1 William Street', at: [-119, 2190], isNew: true, h: 267, plan: () => oval(-119, 2190, 29, 17, GRID + .05, 2.5), build(k, p) {
-    const a = GRID + .05, sl = (x, z) => ((x + 119) * Math.cos(a) + (z - 2190) * Math.sin(a)) * -.72;
-    k.loft(grow(p, 1.12), [[0], [10]], 0x50565a, 10); k.cap(grow(p, 1.12), 10, 0xa7a39a);
-    k.loft(p, [[10], [92]], 0x4d4a49, 2); k.loft(p, [[92, .975], [95, .975]], DARK, -1); k.loft(p, [[95], [222, 1, sl]], 0x52504f, 2);
-    k.cap(p, 221, 0x3c3f42, sl); k.ribs(p, 222, sl); k.mast(-119 - Math.cos(a) * 4, 2190 - Math.sin(a) * 4, 224, 267);
+  { name: '1 William Street', at: [-118, 2235], isNew: true, h: 267, plan: () => oval(-118, 2235, 34.5, 22, .85, 2.7), build(k, p) {      // long sides face the river and the city; the roof slopes down to the river (south-west)
+    const a = .85, X = -118, Z = 2235, sl = (x, z) => (-(x - X) * Math.sin(a) + (z - Z) * Math.cos(a)) * -1.0, B = 0x1c3c6c;
+    k.loft(grow(p, 1.06), [[0], [13]], 0x27406a, 10); k.cap(grow(p, 1.06), 13, 0x8f979c);
+    k.loft(p, [[13], [94]], B, 15); k.loft(p, [[94, .975], [99, .975]], 0x16243c, -1); k.loft(p, [[99], [220, 1, sl]], B, 15); k.loft(p, [[220, 1, sl], [229, 1, sl]], 0x14243f, 0);      // the dark glass rim stands above the sloping roof
+    k.cap(grow(p, .985), 225.5, 0x27303a, sl); k.ring(grow(p, 1.004), 229, sl, .9, 0xaab6c4); k.ring(grow(p, 1.012), 218.5, sl, .5, 0x8ea0b6);
+    const c = Math.cos(a), s = Math.sin(a), at = (u, v) => [X + u * c - v * s, Z + u * s + v * c];
+    for (const u of [-17, 0, 17]) for (const v of [-9, 1.5, 10]) { const q = rect(...at(u, v), 5.2, 3, a); k.loft(q, [[225.5, 1, sl], [227.6, 1, sl]], 0x0d1116, -1, false); k.cap(q, 227.6, 0x0b0e12, sl); }      // openings in the roof
+    const [mx, mz] = at(0, -13); k.mast(mx, mz, 236, 274);
   } },
   { n: 'Meriton Infinity Tower', h: 262, podium: 16, plan: () => oval(-739, 1417, 21, 15.5, -.72, 2.9), build(k, p, foot) {
     k.loft(foot, [[0], [16]], 0xe4e6e5, 9, false); k.cap(foot, 16, 0xb9bcb6);

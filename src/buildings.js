@@ -342,6 +342,7 @@ export function buildBuildings(scene, S) {
           if (k == 0.0) { sol = step(f.y, 0.085); solid = g * 0.5 + 0.06; }
           else if (k == 1.0) { float d1 = abs(fract((u + v * 0.2) / 52.0) - 0.5), d2 = abs(fract((u - v * 0.13) / 61.0) - 0.5); sol = max(step(f.y, 0.06) * 0.7, max(step(d1, 0.005), step(d2, 0.004))); solid = g * 0.4 + 0.2; }
           else if (k == 2.0) { sol = step(f.x, 0.2); solid = vec3(0.1, 0.085, 0.075); g *= 0.62; }
+          else if (k == 15.0) { float w = fract(u / 9.0); sol = max(step(f.x, 0.1), step(w, 0.035)); solid = mix(vec3(0.16, 0.24, 0.36), vec3(0.5, 0.58, 0.68), step(w, 0.035)); g *= 0.72 + 0.1 * step(f.y, 0.12); }      // deep blue glass with pale upright bars
           else if (k == 3.0 || k == 4.0) { g *= 0.75; sol = step(f.y, 0.05); solid = vec3(0.7); if (k == 4.0) sol = max(sol, step(abs(fract(u / 9.0) - 0.5), 0.05)); }
           else if (k == 5.0) { sol = step(f.y, 0.1); solid = vec3(0.45, 0.5, 0.54); }
           else if (k == 6.0) { sol = step(f.y, 0.07); solid = vec3(0.72, 0.76, 0.78); }

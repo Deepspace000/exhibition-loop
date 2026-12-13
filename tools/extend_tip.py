@@ -1,4 +1,4 @@
-"""Moves the south-west edge of the model out past Grey Street, so that the Performing Arts Centre, the Glasshouse Theatre and the Grey Street side of South Bank are on the map.
+"""Moves the south-west edge of the model out past Grey Street, the railway and Merivale Street, so that the Performing Arts Centre, the Glasshouse Theatre and the Grey Street side of South Bank are on the map.
 Run once after make_tip.py and before road_levels.py: python tools/extend_tip.py <scene.base.json before> . Roads already there keep their numbers; new ones are added at the end."""
 import json, math, os, re, sys
 from shapely.geometry import Polygon, LineString, Point, box
@@ -9,7 +9,7 @@ S = json.load(open(sys.argv[1], encoding='utf8')); m = S['meta']; old = [tuple(q
 xz = lambda c: ((c['lon'] - 153.027) * 111320 * math.cos(math.radians(m['lat0'])), -(c['lat'] - m['lat0']) * 110750.0); r1 = lambda v: round(float(v), 1)
 load = lambda n: json.load(open(os.path.join(T, n + '.json'), encoding='utf8'))['elements']
 i0 = next(i for i, q in enumerate(old) if q[0] == -60)
-NEW = [(-873, OZ), (-801, 2233), (-748, 2309), (-647, 2471), (-595, 2551), (-521, 2674), (-474, 2748), (-399, 2872), (-322, 3000), (-262, 3048), (-150, 3048)] + old[i0:]
+NEW = [(-1098, OZ), (-568, 3010), (-552, 3052), (-420, 3082), (-396, 3112), (-290, 3112), (-262, 3098), (-200, 3080), (-150, 3048)] + old[i0:]      # along the far side of Merivale Street, then round the railway cutting at Vulture Street
 rect = box(XMIN, ZMIN, XMAX, OZ); was = unary_union([rect, Polygon([(old[0][0], OZ - 5)] + old + [(old[-1][0], OZ - 5)])]).buffer(0); now = unary_union([rect, Polygon([(NEW[0][0], OZ - 5)] + NEW + [(NEW[-1][0], OZ - 5)])]).buffer(0)
 add = now.difference(was).buffer(0); m['tip'] = [list(q) for q in NEW]; pa = prep(add); pn = prep(now); geoms = lambda g: list(g.geoms) if hasattr(g, 'geoms') else [g]
 print('new ground', round(add.area), 'square metres')
@@ -33,7 +33,7 @@ for e in load('landuse'):
             if o.geom_type == 'Polygon' and o.area > 4: S['areas'].append(dict(k=kind, n=t.get('name', ''), p=[[r1(a), r1(b)] for a, b in o.exterior.coords])); na += 1
 print('areas', na, 'trees', nt)
 # ---- buildings
-HT = {'Queensland Performing Arts Centre': 24, 'Glasshouse Theatre': 31, 'Australian Broadcasting Corporation': 24, 'Queensland Conservatorium S01': 17, 'South Bank Piazza': 14, 'South Bank House': 9, 'Plough Inn': 10, 'Emporium Hotel South Bank': 62, 'Thiess Centre': 24}
+HT = {'Queensland Performing Arts Centre': 24, 'Glasshouse Theatre': 31, 'Australian Broadcasting Corporation': 24, 'Queensland Conservatorium S01': 17, 'South Bank Piazza': 14, 'South Bank House': 9, 'Plough Inn': 10, 'Emporium Hotel South Bank': 62, 'Thiess Centre': 24, 'South Brisbane Station': 11}
 tags = []; num = lambda v: float(re.match(r'[\d.]+', str(v)).group()) if v and re.match(r'[\d.]+', str(v)) else 0
 for e in load('buildings'):
     t = e.get('tags', {}); g = e.get('geometry') or next((q['geometry'] for q in e.get('members', []) if q.get('geometry')), None)
