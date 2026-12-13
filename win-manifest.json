@@ -1,14 +1,18 @@
 {
- "version": "0.16.0",
+ "version": "0.17.0",
  "shell": 1,
  "files": {
+  "data/faces.webp": {
+   "size": 85138,
+   "sha256": "587579daaf74c52e0b809a4f5ccb8df7db5731809938bc7b76061a6d55cbed03"
+  },
   "data/lines/doomben.json": {
    "size": 5390045,
    "sha256": "afbe676893a3be8ce79eabe7ce0c1327c21fe4c26f4ece286e8235cdbefbb093"
   },
   "data/people.bin": {
-   "size": 1917632,
-   "sha256": "0a8516b7225e039ace90208c83eacf736be3cbcc42a759762b1823dc16e15a21"
+   "size": 2297728,
+   "sha256": "b32e179c45127418dc74bc32907fe9dd84155a37b1f86f18a5a1f96441ef1960"
   },
   "data/scene.json": {
    "size": 8706629,
@@ -19,8 +23,8 @@
    "sha256": "0ffe68e636c2e0141d9db63be1a6cb1b11a5d5f2de69bb170f3bf00563713e7a"
   },
   "index.html": {
-   "size": 7338,
-   "sha256": "5989510c72d58ca51018c39167615dbe63dfc78acfddb1e5cbb07a6d4412d8d8"
+   "size": 7287,
+   "sha256": "58aaec00e0ba60e21ba4c258c9bfaa79e82484916b3d90efdac405abd83d4339"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -554,10 +558,6 @@
    "size": 18541,
    "sha256": "9c3bcfb352ce3e7050084d71faaebd031b7bf842a81df0977f54fc9a624b7da1"
   },
-  "src/facepaint.js": {
-   "size": 6409,
-   "sha256": "e9dd6a4077c54f7f5aec8e45c8bea3c5ba6fd208d278f1cc7feaeec3904823bb"
-  },
   "src/ferries.js": {
    "size": 21273,
    "sha256": "0319773495094c999c2997ef9e268b7ddbd911ca706fa91c5817795fddf58727"
@@ -647,8 +647,8 @@
    "sha256": "d47fafd0fc7337f404a12abc63663660ef4d01fb417a8699a112f784b6d07a2d"
   },
   "src/people.js": {
-   "size": 19502,
-   "sha256": "3130cecd302dda60c4f0c6f7c1d85c584f457d4405be123d83f7a59f8a4b4531"
+   "size": 20237,
+   "sha256": "2a3dd7abccc1ea2a28122c7bb1abe1f07fb696709500902796bcdc2f467a0eee"
   },
   "src/photo.js": {
    "size": 2920,
@@ -707,8 +707,8 @@
    "sha256": "b32419fba56dd34f710e42adf10aac6bea25056c301a4e95171ccbd90a23eab2"
   },
   "src/staff.js": {
-   "size": 4592,
-   "sha256": "967e7db2a444202cfb07d4a27de1cde9e0afdc7cb4c3f55f147015a0861e9eec"
+   "size": 4829,
+   "sha256": "6de8bd784d5036eb96fb64bd3784fa50505af2a3156ed671d397a49cba6ec282"
   },
   "src/stations.js": {
    "size": 77380,
@@ -747,8 +747,8 @@
    "sha256": "a805eed0988fc66695489a312f7e2352edbfd71f391baf159f1db25999e47cc4"
   },
   "src/trains.js": {
-   "size": 46397,
-   "sha256": "9b42f52b64ad095df0a338864ceb9955a38ba895f11c597623c8255d5a37fb4d"
+   "size": 47094,
+   "sha256": "d8ec408688d415396f1c2864192eb721f61f1da6b786f024aa990aa248b39293"
   },
   "src/trainspace.js": {
    "size": 4386,

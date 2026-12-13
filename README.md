@@ -22,6 +22,7 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 - Queen Street Mall, with its paving, garden beds, the steel and glass roof at Albert Street, the stage and the shops' awnings.
 - Victoria Bridge, for buses only, with footpaths and a two-way cycle path.
 - Places near the Doomben line, laid out from aerial photographs: Albion Park Paceway with harness horses racing, Allan Border Field, the rugby fields at Crosby Park, Oriel Park and its playground, Holy Cross Laundry, Clayfield College, Hendra State School, and the empty block beside Albion station where the flour mill stood until 2013.
+- Twenty different faces among the passengers and railway staff, ten men and ten women.
 - Graffiti and painted murals on walls, tunnel mouths, platform edges and equipment rooms along the line. All of it was made up for this game.
 - A **Weather / Traffic / Settings** window (button in the panel, or the O key): set the weather, the time, and how many cars, buses, people and boats there are, without leaving the view.
 - Brisbane buses that stop at their stops: the blue, white and yellow city bus, the blue and the maroon CityGlider, the 18 m articulated bus and the three-car Brisbane Metro.

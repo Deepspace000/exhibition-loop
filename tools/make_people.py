@@ -54,20 +54,21 @@ class Body:
         o = I(.004, o, -ell(P, V(0, 1.5842, .1005), (.023, .0015, .008)))
         o = U(.006, o, ell(M, V(.0700, 1.641, -.012), (.0095, .033, .0195)))
         return U(.02, o, s.neck(P))
-    def head(s, P):
-        if not s.f: return s.man(P)
-        M = mir(P); f = s.f
-        o = U(.035, ell(P, V(0, 1.672, -.014), (.073, .09, .094)), ell(P, V(0, 1.625, .03), (.058 if f else .062, .075, .06)))
-        o = U(.02, o, ell(P, V(0, 1.565, .066), (.02, .017, .018) if f else (.027, .021, .02)), cone(M, V(.05, 1.6, -.005), V(.018, 1.562, .06), .018 if f else .021, .014))
-        o = U(.016, o, ell(M, V(.041, 1.632, .062), (.02, .015, .016)))                                    # cheeks
-        o = U(.012, o, cone(M, V(.012, 1.679, .085), V(.046, 1.677, .066), .009 if f else .012, .009))       # brow
-        o = I(.012, o, -ell(M, V(.0315, 1.656, .092), (.017, .0115, .016)))                                  # eye sockets
-        o = U(.011, o, cone(P, V(0, 1.668, .087), V(0, 1.627, .108), .0065, .0105 if f else .012)); o = U(.006, o, ell(M, V(.0105, 1.6225, .0965), (.0075, .0065, .009)))      # nose
-        o = U(.008, o, ell(P, V(0, 1.6005, .088), (.024, .006, .011)), ell(P, V(0, 1.5905, .087), (.02, .007, .011)))       # mouth
-        o = I(.004, o, -ell(P, V(0, 1.5958, .1), (.022, .0016, .008)))
-        o = U(.006, o, ell(M, V(.0765, 1.645, -.012), (.008, .031, .018)))
+    def woman(s, P):      # softer: a finer jaw, a smaller nose and fuller lips; eyes, nose and mouth at the same heights, so the same painted sheet fits
+        M = mir(P)
+        o = U(.035, ell(P, V(0, 1.673, -.014), (.0665, .089, .091)), ell(P, V(0, 1.622, .031), (.0485, .076, .0580)))
+        o = U(.02, o, ell(P, V(0, 1.558, .064), (.0145, .0155, .0175)), cone(M, V(.0405, 1.604, -.006), V(.0105, 1.556, .060), .0145, .0105))
+        o = U(.016, o, ell(M, V(.0340, 1.629, .061), (.0200, .0185, .0150)))
+        o = U(.012, o, cone(M, V(.012, 1.678, .085), V(.0435, 1.676, .066), .0084, .0075))
+        o = I(.013, o, -ell(M, V(.0302, 1.657, .0965), (.0165, .0100, .0125)))
+        o = U(.007, o, ell(M, V(.0300, 1.6555, .0735), (.0135, .0095, .0125)))
+        o = U(.010, o, cone(P, V(0, 1.668, .0845), V(0, 1.6170, .1035), .0062, .0080)); o = U(.007, o, ell(M, V(.0085, 1.6115, .0935), (.0058, .0052, .0074)))
+        o = U(.007, o, ell(P, V(0, 1.5892, .0880), (.0225, .0062, .0112)), ell(P, V(0, 1.5772, .0870), (.0190, .0074, .0112)))
+        o = I(.004, o, -ell(P, V(0, 1.5842, .1005), (.0215, .0014, .008)))
+        o = U(.006, o, ell(M, V(.0700, 1.643, -.012), (.0080, .030, .0175)))
         return U(.02, o, s.neck(P))
-    def skull(s, P, ex): ex = np.asarray(ex)[..., None] if np.ndim(ex) else ex; return U(.035, ell(P, V(0, 1.672, -.014), A([.073 if s.f else .0665, .09, .094]) + ex), ell(P, V(0, 1.63, .02), A([.06 if s.f else .0525, .07, .058]) + ex))
+    def head(s, P): return s.woman(P) if s.f else s.man(P)
+    def skull(s, P, ex): ex = np.asarray(ex)[..., None] if np.ndim(ex) else ex; return U(.035, ell(P, V(0, 1.672, -.014), A([.0675 if s.f else .0665, .09, .094]) + ex), ell(P, V(0, 1.63, .02), A([.0535 if s.f else .0525, .07, .058]) + ex))
     def hand(s, M):
         k = .88 if s.f else 1.; w = WRI; d = U(.012, cone(M, w + V(0, .02, 0), w + V(.001, -.03, .004), .022 * k, .02 * k), ell(M, w + V(.001, -.055, .006), (.0155 * k, .045, .037 * k)))
         for i, (z, l) in enumerate([(-.02, .058), (-.006, .07), (.0085, .074), (.023, .066)]):
@@ -116,7 +117,7 @@ def hair(B, style):
             keep = np.minimum(np.minimum(line - y, np.maximum(z - .020 - (y - 1.66) * .35, 1.634 - y)), np.maximum(z + .034, 1.572 - y))
             return I(.006, B.skull(P, ex) + n, keep)
         if style == 'curly': o = np.maximum(B.skull(P, .026) + noise(P, 170, 1) * .006, -np.minimum(y - (1.692 - 1.5 * np.maximum(0, .0 - z)), 1)); return I(.01, o, -ell(P, V(0, 1.62, .09), (.063, .09, .06)))
-        ex = {'short': .013, 'crop': .006, 'old': .009}.get(style, .015); keep = np.minimum(np.minimum(np.maximum(1.716 - y - x * .12, -1), np.maximum(z - .018 - (y - 1.66) * .35, 1.632 - y)), np.maximum(z + .034, 1.575 - y))
+        ex = {'short': .013, 'crop': .006, 'old': .009}.get(style, .015); line = 1.7285 - 9.5 * np.clip(np.abs(P[:, 0] + .014) - .004, 0, .1) ** 2 + .0012 * np.sin(P[:, 0] * 260) if B.f else 1.716 - x * .12; ex = ex + (.004 + .006 * ss(1.69, 1.75, y) if B.f else 0); keep = np.minimum(np.minimum(np.maximum(line - y, -1), np.maximum(z - .018 - (y - 1.66) * .35, 1.632 - y)), np.maximum(z + .034, 1.575 - y))
         if style == 'old': keep = np.minimum(np.maximum(np.maximum(z - .012, 1.63 - y), y - 1.70 - x * .3 + .2 * z), np.maximum(z + .034, 1.575 - y))
         o = I(.008, B.skull(P, ex + .004 * ss(1.70, 1.75, y)) + n, keep)
         if style == 'bob': o = U(.02, o, I(.01, U(.02, ell(M, V(.066, 1.61, -.012), (.022, .085, .052)), ell(P, V(0, 1.615, -.06), (.082, .085, .05))) + n * 1.4, 1.53 - y))
@@ -125,8 +126,8 @@ def hair(B, style):
         if style == 'bun': o = U(.01, o, ell(P, V(0, 1.735, -.095), (.036, .034, .034)) + n * 2)
         return o
     return f
-def cap(P, B): y = P[:, 1]; o = np.maximum(B.skull(P, .017), 1.70 - y - P[:, 2] * .05); brim = np.maximum(ell(P, V(0, 1.705, .085), (.07, .011, .085)), -(P[:, 2] - .05)); return U(.008, o, brim)
-def widehat(P, B): y = P[:, 1]; return U(.01, np.maximum(B.skull(P, .02), 1.70 - y), ell(P, V(0, 1.706, -.005), (.17, .0105, .18)))
+def cap(P, B): y = P[:, 1]; o = np.maximum(B.skull(P, .0245), 1.70 - y - P[:, 2] * .05); brim = np.maximum(ell(P, V(0, 1.705, .085), (.07, .011, .085)), -(P[:, 2] - .05)); return U(.008, o, brim)
+def widehat(P, B): y = P[:, 1]; return U(.01, np.maximum(B.skull(P, .0245), 1.70 - y), ell(P, V(0, 1.706, -.005), (.17, .0105, .18)))
 def scarf(P, B):
     y = P[:, 1]; o = U(.03, B.skull(P, .016), ell(P, V(0, 1.50, -.005), (.1, .085, .085)), cone(P, V(0, 1.43, -.01), V(0, 1.6, -.01), .115, .075)); o = o + np.sin(y * 150 + np.abs(P[:, 0]) * 60) * .0018; return np.maximum(I(.008, o, -ell(P, V(0, 1.637, .1), (.05, .072, .05))), 1.36 - y)
 # ---------------------------------------------------------------- meshing
@@ -195,10 +196,7 @@ def person(name, B, pieces):
 
 HB = BOX['head']; 
 def base(B, hs, hands=True):
-    y = [('skin', 'head', B.head, HB, .0030, *((1300, 150, 40) if B.f else (1650, 230, 48)))]
-    if B.f: y += [('eye', 'head', lambda P: ell(mir(P), V(.0315, 1.656, .0745), (.0135, .0098, .0135)), ([-.05, 1.64, .055], [.05, 1.672, .092]), .0018, 90, 0, 0), ('dark', 'head', lambda P: ell(mir(P), V(.0315, 1.656, .0852), (.0062, .0066, .0042)), ([-.045, 1.645, .076], [.045, 1.667, .094]), .0014, 40, 8, 0),
-          ('lip', 'head', lambda P: np.maximum(B.head(P) - .0007, np.maximum(ell(P, V(0, 1.5955, .095), (.0235, .0105, .022)), -(P[:, 2] - .084))), ([-.03, 1.58, .075], [.03, 1.612, .112]), .0016, 90, 10, 0),
-          ('hair', 'head', lambda P: np.maximum(B.head(P) - .0016, cone(mir(P), V(.016, 1.6735, .085), V(.047, 1.675, .068), .0038, .0026)), ([-.06, 1.66, .05], [.06, 1.69, .112]), .0016, 70, 0, 0)]
+    y = [('skin', 'head', B.head, HB, .0030, 1650, 230, 48)]
     if hs: y.append(('hair', 'hairlong' if hs in ('long', 'bob') else 'head', hair(B, hs), ([-.13, 1.32, -.19], [.13, 1.82, .14]), .0045, *((620, 110, 34) if hs != 'wavy' else (1000, 150, 40))))
     if hs: y.append(chest(B))
     if hands: y.append(('skin', 'hand', lambda P: B.hand(mir(P)), ([-.35, .68, -.07], [.35, .95, .1]), .0036, 620, 60, 12))
@@ -232,7 +230,7 @@ def make():
     C['suit'] = (m, base(m, 'wavy') + shoes(m, 'shoe') + [T_('top', jacket, n=(1400, 220, 90)), P_('under', 'top', lambda P: np.maximum(sh(P), np.maximum(V_(P) - .02, -P[:, 2])), [-.12, 1.1, -.01], [.12, 1.54, .19], .006, 260, 40, 8), P_('tie', 'top', tie, [-.05, 1.1, 0], [.05, 1.53, .19], .0045, 130, 20, 4), P_('top', 'top', lap, [-.15, 1.12, 0], [.15, 1.5, .2], .0055, 240, 0, 0), L_('leg', tr)] + case())
     # 2 office shirt, dark trousers, shoulder bag
     t2 = trousers(big, .035, .024); s2 = over(top(big, .012, .965, 1.95, .016, .003), t2, .965, .004); s2 = neckline(s2, .074)
-    C['office'] = (big, base(big, 'wavy') + shoes(big, 'shoe') + [T_('top', s2), L_('leg', t2), belt(t2), strap(big, s2)] + satchel(-1))
+    C['office'] = (big, base(big, 'short') + shoes(big, 'shoe') + [T_('top', s2), L_('leg', t2), belt(t2), strap(big, s2)] + satchel(-1))
     # 3 T-shirt and shorts
     t3 = trousers(m, .47, .034); s3 = over(top(m, .011, .88, .62, .014, .003), t3, .88); s3 = neckline(s3, .088)
     C['tee'] = (m, base(m, 'wavy') + bare(m, .5, .52) + shoes(m, 'shoe', 'shoe', True) + [T_('top', s3), L_('leg', t3, (620, 100, 26))])
@@ -250,7 +248,7 @@ def make():
     C['student'] = (slim, base(slim, 'wavy') + shoes(slim, 'shoe', 'shoe', True) + [T_('top', h7), P_('top', 'top', hood, [-.14, 1.39, -.16], [.14, 1.56, .1], .007, 260, 36, 0), L_('leg', t7)] + backpack(slim, h7))
     # 8 hi-vis work shirt, navy trousers, boots
     t8 = trousers(m, .04, .03, .004); s8 = over(top(m, .014, .86, 1.95, .02, .0035), t8, .86); s8 = neckline(s8, .078)
-    C['hivis'] = (m, base(m, 'wavy') + shoes(m, 'shoe') + [T_('top', s8), L_('leg', t8)])
+    C['hivis'] = (m, base(m, 'short') + shoes(m, 'shoe') + [T_('top', s8), L_('leg', t8)])
     # 9 polo shirt and chinos, cap
     t9 = trousers(big, .04, .022); s9 = over(top(big, .012, .87, .7, .012, .003), t9, .87); s9 = neckline(s9, .08)
     C['polo'] = (big, base(big, 'short') + bare(big, .6) + shoes(big, 'shoe') + [T_('top', s9), L_('leg', t9), P_('bag', 'head', lambda P: cap(P, big), [-.1, 1.68, -.13], [.1, 1.79, .18], .005, 260, 40, 12)])
@@ -278,6 +276,14 @@ def make():
     tc = trousers(m, .04, .03, .004); sc = neckline(over(top(m, .014, .86, 1.95, .02, .0035), tc, .86), .078)
     helmet = lambda P: U(.006, np.maximum(m.skull(P, .026), 1.706 - P[:, 1]), np.maximum(ell(P, V(0, 1.712, .020), (.108, .008, .135)), 1.704 - P[:, 1]))
     C['works'] = (m, base(m, 'short') + shoes(m, 'shoe') + sun + [T_('top', sc), L_('leg', tc), P_('white', 'head', helmet, [-.13, 1.69, -.14], [.13, 1.82, .18], .0055, 420, 80, 20)])
+    # 16 to 18 women on the staff
+    tf = trousers(f, .035, .018); sf = neckline(over(top(f, .011, .95, .7, .008, .0025), tf, .95, .004), .084)
+    C['porterF'] = (f, base(f, 'pony') + bare(f, .55) + shoes(f, 'shoe') + sun + [T_('top', sf, n=(800, 130, 50)), T_('bag', vest(f, tf), n=(1000, 170, 60)), L_('leg', tf), belt(tf)])
+    tg = trousers(girl, .035, .016); sg = neckline(over(top(girl, .011, .95, 1.95, .008, .0025), tg, .95, .004), .064); tie3 = lambda P: np.maximum(np.maximum(sg(P) - .006, np.abs(P[:, 0]) - (.012 + np.clip(1.5 - P[:, 1], 0, .35) * .055)), np.maximum(-P[:, 2], 1.10 - P[:, 1]))
+    C['crewF'] = (girl, base(girl, 'bun') + shoes(girl, 'shoe') + sun + [T_('top', sg), P_('tie', 'top', tie3, [-.05, 1.08, 0], [.05, 1.53, .21], .0045, 140, 24, 6), collar(girl), L_('leg', tg), belt(tg)])
+    th = trousers(f, .04, .026, .004); sh2 = neckline(over(top(f, .014, .86, 1.95, .012, .003), th, .86), .082)
+    helmetF = lambda P: U(.006, np.maximum(f.skull(P, .035), 1.706 - P[:, 1]), np.maximum(ell(P, V(0, 1.712, .020), (.108, .008, .135)), 1.704 - P[:, 1]))
+    C['worksF'] = (f, base(f, 'bob') + shoes(f, 'shoe') + sun + [T_('top', sh2), L_('leg', th), P_('white', 'head', helmetF, [-.13, 1.69, -.14], [.13, 1.82, .18], .0055, 420, 80, 20)])
     return C
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; C = make(); head = []; blob = b''

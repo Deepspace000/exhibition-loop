@@ -401,7 +401,7 @@ function beamMat() {                        // pool of headlight on the track ah
 }
 // the driver or guard seen through the cab window (the picture is made in src/staff.js)
 export const cabCrew = new THREE.MeshStandardMaterial({ transparent: true, roughness: 1, envMapIntensity: 0.4, color: 0xa8b4bc, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); cabCrew.visible = false;
-const crewGeo = new THREE.PlaneGeometry(0.74, 0.74);
+const crewGeo = Array.from({ length: 8 }, (_, i) => { const g = new THREE.PlaneGeometry(0.74, 0.74), u = g.attributes.uv; for (let k = 0; k < 4; k++) u.setXY(k, (i % 4 + u.getX(k)) / 4, ((i >> 2) + u.getY(k)) / 2); return g; }); let crewN = 0;      // eight different people
 const beamGeo = new THREE.PlaneGeometry(7.5, 34).rotateX(-Math.PI / 2);
 
 export function makeTrain(type, units) {   // units: [{set: 745}] for NGR, two 3-car sets for IMU/SMU
@@ -432,7 +432,7 @@ export function makeTrain(type, units) {   // units: [{set: 745}] for NGR, two 3
           put(dest, flat(0, smu ? 3.22 : 3.27), 0.02); put(num, flat(0.78, smu ? 1.62 : 1.5), 0.012);
           const yl = smu ? 1.38 : 1.3; for (const s of [-1, 1]) { lamp(flat(s * 0.98, yl), 'head', 0.8); lamp(flat(s * 0.83, yl), 'tail', 0.45); lamp(flat(s * 0.8, smu ? 3.38 : 3.44), 'mark', 0.5); }
         }
-        const crew = new THREE.Mesh(crewGeo, cabCrew); put(crew, ngr ? onFront(-0.12, 2.44) : flat(-0.46, 2.47), 0.022);
+        const crew = new THREE.Mesh(crewGeo[crewN++ % 8], cabCrew); put(crew, ngr ? onFront(-0.12, 2.44) : flat(-0.46, 2.47), 0.022);
         const beam = new THREE.Mesh(beamGeo, beamMat()); beam.position.set(0, 0.24, zb + sp.nose + 17.5); beam.visible = false; beam.renderOrder = 3;
         ex.add(beam); inner.add(ex); cabs.push({ dest, lamps, car, beam, crew });
       }

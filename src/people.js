@@ -3,15 +3,14 @@
 import * as THREE from 'three';
 import { LITE, pick } from './device.js';
 import { lampLight } from './figure.js';
-import { FACE } from './facepaint.js';
 
 const J = { hip: [0.09, 0.92, 0], knee: [0.095, 0.50, 0.005], ankle: [0.095, 0.085, -0.012], sho: [0.170, 1.412, -0.012], elb: [0.243, 1.147, -0.018], neck: 1.50 };
 export const POSE = { stand: 0, walk: 1, sit: 2, read: 3, phone: 4, rail: 5 };
-const uFace = { value: (() => { const t = new THREE.Texture(), i = new Image(); i.onload = () => { t.image = i; t.needsUpdate = true; }; i.src = FACE; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; })() };      // the face of the men
+const uFace = { value: new THREE.Texture() };      // the sheet of 20 painted faces, 5 x 4 (tools/make_faces.py)
 const uT = { value: 0 }, v3 = a => `vec3(${a.map(x => x.toFixed(4)).join(', ')})`;
 const HEAD = `
 attribute vec4 aB; attribute vec2 aS; attribute vec4 iC1; attribute vec4 iC2; attribute vec4 iP; attribute vec4 iQ; uniform float uT;
-varying vec3 vCol; varying vec4 vRest; varying vec3 vPat;
+varying vec3 vCol; varying vec4 vRest; varying vec3 vPat; varying vec3 vSk;
 float aTh[2], aKn[2], aFt[2], aUa[2], aFa[2]; float aLean, aTurn, aNod, aDrop, aSway, aSpl;
 vec3 rx(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x, p.y * c + p.z * s, p.z * c - p.y * s); }
 vec3 ry(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
@@ -51,7 +50,7 @@ const SKIN = `
 const COL = `
   { float s = aB.w; vec3 skin = unrgb(iC1.z), c = skin;
     if (s == 1.0) c = unrgb(iC1.w); else if (s == 2.0) c = unrgb(iC1.x); else if (s == 3.0) c = unrgb(iC1.y); else if (s == 4.0) c = unrgb(iC2.x); else if (s == 5.0) c = unrgb(iC2.y); else if (s == 6.0) c = vec3(0.72); else if (s == 7.0) c = vec3(0.012); else if (s == 8.0) c = skin * vec3(0.80, 0.50, 0.47); else if (s == 9.0) c = vec3(0.62, 0.64, 0.66); else if (s == 10.0) c = unrgb(iC2.z); else if (s == 11.0) c = unrgb(iC2.w); else if (s == 12.0) c = vec3(0.46, 0.44, 0.42); else if (s == 13.0) c = vec3(0.045, 0.018, 0.010);
-    vCol = c * aS.x; vRest = vec4(position, s); vPat = vec3(iQ.x, iQ.y, iQ.w); }
+    vCol = c * aS.x; vRest = vec4(position, s); vPat = vec3(iQ.x, iQ.y, iQ.w); vSk = skin; }
 `;
 const FRAG = `
   { vec3 c = vCol; float s = floor(vRest.w + 0.5); vec3 r = vRest.xyz;
@@ -60,14 +59,15 @@ const FRAG = `
     if (s == 3.0 && vPat.x > 3.5 && vPat.x < 4.5 && abs(r.y - 0.33) < 0.028) c = vec3(0.62, 0.65, 0.68);
     if (s == 3.0) c *= 0.97 + 0.03 * sin(r.y * 300.0 + sin(r.x * 260.0) * 2.0);                       // the weave of trousers
     if (s == 5.0 && vPat.x > 4.5 && (abs(r.y - 1.13) < 0.026 || abs(r.y - 0.99) < 0.026 || (r.y > 1.13 && abs(abs(r.x) - 0.1) < 0.024))) c = vec3(0.66, 0.69, 0.72);
-    if (s == 1.0 && vPat.z > 1.5) { float a = r.x * 1.0 + r.z * 0.45, w = sin(r.y * 70.0 + r.x * 40.0) * 1.8; c *= 0.94 + 0.16 * sin(a * 310.0 + w) * sin(a * 730.0 + w * 2.3 + r.y * 90.0) + 0.22 * smoothstep(1.71, 1.79, r.y); }      // strands
-    if (s == 0.0 && r.y > 1.5 && vPat.z > 1.5) { vec2 u = vec2((r.x + 0.085) / 0.17, (r.y - 1.5175) / 0.2125); vec3 q = texture2D(uFace, u).rgb; c *= mix(vec3(1.0), q * q * 1.6, smoothstep(0.0, 0.035, r.z) * step(0.0, u.x) * step(u.x, 1.0) * step(u.y, 1.0)); if (r.y < 1.545) c *= 0.93; }
-    else if (s == 0.0 && r.y > 1.5) { float jaw = smoothstep(1.618, 1.596, r.y + max(0.0, 0.05 - r.z) * 0.35) * smoothstep(1.545, 1.560, r.y) * smoothstep(-0.005, 0.02, r.z); c = mix(c, c * vec3(0.42, 0.38, 0.36), jaw * vPat.z); c *= 1.0 + vec3(0.10, -0.06, -0.06) * smoothstep(0.03, 0.0, distance(vec3(abs(r.x), r.yz), vec3(0.042, 1.628, 0.072))); c = mix(c, c * vec3(0.80, 0.70, 0.68), smoothstep(0.016, 0.006, distance(vec3(abs(r.x), r.yz), vec3(0.0315, 1.652, 0.082)))); }
+    if (s == 1.0) { float a = r.x * 1.0 + r.z * 0.45, w = sin(r.y * 70.0 + r.x * 40.0) * 1.8; c *= 0.94 + 0.16 * sin(a * 310.0 + w) * sin(a * 730.0 + w * 2.3 + r.y * 90.0) + 0.22 * smoothstep(1.71, 1.79, r.y); }      // strands
+    if (s == 0.0 && r.y > 1.5) { float f = floor(abs(vPat.z) + 0.5) - 2.0; vec2 u = vec2((r.x + 0.085) / 0.17, (r.y - 1.5175) / 0.2125), e = fwidth(u); vec2 w = (vec2(mod(f, 5.0), 3.0 - floor(f / 5.0)) + clamp(u, 0.02, 0.98)) / vec2(5.0, 4.0); vec3 q = pow(texture2D(uFace, w).rgb, vec3(2.2)) / vSk;
+      c *= mix(vec3(1.0), q, smoothstep(0.0, 0.035, r.z) * step(0.0, u.x) * step(u.x, 1.0) * step(u.y, 1.0) * smoothstep(0.16, 0.07, max(e.x, e.y))); if (r.y < 1.545) c *= 0.95; }
     diffuseColor.rgb *= c; }
 `;
 let LIB = null;
 export const extra = [];      // people placed by hand: [x, feet y, z, yaw]
 export async function loadPeople() {
+  await new Promise(ok => { const i = new Image(), t = uFace.value; i.onload = () => { t.image = i; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; ok(); }; i.onerror = ok; i.src = 'data/faces.webp?v=' + (window.BTEL_V || ''); });
   const b = await (await fetch('data/people.bin?v=' + (window.BTEL_V || ''))).arrayBuffer(), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = 4 + n;
   LIB = head.map(h => ({ name: h.n, lod: h.l.map(([at, nv, nt]) => {
     const g = new THREE.BufferGeometry(), dv = new DataView(b, o + at, nv * 16), P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), B = new Uint8Array(nv * 4), S = new Uint8Array(nv * 4);
@@ -77,31 +77,53 @@ export async function loadPeople() {
 }
 export const ready = () => !!LIB;
 // ---------------------------------------------------------------- what somebody looks like. r = random numbers
-const SK = [0xdcaa86, 0xd9a583, 0xc68e68, 0xa87250, 0x7c4f35, 0x55352a, 0xe3b491, 0xe0b090, 0xcf9a74], HR = [0x15100d, 0x2a1a11, 0x44291a, 0x6b4426, 0xa27a48, 0x8a4a24, 0x191614, 0x33251c], GREY = [0x8d8b88, 0xb8b5b0, 0x6a6764];
 const MIX = { city: [3.2, 3.4, 1.6, 2.6, 1.3, 2.4, 1.2, 0.8, 1.2, 0.5, 0.8, 0.1], street: [0.8, 1.6, 2.8, 3, 1.6, 1, 1.6, 0.8, 2, 1.3, 0.9, 0.5], bars: [0.5, 1.2, 2.8, 3, 2.6, 0.8, 1.8, 0.2, 1.5, 0.3, 0.5, 0], park: [0.1, 0.5, 3, 2.4, 2, 0.2, 1.4, 0.1, 2.2, 2.6, 0.8, 1], platform: [2.6, 3, 2, 2.8, 1.2, 2, 2, 1, 1.4, 0.6, 0.9, 1.2], train: [2, 2.8, 2.4, 3, 1.2, 1.8, 2.2, 1, 1.5, 0.7, 1, 1] };
 const TOPC = {      // the colours seen on each kind of clothes
   suit: [0x1f242d, 0x2a2f3a, 0x15171b, 0x3a3f47, 0x23304a], office: [0xe9edf2, 0xb9cfe6, 0x8fb0d6, 0xd8dee6, 0x5f82b5, 0xe8d6dc, 0x9aa4b0], tee: [0x15171a, 0xe8e8e4, 0x6d7b84, 0x9a2f2a, 0x2c4a6e, 0x4f6b4a, 0xc9a24a, 0x7f8a90, 0x23303c], jeans: [0xe8b9bd, 0xf0ece4, 0x23262b, 0x9fb7a8, 0xb0433a, 0x5d7da3, 0xd9b36a, 0x6a4f73], dress: [0xb3362e, 0x2f5d7a, 0xe6dccb, 0x3a3f58, 0xd98f4a, 0x5f7f5a, 0x8c3f5f, 0x1d1f24], blazer: [0x1c1f26, 0x39404c, 0xc9bca6, 0x6b2b35, 0x2b3a55, 0x8b8f95], student: [0x5b6168, 0x24364f, 0x7a2d31, 0x1d1f23, 0x3f5a46, 0xb9b4a8], hivis: [0xd7e021, 0xf07a1a, 0xd7e021], polo: [0x2f4a6b, 0xe6e6e0, 0x3f6d5a, 0x8a2f35, 0x9fb3c8, 0xd2b04c], gym: [0x15171b, 0xd6476b, 0x3b7f9a, 0xe4e4e2, 0x6a4fa0], scarf: [0x3f5a6b, 0x6b4a55, 0x2c2f36, 0xb59b7a, 0x4f6a58], school: [0xbcd3ea, 0xe9edf0, 0x3c78b4] };
 const LEGC = { suit: null, office: [0x1b1e24, 0x2a2e36, 0x4a4f57, 0x22304a], tee: [0x8a7c62, 0x3b4452, 0x5b6168, 0x2f3d55, 0xa89a7e, 0x1f2227], jeans: [0x2f4668, 0x3f5c84, 0x1a1d24, 0x56759c, 0xdad6cc], dress: [0x222222], blazer: [0x15171b, 0x2c313b, 0x5a5049], student: [0x2d4262, 0x1b1e24, 0x47648c, 0x6b6656], hivis: [0x1d2b45, 0x1d2b45, 0x2f3a2f], polo: [0xa8977a, 0x4a5058, 0x6d6a5c, 0x2a3650], gym: [0x14161a, 0x232a3c, 0x3f2f45], scarf: [0x1c1e23, 0x3a3f46, 0x5b5147], school: [0x22304f, 0x4a4f57, 0x2a4a3a] };
 const SHOES = { suit: [0x120f0d, 0x2a1a12], office: [0x15110e, 0x3a2415], tee: [0xd9d9d6, 0x22252a, 0x6b7a86, 0x9a3a33], jeans: [0xe4e2dd, 0x22252a, 0xb98f8f], dress: [0x1c1a1a, 0xb58c6a, 0x7a2a2a], blazer: [0x111111, 0x2e2320], student: [0xe2e2de, 0x1d1f23, 0x3c5c8a], hivis: [0x6b4a2c, 0x2b2420], polo: [0x4a3524, 0x8a8d90, 0x222428], gym: [0xe8e8e8, 0xe2557a, 0x39c0b0], scarf: [0x1d1b1b, 0x6a5644], school: [0x111111] };
 const BAGC = [0x1b1d21, 0x3a2a20, 0x6b4a30, 0x7c2329, 0x27384f, 0x5a5f58, 0xa8875e], TIE = [0x7a1f2a, 0x1f3a66, 0x2c5a48, 0x4a4a52, 0x6a3f7a], UNDER = [0xeceff2, 0xcfdcea, 0xe8e0e4, 0xf0ece2], SCARVES = [0x24292f, 0xc7b7a0, 0x6f8fa6, 0x8a4f5f, 0xd9d4ca, 0x3c5a4c], CAPS = [0x1d2b45, 0x7a2329, 0x20242a, 0xd8d4c8];
-const FEM = /jeans|dress|blazer|gym|scarf/, MSK = [0xe0b294, 0xdcad8f, 0xe3b79a, 0xd6a584, 0xcf9b7a], MHR = [0x4a3122, 0x553827, 0x402a1d, 0x5e402c];      // the men look alike: the same face and hair, a little more or less sun
+// the 20 people: skin, hair colours, how often each is seen, young. 0 to 9 are men, 10 to 19 women, the number is the place in the sheet
+const WHO = [
+  [0xddae90, [0x4a3122], 2, 1],
+  [0xd9a28b, [0x5a4230, 0x6b5138], 3, 0],
+  [0xdaab95, [0x8a5a34, 0x744a2a], 3, 1],
+  [0xd0937f, [0xb5b1ab, 0xc6c2bc], 2, 0],
+  [0xdaa98e, [0x15110f, 0x1e1714], 2, 1],
+  [0xc48764, [0x14100e], 2, 1],
+  [0x975d45, [0x120e0c], 1, 1],
+  [0xc5896d, [0x3a3532, 0x4c4743], 1, 0],
+  [0xb27456, [0x1c1512, 0x3a3532], 1, 0],
+  [0xcc8b68, [0x15110f], 1, 1],
+  [0xd9a68e, [0x6b3a22, 0x5a3a26, 0xa27a48], 3, 0],
+  [0xd9ac98, [0x8a4a24, 0xb58a55, 0x6b3a22], 3, 0],
+  [0xd49e83, [0xb8b3ac, 0xcfc9c0, 0xa89a86], 2, 0],
+  [0xd29978, [0x1b1310, 0x2a1a12], 2, 0],
+  [0xd8a180, [0x14100e, 0x2a1d17], 2, 0],
+  [0xd8a07c, [0x15110f, 0x3a251a], 2, 0],
+  [0xc58761, [0x15100d], 2, 0],
+  [0x975c40, [0x120e0c], 1, 0],
+  [0xbb7953, [0x241812, 0x3a2a22], 1, 0],
+  [0xcc8e67, [0x1b130f], 1, 0]];
+const who = (r, fem, young) => { const L = []; for (let i = fem ? 10 : 0; i < (fem ? 20 : 10); i++) if (!young || fem || WHO[i][3]) for (let k = 0; k < WHO[i][2]; k++) L.push(i); const i = L[r() * L.length | 0], w = WHO[i]; return { f: fem ? -2 - i : 2 + i, skin: w[0], hair: w[1][r() * w[1].length | 0] }; };
+const FEM = /jeans|dress|blazer|gym|scarf/, KIND = ['suit', 'office', 'tee', 'jeans', 'dress', 'blazer', 'student', 'hivis', 'polo', 'gym', 'scarf', 'school'];
 export function makeLook(r, place = 'street') {
-  const W = MIX[place] || MIX.street, pk = a => a[r() * a.length | 0]; let t = r() * W.reduce((a, b) => a + b, 0), k = 0; while (k < W.length - 1 && (t -= W[k]) > 0) k++;
-  const n = ['suit', 'office', 'tee', 'jeans', 'dress', 'blazer', 'student', 'hivis', 'polo', 'gym', 'scarf', 'school'][k], old = n === 'office' ? r() < 0.75 : n === 'student' || n === 'school' ? false : r() < 0.14, fem = FEM.test(n), skin = pk(fem ? SK : MSK), dark = (skin >> 8 & 255) < 0x80, top = pk(TOPC[n]);
-  const hair = !fem ? pk(MHR) : old ? pk(GREY) : pk(dark ? HR.slice(0, 2) : HR), pat = n === 'office' ? (r() < 0.35 ? 1 : r() < 0.3 ? 3 : 0) : n === 'tee' || n === 'jeans' ? (r() < 0.18 ? 2 : 0) : n === 'polo' ? (r() < 0.25 ? 2 : 0) : n === 'hivis' ? 4 : 0;
+  const fem = r() < 0.5, W = (MIX[place] || MIX.street).map((w, i) => FEM.test(KIND[i]) === fem ? w : 0), pk = a => a[r() * a.length | 0]; let t = r() * W.reduce((a, b) => a + b, 0), k = 0; while (k < W.length - 1 && (t -= W[k]) > 0) k++; while (!W[k]) k--;      // as many women as men
+  const n = KIND[k], P = who(r, fem, n === 'student' || n === 'school'), skin = P.skin, top = pk(TOPC[n]);
+  const hair = P.hair, pat = n === 'office' ? (r() < 0.35 ? 1 : r() < 0.3 ? 3 : 0) : n === 'tee' || n === 'jeans' ? (r() < 0.18 ? 2 : 0) : n === 'polo' ? (r() < 0.25 ? 2 : 0) : n === 'hivis' ? 4 : 0;
   const under = n === 'scarf' ? pk(SCARVES) : pk(UNDER), bag = n === 'polo' ? pk(CAPS) : n === 'suit' ? pk([0x15110e, 0x2d1c12, 0x1b1d21]) : pk(BAGC);
-  return { k, name: n, h: (n === 'school' ? 0.74 + r() * 0.14 : fem ? 0.90 + r() * 0.08 : 0.965 + r() * 0.085), hd: n === 'school' ? 1.14 : 1.0, pat, beard: fem ? 0 : 2, seed: n === 'suit' ? (0.3 + r() * 0.65) / 3.7 : r(), c: [top, LEGC[n] ? pk(LEGC[n]) : top, skin, hair, pk(SHOES[n]), bag, under, pk(TIE)] };
+  return { k, name: n, h: (n === 'school' ? 0.74 + r() * 0.14 : fem ? 0.90 + r() * 0.08 : 0.965 + r() * 0.085), hd: n === 'school' ? 1.14 : 1.0, pat, face: P.f, seed: n === 'suit' ? (0.3 + r() * 0.65) / 3.7 : r(), c: [top, LEGC[n] ? pk(LEGC[n]) : top, skin, hair, pk(SHOES[n]), bag, under, pk(TIE)] };
 }
 // railway staff: 'porter' (station staff), 'crew' (drivers and guards), 'works' (track workers and cleaners)
 export function makeStaff(r, kind) {
-  const k = LIB.findIndex(a => a.name === kind), pk = a => a[r() * a.length | 0], navy = 0x1c2740, blue = pk([0xa9c4e2, 0xb6cde6]);
-  return { k, name: kind, h: 0.975 + r() * 0.06, hd: 1, pat: kind === 'porter' ? 5 : kind === 'works' ? 4 : 0, beard: 2, seed: r(), staff: true, c: [kind === 'works' ? pk([0xf07a1a, 0xd7e021]) : blue, navy, pk(MSK), pk(MHR), 0x15120f, kind === 'porter' ? pk([0xf2701a, 0xf2701a, 0xd7e021]) : 0x1a1d23, 0xeceff2, 0x1f2f55] };
+  const fem = r() < 0.5, P = who(r, fem), k = LIB.findIndex(a => a.name === kind + (fem ? 'F' : '')), pk = a => a[r() * a.length | 0], navy = 0x1c2740, blue = pk([0xa9c4e2, 0xb6cde6]);
+  return { k, name: kind, h: fem ? 0.91 + r() * 0.07 : 0.975 + r() * 0.06, hd: 1, pat: kind === 'porter' ? 5 : kind === 'works' ? 4 : 0, face: P.f, seed: r(), staff: true, c: [kind === 'works' ? pk([0xf07a1a, 0xd7e021]) : blue, navy, P.skin, P.hair, 0x15120f, kind === 'porter' ? pk([0xf2701a, 0xf2701a, 0xd7e021]) : 0x1a1d23, 0xeceff2, 0x1f2f55] };
 }
 // ---------------------------------------------------------------- drawing: everybody is sorted by kind and by distance, each group is one draw call
 export class Folk {
   constructor(scene, light = 0.16) {
     const D = this.D = { value: 0 }, dress = (m, depth) => { m.onBeforeCompile = s => { s.uniforms.uT = uT; s.uniforms.uLamp = lampLight; s.uniforms.uFace = uFace; s.vertexShader = HEAD + s.vertexShader;
-      if (depth) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', SKIN + 'vec3 transformed = fP;'); else { s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', SKIN + 'vec3 objectNormal = fN;').replace('#include <begin_vertex>', 'vec3 transformed = fP;' + COL); s.fragmentShader = 'varying vec3 vCol; varying vec4 vRest; varying vec3 vPat; uniform float uLamp; uniform sampler2D uFace;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (vec3(1.0, 0.93, 0.8) * uLamp * ${light.toFixed(3)} + vPat.y);`); } }; m.customProgramCacheKey = () => 'folk' + (depth ? 'd' : light); return m; };
+      if (depth) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', SKIN + 'vec3 transformed = fP;'); else { s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', SKIN + 'vec3 objectNormal = fN;').replace('#include <begin_vertex>', 'vec3 transformed = fP;' + COL); s.fragmentShader = 'varying vec3 vCol; varying vec4 vRest; varying vec3 vPat; varying vec3 vSk; uniform float uLamp; uniform sampler2D uFace;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (vec3(1.0, 0.93, 0.8) * uLamp * ${light.toFixed(3)} + vPat.y);`); } }; m.customProgramCacheKey = () => 'folk' + (depth ? 'd' : light); return m; };
     this.mat = dress(new THREE.MeshStandardMaterial({ roughness: 0.82 })); this.depth = dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), true); this.g = new THREE.Group(); this.g.name = 'people'; scene.add(this.g); this.cap = pick([50, 260, 1400], [10, 120, 700], [6, 60, 450]); this.R = pick([17, 75], [8, 38], [5, 24]);
     this.B = LIB.map(a => a.lod.map((g0, l) => { const n = this.cap[l], g = new THREE.BufferGeometry(); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.setIndex(g0.index); const e = {}; for (const k of ['iC1', 'iC2', 'iP', 'iQ']) { e[k] = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, e[k]); }
       const m = new THREE.InstancedMesh(g, this.mat, n); m.customDepthMaterial = this.depth; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.count = 0; m.visible = false; m.name = 'people ' + a.name + l; this.g.add(m); return { m, e, n, l, k: 0, M: m.instanceMatrix.array }; }));
@@ -110,7 +132,7 @@ export class Folk {
   }
   begin(camera, t) { for (const a of this.B) for (const b of a) b.k = 0; this.cam.copy(camera.position); this.zoom = Math.tan((camera.fov || 50) * Math.PI / 360) / Math.tan(25 * Math.PI / 180); uT.value = t; this.n = 0; this.np = 0; }
   slot(L, d) { d *= this.zoom; const a = this.B[L.k]; let l = d < this.R[0] ? 0 : d < this.R[1] ? 1 : 2; while (l < 2 && a[l].k >= a[l].n) l++; const b = a[l]; if (b.k >= b.n) return null; this.n++; return b; }
-  fill(b, i, L, pose, ph, turn, glow) { const o = i * 4, c = L.c, e = b.e; e.iC1.array.set(c.slice ? [c[0], c[1], c[2], c[3]] : c, o); const q = e.iC2.array, p = e.iP.array, x = e.iQ.array; q[o] = c[4]; q[o + 1] = c[5]; q[o + 2] = c[6]; q[o + 3] = c[7]; p[o] = pose; p[o + 1] = ph % 6.28319; p[o + 2] = turn; p[o + 3] = L.seed; x[o] = L.pat; x[o + 1] = glow; x[o + 2] = L.hd; x[o + 3] = L.beard; if (pose === 4 && b.l < 2 && this.np < 400) this.phone.setMatrixAt(this.np++, this.M.fromArray(b.M, i * 16).multiply(this.phoneAt)); }
+  fill(b, i, L, pose, ph, turn, glow) { const o = i * 4, c = L.c, e = b.e; e.iC1.array.set(c.slice ? [c[0], c[1], c[2], c[3]] : c, o); const q = e.iC2.array, p = e.iP.array, x = e.iQ.array; q[o] = c[4]; q[o + 1] = c[5]; q[o + 2] = c[6]; q[o + 3] = c[7]; p[o] = pose; p[o + 1] = ph % 6.28319; p[o + 2] = turn; p[o + 3] = L.seed; x[o] = L.pat; x[o + 1] = glow; x[o + 2] = L.hd; x[o + 3] = L.face; if (pose === 4 && b.l < 2 && this.np < 400) this.phone.setMatrixAt(this.np++, this.M.fromArray(b.M, i * 16).multiply(this.phoneAt)); }
   // feet at (x, y, z), facing yaw
   add(L, x, y, z, yaw, pose, ph = 0, turn = 0, glow = 0, s = 1) {
     const b = this.slot(L, Math.hypot(x - this.cam.x, y - this.cam.y, z - this.cam.z)); if (!b) return; const i = b.k++, o = i * 16, M = b.M, h = L.h * s, S = Math.sin(yaw) * h, C = Math.cos(yaw) * h;
