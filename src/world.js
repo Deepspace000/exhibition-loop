@@ -16,6 +16,7 @@ import { prepMarks } from './localmarks.js';
 import { prepSouth } from './southbris.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
 import { squareMaker, SQ, sqKey } from './squares.js';
+import { groundTexture } from './groundpack.js';
 export { buildingUniforms };
 
 export const W = { meta: null, H: null, H0: null, more: [] };      // the ground of the first model, and of each line added to it ({ meta, H, H0 })
@@ -103,7 +104,7 @@ function paintGround(S, m) {
   const rnd = rng(7); g.globalAlpha = .05;
   for (let i = 0; i < 160000; i++) { g.fillStyle = rnd() < .5 ? '#000' : '#fff'; g.fillRect(rnd() * SZ, rnd() * SZ, 1 + rnd() * 3, 1 + rnd() * 3); }
   g.globalAlpha = 1;
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; t.flipY = false; settle(t);
+  const t = groundTexture(c);
   // street-light spill for the night view
   const c2 = document.createElement('canvas'); c2.width = c2.height = 1024; const g2 = c2.getContext('2d'), k = 1024 / SZ;
   g2.fillStyle = '#000'; g2.fillRect(0, 0, 1024, 1024); g2.lineCap = g2.lineJoin = 'round'; g2.strokeStyle = 'rgb(150,105,60)';

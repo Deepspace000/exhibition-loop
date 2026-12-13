@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { tileWorld } from './tiles.js';
 import { buildSquare, removeSquare, squaresOf, squareFixer, squareGone, squareMaker, manageSquares } from './squares.js';
+import { groundPacked } from './groundpack.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -238,6 +239,7 @@ async function boot() {
   APP.roadTunnels = buildRoadTunnels(scene, world.S); APP.gores = buildGores(scene, world.S); APP.barriers = buildBarriers(scene, world.S);
   buildCutaway(scene, world.S);
   pack(scene, THREE.BufferAttribute);
+  await groundPacked();
   APP.squares = { build: k => buildSquare(scene, k), remove: k => removeSquare(scene, k), list: () => squaresOf(scene) };
   const tiles = APP.tiles = tileWorld(scene, green.LOW); tiles.detail = pick(1, 0.55, 0.35); squareFixer(m => { if (m.isInstancedMesh) tiles.add(m); }); squareGone(k => tiles.drop(k)); squareMaker(sc => buildGreen(sc, world.S));
   addButton('Cutaway', () => (APP.views?.cutWas ?? cut.uCut.value) > 0.5, v => { if (APP.views?.cutWas != null) APP.views.cutWas = v ? 1 : 0; else cut.uCut.value = v ? 1 : 0; }, 'x');      // on foot the ground is always closed

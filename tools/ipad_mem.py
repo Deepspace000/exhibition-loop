@@ -15,7 +15,7 @@ INIT = r"""
   const db = G.deleteBuffer; G.deleteBuffer = function (b) { if (b) { M.buf -= sz.get(b) || 0; sz.delete(b); } return db.call(this, b); };
   const bt = G.bindTexture; let cur = null; G.bindTexture = function (t, x) { cur = x; return bt.call(this, t, x); };
   const px = { 0x8058: 4, 0x8C43: 4, 0x881A: 8, 0x8229: 1, 0x822B: 2, 0x81A5: 2, 0x81A6: 4, 0x8CAC: 4, 0x88F0: 4 };
-  const ts = G.texStorage2D; G.texStorage2D = function (t, l, f, w, h) { let n = w * h * (px[f] || 4); if (l > 1) n *= 1.33; if (t === 0x8513) n *= 6; M.tex += n; if (cur) sz.set(cur, n); M.texMax = Math.max(M.texMax, M.tex); return ts.apply(this, arguments); };
+  const ts = G.texStorage2D; G.texStorage2D = function (t, l, f, w, h) { let n = w * h * (f >= 0x83F0 && f <= 0x83F1 || f >= 0x8C4C && f <= 0x8C4D ? 0.5 : px[f] || 4); if (l > 1) n *= 1.33;      /* BC1 packed pictures: half a byte a point */ if (t === 0x8513) n *= 6; M.tex += n; if (cur) sz.set(cur, n); M.texMax = Math.max(M.texMax, M.tex); return ts.apply(this, arguments); };
   const dt = G.deleteTexture; G.deleteTexture = function (x) { if (x) M.tex -= sz.get(x) || 0; return dt.call(this, x); };
   const rs = G.renderbufferStorageMultisample; G.renderbufferStorageMultisample = function (t, s, f, w, h) { M.rb = (M.rb || 0) + w * h * (px[f] || 4) * Math.max(1, s); return rs.apply(this, arguments); };
 })();
