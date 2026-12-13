@@ -370,7 +370,12 @@ export async function buildWorld(scene) {
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; cb(n, tot); }
     await globalThis.btelPaint?.(); return JSON.parse(await new Blob(parts).text());
   })();
+  const roofs = fetch('data/roofs.json' + v).then(r => r.ok ? r.json() : {}).catch(() => ({}));      // one roof colour per building, read from aerial photos (tools/make_roofs.py)
   const st = await streets, ln = await lines; joinLines(S, st, ln);
+  { const R = await roofs, put = (id, at, n) => { const q = R[id]; if (!q) return; let k = 0; for (let i = 0; i < n; i++) { const p = S.buildings[at + i].p[0]; if (p) k = (k + Math.floor(p[0]) + Math.floor(p[1])) % 1000000007; }
+      if (q.n !== n || q.k !== (k + 1000000007) % 1000000007) { console.warn('roof colours do not match the map file: run tools/make_roofs.py', id); return; } for (let i = 0; i < n; i++) if (q.c[i] && !S.buildings[at + i].rc) S.buildings[at + i].ra = q.c[i]; };      // a colour mapped by hand wins
+    put('scene', 0, S.lines.length ? S.lines[0].at.buildings : S.buildings.length); S.lines.forEach((L, i) => put(L.id, L.at.buildings, (S.lines[i + 1] ? S.lines[i + 1].at.buildings : S.buildings.length) - L.at.buildings)); }
+
   W.more = S.lines.map(L => ({ id: L.id, meta: L.meta, H: decodeGrid(L.height), H0: decodeGrid(L.height0) })); for (const L of S.lines) delete L.height, delete L.height0;
   if (W.more.length > 1) for (const g of W.more) { const q = g.meta, a = g.own = new Uint8Array(q.nx * q.nz), c = q.cell; for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) if (inPoly(q.poly, q.xmin + (i + 0.5) * c, q.zmin + (j + 0.5) * c)) for (const [u, v] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (i + u >= 0 && i + u < q.nx && j + v >= 0 && j + v < q.nz) a[(j + v) * q.nx + i + u] = 1; }      // which squares of ground belong to which section
   W.meta = S.meta; W.H = decodeGrid(S.height); W.H0 = decodeGrid(S.height0);

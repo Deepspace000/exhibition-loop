@@ -116,7 +116,7 @@ export function buildBuildings(scene, S) {
   const lines = new Map(); for (const q of S.rails) if (q.kind !== 'tunnel') for (let i = 1; i < q.p.length; i++) { const a = q.p[i - 1], e = q.p[i], n = Math.ceil(Math.hypot(e[0] - a[0], e[2] - a[2]) / 4); for (let k = 0; k <= n; k++) { const f = k / n, x = a[0] + (e[0] - a[0]) * f, z = a[2] + (e[2] - a[2]) * f, g = Math.floor(x / 20) + ',' + Math.floor(z / 20); let l = lines.get(g); if (!l) lines.set(g, l = []); l.push([x, a[1] + (e[1] - a[1]) * f, z, q.kind]); } }
   const railIn = p => { const X = p.map(q => q[0]), Z = p.map(q => q[1]); let r = null; for (let i = Math.floor(Math.min(...X) / 20); i <= Math.floor(Math.max(...X) / 20); i++) for (let j = Math.floor(Math.min(...Z) / 20); j <= Math.floor(Math.max(...Z) / 20); j++) for (const q of lines.get(i + ',' + j) || []) if (inPoly(p, q[0], q[2])) r = !r ? [q[1], q[1], q[3]] : [Math.min(r[0], q[1]), Math.max(r[1], q[1]), q[3]]; return r; };
   for (let bi = 0; bi < S.buildings.length; bi++) {
-    const b = S.buildings[bi]; let p = b.p; if (p.length < 3 || b.lm) continue;
+    const b = S.buildings[bi]; let p = b.p; if (p.length < 3 || b.lm) continue; const ra = c => b.ra || c;      // the roof colour read from the aerial photo, where there is one
     if (p.length > 3 && p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p = p.slice(0, -1);
     let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; }
     if (A < 0) p = p.slice().reverse();
@@ -149,7 +149,7 @@ export function buildBuildings(scene, S) {
     if (small) {           // ------------------------------------------------ houses
       nHouse++;
       const v = r(), bm = b.bm, variant = bm === 'brick' ? 1 : bm === 'wood' ? 0 : bm ? 2 : v < 0.56 ? 0 : v < 0.8 ? 1 : 2, wall = b.wc ? hexOf(b.wc) : variant === 0 ? BOARD[(r() * BOARD.length) | 0] : variant === 1 ? BRICK[(r() * BRICK.length) | 0] : RENDER[(r() * RENDER.length) | 0];
-      const rm = b.rm, tile = rm ? (rm === 'roof_tiles' || rm === 'tiles' || rm === 'slate') : variant === 1 && r() < 0.6, roof = b.rc ? hexOf(b.rc) : rm === 'copper' ? 0x5f8f7a : tile ? TILE[(r() * TILE.length) | 0] : IRON[(r() * IRON.length) | 0], rst = tile ? 5 : 4;
+      const rm = b.rm, tile = rm ? (rm === 'roof_tiles' || rm === 'tiles' || rm === 'slate') : variant === 1 && r() < 0.6, roof = b.rc ? hexOf(b.rc) : rm === 'copper' ? 0x5f8f7a : ra(tile ? TILE[(r() * TILE.length) | 0] : IRON[(r() * IRON.length) | 0]), rst = tile ? 5 : 4;
       const hsHalf = Math.min(o.a1 - o.a0, o.b1 - o.b0) / 2, rise = b.rs === 'flat' ? 0.3 : Math.max(0.7, Math.min(b.rs === 'skillion' ? 1.6 : 2.6, hsHalf * 0.55, hgt - 2.7)), eave = yt - rise;
       let stilt = variant === 0 && r() < 0.62 ? 0.7 + r() * 1.5 : 0; stilt = Math.max(0, Math.min(stilt, eave - base - 2.5));
       const Hw = eave - base - stilt; seed = variant * 10 + 0.5 + r() * 9; bh = Math.floor(Hw * 10) * 10 + stilt + 2;
@@ -194,17 +194,17 @@ export function buildBuildings(scene, S) {
     const wb = b.mh ? base + b.mh : yb;
     if (!shed && style === 3 && rectish && hgt < 22 && !b.mh && !(b.holes && b.holes.length) && (GABLED[b.rs] || HIPPED[b.rs] || b.rs === 'skillion')) {   // tagged pitched roof on a hall, church or shop
       const rise = Math.min(b.rs === 'skillion' ? 2 : 4.5, Math.min(o.a1 - o.a0, o.b1 - o.b0) * 0.28, hgt * 0.4), eave = yt - rise, tile = b.rm === 'roof_tiles' || b.rm === 'tiles' || b.rm === 'slate';
-      walls(p, wb, eave, wall, 3, cellW); pitched(o, eave, rise, 0.4, b.rc ? hexOf(b.rc) : tile ? TILE[(r() * TILE.length) | 0] : IRON[(r() * IRON.length) | 0], tile ? 5 : 4, roofMode(b.rs, false), wall, 0);
+      walls(p, wb, eave, wall, 3, cellW); pitched(o, eave, rise, 0.4, b.rc ? hexOf(b.rc) : ra(tile ? TILE[(r() * TILE.length) | 0] : IRON[(r() * IRON.length) | 0]), tile ? 5 : 4, roofMode(b.rs, false), wall, 0);
       continue;
     }
     if (shed && rectish && !b.mh && !(b.holes && b.holes.length)) {      // low-pitch iron roof
       const rise = Math.min(2.4, Math.min(o.a1 - o.a0, o.b1 - o.b0) * 0.11), eave = yt - rise;
-      walls(p, wb, eave, wall, 3, cellW); pitched(o, eave, rise, 0.3, b.rc ? hexOf(b.rc) : IRON[(r() * 3) | 0], 4, roofMode(b.rs, true), wall, 0);
+      walls(p, wb, eave, wall, 3, cellW); pitched(o, eave, rise, 0.3, b.rc ? hexOf(b.rc) : ra(IRON[(r() * 3) | 0]), 4, roofMode(b.rs, true), wall, 0);
       continue;
     }
     walls(p, wb, yt, wall, style, cellW);
     for (const h of (b.holes || [])) walls(h, wb, yt, wall, style, cellW);
-    const par = hgt > 7 ? 0.55 : 0.12, yr = yt - par, roofc = b.rc ? hexOf(b.rc) : [0x8f8f8c, 0xa9a7a1, 0x77797b, 0x9c9891][(r() * 4) | 0];
+    const par = hgt > 7 ? 0.55 : 0.12, yr = yt - par, roofc = b.rc ? hexOf(b.rc) : ra([0x8f8f8c, 0xa9a7a1, 0x77797b, 0x9c9891][(r() * 4) | 0]);
     const all = p.concat(...(b.holes || [])), tris = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), (b.holes || []).map(h => h.map(q => new THREE.Vector2(q[0], q[1]))));
     for (const t of tris) poly([t[0], t[2], t[1]].map(k => [all[k][0], yr, all[k][1]]), roofc, 6, [t[0], t[2], t[1]].map(k => [all[k][0], all[k][1]]));
     // rooftop plant
