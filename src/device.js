@@ -19,10 +19,14 @@ export const KEEP = q.has('keep');
 export const pick = (full, tablet, small) => LITE === 2 ? small : LITE ? tablet : full;
 export const gpu = { renderer: null };
 // Send a finished drawing to the graphics card now and give its memory back. Call after every setting of the texture is made.
-export function settle(tex) { if (!KEEP && gpu.renderer) { gpu.renderer.initTexture(tex); const c = tex.image; if (c?.getContext) c.width = c.height = 1; } return tex; }
+export function settle(tex) { if (!KEEP && gpu.renderer) { const c = tex.image; if (c?.getContext && c.width > 1) tex.needsUpdate = true; gpu.renderer.initTexture(tex); if (c?.getContext) c.width = c.height = 1; } return tex; }      // needsUpdate: a drawing that was already sent for an early picture is sent again as it is now
 // The same for a big mesh that never changes: its numbers are dropped once the graphics card has them.
 // shape: true keeps the corner positions and the index (for meshes that the walking view or a click still reads), and drops only directions, colours and the rest.
-export function slim(geo, shape) { if (!KEEP) for (const a of (shape ? Object.keys(geo.attributes).filter(k => k !== 'position').map(k => geo.attributes[k]) : [...Object.values(geo.attributes), geo.index]).map(q => q?.isInterleavedBufferAttribute ? q.data : q)) if (a && a.array && a.onUpload && a.array.byteLength > 20000) a.onUpload(function () { this.array = null; }); }
+// While the game loads, pictures of the city are already drawn behind the loading bar, so meshes reach the graphics card early while builders still read and change their numbers.
+// Until the load ends slim() only notes the mesh; release() then lets them go (main.js sends each one again first, as it is at the end).
+const held = []; export const load = { busy: true };
+export function release() { load.busy = false; for (const [g, s] of held.splice(0)) slim(g, s); }
+export function slim(geo, shape) { if (!KEEP && load.busy) { held.push([geo, shape]); return; } if (!KEEP) for (const a of (shape ? Object.keys(geo.attributes).filter(k => k !== 'position').map(k => geo.attributes[k]) : [...Object.values(geo.attributes), geo.index]).map(q => q?.isInterleavedBufferAttribute ? q.data : q)) if (a && a.array && a.onUpload && a.array.byteLength > 20000) a.onUpload(function () { this.array = null; }); }
 // Directions and colours of the big fixed meshes in 1 byte a number instead of 4 (tablets only).
 export function pack(scene, BufferAttribute) {
   if (!LITE) return; const seen = new Set();

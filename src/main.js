@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { tileWorld } from './tiles.js';
 import { buildSquare, removeSquare, squaresOf, squareFixer, squareGone, squareMaker, manageSquares } from './squares.js';
-import { groundPacked } from './groundpack.js';
+import { groundPacked, groundBusy } from './groundpack.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -19,7 +19,7 @@ import { nightGlow } from './world.js';
 import { buildSigns, buildTraffic, buildPeople, signMats, lifeMats } from './life.js';
 import { buildRoadSigns } from './roadsigns.js';
 import { buildCrossings } from './crossings.js';
-import { LITE, KEEP, TOUCH, pack, pick, gpu, running, dropLow } from './device.js';
+import { LITE, KEEP, TOUCH, pack, pick, gpu, running, dropLow, release } from './device.js';
 import { buildGreen } from './green.js';
 import { buildBoats } from './boats.js';
 import { ferryMats } from './ferries.js';
@@ -32,7 +32,7 @@ import { buildPower } from './powerlines.js';
 import { buildRoadMarks } from './roadpaint.js';
 import { buildKerbside } from './kerbside.js';
 import { buildBridges } from './bridges.js';
-import { loader, initShell } from './shell.js';
+import { loader, initShell, peekClock } from './shell.js';
 import { buildParkland } from './parkland.js';
 import { buildRiver } from './river.js';
 import { buildWeather, brisbaneNow } from './weather.js';
@@ -188,26 +188,59 @@ function hudClock() {
 // ---------------------------------------------------------------- boot
 const APP = window.APP = { THREE, scene, camera, controls, renderer, env, hooks, hAt };
 weather = APP.weather = buildWeather(scene, camera); hooks.tick.push((sdt, dt) => weather.update(dt));
+// ---- early pictures: the city as far as it is built, drawn behind the loading bar (computers only)
+for (const C of [THREE.BufferAttribute, THREE.InterleavedBuffer]) C.prototype.onUploadCallback = function () { this._gpu = true; };      // marks what has reached the graphics card
+let peeks = 0;
+function peek() {
+  if (LITE || KEEP || /[?&]nopeek\b/.test(location.search)) return; const t = performance.now();
+  try { if (!peeks) peekClock(env); updateSun(); controls.update(); renderer.shadowMap.needsUpdate = true; composer.render(); } catch (e) { console.warn('early picture', e); return; }
+  if (!peeks++) { document.body.classList.add('peeking'); $('loading')?.classList.add('peek'); }
+  window.PEEKS?.push([performance.now(), performance.now() - t]);
+}
+const PEEK_AT = new Set((new URLSearchParams(location.search).get('peekat') || 'Track').split(','));      // a picture costs about a second (new meshes go to the card), so only at these steps
+// The shader programs are asked for first, without waiting (the card prepares them while the next builders run); the picture is drawn at the first step after they are ready.
+let warm = 0;      // 0 nothing asked, 1 being prepared, 2 ready
+const step = async (label, frac) => {
+  const can = !(LITE || KEEP || /[?&]nopeek\b/.test(location.search));
+  if (can && warm === 2 && !groundBusy()) { warm = 0; peek(); }
+  if (can && !warm && PEEK_AT.has(label)) { warm = 1; try { controls.update(); updateSun(); const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.renderTarget1); const pr = renderer.compileAsync(scene, camera); renderer.setRenderTarget(rt); pr.then(() => { if (warm === 1) warm = 2; }, () => { warm = 0; }); } catch (e) { warm = 0; } }
+  await loader.step(label, frac); if (warm === 1) await new Promise(r => setTimeout(r, 12));      // one turn of the event loop, so the 'ready' answer can come in
+  if (can && warm === 2 && groundBusy()) await Promise.race([groundPacked(), new Promise(r => setTimeout(r, 80))]);      // the packed ground pictures come back from their workers in this same pause: give the last one a moment
+  if (can && warm === 2 && !groundBusy()) { warm = 0; peek(); await loader.step(label, frac); }
+};
+// Builders went on changing meshes, materials and drawings after an early picture had sent them to the card. Before the first real picture everything already sent is sent again as it is now.
+function endLoad() {
+  release(); if (!peeks) return;
+  const mats = new Set(), again = a => { const q = a?.isInterleavedBufferAttribute ? a.data : a; if (q && q._gpu && q.array) { q._gpu = false; q.needsUpdate = true; } };
+  scene.traverse(o => { const g = o.geometry; if (g) for (const a of [...Object.values(g.attributes), g.index]) again(a); again(o.instanceMatrix); again(o.instanceColor); for (const m of [].concat(o.material || [])) mats.add(m); });
+  const live = t => { if (t && t.isTexture && t.image?.getContext && t.image.width > 1) t.needsUpdate = true; };
+  for (const m of mats) { m.needsUpdate = true; for (const k in m) live(m[k]); for (const k in m.uniforms || {}) live(m.uniforms[k]?.value); }
+}
 async function boot() {
   resize(); makeComposer(); resize(); APP.composer = composer; APP.resize = resize;
+  if (!LITE && !KEEP) try {      // the programs of the picture effects (glow, tilt-shift, final colours) are asked for now, so the card has them ready while the map downloads
+    const sc = new THREE.Scene(), seen = new Set(), take = m => { if (m && m.isMaterial && !seen.has(m)) { seen.add(m); sc.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m)); } };
+    for (const p of composer.passes) for (const k in p) { const v = p[k]; if (Array.isArray(v)) v.forEach(take); else if (v && v.material) take(v.material); else take(v); }
+    renderer.setRenderTarget(composer.renderTarget1); renderer.compileAsync(sc, camera).catch(() => {}); renderer.setRenderTarget(null);
+  } catch (e) { console.warn('effects not prepared', e); }
   loader.progress('Map data', 0.02);
   const world = await buildWorld(scene); APP.world = world;
-  await loader.step('Track', 0.64);
+  await step('Track', 0.64);
   fitPlatforms(world.S); buildTrack(scene, world.S);
   const stn = world.S.railnodes.filter(n => n.r === 'station' && n.name);
-  await loader.step('Stations and platforms', 0.7);
+  await step('Stations and platforms', 0.7);
   dressPlatforms(scene, world.S, (x, z) => { let best = null, bd = 330; for (const n of stn) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n.name; } } return best; });
   APP.ohle = buildOverhead(scene, world.S);
   const stationOf = (x, z) => { let best = null, bd = 330; for (const n of stn) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n.name; } } return best; };
   const railPts = []; for (const r of world.S.rails) if (r.kind !== 'tunnel') for (let i = 0; i < r.pts.length; i += 4) railPts.push([r.pts[i].x, r.pts[i].z]);
-  await loader.step('Trees', 0.78);
+  await step('Trees', 0.78);
   let mall = null; try { mall = await import('./mall.js'); mall.mallTrees(world.S); } catch (e) { console.error('mall not loaded', e); }
   const green = APP.green = buildGreen(scene, world.S);
-  await loader.step('Traffic and people', 0.86);
+  await step('Traffic and people', 0.86);
   await loadPeople();
   const xing = APP.crossings = buildCrossings(scene, world.S, APP);
   APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, pick(4600, 2800, 1500), APP.roadsigns = buildRoadSigns(scene, world.S, green), xing), people: buildPeople(scene, world.S, stationOf, green) };
-  await loader.step('Street details', 0.91);
+  await step('Street details', 0.91);
   { const { mats, ...n } = buildFronts(scene, world.S); APP.front = n; for (const m of mats) nightGlow.push(m); }
   try { const ml = APP.mall = mall?.buildMall(scene, world.S); if (ml) hooks.tick.push(() => ml.update(env.night)); } catch (e) { console.error('mall not built', e); }
   APP.marks = buildRoadMarks(scene, world.S, APP.roadsigns);
@@ -216,7 +249,7 @@ async function boot() {
   try { const m = await import('./arts.js'), ar = APP.arts = m.buildArts(scene, world.S); hooks.tick.push((sdt, dt) => ar.update(dt, env.night)); } catch (e) { console.error('arts precinct not loaded', e); }
   try { const m = await import('./southbris.js'), sb = APP.south = m.buildSouth(scene, world.S); hooks.tick.push((sdt, dt) => sb.update(dt, env.night)); } catch (e) { console.error('South Brisbane not loaded', e); }
   try { const m = await import('./tip.js'), tp = APP.tip = m.buildTip(scene, world.S); hooks.tick.push(() => tp.update(env.night)); } catch (e) { console.error('southern tip not built', e); }
-  await loader.step('Boats and river', 0.94);
+  await step('Boats and river', 0.94);
   const boats = APP.boats = buildBoats(scene, world.S, APP.tip); APP.life.people.place(byHand);
   let harness = null; try { const m = await import('./localmarks.js'); harness = (APP.places = m.buildMarks(scene, world.S)).run; } catch (e) { console.error('places not loaded', e); }
   try { const m = await import('./racecourse.js'); const rc = APP.racecourses = m.buildRacecourses(scene, world.S, harness); hooks.tick.push((sdt, dt) => rc.update(Math.min(sdt, dt * 4), camera, env.minutes / 60)); } catch (e) { console.error('racecourses not loaded', e); }
@@ -234,7 +267,7 @@ async function boot() {
   const crowd = APP.crowd = now => { const d = env.day ?? 3, jump = now === true || crowdMin == null || d !== crowdDay && Math.abs(env.minutes - crowdMin) < 1400 || Math.abs(env.minutes - crowdMin) > 25 && Math.abs(env.minutes - crowdMin) < 1415; if (!jump && ++crowdT % 6) return; crowdMin = env.minutes; crowdDay = d;
     APP.life.traffic.setLevel(own('road') ?? level('road', env.minutes, d), camera.position, jump, own('bus') ?? level('bus', env.minutes, d)); APP.life.people.setLevels(k => own('people') ?? level(k, env.minutes, d)); boats.setLevel?.(own('boats') ?? 1); if (jump) APP.service?.repack?.(); };
   let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt, camera); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); boats.riders(APP.life.people.folk, camera); boats.update(sdt, lifeT); });
-  await loader.step('Cutaway view', 0.96);
+  await step('Cutaway view', 0.96);
   try { const m = await import('./tunnels.js'); APP.tunnels = m.buildTunnels(scene, world.S); } catch (e) { console.error('tunnels not built', e); }
   APP.roadTunnels = buildRoadTunnels(scene, world.S); APP.gores = buildGores(scene, world.S); APP.barriers = buildBarriers(scene, world.S);
   buildCutaway(scene, world.S);
@@ -249,7 +282,7 @@ async function boot() {
   const speed = document.createElement('div'), sb = [1, 2, 5, 10, 60, 600].map(r => { const b = document.createElement('button'); b.textContent = '×' + r; b.title = r === 1 ? 'Clock and trains at normal speed' : `Clock and trains ${r} times faster` + (r > 60 ? ' (trains 60 times)' : ''); b.onclick = () => { APP.shell?.manualClock(); APP.setRate(r); }; b._r = r; speed.appendChild(b); return b; });
   speed.className = 'speed'; speed.prepend(Object.assign(document.createElement('span'), { textContent: 'Speed' })); $('buttons').appendChild(speed);
   APP.setRate = r => { env.rate = r; for (const b of sb) b.classList.toggle('on', b._r === r); }; APP.setRate(env.rate);
-  await loader.step('Trains and signals', 0.97);
+  await step('Trains and signals', 0.97);
   try { const t = await import('./timetable.js'); if (await t.loadTimetable()) { APP.timetable = t.tripsFor; APP.timetableDate = d => t.dateText(t.dateOf(d)); } } catch (e) { console.warn('timetable', e); }
   try { const m = await import('./sim.js'); await m.initSim(APP); } catch (e) { console.warn('sim not loaded', e); }
   try { const s = await import('./service.js'); s.buildService(APP); const m = await import('./traininfo.js'); m.buildTrainInfo(APP); } catch (e) { console.error('train info not loaded', e); }
@@ -274,6 +307,7 @@ async function boot() {
     for (const b of document.querySelectorAll('#buttons button, #views button, #walkbar button')) b.textContent = b.textContent.replace(/ \[\w+\]$/, '');
     const c = $('credits').firstChild; if (c) c.textContent = 'One finger turns the view. Tap twice to go to a place. Two fingers move the map and zoom. "Walk inside" lets you walk through a train and get off at a station. "Walk freely" lets you walk the streets. Both show a round stick for walking.';
   }
+  endLoad();
   initShell(APP);
   try { const m = await import('./control.js'); m.buildControl(APP, DAYNAMES); APP.windows?.add(document.getElementById('ctl'), { bar: '.ti-head', minW: 260, minH: 130, reopen: true }); if (TOUCH) { const b = document.querySelector('.ct-open'); b.textContent = b.textContent.replace(/ \[\w+\]$/, ''); } } catch (e) { console.error('weather and traffic window not loaded', e); }
   // W A S D or the arrow keys slide the map, Shift goes faster

@@ -33,6 +33,8 @@ function h(tag, attrs = {}, ...kids) {
   return e;
 }
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+// the early pictures behind the loading bar: at the real time of day if the clock is set to live
+export function peekClock(env) { const s = read(KEY_SET); if (s && s.clockMode === 'real') env.minutes = brisbaneMinutes(); }
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { console.warn('save failed', e); return false; } };
 const hhmm = m => { const x = Math.floor(m) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
 const when = t => new Date(t).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -292,7 +294,7 @@ export function initShell(APP) {
   if (APP.photo && S.photo) APP.photo.size = S.photo;
   for (const k in S.vol || {}) APP.audio?.setVolume(k, S.vol[k]);
   writeToggles(S.toggles); applyQuality(); applyClock();
-  $('loading').hidden = true; $('loading').remove();
+  $('loading').hidden = true; $('loading').remove(); document.body.classList.remove('peeking');
   if (/[?&]nomenu\b/.test(location.search)) { running = true; menu.hidden = true; } else api.open();
   return api;
 }

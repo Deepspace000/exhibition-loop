@@ -36,6 +36,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d10; fon
 #menu { position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: flex-start; padding-left: 7vw; box-sizing: border-box;
   background: linear-gradient(90deg, rgba(8,10,14,.82) 0%, rgba(8,10,14,.62) 45%, rgba(8,10,14,.18) 100%); overflow-y: auto; }
 #menu[hidden], #toast[hidden], #loading[hidden] { display: none; }
+/* the city is already drawn behind the loading bar: the bar moves to the bottom, and the game's panels stay hidden until the load ends */
+#loading.peek { background: transparent; align-items: flex-end; padding-bottom: 7vh; pointer-events: none; }
+#loading.peek .ld-box { background: rgba(11,13,16,.84); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 16px 26px 14px; }
+body.peeking > *:not(canvas):not(#loading):not(script) { visibility: hidden !important; }
 .mn-box { width: min(560px, 90vw); max-height: 100vh; padding: 24px 0; box-sizing: border-box; }
 .mn-title { font-size: 44px; line-height: 1.1; font-weight: 600; letter-spacing: .5px; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
 .mn-by { margin: 6px 0 22px; font-size: 11px; letter-spacing: .04em; color: #c3cad2; }
