@@ -316,7 +316,7 @@ function buildRoads(scene, S) {
     if (!RB) { RB = new Map(); for (const r of S.rails) for (const q of dense(r.p.map(q => ({ x: q[0], y: q[1], z: q[2] })))) { const i = Math.floor(q[0] / 9), j = Math.floor(q[2] / 9); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const k = (i + u) * 100003 + j + v; let l = RB.get(k); if (!l) RB.set(k, l = []); l.push(q); } } }
     return RB.get(Math.floor(x / 9) * 100003 + Math.floor(z / 9)) || none;
   };
-  let ri = -1; const { onTrack } = railClear(S);
+  let ri = -1, RCL = null; const onTrack = (...a) => (RCL || (RCL = railClear(S))).onTrack(...a);      // made only when a footpath needs it (a square built again has its paths' cut points already)
   for (const r of S.roads) {
     ri++; if (PATH.has(r.k) && !r.br && r.layer < 0 && !r.tn) continue;        // subways are not drawn on the ground
     const sk0 = sqKey(r.p[r.p.length >> 1][0], r.p[r.p.length >> 1][1]); if (SQ.only && SQ.only !== sk0) continue; const groups = setOf(sk0), SK = groups.SK;

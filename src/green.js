@@ -67,7 +67,7 @@ function birdGeo() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
 }
 
-let MASK = null, RGRID = null, KIT = null;      // kept after the first build, for building one map square again: the blocked-ground mask, the street grid, and the shared shapes and materials
+let MASK = null, KIT = null;      // kept after the first build, for building one map square again: the blocked-ground mask, and the shared shapes and materials
 export function buildGreen(scene, S) {
   let r = rng(2026); const seed = (x, z, k) => { r = rng(seedAt(x, z, k)); }, SZ = 2048, GS = grounds(), GR = GS.map(g => g.meta), D = MASK || new Uint8Array(SZ * SZ * GR.length), m = W.meta;
   const B = SQ.only ? sqBox(SQ.only) : null, far = (x0, z0, x1, z1, pad) => B && (x1 < B.x0 - pad || x0 > B.x1 + pad || z1 < B.z0 - pad || z0 > B.z1 + pad), farP = (p, pad) => { if (!B) return false; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } return far(x0, z0, x1, z1, pad); };      // when one square is built, things that cannot reach it are skipped
@@ -132,12 +132,11 @@ export function buildGreen(scene, S) {
     }
   }
   // gardens: Brisbane houses sit among trees, with a planted front yard facing the street
-  const rgrid = RGRID || new Map(), fronts = [];
-  if (!RGRID) for (const rd of S.roads) {
-    if (rd.layer < 0 || rd.br || rd.w <= 4 || !LEAFY[rd.k]) continue; const st = kerbOf(rd, S), edge = rd.w / 2 + (st ? KERB[st].w : 2.5);
+  const rgrid = new Map(), fronts = [];
+  for (const rd of S.roads) {
+    if (rd.layer < 0 || rd.br || rd.w <= 4 || !LEAFY[rd.k] || farP(rd.p, 140)) continue; const st = kerbOf(rd, S), edge = rd.w / 2 + (st ? KERB[st].w : 2.5);
     for (const q of resample(rd.p, 6)) { const k = Math.floor(q[0] / 30) + ',' + Math.floor(q[1] / 30); let a = rgrid.get(k); if (!a) rgrid.set(k, a = []); a.push([q[0], q[1], edge]); }
   }
-  RGRID = rgrid;
   const YARD = { broad: 0.34, poin: 0.16, palm: 0.2, gum: 0.14, fig: 0.16 };
   for (const b of S.buildings) {
     if (b.h > 10.5 || b.c === 'roof' || b.c === 'industrial' || b.c === 'retail' || b.c === 'commercial' || polyArea(b.p) > 420) continue;

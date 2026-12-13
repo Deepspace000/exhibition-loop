@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { hAt, rng, resample } from './world.js';
 import { suburbHouse, suburbSpecial } from './suburbs.js';
 import { placeLandmarks, buildLandmarks } from './landmarks.js';
-import { SQ, sqKey } from './squares.js';
+import { SQ, sqKey, sqBox } from './squares.js';
 
 let MATS = null;      // the two building materials, made once and shared by every square
 
@@ -57,7 +57,8 @@ export function buildBuildings(scene, S) {
   const sq = new Map(), setOf = (x, z, over) => { const k = sqKey(x, z) + (over ? '|over' : '|main'); let B = sq.get(k); if (!B) sq.set(k, B = new Buf(1 << 16)); return B; };      // everything else: one set per map square
   // roads, to find which side of a building faces the street
   const RH = new Map(), RC = 16, DRIVE = { residential: 1, tertiary: 1, secondary: 1, primary: 1, unclassified: 1, living_street: 1, pedestrian: 1, trunk: 1, service: 1 };
-  for (const rd of S.roads) { if (!DRIVE[rd.k] || rd.layer < 0) continue; for (const q of resample(rd.p, 8)) { const k = Math.floor(q[0] / RC) + ',' + Math.floor(q[1] / RC); let a = RH.get(k); if (!a) RH.set(k, a = []); a.push([q[0], q[1], rd.w]); } }
+  const BX0 = SQ.only ? sqBox(SQ.only) : null, farRd = p => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } return x1 < BX0.x0 - 600 || x0 > BX0.x1 + 600 || z1 < BX0.z0 - 600 || z0 > BX0.z1 + 600; };      // one square: only the streets its buildings can reach
+  for (const rd of S.roads) { if (!DRIVE[rd.k] || rd.layer < 0 || BX0 && farRd(rd.p)) continue; for (const q of resample(rd.p, 8)) { const k = Math.floor(q[0] / RC) + ',' + Math.floor(q[1] / RC); let a = RH.get(k); if (!a) RH.set(k, a = []); a.push([q[0], q[1], rd.w]); } }
   const nearRoad = (x, z, rad) => {
     let best = null, bd = rad * rad; const n = Math.ceil(rad / RC), ci = Math.floor(x / RC), cj = Math.floor(z / RC);
     for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) { const a = RH.get(i + ',' + j); if (a) for (const q of a) { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) { bd = d; best = q; } } }
@@ -117,7 +118,7 @@ export function buildBuildings(scene, S) {
       vert: (q, n, c, u, v, ny = 0) => T.vert(q[0], q[1], q[2], n[0], ny, n[1], c.r, c.g, c.b, u, v, kind < 0 ? 0 : 12, seed, bh), tri: (a, b, c) => T.tri(a, c, b),
       flat: (q, hex) => { seed = 0.5; const t = THREE.ShapeUtils.triangulateShape(q.map(v => new THREE.Vector2(v[0], v[2])), []); for (const k of t) poly([q[k[0]], q[k[2]], q[k[1]]], hex, 6, [q[k[0]], q[k[2]], q[k[1]]].map(v => [v[0], v[2]])); } }); }
   // the railway above ground, to keep buildings clear of it
-  const lines = new Map(); for (const q of S.rails) if (q.kind !== 'tunnel') for (let i = 1; i < q.p.length; i++) { const a = q.p[i - 1], e = q.p[i], n = Math.ceil(Math.hypot(e[0] - a[0], e[2] - a[2]) / 4); for (let k = 0; k <= n; k++) { const f = k / n, x = a[0] + (e[0] - a[0]) * f, z = a[2] + (e[2] - a[2]) * f, g = Math.floor(x / 20) + ',' + Math.floor(z / 20); let l = lines.get(g); if (!l) lines.set(g, l = []); l.push([x, a[1] + (e[1] - a[1]) * f, z, q.kind]); } }
+  const lines = new Map(), BX = SQ.only ? sqBox(SQ.only) : null; for (const q of S.rails) if (q.kind !== 'tunnel') for (let i = 1; i < q.p.length; i++) { const a = q.p[i - 1], e = q.p[i]; if (BX && (Math.max(a[0], e[0]) < BX.x0 - 500 || Math.min(a[0], e[0]) > BX.x1 + 500 || Math.max(a[2], e[2]) < BX.z0 - 500 || Math.min(a[2], e[2]) > BX.z1 + 500)) continue; const n = Math.ceil(Math.hypot(e[0] - a[0], e[2] - a[2]) / 4); for (let k = 0; k <= n; k++) { const f = k / n, x = a[0] + (e[0] - a[0]) * f, z = a[2] + (e[2] - a[2]) * f, g = Math.floor(x / 20) + ',' + Math.floor(z / 20); let l = lines.get(g); if (!l) lines.set(g, l = []); l.push([x, a[1] + (e[1] - a[1]) * f, z, q.kind]); } }
   const railIn = p => { const X = p.map(q => q[0]), Z = p.map(q => q[1]); let r = null; for (let i = Math.floor(Math.min(...X) / 20); i <= Math.floor(Math.max(...X) / 20); i++) for (let j = Math.floor(Math.min(...Z) / 20); j <= Math.floor(Math.max(...Z) / 20); j++) for (const q of lines.get(i + ',' + j) || []) if (inPoly(p, q[0], q[2])) r = !r ? [q[1], q[1], q[3]] : [Math.min(r[0], q[1]), Math.max(r[1], q[1]), q[3]]; return r; };
   for (let bi = 0; bi < S.buildings.length; bi++) {
     const b = S.buildings[bi]; let p = b.p; if (p.length < 3 || b.lm || SQ.only && SQ.only !== sqKey(p[0][0], p[0][1])) continue; if (b._o) [b.c, b.wc, b.bm, b.rs] = b._o; else b._o = [b.c, b.wc, b.bm, b.rs];      // some steps below rewrite these: start every build from the map's own values
