@@ -193,6 +193,7 @@ async function boot() {
   const stationOf = (x, z) => { let best = null, bd = 330; for (const n of stn) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n.name; } } return best; };
   const railPts = []; for (const r of world.S.rails) if (r.kind !== 'tunnel') for (let i = 0; i < r.pts.length; i += 4) railPts.push([r.pts[i].x, r.pts[i].z]);
   await loader.step('Trees', 0.78);
+  let mall = null; try { mall = await import('./mall.js'); mall.mallTrees(world.S); } catch (e) { console.error('mall not loaded', e); }
   const green = APP.green = buildGreen(scene, world.S);
   await loader.step('Traffic and people', 0.86);
   await loadPeople();
@@ -200,6 +201,7 @@ async function boot() {
   APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, pick(4600, 2800, 1500), APP.roadsigns = buildRoadSigns(scene, world.S, green), xing), people: buildPeople(scene, world.S, stationOf, green) };
   await loader.step('Street details', 0.91);
   { const { mats, ...n } = buildFronts(scene, world.S); APP.front = n; for (const m of mats) nightGlow.push(m); }
+  try { const ml = APP.mall = mall?.buildMall(scene, world.S); if (ml) hooks.tick.push(() => ml.update(env.night)); } catch (e) { console.error('mall not built', e); }
   APP.marks = buildRoadMarks(scene, world.S, APP.roadsigns);
   APP.kerb = buildKerbside(scene, world.S);
   APP.bridges = buildBridges(scene, world.S); hooks.tick.push(() => APP.bridges.update(env.night, env.minutes));
@@ -243,8 +245,10 @@ async function boot() {
   try { const m = await import('./central.js'); const A = Object.values(m.SITES).map(q => m.buildCentral(APP, q)); APP.central = { parts: A, blocked: (x, z) => A.some(q => q.blocked(x, z)) || !!APP.stations?.lineTaken?.(x, z) }; for (const q of A) hooks.tick.push(q.update); } catch (e) { console.error('Central not loaded', e); }
   try {                                   // everything on the platforms follows the slope of the track beside them
     const st = APP.stations, meshes = [scene.getObjectByName('platforms')]; for (const q of st?.P || []) if (q.esc && q.pl.bend) { const b = q.pl.bend, E = q.esc; q.pl.flat = (E.O[0] + E.U[0] * 6.5 - b.cx) * b.ax + (E.O[1] + E.U[1] * 6.5 - b.cz) * b.az; }
-    st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift); APP.life.people.ground(scene.getObjectByName('platforms')); APP.life.people.clearOut((x, z) => APP.escalators?.blocked?.(x, z) || APP.central?.blocked(x, z));
+    st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift); APP.life.people.ground(scene.getObjectByName('platforms')); APP.life.people.clearOut((x, z) => APP.escalators?.blocked?.(x, z) || APP.central?.blocked(x, z) || APP.mall?.blocked(x, z));
   } catch (e) { console.error('platform slopes not applied', e); }
+  try { const m = await import('./graffiti.js'); APP.graffiti = m.buildGraffiti(APP); } catch (e) { console.error('graffiti not painted', e); }
+  try { const m = await import('./staff.js'); const st = APP.staff = m.buildStaff(APP); hooks.tick.push(st.update); } catch (e) { console.error('staff not loaded', e); }
   try { const m = await import('./goto.js'); m.buildGoto(APP); } catch (e) { console.error('double click not loaded', e); }
   try { const m = await import('./photo.js'); APP.photo = m.buildPhoto(APP, resize); } catch (e) { console.error('photo button not loaded', e); }
   try { const m = await import('./audio.js'); APP.audio = m.buildAudio(APP); } catch (e) { console.error('sound not loaded', e); }
@@ -272,7 +276,7 @@ async function boot() {
   hooks.tick.push(() => APP.life.people.folk.end());      // after everybody has been placed
   let last = performance.now();
   const frame = now => {
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
     { const nm = env.minutes + dt * env.rate / 60; if (nm >= 1440 && env.day != null) env.day = (env.day + 1) % 7; env.minutes = nm % 1440; }      // past midnight: the next weekday
     for (const f of hooks.tick) f(dt * Math.min(env.rate, 60), dt);
     const lock = APP.camLock; if (!lock) { slide(dt); controls.update(); }
@@ -292,11 +296,13 @@ async function boot() {
     for (const g of nightGlow) g[0].emissiveIntensity = g[1] * env.night;
     streetLamps.mat.color.setRGB(6 * env.night, 4.6 * env.night, 2.6 * env.night);
     if (shadeT-- <= 0) { renderer.shadowMap.needsUpdate = true; shadeT = pick(1, 2); trim(); } if (LITE) pace(dt);      // shadows are redrawn every second frame (every third on a tablet)
-    scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once a frame, not again for the shadows and the reflection
-    composer.render();
+    cullTrains(); scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once a frame, not again for the shadows and the reflection
+    river.before(camera); composer.render(); river.after();
   };
   // tablets: if the picture is not smooth, draw it a little smaller (never below 0.6 of the chosen quality)
-  const trim = () => { for (const T of APP.sim?.trains || []) for (const c of T.model.cars) { const far = c.obj.position.distanceToSquared(camera.position) > TRIM * TRIM; if (far !== !!c.far) { c.far = far; const k = c.obj.children[0].children; k[3].visible = k[4].visible = !far; } } };      // wheels and small parts under far trains
+  const trim = () => { for (const T of APP.sim?.trains || []) for (const c of T.model.cars) { const far = c.obj.position.distanceToSquared(camera.position) > TRIM * TRIM; if (far !== !!c.far) { c.far = far; const k = c.obj.children[0].children; k[3].visible = k[4].visible = !far; } const e = c.obj.position.distanceTo(camera.position); for (const [q, m] of c.small || []) q.layers.mask = e < m ? 2 : 0; } };      // wheels and small parts under far trains
+  // cars outside the picture (with room for their shadows) are not drawn and their parts are not moved
+  const cF = new THREE.Frustum(), cM = new THREE.Matrix4(), cullTrains = () => { camera.updateMatrixWorld(); cF.setFromProjectionMatrix(cM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const L = cF.planes[0], R = cF.planes[1]; for (const T of APP.sim?.trains || []) for (const c of T.model.cars) { const o = c.obj, p = o.position, b = o.children[0]; if (!c.culler) { c.culler = true; c.small = []; b.traverse(q => { if (q.isMesh) { const g = q.geometry, n = (g.index ? g.index.count : g.attributes.position?.count || 0) / 3; if (n < 420) { q.layers.set(1); c.small.push([q, /Plane|Circle|Cylinder/.test(g.type) ? 600 : 1500]); } } }); camera.layers.enable(1); const f = b.updateMatrixWorld; b.updateMatrixWorld = function (k) { if (this.visible) f.call(this, k); }; } b.visible = p.distanceToSquared(camera.position) < 40000 || o.visible && L.distanceToPoint(p) > -45 && R.distanceToPoint(p) > -45; } };
   const TRIM = pick(650, 360); let shadeT = 0, pT = 0, pN = 0; const pace = dt => { if (document.hidden || dt > 0.099) { pT = pN = 0; return; } pT += dt; if (++pN && pT > 4) { if (pN / pT < 26 && (APP.autoScale ?? 1) > 0.62) { APP.autoScale = (APP.autoScale ?? 1) * 0.85; tiles.detail *= 0.85; APP.shell?.applyQuality?.(); } pT = pN = 0; } };
   renderer.setAnimationLoop(frame); running();
   APP.frame = (n = 3) => { for (let i = 0; i < n; i++) frame(performance.now()); renderer.getContext().finish(); return n; };   // for testing in a hidden tab

@@ -6,10 +6,10 @@ import { slim } from './device.js';
 export function tileWorld(scene, low) {
   let size = 800; const tiles = [], M = new THREE.Matrix4(), col = new THREE.Color(), sph = new THREE.Sphere(), key = (x, z) => Math.floor(x / size) + ',' + Math.floor(z / size);
   // beyond `simple` metres a simpler shape is used, beyond `hide` metres nothing is drawn
-  const RULE = n => ({ 'green-trunk': { hide: 1100 }, 'green-flower': { hide: 700 }, 'green-bed': { simple: 260, hide: 900 }, 'green-shrub': { simple: 260, hide: 1500 }, 'green-hedge': { hide: 1300 }, 'green-fence': { hide: 900 }, 'kerb-dark': { hide: 900, shade: 0 }, 'kerb-paint': { shade: 350 } })[n] || (low[n] ? { simple: 420 } : {});
+  const RULE = n => ({ 'green-trunk': { hide: 1100 }, 'green-flower': { hide: 700 }, 'green-bed': { simple: 260, hide: 900 }, 'green-shrub': { simple: 260, hide: 1500 }, 'green-hedge': { hide: 1300 }, 'green-fence': { hide: 900 }, 'power-poles': { hide: 1500, shade: 420 }, 'kerb-dark': { hide: 900, shade: 0 }, 'kerb-paint': { shade: 350 } })[n] || (low[n] ? { simple: 420 } : {});
   const take = (from, to) => { to.name = from.name; to.castShadow = from.castShadow; to.receiveShadow = from.receiveShadow; to.renderOrder = from.renderOrder; Object.assign(to.userData, from.userData); to.matrixAutoUpdate = false; scene.add(to); };
   for (const o of [...scene.children]) {
-    if (o.isInstancedMesh && /^(green|kerb)-/.test(o.name)) {
+    if (o.isInstancedMesh && /^(green|kerb|power)-/.test(o.name)) {
       size = o.name.startsWith('kerb') ? 1250 : 800; const by = new Map(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); const k = key(M.elements[12], M.elements[14]); let l = by.get(k); if (!l) by.set(k, l = []); l.push(i); }
       for (const l of by.values()) { const t = new THREE.InstancedMesh(o.geometry, o.material, l.length); l.forEach((i, j) => { o.getMatrixAt(i, M); t.setMatrixAt(j, M); if (o.instanceColor) { o.getColorAt(i, col); t.setColorAt(j, col); } }); t.computeBoundingSphere(); take(o, t);
         tiles.push({ t, c: t.boundingSphere.center, r: t.boundingSphere.radius, full: o.geometry, low: low[o.name], ...RULE(o.name) }); }

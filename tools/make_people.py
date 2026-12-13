@@ -27,21 +27,35 @@ class Body:
     def torso(s, P):
         M = mir(P); F = s.fat; b = 1 - s.slim * .1
         if s.f: d = [ell(P, V(0, .95, -.005), (.172 * b, .115, .118)), ell(P, V(0, 1.10, 0), (.122 * b + F * .05, .12, .092 + F * .05)), ell(P, V(0, 1.27, -.008), (.145 * b, .16, .1))]
-        else: d = [ell(P, V(0, .95, 0), (.160 * b, .115, .115)), ell(P, V(0, 1.10, .0 + F * .03), (.142 * b + F * .03, .13, .102 + F * .032)), ell(P, V(0, 1.28, -.008), (.168 * b, .17, .116))]
-        sh = .05 if s.f else .06
+        else: d = [ell(P, V(0, .95, 0), (.146 * b, .115, .102)), ell(P, V(0, 1.10, .0 + F * .03), (.122 * b + F * .03, .13, .086 + F * .032)), ell(P, V(0, 1.28, -.010), (.142 * b, .17, .094))]
+        sh = .05 if s.f else .043
         d += [cone(P, V(-.145, 1.415, -.014), V(.145, 1.415, -.014), sh, sh), cone(M, V(.1, 1.43, -.02), V(.02, 1.50, -.014), .036, .05), ell(M, V(.072, .905, -.052), (.085, .1, .085))]
         o = U(.06, *d)
         if s.f: o = U(.035, o, ell(M, V(.07, 1.275, .072), (.06, .065, .052)))
-        else: o = U(.04, o, ell(M, V(.075, 1.32, .07), (.075, .05, .035)))
+        else: o = U(.04, o, ell(M, V(.065, 1.32, .052), (.065, .05, .028)))
         return o
-    def upper(s, M, ex=0): r = (.041 if s.f else .05) - s.slim * .004; return U(.02, cone(M, SHO, ELB, r + ex, r * .76 + ex), ell(M, SHO + V(0, -.02, 0), A([.05, .07, .056]) * (.88 if s.f else 1) + ex))
-    def fore(s, M, ex=0): r = .032 if s.f else .038; return U(.015, cone(M, ELB, WRI, r + ex, .022 + ex), cone(M, ELB + V(0, -.03, 0), ELB + V(.004, -.12, .008), r + .003 + ex, r - .003 + ex))
+    def upper(s, M, ex=0): r = (.041 if s.f else .0385) - s.slim * .004; return U(.02, cone(M, SHO, ELB, r + ex, r * .76 + ex), ell(M, SHO + V(0, -.02, 0), A([.05, .07, .056]) * (.88 if s.f else .70) + ex))
+    def fore(s, M, ex=0): r = .032 if s.f else .031; return U(.015, cone(M, ELB, WRI, r + ex, .022 + ex), cone(M, ELB + V(0, -.03, 0), ELB + V(.004, -.12, .008), r + .003 + ex, r - .003 + ex))
     def arm(s, M, ex=0): return U(.015, s.upper(M, ex), s.fore(M, ex))
-    def thigh(s, M, ex=0): return cone(M, HIP + V(0, -.02, 0), KNEE, (.09 if s.f else .086) + ex + s.fat * .015, .052 + ex)
+    def thigh(s, M, ex=0): return cone(M, HIP + V(0, -.02, 0), KNEE, (.09 if s.f else .075) + ex + s.fat * .015, .052 + ex)
     def shin(s, M, ex=0): return U(.03, cone(M, KNEE, ANK, .05 + ex, .034 + ex), ell(M, V(.097, .37, -.026), A([.044, .115, .045]) + ex))
     def leg(s, M, ex=0): return U(.03, s.thigh(M, ex), s.shin(M, ex))
-    def neck(s, P): r = .047 if s.f else .057; return cone(P, V(0, 1.42, -.02), V(0, 1.59, -.004), r * 1.08, r)
+    def neck(s, P): r = .047 if s.f else .0455; return cone(P, V(0, 1.42, -.02), V(0, 1.59, -.004), r * 1.08, r)
+    def man(s, P):      # a long, slim face with a straight nose; eyes, brows and lips are painted on (src/facepaint.js)
+        M = mir(P)
+        o = U(.035, ell(P, V(0, 1.674, -.014), (.0655, .09, .092)), ell(P, V(0, 1.618, .029), (.0485, .084, .059)))
+        o = U(.02, o, ell(P, V(0, 1.556, .066), (.0178, .018, .019)), cone(M, V(.0430, 1.602, -.006), V(.0125, 1.552, .060), .0155, .0115))
+        o = U(.016, o, ell(M, V(.0375, 1.632, .060), (.0165, .014, .014)))
+        o = U(.012, o, cone(M, V(.012, 1.677, .086), V(.0435, 1.675, .066), .0105, .0085))
+        o = I(.011, o, -ell(M, V(.0302, 1.657, .0945), (.017, .0105, .0135)))
+        o = U(.007, o, ell(M, V(.0300, 1.6555, .0735), (.0135, .0092, .0125)))
+        o = U(.010, o, cone(P, V(0, 1.672, .088), V(0, 1.6165, .1115), .0062, .0098)); o = U(.006, o, ell(M, V(.0105, 1.6110, .0985), (.0070, .0062, .0085)))
+        o = U(.007, o, ell(P, V(0, 1.5890, .0885), (.024, .0058, .0105)), ell(P, V(0, 1.5775, .0875), (.020, .0068, .0105)))
+        o = I(.004, o, -ell(P, V(0, 1.5842, .1005), (.023, .0015, .008)))
+        o = U(.006, o, ell(M, V(.0700, 1.641, -.012), (.0095, .033, .0195)))
+        return U(.02, o, s.neck(P))
     def head(s, P):
+        if not s.f: return s.man(P)
         M = mir(P); f = s.f
         o = U(.035, ell(P, V(0, 1.672, -.014), (.073, .09, .094)), ell(P, V(0, 1.625, .03), (.058 if f else .062, .075, .06)))
         o = U(.02, o, ell(P, V(0, 1.565, .066), (.02, .017, .018) if f else (.027, .021, .02)), cone(M, V(.05, 1.6, -.005), V(.018, 1.562, .06), .018 if f else .021, .014))
@@ -53,7 +67,7 @@ class Body:
         o = I(.004, o, -ell(P, V(0, 1.5958, .1), (.022, .0016, .008)))
         o = U(.006, o, ell(M, V(.0765, 1.645, -.012), (.008, .031, .018)))
         return U(.02, o, s.neck(P))
-    def skull(s, P, ex): ex = np.asarray(ex)[..., None] if np.ndim(ex) else ex; return U(.035, ell(P, V(0, 1.672, -.014), A([.073, .09, .094]) + ex), ell(P, V(0, 1.63, .02), A([.06, .07, .058]) + ex))
+    def skull(s, P, ex): ex = np.asarray(ex)[..., None] if np.ndim(ex) else ex; return U(.035, ell(P, V(0, 1.672, -.014), A([.073 if s.f else .0665, .09, .094]) + ex), ell(P, V(0, 1.63, .02), A([.06 if s.f else .0525, .07, .058]) + ex))
     def hand(s, M):
         k = .88 if s.f else 1.; w = WRI; d = U(.012, cone(M, w + V(0, .02, 0), w + V(.001, -.03, .004), .022 * k, .02 * k), ell(M, w + V(.001, -.055, .006), (.0155 * k, .045, .037 * k)))
         for i, (z, l) in enumerate([(-.02, .058), (-.006, .07), (.0085, .074), (.023, .066)]):
@@ -69,7 +83,7 @@ AL = np.linalg.norm(ELB - SHO)
 # ---------------------------------------------------------------- clothes: every piece is its own solid
 def top(B, off, hem, sleeve, loose=0., wr=.0025, flare=0.):
     def f(P):
-        M = mir(P); y = P[:, 1]; body = U(.05, B.torso(P), ell(P, V(0, 1.0, .0), (.14 + loose, .2, .1 + loose))) - off - loose * ss(1.25, 1.0, y) - flare * ss(1.05, hem, y)
+        M = mir(P); y = P[:, 1]; body = U(.05, B.torso(P), ell(P, V(0, 1.0, .0), (.14 + loose, .2, .1 + loose) if B.f else (.122 + loose, .2, .086 + loose))) - off - loose * ss(1.25, 1.0, y) - flare * ss(1.05, hem, y)
         ax = np.interp(y, [WRI[1], ELB[1], SHO[1]], [WRI[0], ELB[0], SHO[0]])
         if sleeve > 1: body = np.maximum(body, np.minimum(M[:, 0] - ax + .080, 1.27 - y))      # the sleeves are not sewn to the sides
         if sleeve > 0: arm = (B.upper(M, off + .006) if sleeve <= 1 else B.arm(M, off + .006)); arm = np.maximum(arm, ((armT(M) - sleeve) * AL) if sleeve <= 1 else (foreT(M) - (sleeve - 1)) * .25); body = U(.003 + .025 * ss(1.20, 1.33, y), body, arm)
@@ -79,9 +93,9 @@ def top(B, off, hem, sleeve, loose=0., wr=.0025, flare=0.):
     return f
 def trousers(B, end, loose, wr=.003, taper=0.):
     def f(P):
-        M = mir(P); y = P[:, 1]; r0 = (.094 if B.f else .09) + loose * .6 + B.fat * .015; knee = .058 + loose; hem = .05 + loose * 1.05 - taper
+        M = mir(P); y = P[:, 1]; r0 = (.094 if B.f else .079) + loose * .6 + B.fat * .015; knee = .058 + loose; hem = .05 + loose * 1.05 - taper
         leg = U(.03, cone(M, HIP + V(0, -.02, 0), KNEE, r0, knee), cone(M, KNEE, V(.095, .05, -.012), knee, max(hem, .041))); leg = I(.006, leg, -np.maximum(M[:, 0] - .0095, y - .80))
-        o = U(.035, leg, np.maximum(B.torso(P) - .008 - loose * .2, y - 1.02)); o = U(.03, o, np.maximum(ell(P, V(0, .93, -.005), (.165, .13, .112)), y - 1.02))
+        o = U(.035, leg, np.maximum(B.torso(P) - .008 - loose * .2, y - 1.02)); o = U(.03, o, np.maximum(ell(P, V(0, .93, -.005), (.165, .13, .112) if B.f else (.150, .13, .102)), y - 1.02))
         o = o + noise(P * A([1, .7, 1]), 55, 1) * wr + np.sin((y * 1.0 + P[:, 2] * .9) * 130) * wr * .7 * np.maximum(ss(.1, .02, np.abs(y - .5)), ss(.2, .08, y)); return I(.004, np.maximum(o, y - 1.01), end - y)
     return f
 def skirt(B, end, wide, pleat=0.):
@@ -96,6 +110,11 @@ def slab(f, off, y0, y1): return lambda P: np.maximum(f(P) - off, np.maximum(y0 
 def hair(B, style):
     def f(P):
         M = mir(P); x, y, z = M.T; n = noise(P * A([1, .35, 1]), 190, 2) * .0022
+        if style == 'wavy':      # dark, full on top, a neat fringe swept to one side, short over the ears
+            X = P[:, 0]; n = (noise(np.stack([X + .5 * z, y * .5 + X * .4, z * .7], 1), 150, 2) * .0034 + noise(np.stack([X + .6 * y, y, z], 1), 300, 4) * .0012); up = ss(1.675, 1.735, y)
+            ex = .011 + up * (.016 + .009 * ss(-.02, .07, z)); line = 1.7035 + .010 * X / .06 + .0035 * np.sin(X * 125 + .7) - .012 * ss(.042, .060, x)
+            keep = np.minimum(np.minimum(line - y, np.maximum(z - .020 - (y - 1.66) * .35, 1.634 - y)), np.maximum(z + .034, 1.572 - y))
+            return I(.006, B.skull(P, ex) + n, keep)
         if style == 'curly': o = np.maximum(B.skull(P, .026) + noise(P, 170, 1) * .006, -np.minimum(y - (1.692 - 1.5 * np.maximum(0, .0 - z)), 1)); return I(.01, o, -ell(P, V(0, 1.62, .09), (.063, .09, .06)))
         ex = {'short': .013, 'crop': .006, 'old': .009}.get(style, .015); keep = np.minimum(np.minimum(np.maximum(1.716 - y - x * .12, -1), np.maximum(z - .018 - (y - 1.66) * .35, 1.632 - y)), np.maximum(z + .034, 1.575 - y))
         if style == 'old': keep = np.minimum(np.maximum(np.maximum(z - .012, 1.63 - y), y - 1.70 - x * .3 + .2 * z), np.maximum(z + .034, 1.575 - y))
@@ -150,7 +169,7 @@ def bones(B, P, kind):
     ax = np.interp(y, [WRI[1], ELB[1], SHO[1]], [WRI[0], ELB[0], SHO[0]]); an = ss(-.012, .04, B.torso(P) - B.arm(M)) * np.maximum(ss(-.077, -.069, M[:, 0] - ax), ss(1.22, 1.32, y)) * (ss(1.08, 1.16, y) if kind == 'dress' else ss(.86, .89, y)); low = np.where((y < 1.0) & (an < .5))[0]; a[:] = 1; b[:] = 3 + R; w = an.copy(); j = an > .98; a[j] = 3 + R[j]; b[j] = 5 + R[j]; w[j] = ss(-.14, .14, foreT(M[j])) * (armT(M[j]) > .6)
     if len(low): legs(low, kind in ('dress', 'coat'))
     j = np.where((y >= 1.0) & (y < 1.12) & (an < .02))[0]; a[j] = 0; b[j] = 1; w[j] = ss(1.0, 1.12, y[j]); return a, b, w
-SLOT = dict(skin=0, hair=1, top=2, leg=3, shoe=4, bag=5, white=6, dark=7, lip=8, silver=9, under=10, tie=11, eye=12)
+SLOT = dict(skin=0, hair=1, top=2, leg=3, shoe=4, bag=5, white=6, dark=7, lip=8, silver=9, under=10, tie=11, eye=12, frame=13)
 BOX = dict(head=([-.1, 1.42, -.13], [.1, 1.78, .14]), all=([-.32, 0, -.22], [.32, 1.6, .22]))
 def person(name, B, pieces):
     """pieces: (slot, kind of bones, solid, (lo, hi), grid, triangles near, middle, far)"""
@@ -176,11 +195,11 @@ def person(name, B, pieces):
 
 HB = BOX['head']; 
 def base(B, hs, hands=True):
-    y = [('skin', 'head', B.head, HB, .0034, 1300, 150, 40)]
-    y += [('eye', 'head', lambda P: ell(mir(P), V(.0315, 1.656, .0745), (.0135, .0098, .0135)), ([-.05, 1.64, .055], [.05, 1.672, .092]), .0018, 90, 0, 0), ('dark', 'head', lambda P: ell(mir(P), V(.0315, 1.656, .0852), (.0062, .0066, .0042)), ([-.045, 1.645, .076], [.045, 1.667, .094]), .0014, 40, 8, 0),
+    y = [('skin', 'head', B.head, HB, .0030, *((1300, 150, 40) if B.f else (1650, 230, 48)))]
+    if B.f: y += [('eye', 'head', lambda P: ell(mir(P), V(.0315, 1.656, .0745), (.0135, .0098, .0135)), ([-.05, 1.64, .055], [.05, 1.672, .092]), .0018, 90, 0, 0), ('dark', 'head', lambda P: ell(mir(P), V(.0315, 1.656, .0852), (.0062, .0066, .0042)), ([-.045, 1.645, .076], [.045, 1.667, .094]), .0014, 40, 8, 0),
           ('lip', 'head', lambda P: np.maximum(B.head(P) - .0007, np.maximum(ell(P, V(0, 1.5955, .095), (.0235, .0105, .022)), -(P[:, 2] - .084))), ([-.03, 1.58, .075], [.03, 1.612, .112]), .0016, 90, 10, 0),
           ('hair', 'head', lambda P: np.maximum(B.head(P) - .0016, cone(mir(P), V(.016, 1.6735, .085), V(.047, 1.675, .068), .0038, .0026)), ([-.06, 1.66, .05], [.06, 1.69, .112]), .0016, 70, 0, 0)]
-    if hs: y.append(('hair', 'hairlong' if hs in ('long', 'bob') else 'head', hair(B, hs), ([-.13, 1.32, -.19], [.13, 1.8, .13]), .0045, 620, 110, 34))
+    if hs: y.append(('hair', 'hairlong' if hs in ('long', 'bob') else 'head', hair(B, hs), ([-.13, 1.32, -.19], [.13, 1.82, .14]), .0045, *((620, 110, 34) if hs != 'wavy' else (1000, 150, 40))))
     if hs: y.append(chest(B))
     if hands: y.append(('skin', 'hand', lambda P: B.hand(mir(P)), ([-.35, .68, -.07], [.35, .95, .1]), .0036, 620, 60, 12))
     return y
@@ -205,18 +224,18 @@ def chest(B): return P_('skin', 'top', lambda P: np.maximum(B.torso(P), np.linal
 def case(side=1): w = WRI + V(0, -.12, .01); return [P_('bag', 'hand', lambda P: U(.004, box(P, V(side * w[0], .60, w[2]), (.045, .135, .2), .018), np.maximum(np.abs(np.hypot((P[:, 1] - .735) * 1.1, (P[:, 2] - w[2])) - .05) - .007, np.abs(P[:, 0] - side * w[0]) - .008)), [side * w[0] - .06, .45, -.21], [side * w[0] + .06, .81, .24], .0085, 240, 36, 12)]
 def make():
     C = {}
-    m, f = Body(), Body(True); slim, big, girl = Body(slim=.7), Body(fat=1.), Body(True, slim=.8)
+    m, f = Body(), Body(True); slim, big, girl = Body(slim=.7), Body(fat=.3), Body(True, slim=.8)
     # 1 dark suit, white shirt, tie, briefcase
     V_ = lambda P: (np.abs(P[:, 0]) - (P[:, 1] - 1.16) * .24) * .95
     tr = trousers(m, .035, .022); jk = over(top(m, .018, .80, 1.97, .006, .002), tr, .80, .01); jacket = lambda P: I(.004, jk(P), -np.maximum(np.maximum(V_(P), -P[:, 2] + .0), 1.14 - P[:, 1])); sh = top(m, .011, 1.1, .4)
     tie = lambda P: np.maximum(np.maximum(sh(P) - .006, np.abs(P[:, 0]) - (.013 + np.clip(1.5 - P[:, 1], 0, .3) * .07)), np.maximum(-P[:, 2], 1.1 - P[:, 1])); lap = lambda P: np.maximum(np.maximum(jk(P) - .005, -P[:, 2]), np.maximum(np.abs(V_(P) - .017) - .017 * np.clip((P[:, 1] - 1.15) / .12, 0, 1), np.maximum(1.15 - P[:, 1], P[:, 1] - 1.47)))
-    C['suit'] = (m, base(m, 'short') + shoes(m, 'shoe') + [T_('top', jacket, n=(1400, 220, 90)), P_('under', 'top', lambda P: np.maximum(sh(P), np.maximum(V_(P) - .02, -P[:, 2])), [-.12, 1.1, -.01], [.12, 1.54, .19], .006, 260, 40, 8), P_('tie', 'top', tie, [-.05, 1.1, 0], [.05, 1.53, .19], .0045, 130, 20, 4), P_('top', 'top', lap, [-.15, 1.12, 0], [.15, 1.5, .2], .0055, 240, 0, 0), L_('leg', tr)] + case())
+    C['suit'] = (m, base(m, 'wavy') + shoes(m, 'shoe') + [T_('top', jacket, n=(1400, 220, 90)), P_('under', 'top', lambda P: np.maximum(sh(P), np.maximum(V_(P) - .02, -P[:, 2])), [-.12, 1.1, -.01], [.12, 1.54, .19], .006, 260, 40, 8), P_('tie', 'top', tie, [-.05, 1.1, 0], [.05, 1.53, .19], .0045, 130, 20, 4), P_('top', 'top', lap, [-.15, 1.12, 0], [.15, 1.5, .2], .0055, 240, 0, 0), L_('leg', tr)] + case())
     # 2 office shirt, dark trousers, shoulder bag
     t2 = trousers(big, .035, .024); s2 = over(top(big, .012, .965, 1.95, .016, .003), t2, .965, .004); s2 = neckline(s2, .074)
-    C['office'] = (big, base(big, 'old') + shoes(big, 'shoe') + [T_('top', s2), L_('leg', t2), belt(t2), strap(big, s2)] + satchel(-1))
+    C['office'] = (big, base(big, 'wavy') + shoes(big, 'shoe') + [T_('top', s2), L_('leg', t2), belt(t2), strap(big, s2)] + satchel(-1))
     # 3 T-shirt and shorts
     t3 = trousers(m, .47, .034); s3 = over(top(m, .011, .88, .62, .014, .003), t3, .88); s3 = neckline(s3, .088)
-    C['tee'] = (m, base(m, 'crop') + bare(m, .5, .52) + shoes(m, 'shoe', 'shoe', True) + [T_('top', s3), L_('leg', t3, (620, 100, 26))])
+    C['tee'] = (m, base(m, 'wavy') + bare(m, .5, .52) + shoes(m, 'shoe', 'shoe', True) + [T_('top', s3), L_('leg', t3, (620, 100, 26))])
     # 4 jeans and top, ponytail, shoulder bag
     t4 = trousers(f, .05, .004, .002, .004); s4 = over(top(f, .008, .93, .45, .006, .002), t4, .93); s4 = neckline(s4, .1, .01)
     C['jeans'] = (f, base(f, 'pony') + bare(f, .35) + shoes(f, 'shoe', 'shoe', True) + [T_('top', s4), L_('leg', t4), strap(f, s4)] + satchel(-1))
@@ -228,13 +247,13 @@ def make():
     C['blazer'] = (girl, base(girl, 'bob') + bare(girl, None, .58) + shoes(girl, 'heel') + [T_('top', jk6, n=(1300, 210, 90)), P_('under', 'top', lambda P: np.maximum(b6(P), np.maximum(np.abs(P[:, 0]) - .08, -P[:, 2])), [-.1, .9, 0], [.1, 1.5, .2], .006, 320, 44, 8), P_('leg', 'skirt', k6, [-.24, .46, -.2], [.24, 1.03, .2], .008, 520, 90, 24)] + satchel(1))
     # 7 student: hooded top, jeans, backpack
     t7 = trousers(slim, .04, .014, .003, .004); h7 = over(top(slim, .018, .87, 1.95, .014, .0035), t7, .87); h7 = neckline(h7, .078); hood = lambda P: U(.02, ell(P, V(0, 1.475, -.085), (.095, .055, .05)), cone(mir(P), V(.0, 1.47, -.07), V(.062, 1.475, .03), .035, .022)) + noise(P, 60) * .003
-    C['student'] = (slim, base(slim, 'curly') + shoes(slim, 'shoe', 'shoe', True) + [T_('top', h7), P_('top', 'top', hood, [-.14, 1.39, -.16], [.14, 1.56, .1], .007, 260, 36, 0), L_('leg', t7)] + backpack(slim, h7))
+    C['student'] = (slim, base(slim, 'wavy') + shoes(slim, 'shoe', 'shoe', True) + [T_('top', h7), P_('top', 'top', hood, [-.14, 1.39, -.16], [.14, 1.56, .1], .007, 260, 36, 0), L_('leg', t7)] + backpack(slim, h7))
     # 8 hi-vis work shirt, navy trousers, boots
     t8 = trousers(m, .04, .03, .004); s8 = over(top(m, .014, .86, 1.95, .02, .0035), t8, .86); s8 = neckline(s8, .078)
-    C['hivis'] = (m, base(m, 'short') + shoes(m, 'shoe') + [T_('top', s8), L_('leg', t8)])
+    C['hivis'] = (m, base(m, 'wavy') + shoes(m, 'shoe') + [T_('top', s8), L_('leg', t8)])
     # 9 polo shirt and chinos, cap
     t9 = trousers(big, .04, .022); s9 = over(top(big, .012, .87, .7, .012, .003), t9, .87); s9 = neckline(s9, .08)
-    C['polo'] = (big, base(big, 'crop') + bare(big, .6) + shoes(big, 'shoe') + [T_('top', s9), L_('leg', t9), P_('bag', 'head', lambda P: cap(P, big), [-.1, 1.68, -.13], [.1, 1.79, .18], .005, 260, 40, 12)])
+    C['polo'] = (big, base(big, 'short') + bare(big, .6) + shoes(big, 'shoe') + [T_('top', s9), L_('leg', t9), P_('bag', 'head', lambda P: cap(P, big), [-.1, 1.68, -.13], [.1, 1.79, .18], .005, 260, 40, 12)])
     # 10 gym clothes: singlet, leggings, bun
     C['gym'] = (girl, base(girl, 'bun') + bare(girl, -.35) + shoes(girl, 'shoe', 'shoe', True) + [T_('top', neckline(over(top(girl, .005, .93, 0, 0, .001), trousers(girl, .1, -.006, .0008, -.002), .93, .004), .115, .02), n=(800, 130, 70)), L_('leg', trousers(girl, .1, -.006, .0008, -.002))] + bare(girl, None, .14))
     # 11 headscarf, long top, wide trousers
@@ -243,6 +262,22 @@ def make():
     # 12 school uniform: shirt, shorts, wide hat, backpack
     t12 = trousers(slim, .50, .03); s12 = over(top(slim, .012, .92, .75, .014, .003), t12, .92); s12 = neckline(s12, .078)
     C['school'] = (slim, base(slim, 'short') + bare(slim, .6, .56) + shoes(slim, 'shoe') + [T_('top', s12), L_('leg', t12, (560, 90, 24)), P_('leg', 'head', lambda P: widehat(P, slim), [-.19, 1.68, -.2], [.19, 1.8, .2], .006, 300, 50, 14), P_('white', 'shoe', lambda P: np.maximum(slim.shin(mir(P), .004), P[:, 1] - .19), [-.16, .05, -.08], [.16, .21, .08], .007, 130, 20, 0)] + backpack(slim, s12))
+    # ---- railway staff, all with dark rectangular sunglasses
+    def bx(P, c, h, rr): return box(P, c, h, rr)
+    frame = lambda P: np.minimum(np.minimum(np.maximum(bx(mir(P), V(.0345, 1.6565, .1015), (.0318, .0205, .0046), .005), -bx(mir(P), V(.0340, 1.6560, .1015), (.0248, .0132, .02), .004)), bx(P, V(0, 1.6640, .1030), (.0075, .0042, .0034), .002)), cone(mir(P), V(.0655, 1.6640, .0985), V(.0730, 1.6560, -.012), .0046, .0034))
+    lens = lambda P: bx(mir(P), V(.0340, 1.6560, .1005), (.0262, .0146, .0024), .001)
+    sun = [P_('frame', 'head', frame, [-.09, 1.63, -.025], [.09, 1.685, .112], .0022, 420, 90, 24), P_('dark', 'head', lens, [-.07, 1.638, .094], [.07, 1.674, .106], .0018, 260, 60, 12)]
+    vest = lambda B, t: neckline((lambda P: np.maximum(over(top(B, .026, .84, .02, .006, .002), t, .84, .012)(P), -np.maximum(np.abs(P[:, 0]) - .012 - np.clip(P[:, 1] - 1.22, 0, .3) * .26, -P[:, 2]))), .092)
+    # 13 station staff: pale blue shirt, orange vest, navy trousers
+    ta = trousers(m, .035, .024); sa = neckline(over(top(m, .012, .965, .7, .012, .003), ta, .965, .004), .076)
+    C['porter'] = (m, base(m, 'wavy') + bare(m, .55) + shoes(m, 'shoe') + sun + [T_('top', sa, n=(800, 130, 50)), T_('bag', vest(m, ta), n=(1000, 170, 60)), L_('leg', ta), belt(ta)])
+    # 14 drivers and guards: pale blue shirt, navy tie, navy trousers
+    tb = trousers(slim, .035, .022); sb = neckline(over(top(slim, .012, .965, 1.95, .014, .003), tb, .965, .004), .060); tie2 = lambda P: np.maximum(np.maximum(sb(P) - .006, np.abs(P[:, 0]) - (.013 + np.clip(1.5 - P[:, 1], 0, .35) * .06)), np.maximum(-P[:, 2], 1.08 - P[:, 1]))
+    C['crew'] = (slim, base(slim, 'wavy') + shoes(slim, 'shoe') + sun + [T_('top', sb), P_('tie', 'top', tie2, [-.05, 1.06, 0], [.05, 1.53, .19], .0045, 140, 24, 6), collar(slim), L_('leg', tb), belt(tb)])
+    # 15 track workers and cleaners: hi-vis shirt, navy trousers, white helmet
+    tc = trousers(m, .04, .03, .004); sc = neckline(over(top(m, .014, .86, 1.95, .02, .0035), tc, .86), .078)
+    helmet = lambda P: U(.006, np.maximum(m.skull(P, .026), 1.706 - P[:, 1]), np.maximum(ell(P, V(0, 1.712, .020), (.108, .008, .135)), 1.704 - P[:, 1]))
+    C['works'] = (m, base(m, 'short') + shoes(m, 'shoe') + sun + [T_('top', sc), L_('leg', tc), P_('white', 'head', helmet, [-.13, 1.69, -.14], [.13, 1.82, .18], .0055, 420, 80, 20)])
     return C
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; C = make(); head = []; blob = b''

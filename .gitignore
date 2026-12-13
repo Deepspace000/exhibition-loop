@@ -12,3 +12,5 @@ data/scene.base.json
 tools/dev/
 data/scene.base.*.json
 data/doom/
+data/walls_raw.json
+data/graffiti_raw.json

@@ -132,7 +132,7 @@ export function buildWeather(scene, camera) {
     t += dt;
     if (W.mode === 'live') { liveTimer += dt; if (liveTimer > 600) { liveTimer = 0; fetchLive(); } pick(); const k = Math.min(1, dt * 0.25); for (const key of Object.keys(state)) state[key] += (target[key] - state[key]) * k; }
     CU.uT.value += dt * (0.25 + 2.2 * state.wind); RU.uT.value = t;
-    if (state.storm > 0.05) { nextFlash -= dt; if (nextFlash < 0) { nextFlash = (3 + Math.random() * 14) / (0.3 + state.storm); flashT = 0; } } else flashT = -1;
+    if (state.storm > 0.05) { nextFlash -= dt; if (nextFlash < 0) { nextFlash = (3 + Math.random() * 14) / (0.3 + state.storm); flashT = 0; W.onFlash?.(); } } else flashT = -1;
     if (flashT >= 0) { flashT += dt; W.flash = flashT < 0.07 ? 1 : flashT < 0.14 ? 0.15 : flashT < 0.2 ? 0.8 : flashT < 0.5 ? 0.8 * (1 - (flashT - 0.2) / 0.3) : 0; if (flashT > 0.5) flashT = -1; } else W.flash = 0;
   };
   // called after the sun and sky are set for this frame

@@ -37,7 +37,7 @@ export function prepareStreets(S, D) {
 }
 // how far each drawn point of a road is from the nearest junction mouth (negative inside it)
 export const junctionGap = (r, s) => { let d = 99; for (const [at, half] of r.jn || []) d = Math.min(d, Math.abs(s - at) - half); return d; };
-export const roadCode = (r, S, ri) => { const n = r.ln || [0, 0, 0], edge = (/^(motorway|trunk)/.test(r.k) && (r.br || r.k.startsWith('motorway')) || r.k.startsWith('motorway')) && !kerbOf(r, S) ? 1 : 0; return Math.min(7, n[0]) + Math.min(7, n[1]) * 8 + Math.min(3, n[2]) * 64 + edge * 256 + (ri % 37) * 512; };
+export const roadCode = (r, S, ri) => { const n = r.ln || [0, 0, 0], edge = (/^(motorway|trunk)/.test(r.k) && (r.br || r.k.startsWith('motorway')) || r.k.startsWith('motorway')) && !kerbOf(r, S) ? 1 : 0; return Math.min(7, n[0]) + Math.min(7, n[1]) * 8 + Math.min(3, n[2]) * 64 + edge * 256 + (r.hy && r.k === 'busway' ? 6 : ri % 37) * 512; };
 
 function asphaltTexture() {       // 8 m of road: stone grain, sealed cracks and worn places. Middle grey = no change.
   const N = pick(1024, 512, 256), c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), r = rng(31), k = N / 1024; g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);

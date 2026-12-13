@@ -1,9 +1,9 @@
 // Sound: real recordings (see sounds/CREDITS.md). Trains, horns, doors and crossing bells are heard from where they are; traffic, crowds, stations, birds and the city follow the place being looked at.
 import * as THREE from 'three';
 import { LITE, TOUCH } from './device.js';
-const LOOPS = { roll: 8.5, motor: 2.03, squeal: 13.1, inside: 37, bell: 1.725, station: 46, crowd: 39, traffic: 54, motorway: 40, city: 55, birds: 56 }, PAD = 0.25;
-const SHOTS = ['horn_short', 'horn_long', 'doors_open', 'doors_close', 'chime', 'depart', 'arrive'];
-export const VOLUMES = [['all', 'All sound', 0.8], ['trains', 'Trains and stations', 0.9], ['horns', 'Train horns', 0.7], ['city', 'City and traffic', 0.7], ['people', 'Crowds', 0.6]];
+const LOOPS = { roll: 8.5, motor: 2.03, squeal: 13.1, inside: 37, bell: 1.725, station: 46, crowd: 39, traffic: 54, motorway: 40, city: 55, birds: 56, rain: 24, rain_heavy: 24 }, PAD = 0.25;
+const SHOTS = ['horn_short', 'horn_long', 'doors_open', 'doors_close', 'chime', 'depart', 'arrive'], THUNDER = ['thunder1', 'thunder2', 'thunder3', 'thunder4', 'thunder5'];
+export const VOLUMES = [['all', 'All sound', 0.8], ['trains', 'Trains and stations', 0.9], ['horns', 'Train horns', 0.7], ['city', 'City and traffic', 0.7], ['people', 'Crowds', 0.6], ['weather', 'Rain and thunder', 0.8]];
 
 export function buildAudio(APP) {
   const { camera, controls, env, hooks, hAt } = APP, V3 = THREE.Vector3, sim = APP.sim, life = APP.life;
@@ -22,11 +22,11 @@ export function buildAudio(APP) {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { ctx = new C({ sampleRate: LITE ? 24000 : 32000 }); } catch (e) { ctx = new C(); }
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.01; comp.release.value = 0.3; out = ctx.createGain(); out.gain.value = 0; out.connect(comp).connect(ctx.destination);
     muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 14000; muffle.Q.value = 0.3; muffle.connect(out);      // everything outside, as heard from inside a train
-    for (const k of ['trains', 'horns', 'city', 'people']) { const g = bus[k] = ctx.createGain(); g.connect(muffle); } bus.own = ctx.createGain(); bus.own.connect(out); volumes();
+    for (const k of ['trains', 'horns', 'city', 'people', 'weather']) { const g = bus[k] = ctx.createGain(); g.connect(muffle); } bus.own = ctx.createGain(); bus.own.connect(out); volumes();
     if (ctx.state !== 'running') ctx.resume();
-    for (const group of [['city', 'traffic', 'motorway', 'birds', 'crowd', 'station'], ['roll', 'motor', 'squeal', 'inside', 'bell'], SHOTS]) {
+    for (const group of [['city', 'traffic', 'motorway', 'birds', 'crowd', 'station'], ['roll', 'motor', 'squeal', 'inside', 'bell'], ['rain', 'rain_heavy'], SHOTS, THUNDER]) {
       await Promise.all(group.map(n => load(n).catch(e => console.warn('sound not loaded', e.message))));
-      for (const n of group) if (buf[n]) { if (['city', 'traffic', 'motorway', 'birds'].includes(n)) beds[n] = loopNode(n, bus.city); else if (n === 'crowd') beds[n] = loopNode(n, bus.people); else if (n === 'station') beds[n] = loopNode(n, bus.trains); else if (n === 'inside') beds[n] = loopNode(n, bus.own); }
+      for (const n of group) if (buf[n]) { if (['city', 'traffic', 'motorway', 'birds'].includes(n)) beds[n] = loopNode(n, bus.city); else if (n.startsWith('rain')) beds[n] = loopNode(n, bus.weather); else if (n === 'crowd') beds[n] = loopNode(n, bus.people); else if (n === 'station') beds[n] = loopNode(n, bus.trains); else if (n === 'inside') beds[n] = loopNode(n, bus.own); }
       if (buf.roll && buf.motor && !voices.length) for (let i = 0; i < (LITE ? 3 : 5); i++) { const p = place3(14, bus.trains), v = { p, T: null, roll: loopNode('roll', p), motor: loopNode('motor', p), squeal: buf.squeal ? loopNode('squeal', p) : null, at: new V3(), d0: 0 }; voices.push(v); }
       if (buf.bell && !bells.length) for (const X of APP.crossings?.list || []) { const p = place3(16, bus.trains), b = { X, p, b: loopNode('bell', p), was: false }; move(p, tmp.set(X.x, X.y + 3, X.z)); bells.push(b); }
     }
@@ -34,9 +34,18 @@ export function buildAudio(APP) {
   }
   for (const n of ['pointerdown', 'keydown', 'touchend']) addEventListener(n, () => { if (A.on) start(); }, { passive: true });
   document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : A.on && ctx.resume(); });
-  function volumes() { if (!ctx) return; to(out.gain, A.on ? A.vol.all : 0, 0.15); for (const k of ['trains', 'horns', 'city', 'people']) to(bus[k].gain, A.vol[k], 0.1); to(bus.own.gain, A.vol.trains, 0.1); }
+  function volumes() { if (!ctx) return; to(out.gain, A.on ? A.vol.all : 0, 0.15); for (const k of ['trains', 'horns', 'city', 'people', 'weather']) to(bus[k].gain, A.vol[k], 0.1); to(bus.own.gain, A.vol.trains, 0.1); }
   A.setVolume = (k, v) => { A.vol[k] = v; volumes(); };
   A.toggle = v => { A.on = v; if (v) start(); volumes(); };
+
+  // ---- thunder: after every lightning flash, later and duller the further away it was (sound needs 3 seconds for a kilometre)
+  let lastClap = '';
+  A.thunder = (km = 0.2 + Math.random() ** 1.5 * 3.2) => {
+    const L = THUNDER.filter(n => buf[n] && n !== lastClap); if (!ctx || !A.on || ctx.state !== 'running' || !L.length) return null; const near = km < 0.9 ? L.filter(n => n === 'thunder1' || n === 'thunder3' || n === 'thunder4') : L, n = lastClap = (near.length ? near : L)[Math.random() * (near.length || L.length) | 0];
+    const s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; s.buffer = buf[n]; s.playbackRate.value = 0.88 + Math.random() * 0.2; f.type = 'lowpass'; f.frequency.value = Math.max(260, 9000 / (1 + km * km * 3)); g.gain.value = 1.25 / (1 + km * 0.75) * (1 - 0.8 * (APP.tunnelDark || 0));
+    s.connect(f).connect(g); if (p) { p.pan.value = (Math.random() - 0.5) * 1.1; g.connect(p).connect(bus.weather); } else g.connect(bus.weather); s.start(ctx.currentTime + km * 2.94); A.played.thunder = (A.played.thunder || 0) + 1; return n;
+  };
+  if (APP.weather) APP.weather.onFlash = () => A.thunder();
 
   // ---- one sound, once, at a place
   function play(n, at, gain = 1, { to: b = 'trains', ref = 14, rate = 1, own = false } = {}) {
@@ -86,6 +95,9 @@ export function buildAudio(APP) {
     set('city', (0.16 + 0.5 * high) * (1 - 0.35 * night) * place); set('traffic', W.traffic * 0.75 * (1 - 0.55 * high) * place); set('motorway', W.motorway * 0.8 * (1 - 0.45 * high) * place);
     set('birds', (0.1 + 0.75 * W.park) * Math.pow(1 - night, 2) * (1 - 0.7 * high) * (1 - 0.5 * W.traffic) * (1 - (env.rain || APP.weather?.state?.rain || 0)) * place);
     set('crowd', W.crowd * 0.75 * (1 - 0.8 * high) * (inside && !open ? 0.5 : 1) * (1 - 0.6 * tun)); set('station', W.station * 0.9 * (1 - 0.7 * high) * (shut ? 0.45 : 1));
+    // rain: the soft recording first, the downpour over it as the rain gets heavier or a storm comes; on the roof of a train it is heard inside too
+    const ws = APP.weather?.state || {}, wet = clamp(ws.rain || 0), pour = clamp((wet - 0.35) / 0.5 + 0.35 * (ws.storm || 0) * (wet > 0.05 ? 1 : 0)), air = (1 - 0.45 * high) * (1 - 0.95 * tun) * (shut ? 1.3 : 1);
+    set('rain', Math.min(1, wet * 2.6) * (1 - 0.6 * pour) * 0.9 * air, 0.9); set('rain_heavy', pour * 0.95 * air, 1.2);
     const v0 = T0 ? T0.v : 0; set('inside', T0 && !still ? (0.1 + 0.75 * clamp(v0 / 22)) * (1 + 0.5 * tun) * (inside ? 1 : 0.6) : 0, 0.2); if (beds.inside) to(beds.inside.r, 0.8 + 0.4 * clamp(v0 / 28), 0.3);
     // the nearest trains
     const L = []; for (const T of sim.trains) { let b = 1e12, bc = null; for (const c of T.model.cars) if (c.obj.visible) { const d = c.obj.position.distanceToSquared(ear); if (d < b) { b = d; bc = c; } } if (bc && b < 640000) L.push([b, T, bc]); } L.sort((a, b) => a[0] - b[0]); L.length = Math.min(L.length, voices.length);

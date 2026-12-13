@@ -139,7 +139,7 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
   for (const R of roads) { R.pk = /residential|service|living/.test(R.k); R.bw = R.k === 'busway'; } const CBD = /Victoria Bridge|Adelaide Street|North Quay|Melbourne Street|Roma Street/;
   const fits = (v, R) => v.type === 'bus' ? !R.pk && !(R.bw && v.bus === 'glider') : !R.bw && !(v.type === 'truck' && R.pk);
   const busRoads = roads.filter(R => !R.pk && !/motorway/.test(R.k) && !R.loop && R.L > 30), metroRoads = busRoads.filter(R => R.k === 'busway' || CBD.test(S.roads[R.ri].n || ''));
-  const pickFor = v => { if (v.type !== 'bus') { for (let t = 0; t < 40; t++) { const R = pickRoad(); if (fits(v, R)) return R; } return pickRoad(); } const A = v.bus === 'metro' ? metroRoads : busRoads; for (let t = 0; t < 60; t++) { const R = A[(r() * A.length) | 0]; if (fits(v, R) && r() < R.L * (R.k === 'busway' ? 1.4 : R.rank) / 260) return R; } return A[0]; };
+  const pickFor = v => { if (v.type !== 'bus') { for (let t = 0; t < 40; t++) { const R = pickRoad(); if (fits(v, R)) return R; } return pickRoad(); } const A = v.bus === 'metro' ? metroRoads : busRoads; for (let t = 0; t < 60; t++) { const R = A[(r() * A.length) | 0]; if (fits(v, R) && r() < R.L * (R.k === 'busway' ? R.ri === 783 ? 4 : 1.4 : R.rank) / 260) return R; } return A[0]; };
   const tot = roads.reduce((a, b) => a + b.wgt, 0), pickRoad = () => { let t = r() * tot; for (const rd of roads) { t -= rd.wgt; if (t <= 0) return rd; } return roads[0]; };
   const lane = (R, dir, was) => {       // the middle of one of the painted lanes, measured left from the middle of the road
     const n = S.roads[R.ri].ln || [0, 0, 0], T = n[0] + n[1] + n[2]; if (!T || R.loop) return R.ow ? 0 : Math.min(R.w / 4, 3.4);
@@ -250,17 +250,19 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     const s = Math.min(R.ns - 1.001, Math.max(0, d / R.hs)), c = Math.min(3.999, Math.max(0, (o / R.e + 1) * 2)), i = s | 0, j = c | 0, f = s - i, g = c - j, h = R.h, k = i * 5 + j;
     return (h[k] * (1 - g) + h[k + 1] * g) * (1 - f) + (h[k + 5] * (1 - g) + h[k + 6] * g) * f;
   };
-  let ahead = 0; const fr = new THREE.Frustum(), fm = new THREE.Matrix4();
+  let ahead = 0, vi = 0; const lz = [9, 9, 0, 0]; const fr = new THREE.Frustum(), fm = new THREE.Matrix4();
   function write(cam) {
     if (cam) { cam.updateMatrixWorld(); fr.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); } for (const t in meshes) meshes[t].n = 0; const pl = fr.planes, cp = cam?.position; buses?.begin(); frame++;
+    vi = 0; const quick = cam && (Math.abs(cam.matrixWorld.elements[8] - lz[0]) + Math.abs(cam.matrixWorld.elements[10] - lz[1]) > 0.03 || Math.abs(cp.x - lz[2]) + Math.abs(cp.z - lz[3]) > 40); if (cam) { lz[0] = cam.matrixWorld.elements[8]; lz[1] = cam.matrixWorld.elements[10]; lz[2] = cp.x; lz[3] = cp.z; }
     for (const v of veh) {
+      if (v.away && !quick && (++vi + frame) % 4) continue;      // far outside the picture: looked at every fourth time
       const rd = v.rd, at = v.d + v.s * v.dir * ahead; const nD = rd.D.length; let lo = Math.min(nD - 2, Math.max(0, v.i | 0)); while (lo < nD - 2 && rd.D[lo + 1] <= at) lo++; while (lo > 0 && rd.D[lo] > at) lo--; v.i = lo; const hi = lo + 1;
       const a = rd.pts[lo], b = rd.pts[hi], f = (at - rd.D[lo]) / Math.max(1e-6, rd.D[hi] - rd.D[lo]);
       let tx = (b[0] - a[0]) * v.dir, tz = (b[1] - a[1]) * v.dir; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
       v.x = a[0] + (b[0] - a[0]) * f + tz * v.lane; v.z = a[1] + (b[1] - a[1]) * f - tx * v.lane; v.tx = tx; v.tz = tz;
       if (cam) {      // out of the picture (with room for its shadow): nothing to draw
         const y = v.y ?? rd.Y[lo]; let out = false; for (let q = 0; q < 4; q++) { const n = pl[q].normal; if (n.x * v.x + n.y * y + n.z * v.z + pl[q].constant < (v.bus ? -36 : -22)) { out = true; break; } }
-        if (out && (Math.abs(v.x - cp.x) > 70 || Math.abs(v.z - cp.z) > 70)) continue;
+        v.away = out && (Math.abs(v.x - cp.x) > 70 || Math.abs(v.z - cp.z) > 70); if (v.away) continue;
       }
       const ax = v.len * 0.3, off = v.lane * v.dir, d0 = Math.max(0, at - ax), d1 = Math.min(rd.L, at + ax), h0 = surf(rd, d0, off), h1 = surf(rd, d1, off), hl = surf(rd, at, off + v.dir * 0.8), hr = surf(rd, at, off - v.dir * 0.8);      // wheels: rear, front, and either side
       const y = (h0 + h1) / 2, dy = (h1 - h0) / Math.max(0.5, d1 - d0) * v.dir, ro = Math.max(-0.2, Math.min(0.2, (hl - hr) / 1.6));
@@ -317,7 +319,7 @@ export function buildPeople(scene, S, stationOf, green) {
   for (const p of paths) { const q = p.pts[p.pts.length >> 1]; by[green && !p.side && green.inPark(q[0], q[1]) ? 'park' : zoneAt(q[0], q[1])].push(p); }
   for (const z in SHARE) {
     const P = by[z]; if (!P.length) continue; const C = []; let tot = 0; for (const p of P) C.push(tot += p.L * (p.mall ? 4 + 2 * p.mall : z === 'park' || !p.side ? 1 : p.main ? 4 : 2));
-    for (let i = 0; i < SHARE[z]; i++) { const t = r() * tot; let lo = 0, hi = C.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (C[m] < t) lo = m + 1; else hi = m; } const p = P[lo]; walkers.push({ p, z, u: (i + 0.5) / SHARE[z], d: r() * p.L, dir: r() < 0.5 ? 1 : -1, v: 1.05 + r() * 0.55, off: p.side ? p.sgn * (p.side + (r() - 0.5) * 1.1) : (r() - 0.5) * 2 * (p.mall || 0.8), x: 0, y: 0, zz: 0, a: 0 }); }
+    for (let i = 0; i < SHARE[z]; i++) { const t = r() * tot; let lo = 0, hi = C.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (C[m] < t) lo = m + 1; else hi = m; } const p = P[lo]; walkers.push({ p, z, u: (i + 0.5) / SHARE[z], d: r() * p.L, dir: r() < 0.5 ? 1 : -1, v: 1.05 + r() * 0.55, off: p.side ? p.sgn * (p.side + (r() - 0.5) * 1.1) : S.mall && p.mall > 8 ? (r() < 0.72 ? (r() - 0.5) * 6 : (r() < 0.5 ? -1 : 1) * (7.7 + r() * (p.mall - 7.7))) : (r() - 0.5) * 2 * (p.mall || 0.8), x: 0, y: 0, zz: 0, a: 0 }); }
   }
   const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
   const edge = (p, x, z) => { let d = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0; d = Math.min(d, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return d; };
@@ -330,22 +332,26 @@ export function buildPeople(scene, S, stationOf, green) {
   const nPlat = standing.length;
   if (green) green.spots.forEach((q, i) => standing.push([q[0], hAt(q[0], q[1]) + 0.02, q[1], 'park', (i * 0.618) % 1, i * 2.4]));
   // ---- only people near the camera are drawn (they are a fraction of a pixel further out)
-  const folk = new Folk(scene), MAX = 9000, NEAR = 600, lev = { city: 0.5, bars: 0.5, street: 0.5, park: 0.5, platform: 0.5 }, LOOKS = {}; for (const z in lev) LOOKS[z] = Array.from({ length: 300 }, () => makeLook(r, z)); let frame = 0;
+  const folk = new Folk(scene), MAX = 9000, NEAR = 600, lev = { city: 0.5, bars: 0.5, street: 0.5, park: 0.5, platform: 0.5 }, LOOKS = {}; for (const z in lev) LOOKS[z] = Array.from({ length: 300 }, () => makeLook(r, z)); let frame = 0, clock = 0; const near = [], lastC = [1e9, 1e9];
   const fr = new THREE.Frustum(), fm = new THREE.Matrix4(), v3 = new THREE.Vector3();
   const seen = (x, y, z) => { for (let i = 0; i < 4; i++) if (fr.planes[i].distanceToPoint(v3.set(x, y, z)) < -6) return false; return true; };
   function update(dt, t, camera) {
     const cam = camera && camera.position; if (camera) { camera.updateMatrixWorld(); fr.setFromProjectionMatrix(fm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     folk.begin(camera, performance.now() / 1000 % 3600); frame++; const cx = cam ? cam.x : 0, cz = cam ? cam.z : 0, high = cam && cam.y > 750;
-    for (let i = 0; i < walkers.length; i++) {
-      const w = walkers[i]; w.d += w.v * w.dir * dt; if (w.u > lev[w.z]) continue;
-      const far = Math.abs(w.x - cx) > NEAR || Math.abs(w.zz - cz) > NEAR || high; if (far && w.x && (i + frame) % 12) continue;
+    clock += dt; const jump = Math.abs(cx - lastC[0]) + Math.abs(cz - lastC[1]) > 150; lastC[0] = cx; lastC[1] = cz;
+    const all = jump || !near.length && frame < 3; if (all) near.length = 0;
+    // everybody is looked at every twelfth time; those close to the camera are kept in a list and drawn every time
+    for (let i = all ? 0 : frame % 12; i < walkers.length; i += all ? 1 : 12) { const w = walkers[i]; if (all) w.on = false; if (w.on) continue; const g = clock - (w.t || 0); w.t = clock; w.d += w.v * w.dir * g; if (w.d > w.p.L || w.d < 0) { w.dir = -w.dir; w.d = Math.min(Math.max(w.d, 0), w.p.L); } if (w.u > lev[w.z] || high) continue; const q = w.p.pts[Math.min(w.p.pts.length - 1, Math.floor(w.d / w.p.L * w.p.pts.length))]; if (Math.abs(q[0] - cx) < NEAR + 60 && Math.abs(q[1] - cz) < NEAR + 60) { w.on = true; w.n = i; near.push(w); } }
+    for (let e = near.length - 1; e >= 0; e--) {
+      const w = near[e], i = w.n; w.t = clock; w.d += w.v * w.dir * dt;
+      const far = w.x && (Math.abs(w.x - cx) > NEAR + 130 || Math.abs(w.zz - cz) > NEAR + 130) || high; if (far || w.u > lev[w.z]) { w.on = false; w.x = 0; near[e] = near[near.length - 1]; near.pop(); continue; }
       if (w.d > w.p.L || w.d < 0) { w.dir = -w.dir; w.d = Math.min(Math.max(w.d, 0), w.p.L); }
       const D = w.p.D, nD = D.length; let lo = w.i | 0; while (lo < nD - 2 && D[lo + 1] <= w.d) lo++; while (lo > 0 && D[lo] > w.d) lo--; w.i = lo; const hi = lo + 1;
       const a = w.p.pts[lo], b = w.p.pts[hi], f = (w.d - w.p.D[lo]) / Math.max(1e-6, w.p.D[hi] - w.p.D[lo]), tx = b[0] - a[0], tz = b[1] - a[1], L = Math.hypot(tx, tz) || 1;
-      w.x = a[0] + tx * f + tz / L * w.off; w.zz = a[1] + tz * f - tx / L * w.off; if (far || cam && !seen(w.x, w.y || cam.y - 2, w.zz) && (w.y || 0)) continue; const gy = w.y = hAt(w.x, w.zz);
+      w.x = a[0] + tx * f + tz / L * w.off; w.zz = a[1] + tz * f - tx / L * w.off; if (Math.abs(w.x - cx) > NEAR || Math.abs(w.zz - cz) > NEAR || cam && !seen(w.x, w.y || cam.y - 2, w.zz) && (w.y || 0)) continue; const gy = w.y = hAt(w.x, w.zz);
       if (folk.n < MAX) { const L = LOOKS[w.z][i % 300]; folk.add(L, w.x, gy + 0.28, w.zz, Math.atan2(tx * w.dir, tz * w.dir), 1, w.d * w.dir * 4.8 / L.h + i + 6283.19); }
     }
-    if (!high) for (let i = 0; i < standing.length; i++) { const p = standing[i]; if (p[4] > lev[p[3]] || Math.abs(p[0] - cx) > NEAR || Math.abs(p[2] - cz) > NEAR || cam && !seen(p[0], p[1], p[2])) continue; const v = (i * 0.377) % 1; folk.add(LOOKS[p[3]][(i * 7) % 300], p[0], p[1], p[2], p[5], v < 0.3 ? 4 : 0, 0, (v * 13 % 1 - 0.5) * 0.7); }
+    if (!high) for (let i = 0; i < standing.length; i++) { const p = standing[i]; if (p[4] > lev[p[3]] || Math.abs(p[0] - cx) > NEAR || Math.abs(p[2] - cz) > NEAR || cam && !seen(p[0], p[1], p[2])) continue; const v = (i * 0.377) % 1; folk.add(p[6] || LOOKS[p[3]][(i * 7) % 300], p[0], p[1], p[2], p[5], v < 0.3 ? 4 : 0, 0, (v * 13 % 1 - 0.5) * 0.7); }
   }
   // everyone on a platform stands exactly on its surface, also where it slopes
   const ground = mesh => {
@@ -355,7 +361,7 @@ export function buildPeople(scene, S, stationOf, green) {
   };
   const shift = f => { for (const p of standing) p[1] += f(p[0], p[1], p[2]); };
   const place = L => { for (const e of L) standing.push([e[0], e[1], e[2], 'city', r() * 0.6, e[3]]); };      // people put somewhere by hand
-  const clearOut = f => { for (const p of standing) if (f(p[0], p[2]) || onTrack(p[0], p[1], p[2], p[3] === 'platform' ? 2.2 : 3.6)) p[4] = 9; };      // nobody stands here (escalator openings)
+  const clearOut = f => { for (const p of standing) if (p[6]) continue; else if (f(p[0], p[2]) || onTrack(p[0], p[1], p[2], p[3] === 'platform' ? 2.2 : 3.6)) p[4] = 9; };      // nobody stands here (escalator openings)
   const setLevels = f => { for (const q in lev) lev[q] = f(q); };
   return { update, place, shift, ground, clearOut, setLevels, lev, onTrack, walkers, standing, folk, count: walkers.length + standing.length, platform: nPlat, drawn: () => folk.n };
 }

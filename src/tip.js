@@ -104,8 +104,11 @@ export function buildTip(scene, S) {
   }
   // ---- light decks for paths and buses: slab, rail, posts
   const thin = (i, hw, depth, hex, posts = 20, height = 1.1) => {
-    const l = line(i); K.sweep(l, 0, l.L, () => [[hw, 0.02], [hw, -depth], [-hw, -depth], [-hw, 0.02]], 5, [hex, hex, hex, 0x9d9a92], (d, q) => up(q) < -0.4);
+    const l = line(i); K.sweep(l, 0, l.L, () => { const t = hw > 2.5 ? -0.1 : 0.02; return [[hw, t], [hw, -depth], [-hw, -depth], [-hw, t]]; }, 5, [hex, hex, hex, 0x9d9a92], (d, q) => up(q) < -0.4);
     if (fine || hw > 2.5) for (const s of [-1, 1]) {
+      // no rail across the wide deck of Victoria Bridge, where the bus lanes join
+      const shut = R[i].k === 'busway' && R[i].hy ? d => { const q = l.at(d), o = hw * s, x = q.x + q.nx * o, z = q.z + q.nz * o; return !!decks(x, z, 7, e => bridged.has(e[4]) && Math.abs(e[2] - q.y) < 2) || !!decks(x, z, 0.3, e => e[4] !== i && Math.abs(e[2] - q.y) < 1.5); } : null;
+      if (shut) { for (let d = 0; d < l.L - 1; d += 2.5) { const e = Math.min(l.L, d + 2.5); if (shut(d) || shut(e)) continue; for (const h of [height, height * 0.55]) F.sweep(l, d, e, () => side(s, [[(hw - 0.02) * s, h], [(hw - 0.02) * s, h - 0.08], [(hw - 0.1) * s, h - 0.08], [(hw - 0.1) * s, h]]), 5, GREY); const q = l.at(d), o = (hw - 0.06) * s; F.box(q.x + q.nx * o, q.y, q.z + q.nz * o, 0.07, height, 0.07, 0, GREY); } continue; }
       for (const h of [height, height * 0.55]) F.sweep(l, 0, l.L, () => side(s, [[(hw - 0.02) * s, h], [(hw - 0.02) * s, h - 0.08], [(hw - 0.1) * s, h - 0.08], [(hw - 0.1) * s, h]]), 5, GREY);
       for (let d = 1; d < l.L; d += 2.5) { const q = l.at(d), o = (hw - 0.06) * s; F.box(q.x + q.nx * o, q.y, q.z + q.nz * o, 0.07, height, 0.07, 0, GREY); }
     }

@@ -270,6 +270,7 @@ function merivale(S) {
     sweepBox(steel, lf, 0, lf.L, -2.9, 2.9, (d, p) => p.y - 0.62, (d, p) => p.y - 2.2, 5, (d0, d1) => lf.at(d0).y - hAt(lf.at(d0).x, lf.at(d0).z) < 2.2 && lf.at(d1).y - hAt(lf.at(d1).x, lf.at(d1).z) < 2.2);
     for (let d = 18; d < lf.L - 8; d += 38) {
       const p = lf.at(d), bot = gone(p.x, p.z), top = p.y - 2.2; if (top - bot < 3 || blocked(p.x, p.z, 3.2)) continue;
+      (S.pillars ??= []).push([p.x, p.z, hAt(p.x, p.z), top - 1.5, yaw(p), bot]);
       conc.taper(p.x, p.z, bot, top - 1.5, 2.4, 3.4, 1.1, yaw(p)); conc.box(p.x, top - 0.75, p.z, 7.6, 1.5, 3.0, yaw(p));
     }
   }
@@ -323,8 +324,9 @@ function slabBridge(S, ids, o) {
   const E = d => g.lat(d);
   sweepBox(deck, rf, 0, rf.L, d => E(d).lo - 0.5, d => E(d).hi + 0.5, d => E(d).ymin - 0.2, d => E(d).ymin - 0.2 - depth(d), 4, over);
   if (o.parapet) for (const sd of [0, 1]) {
-    sweepBox(deck, rf, 0, rf.L, d => sd ? E(d).hi + 0.25 : E(d).lo - 0.75, d => sd ? E(d).hi + 0.5 : E(d).lo - 0.5, d => E(d).ymin + 1.0, d => E(d).ymin - 0.2, 4, over);
-    sweepBox(light, rf, 0, rf.L, d => sd ? E(d).hi + 0.12 : E(d).lo - 0.62, d => sd ? E(d).hi + 0.2 : E(d).lo - 0.54, d => E(d).ymin + 1.06, d => E(d).ymin + 0.99, 4, over);
+    const wallOff = (d0, d1) => over(d0, d1) || !!o.gap && [d0, d1].some(d => { const p = rf.at(d), q = sd ? E(d).hi + 0.4 : E(d).lo - 0.6; return o.gap(S, p.x + p.nx * q, p.z + p.nz * q); });
+    sweepBox(deck, rf, 0, rf.L, d => sd ? E(d).hi + 0.25 : E(d).lo - 0.75, d => sd ? E(d).hi + 0.5 : E(d).lo - 0.5, d => E(d).ymin + 1.0, d => E(d).ymin - 0.2, 2, wallOff);
+    sweepBox(light, rf, 0, rf.L, d => sd ? E(d).hi + 0.12 : E(d).lo - 0.62, d => sd ? E(d).hi + 0.2 : E(d).lo - 0.54, d => E(d).ymin + 1.06, d => E(d).ymin + 0.99, 2, wallOff);
   }
   const pier = (d, wide, len, extraTop = 0) => {
     const p = rf.at(d), e = E(d), top = e.ymin - 0.2 - depth(d), bot = gone(p.x, p.z); if (top - bot < 1) return;
@@ -370,10 +372,25 @@ const goBetween = S => slabBridge(S, [602, 485, 595, 689], {
   depth: 1.6, haunch: 2.4, haunchLen: 26, parapet: true, spacing: 38, twin: true, pierW: 3.0, pierL: 5.5, lightKind: 'warm',
   stations: (w0, w1) => { const c = (w0 + w1) / 2; return [c - 58.5, c + 58.5]; },
 });
-const victoria = S => slabBridge(S, [773, 783, 887, 769, 1684], {
-  depth: 1.8, haunch: 2.6, haunchLen: 30, parapet: true, spacing: 36, twin: false, pierL: 6, lightKind: 'warm',
+const victoria = S => slabBridge(S, [773, 783, 887, 769, 1684, 3360, 3362, 400, 908], {
+  depth: 1.8, haunch: 2.6, haunchLen: 30, parapet: true, gap: (S, x, z) => [3361, 886, 3280].some(i => { const r = S.roads[i]; return r.p.some((q, k) => { const n = r.p[k + 1]; if (!n) return false; const l = Math.hypot(n[0] - q[0], n[1] - q[1]) || 1, t = Math.max(0, Math.min(1, ((x - q[0]) * (n[0] - q[0]) + (z - q[1]) * (n[1] - q[1])) / l / l)); return Math.hypot(q[0] + (n[0] - q[0]) * t - x, q[1] + (n[1] - q[1]) * t - z) < r.w / 2 + 0.6; }); }), spacing: 36, twin: false, pierL: 6, lightKind: 'warm',
   stations: (w0, w1) => { const c = (w0 + w1) / 2; return [c - 73, c + 73]; },
 });
+// what lies on the deck of Victoria Bridge beside the bus lanes: a footpath on each side, the two-way cycle path with its lines, and a kerb with a rail
+function victoriaPaths(S) {
+  const walk = new Bag(), ride = new Bag(), line = new Bag(), rail = new Bag(), top = (_, p) => p.y + 0.1, bot = (_, p) => p.y - 0.4, dry = l => (d0, d1) => { const a = l.at(d0); return a.y - hAt(a.x, a.z) < 0.7; };
+  for (const [i, half] of [[773, 1.25], [769, 1.3]]) { const l = roadFn(S, i); sweepBox(walk, l, 0, l.L, -half, half, top, bot, 4, dry(l)); }
+  const l = roadFn(S, 1684), sk = dry(l); sweepBox(ride, l, 0, l.L, -1.35, 1.35, (_, p) => p.y + 0.07, bot, 4, sk);
+  for (const o of [-1.28, 1.2]) sweepBox(line, l, 0, l.L, o, o + 0.08, (_, p) => p.y + 0.085, (_, p) => p.y, 4, sk);
+  for (let d = 2; d < l.L - 3; d += 4) sweepBox(line, l, d, d + 1.6, -0.05, 0.05, (_, p) => p.y + 0.085, (_, p) => p.y, 2, sk);
+  const a = S.roads[783].p, b = S.roads[887].p, R = roadFn(S, 783), R2 = roadFn(S, 887), side = Math.sign((S.roads[1684].p[20][0] - a[10][0]) * R.at(90).nx + (S.roads[1684].p[20][1] - a[10][1]) * R.at(90).nz) || 1;
+  for (const q of [R, R2]) for (const k of [side, -side]) {      // a raised kerb along the bus lanes; the rail stands between the buses and the bicycles
+    const o = k * 5.45; sweepBox(walk, q, 0, q.L, Math.min(o, o + k * 0.3), Math.max(o, o + k * 0.3), (_, p) => p.y + 0.18, bot, 4);
+    for (const h of [0.6, 1.1]) sweepBox(rail, q, 0, q.L, o + k * 0.15 - 0.04, o + k * 0.15 + 0.04, (_, p) => p.y + h + 0.06, (_, p) => p.y + h, 4);
+    for (let d = 1; d < q.L; d += 3) { const p = q.at(d); rail.box(p.x + p.nx * (o + k * 0.15), p.y + 0.6, p.z + p.nz * (o + k * 0.15), 0.07, 1.1, 0.07, 0); }
+  }
+  return { walk, ride, line, rail };
+}
 
 // ------------------------------------------------------------------ assembly
 const storyU = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uN: { value: 0 } };
@@ -401,6 +418,7 @@ export function buildBridges(scene, S) {
   for (const [name, fn, key] of [['William Jolly Bridge', williamJolly, 'wj'], ['Go Between Bridge', goBetween, 'gb'], ['Victoria Bridge', victoria, 'vb']]) {
     const b = attempt(name, () => fn(S)); if (!b) continue;
     put(key + '-deck', b.deck.mesh(mats.conc)); put(key + '-conc', b.conc.mesh(mats.conc)); if (b.arch) put(key + '-arch', b.arch.mesh(mats.cream)); put(key + '-light', b.light);
+    if (key === 'vb') attempt('Victoria Bridge paths', () => { const v = victoriaPaths(S), m = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r, side: THREE.DoubleSide }); put('vb-walk', v.walk.mesh(m(0x8b877d))); put('vb-ride', v.ride.mesh(m(0x4a4d4f))); put('vb-line', v.line.mesh(m(0xe8e8e4))); put('vb-rail', v.rail.mesh(m(0x9aa1a5, 0.5))); });
     lights.push([b.light, key === 'vb' ? 'victoria' : key === 'gb' ? 'gb' : 'warm']);
   }
   const col = new THREE.Color();

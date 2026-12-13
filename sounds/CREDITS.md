@@ -1,6 +1,6 @@
 # Sound recordings
 
-Every recording here was released into the public domain (CC0) on freesound.org. None of the recordists asked for credit; thank you to all of them.
+Every recording in the first table was released into the public domain (CC0) on freesound.org. None of the recordists asked for credit; thank you to all of them.
 
 | File | Recording | By | Link |
 |---|---|---|---|
@@ -22,3 +22,15 @@ Every recording here was released into the public domain (CC0) on freesound.org.
 | motorway | Standing on an overpass above highway traffic | msx2plus | https://freesound.org/s/678350/ |
 | city | City noise, soft | MirkaElina | https://freesound.org/s/444660/ |
 | birds | Nature reserve by the river with birds, Brisbane | Alex_hears_things | https://freesound.org/s/758866/ |
+
+## Rain and thunder
+
+From Wikimedia Commons. Cut, looped, levelled and saved as MP3 for this game.
+
+| File | Recording | By | Licence |
+|---|---|---|---|
+| rain | [Rain on a veranda](https://commons.wikimedia.org/wiki/File:Rain_on_a_veranda_and_t.ogg) | ezwa | Public domain |
+| rain_heavy | [Thunderstorm after hot summer day, part 1](https://commons.wikimedia.org/wiki/File:Thunderstorm_after_hot_summer_day_17_minutes_01_of_04.ogg) | stephan | Public domain |
+| thunder1, thunder2, thunder4 | [rbh thunder storm](https://commons.wikimedia.org/wiki/File:Rhumphries_-_rbh-thunder-storm.ogg) | RHumphries | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| thunder3 | [Nosferatu thunderclap](https://commons.wikimedia.org/wiki/File:Nosferatu_thunderclap_-_Richard_Humphries.wav) | Richard Humphries | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| thunder5 | [Thunderstorm after hot summer day, part 2](https://commons.wikimedia.org/wiki/File:Thunderstorm_after_hot_summer_day_17_minutes_02_of_04.ogg) | stephan | Public domain |

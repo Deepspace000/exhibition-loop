@@ -399,6 +399,9 @@ function beamMat() {                        // pool of headlight on the track ah
   }
   return new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, toneMapped: false });
 }
+// the driver or guard seen through the cab window (the picture is made in src/staff.js)
+export const cabCrew = new THREE.MeshStandardMaterial({ transparent: true, roughness: 1, envMapIntensity: 0.4, color: 0xa8b4bc, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); cabCrew.visible = false;
+const crewGeo = new THREE.PlaneGeometry(0.74, 0.74);
 const beamGeo = new THREE.PlaneGeometry(7.5, 34).rotateX(-Math.PI / 2);
 
 export function makeTrain(type, units) {   // units: [{set: 745}] for NGR, two 3-car sets for IMU/SMU
@@ -429,8 +432,9 @@ export function makeTrain(type, units) {   // units: [{set: 745}] for NGR, two 3
           put(dest, flat(0, smu ? 3.22 : 3.27), 0.02); put(num, flat(0.78, smu ? 1.62 : 1.5), 0.012);
           const yl = smu ? 1.38 : 1.3; for (const s of [-1, 1]) { lamp(flat(s * 0.98, yl), 'head', 0.8); lamp(flat(s * 0.83, yl), 'tail', 0.45); lamp(flat(s * 0.8, smu ? 3.38 : 3.44), 'mark', 0.5); }
         }
+        const crew = new THREE.Mesh(crewGeo, cabCrew); put(crew, ngr ? onFront(-0.12, 2.44) : flat(-0.46, 2.47), 0.022);
         const beam = new THREE.Mesh(beamGeo, beamMat()); beam.position.set(0, 0.24, zb + sp.nose + 17.5); beam.visible = false; beam.renderOrder = 3;
-        ex.add(beam); inner.add(ex); cabs.push({ dest, lamps, car, beam });
+        ex.add(beam); inner.add(ex); cabs.push({ dest, lamps, car, beam, crew });
       }
       group.add(o); cars.push(car);
     });
@@ -446,7 +450,7 @@ export function makeTrain(type, units) {   // units: [{set: 745}] for NGR, two 3
           if (front && k === 'head') l.material.color.setRGB(9, 9, 8); else if (front && (k === 'mark' || k === 'low')) l.material.color.setRGB(4, 3.8, 3.4);
           else if (back && (k === 'tail' || k === 'mark' || k === 'low')) l.material.color.setRGB(6, 0.25, 0.15); else l.material.color.setRGB(k === 'tail' ? 0.12 : 0.05, 0.03, 0.03);
         }
-        c.dest.visible = front || back;
+        c.dest.visible = c.crew.visible = front || back;
       });
     },
     setDoors(side, a) {          // side: +1 / -1 = the car's local +x / -x side, 0 = none; a: 0 shut .. 1 open

@@ -17,7 +17,11 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 - A signaller's panel, signal IDs, run-number tags, a tunnel cutaway, a day-night clock and a tilt-shift lens.
 - About 9,600 buildings from their real footprints, 24,000 trees, street traffic, pedestrians, birds, CityCats and other boats on the river.
 - People in twelve kinds of clothes (suits, office shirts, hi-vis, school uniform and more) walk the streets, wait on the platforms, ride the trains and ferries. They are sculpted by `tools/make_people.py`.
-- Rain falls only where there is open sky: not in tunnels, under roofs or inside trains.
+- Rain falls only where there is open sky: not in tunnels, under roofs or inside trains. Rain and thunder are heard as the weather changes, and thunder comes later the further away the lightning is.
+- Railway staff: station staff on the platforms, a driver and a guard in the cabs, the guard on the platform while the doors are open, and track workers beside the line.
+- Queen Street Mall, with its paving, garden beds, the steel and glass roof at Albert Street, the stage and the shops' awnings.
+- Victoria Bridge, for buses only, with footpaths and a two-way cycle path.
+- Graffiti and painted murals on walls, tunnel mouths, platform edges and equipment rooms along the line. All of it was made up for this game.
 - A **Weather / Traffic / Settings** window (button in the panel, or the O key): set the weather, the time, and how many cars, buses, people and boats there are, without leaving the view.
 - Brisbane buses that stop at their stops: the blue, white and yellow city bus, the blue and the maroon CityGlider, the 18 m articulated bus and the three-car Brisbane Metro.
 - CityCats (one deck and two decks) and KittyCats that run between the river terminals in the real order.
@@ -73,7 +77,7 @@ To rebuild the scene from source data: `python tools/build_scene.py` (needs nump
 
 ## Credits and licences
 
-Sounds: recordings from freesound.org, all released under CC0. The list is in [sounds/CREDITS.md](sounds/CREDITS.md).
+Sounds: recordings from freesound.org (CC0) and, for rain and thunder, Wikimedia Commons (public domain, and two by Richard Humphries under CC BY). The list is in [sounds/CREDITS.md](sounds/CREDITS.md).
 
 - Map data © OpenStreetMap contributors, Open Database Licence.
 - Positions of traffic lights: checked against Brisbane City Council open data (CC BY 4.0). Shops, lanes and turn arrows: OpenStreetMap.
