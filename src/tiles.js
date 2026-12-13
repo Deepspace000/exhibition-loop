@@ -7,7 +7,7 @@ export function tileWorld(scene, low) {
   let size = 800; const tiles = [], M = new THREE.Matrix4(), col = new THREE.Color(), sph = new THREE.Sphere(), key = (x, z) => Math.floor(x / size) + ',' + Math.floor(z / size);
   // beyond `simple` metres a simpler shape is used, beyond `hide` metres nothing is drawn
   const RULE = n => ({ 'green-trunk': { hide: 1100 }, 'green-flower': { hide: 700 }, 'green-bed': { simple: 260, hide: 900 }, 'green-shrub': { simple: 260, hide: 1500 }, 'green-hedge': { hide: 1300 }, 'green-fence': { hide: 900 }, 'power-poles': { hide: 1500, shade: 420 }, 'kerb-dark': { hide: 900, shade: 0 }, 'kerb-paint': { shade: 350 } })[n] || (low[n] ? { simple: 420 } : {});
-  const take = (from, to) => { to.name = from.name; to.castShadow = from.castShadow; to.receiveShadow = from.receiveShadow; to.renderOrder = from.renderOrder; Object.assign(to.userData, from.userData); to.matrixAutoUpdate = false; scene.add(to); };
+  const take = (from, to) => { to.name = from.name; to.castShadow = from.castShadow; to.receiveShadow = from.receiveShadow; to.renderOrder = from.renderOrder; if (from.customDepthMaterial) to.customDepthMaterial = from.customDepthMaterial; Object.assign(to.userData, from.userData); to.matrixAutoUpdate = false; scene.add(to); };
   const reg = t => { t.computeBoundingSphere(); tiles.push({ t, c: t.boundingSphere.center, r: t.boundingSphere.radius, full: t.geometry, low: low[t.name], ...RULE(t.name) }); };
   for (const o of [...scene.children]) {
     if (o.userData.sq) { if (o.isMesh && !o.isInstancedMesh) { o.matrixAutoUpdate = false; o.updateMatrix(); slim(o.geometry); } continue; }      // already one mesh per map square, with its own data

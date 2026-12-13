@@ -5,6 +5,7 @@ import { buildStepAside } from './stepaside.js';
 import * as THREE from 'three';
 import { pick, settle } from './device.js';
 import { buildBuses, BUS } from './buses.js';
+import { fleet, fleetMaterial, modelForRoad, paintOf } from './vehicles.js';
 import { Folk, makeLook } from './people.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { W, deckAt, hAt, deckLine, roadLine, rng, resample, roadLift, kerbOf, KERB } from './world.js';
@@ -111,16 +112,26 @@ export const VT = {
     paint: () => [prof([[6.2, 0.4], [6.2, 2.5], [5.9, 3.0], [-6.1, 3.0], [-6.2, 2.7], [-6.2, 0.4]], 2.5), box(0, 3.12, -2.2, 1.8, 0.24, 3.4)],
     dark: () => [prof([[6.22, 1.25], [6.22, 2.45], [5.98, 2.72], [-5.6, 2.72], [-5.6, 1.5], [4.6, 1.5], [4.6, 1.25]], 2.52), ...wheelSet([3.9, -3.3], 2.3, 0.5)],
     cols: [0xf4f4f2, 0xe8eef4, 0x2a6fb4, 0xf4f4f2, 0xf0c419] },
+  bike: { len: 2.1, w: 0.8,      // a motorbike and its rider, as a far-away shape
+    paint: () => [box(0, 0.72, 0.1, 0.32, 0.38, 1.15)],
+    dark: () => [box(0, 1.25, -0.2, 0.44, 0.72, 0.42), ...wheelSet([0.74, -0.73], 0, 0.31)],
+    cols: [0xc8201c, 0x121315, 0x24509a] },
 };
 let uberMats = null;
-export function uberExtras() {      // the door stickers and the windscreen light of a ride-share car: [[shape, material], ...]
+export function uberExtras(md = null) {      // the door stickers and the windscreen light of a ride-share car: [[shape, material], ...]
   if (!uberMats) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 96); g.fillStyle = '#fff'; g.font = '600 72px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Uber', 128, 52);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     uberMats = [new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 1.9, 1.75), toneMapped: false })];
   }
-  const side = s => { const g = new THREE.BoxGeometry(0.02, 0.3, 0.85).toNonIndexed(); g.translate(s * 0.895, 0.63, 0); return g; };
-  return [[mergeGeometries([side(-1), side(1)]), uberMats[0]], [box(0, 1.35, 0.47, 0.5, 0.09, 0.06), uberMats[1]]];
+  let sx = 0.895, sy = 0.63, sz = 0, ly = 1.35, lz = 0.47;
+  if (md) {      // on a model: find the side of the front door and the top of the windscreen from its shape
+    const p = md.geo.attributes.position, k = md.geo.attributes.aS; sx = 0; sz = 0.25; let top = 0;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), paint = Math.abs(k.getW(i) - 0.25) < 0.05; if (paint && Math.abs(z) < 1.3 && y > 0.4 && y < 0.9) sx = Math.max(sx, Math.abs(x)); if (!paint && k.getX(i) < 0.12 && z > 0.2 && y > top) { top = y; lz = z; } }
+    sx += 0.004; sy = 0.66; ly = top - 0.1; lz += 0.15;
+  }
+  const side = s => { const g = new THREE.BoxGeometry(0.02, 0.3, 0.85).toNonIndexed(); g.translate(s * sx, sy, sz); return g; };
+  return [[mergeGeometries([side(-1), side(1)]), uberMats[0]], [box(0, ly, lz, 0.5, 0.09, 0.06), uberMats[1]]];
 }
 const UBER = { city: [0, 0, 0], air: [0, 0, 0] };      // [x, z, radius] of the two places ride-share cars keep to; set by the caller
 export const uberPlaces = (city, air) => { UBER.city = city; UBER.air = air; };
@@ -163,17 +174,19 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
   const lane = (R, dir, was) => {       // the middle of one of the painted lanes, measured left from the middle of the road
     const n = S.roads[R.ri].ln || [0, 0, 0], T = n[0] + n[1] + n[2]; if (!T || R.loop) return R.ow ? 0 : Math.min(R.w / 4, 3.4);
     const k = R.ow || dir > 0 ? n[0] : n[1], lw = R.w / T; if (!k) return Math.min(R.w / 4, 3.4); let j = (r() * k) | 0; if (was !== undefined && r() < 0.75) j = Math.min(k - 1, Math.max(0, Math.round((R.w / 2 - was) / lw - 0.5))); return R.w / 2 - lw * (j + 0.5); };
-  const types = ['car', 'car', 'car', 'car', 'suv', 'suv', 'suv', 'ute', 'ute', 'van', 'truck', 'uber'], veh = [], per = {};
-  const DYN = { car: 2.2, uber: 2.2, suv: 2.0, ute: 1.9, van: 1.8, truck: 1.2, bus: 1.3 };
+  const types = ['car', 'car', 'car', 'car', 'suv', 'suv', 'suv', 'ute', 'ute', 'van', 'truck', 'uber'], veh = [], per = {}, c0 = new THREE.Color();
+  const DYN = { car: 2.2, uber: 2.2, suv: 2.0, ute: 1.9, van: 1.8, truck: 1.2, bus: 1.3, bike: 2.6 };
   const clear = (v) => { for (const o of veh) if (o.rd === v.rd && o.dir === v.dir && Math.abs(o.d - v.d) < 14 + (o.tail || 0) + (v.tail || 0) && Math.abs(o.lane - v.lane) < 2.4) return false; return true; };
   const nBus = metroRoads.length ? Math.round(count * 0.075) : 0, KINDS = ['metro', 'std', 'glider', 'std', 'bendy', 'std', 'std', 'maroon', 'metro', 'std', 'std', 'bendy'];
   for (let i = 0; i < count; i++) {
     let v;
     for (let tries = 0; tries < 30; tries++) {
-      const kind = i < nBus ? KINDS[i % KINDS.length] : null, type = kind ? 'bus' : types[(r() * types.length) | 0], w = { type, bus: kind }, rd = pickFor(w);
-      v = { ...w, tail: kind ? BUS[kind].tail : 0, rd, type, d: r() * rd.L, dir: rd.ow ? 1 : (r() < 0.5 ? 1 : -1), f: 0.82 + r() * 0.3, lane: 0 }; v.lane = lane(rd, v.dir); if (clear(v)) break;
+      const kind = i < nBus ? KINDS[i % KINDS.length] : null, md = kind || !fleet.ok ? null : modelForRoad(r()), type = kind ? 'bus' : md ? md.type : types[(r() * types.length) | 0], w = { type, bus: kind, md }, rd = pickFor(w);
+      v = { ...w, tail: kind ? BUS[kind].tail : md ? Math.max(0, md.len - 12.5) : 0, rd, type, d: r() * rd.L, dir: rd.ow ? 1 : (r() < 0.5 ? 1 : -1), f: 0.82 + r() * 0.3, lane: 0 }; v.lane = lane(rd, v.dir); if (clear(v)) break;
     }
-    v.k = (per[v.type] = (per[v.type] || 0) + 1) - 1; v.len = v.bus ? BUS[v.bus].L : VT[v.type].len; v.wd = VT[v.type].w; v.a = DYN[v.type]; v.s = v.rd.v * v.f * 0.7; v.stopT = 0; v.commit = null; v.x = v.z = v.tx = v.tz = 0;
+    v.k = (per[v.type] = (per[v.type] || 0) + 1) - 1; v.len = v.bus ? BUS[v.bus].L : v.md ? v.md.len : VT[v.type].len; v.wd = v.md ? v.md.w : VT[v.type].w; v.fs = v.md ? v.md.len / VT[v.type].len : 1;
+    if (!v.bus) { c0.setHex(v.md ? paintOf(v.md, r()) : VT[v.type].cols[(r() * VT[v.type].cols.length) | 0]); v.cr = c0.r; v.cg = c0.g; v.cb = c0.b; }      // every vehicle has its own paint colour
+    v.a = DYN[v.type]; v.s = v.rd.v * v.f * 0.7; v.stopT = 0; v.commit = null; v.x = v.z = v.tx = v.tz = 0;
     veh.push(v);
   }
   const meshes = {}, c = new THREE.Color();
@@ -183,12 +196,20 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     const dark = new THREE.InstancedMesh(mergeGeometries(T.dark()), new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.2, metalness: 0.6 }), n);
     const head = new THREE.InstancedMesh(mergeGeometries([box(-hw, hy, L, 0.34, 0.16, 0.05), box(hw, hy, L, 0.34, 0.16, 0.05)]), lifeMats.head, n);
     const tail = new THREE.InstancedMesh(mergeGeometries([box(-hw, hy + 0.12, -L, 0.3, 0.14, 0.05), box(hw, hy + 0.12, -L, 0.3, 0.14, 0.05)]), lifeMats.tail, n);
-    const tint = new Float32Array(n * 3); paint.setColorAt(0, c); for (let i = 0; i < n; i++) { c.setHex(T.cols[(r() * T.cols.length) | 0]); c.toArray(tint, i * 3); }
+    paint.setColorAt(0, c);
     dark.instanceMatrix = head.instanceMatrix = tail.instanceMatrix = paint.instanceMatrix; for (const b of [paint.instanceMatrix, paint.instanceColor]) b.setUsage(THREE.DynamicDrawUsage);      // the four parts of a car share one list of places
     paint.castShadow = true; for (const m of [paint, dark, head, tail]) { m.userData.cuttable = true; m.frustumCulled = false; scene.add(m); }
-    const more = T.extra ? uberExtras().map(([g, m]) => { const x = new THREE.InstancedMesh(g, m, n); x.instanceMatrix = paint.instanceMatrix; x.userData.cuttable = true; x.frustumCulled = false; x.name = 'uber-marks'; scene.add(x); return x; }) : [];
-    meshes[t] = { parts: [paint, dark, head, tail, ...more], m: paint.instanceMatrix, c: paint.instanceColor, tint, n: 0 };
+    const more = T.extra && !fleet.ok ? uberExtras().map(([g, m]) => { const x = new THREE.InstancedMesh(g, m, n); x.instanceMatrix = paint.instanceMatrix; x.userData.cuttable = true; x.frustumCulled = false; x.name = 'uber-marks'; scene.add(x); return x; }) : [];
+    meshes[t] = { parts: [paint, dark, head, tail, ...more], m: paint.instanceMatrix, c: paint.instanceColor, n: 0 };
   }
+  // the detailed models, one mesh for each design; a vehicle near the eye is drawn as its model, a far one as the simple shape above
+  const ND2 = fleet.ok ? pick(900, 380, 240) ** 2 : 0;
+  if (fleet.ok) { const mat = fleetMaterial(0), perM = {}; for (const v of veh) if (v.md) perM[v.md.name] = (perM[v.md.name] || 0) + 1;
+    for (const name in perM) { const md = fleet.models[name], n = perM[name], body = new THREE.InstancedMesh(md.geo, mat, n); body.setColorAt(0, c); for (const b of [body.instanceMatrix, body.instanceColor]) b.setUsage(THREE.DynamicDrawUsage); body.castShadow = true; body.name = 'traffic-' + name;
+      const more = md.type === 'uber' ? uberExtras(md).map(([g, m]) => { const x = new THREE.InstancedMesh(g, m, n); x.instanceMatrix = body.instanceMatrix; x.name = 'uber-marks'; return x; }) : [];
+      for (const m of [body, ...more]) { m.userData.cuttable = true; m.frustumCulled = false; scene.add(m); }
+      meshes['m:' + name] = { parts: [body, ...more], m: body.instanceMatrix, c: body.instanceColor, n: 0 }; } }
+  for (const v of veh) if (!v.bus) { v.G0 = meshes[v.type]; v.G1 = v.md ? meshes['m:' + v.md.name] : null; }
   const buses = nBus ? buildBuses(scene, veh.filter(v => v.bus), lifeMats) : null; let frame = 0;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), One = new THREE.Vector3(1, 1, 1), F = new THREE.Vector3(), Zp = new THREE.Vector3(0, 0, 1);
   const onRoad = roads.map(() => []);      // vehicles by road, rebuilt each step
@@ -288,8 +309,8 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
       const ax = v.len * 0.3, off = v.lane * v.dir, d0 = Math.max(0, at - ax), d1 = Math.min(rd.L, at + ax), h0 = surf(rd, d0, off), h1 = surf(rd, d1, off), hl = surf(rd, at, off + v.dir * 0.8), hr = surf(rd, at, off - v.dir * 0.8);      // wheels: rear, front, and either side
       const y = (h0 + h1) / 2, dy = (h1 - h0) / Math.max(0.5, d1 - d0) * v.dir, ro = Math.max(-0.2, Math.min(0.2, (hl - hr) / 1.6));
       v.y = y;
-      const q = 1 / Math.sqrt(1 + dy * dy), fx = tx * q, fy = dy * q, fz = tz * q; if (v.bus) { buses.place(v, v.x, y, v.z, fx, fy, fz, ro, frame); continue; } const G = meshes[v.type], g = G.n++, o = g * 16, e = G.m.array, u = G.c.array, w = G.tint; u[g * 3] = w[v.k * 3]; u[g * 3 + 1] = w[v.k * 3 + 1]; u[g * 3 + 2] = w[v.k * 3 + 2];      // keep left; forward = (fx, fy, fz)
-      e[o] = tz; e[o + 1] = ro; e[o + 2] = -tx; e[o + 3] = 0; e[o + 4] = -fy * tx - ro * tz; e[o + 5] = fz * tz + fx * tx; e[o + 6] = -fy * tz + ro * tx; e[o + 7] = 0; e[o + 8] = fx; e[o + 9] = fy; e[o + 10] = fz; e[o + 11] = 0; e[o + 12] = v.x; e[o + 13] = y; e[o + 14] = v.z; e[o + 15] = 1;
+      const q = 1 / Math.sqrt(1 + dy * dy), fx = tx * q, fy = dy * q, fz = tz * q; if (v.bus) { buses.place(v, v.x, y, v.z, fx, fy, fz, ro, frame); continue; } const nearV = v.G1 && cp && (v.x - cp.x) ** 2 + (y - cp.y) ** 2 + (v.z - cp.z) ** 2 < ND2, G = nearV ? v.G1 : v.G0, fs = nearV ? 1 : v.fs, g = G.n++, o = g * 16, e = G.m.array, u = G.c.array; u[g * 3] = v.cr; u[g * 3 + 1] = v.cg; u[g * 3 + 2] = v.cb;      // keep left; forward = (fx, fy, fz)
+      e[o] = tz; e[o + 1] = ro; e[o + 2] = -tx; e[o + 3] = 0; e[o + 4] = -fy * tx - ro * tz; e[o + 5] = fz * tz + fx * tx; e[o + 6] = -fy * tz + ro * tx; e[o + 7] = 0; e[o + 8] = fx * fs; e[o + 9] = fy * fs; e[o + 10] = fz * fs; e[o + 11] = 0; e[o + 12] = v.x; e[o + 13] = y; e[o + 14] = v.z; e[o + 15] = 1;
     }
     buses?.end(); for (const t in meshes) { const G = meshes[t]; for (const m of G.parts) { m.count = G.n; m.visible = G.n > 0; } for (const b of [G.m, G.c]) { b.clearUpdateRanges(); b.addUpdateRange(0, G.n * b.itemSize); b.needsUpdate = true; } }
   }
