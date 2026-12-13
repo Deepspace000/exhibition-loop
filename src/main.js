@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { tileWorld } from './tiles.js';
-import { buildSquare, removeSquare, squaresOf, squareFixer, squareGone, squareMaker } from './squares.js';
+import { buildSquare, removeSquare, squaresOf, squareFixer, squareGone, squareMaker, manageSquares } from './squares.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -266,6 +266,7 @@ async function boot() {
   try { const m = await import('./photo.js'); APP.photo = m.buildPhoto(APP, resize); } catch (e) { console.error('photo button not loaded', e); }
   try { const m = await import('./audio.js'); APP.audio = m.buildAudio(APP); } catch (e) { console.error('sound not loaded', e); }
   try { const m = await import('./trainspace.js'); APP.trainSpace = m.clearTrainSpace(scene, APP.sim); } catch (e) { console.error('train space not checked', e); }
+  { const r = +new URLSearchParams(location.search).get('squares'); if (r > 0) { const mg = APP.squares.manager = manageSquares(scene, camera, controls, r); hooks.tick.push(() => mg.update()); } }      // trial: see manageSquares
   try { const m = await import('./windows.js'); m.buildWindows(APP); } catch (e) { console.error('windows not loaded', e); }
   if (TOUCH) {      // no keyboard: leave the key letters out of the buttons, and say how to use fingers
     for (const b of document.querySelectorAll('#buttons button, #views button, #walkbar button')) b.textContent = b.textContent.replace(/ \[\w+\]$/, '');
