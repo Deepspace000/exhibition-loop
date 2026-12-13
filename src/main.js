@@ -210,7 +210,8 @@ async function boot() {
   try { const m = await import('./tip.js'), tp = APP.tip = m.buildTip(scene, world.S); hooks.tick.push(() => tp.update(env.night)); } catch (e) { console.error('southern tip not built', e); }
   await loader.step('Boats and river', 0.94);
   const boats = APP.boats = buildBoats(scene, world.S, APP.tip); APP.life.people.place(byHand);
-  try { const m = await import('./racecourse.js'); const rc = APP.racecourses = m.buildRacecourses(scene, world.S); hooks.tick.push((sdt, dt) => rc.update(Math.min(sdt, dt * 4), camera, env.minutes / 60)); } catch (e) { console.error('racecourses not loaded', e); }
+  let harness = null; try { const m = await import('./localmarks.js'); harness = (APP.places = m.buildMarks(scene, world.S)).run; } catch (e) { console.error('places not loaded', e); }
+  try { const m = await import('./racecourse.js'); const rc = APP.racecourses = m.buildRacecourses(scene, world.S, harness); hooks.tick.push((sdt, dt) => rc.update(Math.min(sdt, dt * 4), camera, env.minutes / 60)); } catch (e) { console.error('racecourses not loaded', e); }
   const pk = APP.parkland = buildParkland(scene, world.S); hooks.tick.push((sdt, dt) => pk.update(dt, env.night));
   const fx = APP.nightfx = buildNightFx(scene, world.S); hooks.tick.push((sdt, dt) => fx.update(dt, env.night));
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);

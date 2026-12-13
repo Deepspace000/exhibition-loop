@@ -21,6 +21,7 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 - Railway staff: station staff on the platforms, a driver and a guard in the cabs, the guard on the platform while the doors are open, and track workers beside the line.
 - Queen Street Mall, with its paving, garden beds, the steel and glass roof at Albert Street, the stage and the shops' awnings.
 - Victoria Bridge, for buses only, with footpaths and a two-way cycle path.
+- Places near the Doomben line, laid out from aerial photographs: Albion Park Paceway with harness horses racing, Allan Border Field, the rugby fields at Crosby Park, Oriel Park and its playground, Holy Cross Laundry, Clayfield College, Hendra State School, and the empty block beside Albion station where the flour mill stood until 2013.
 - Graffiti and painted murals on walls, tunnel mouths, platform edges and equipment rooms along the line. All of it was made up for this game.
 - A **Weather / Traffic / Settings** window (button in the panel, or the O key): set the weather, the time, and how many cars, buses, people and boats there are, without leaving the view.
 - Brisbane buses that stop at their stops: the blue, white and yellow city bus, the blue and the maroon CityGlider, the 18 m articulated bus and the three-car Brisbane Metro.
@@ -84,6 +85,7 @@ Sounds: recordings from freesound.org (CC0) and, for rain and thunder, Wikimedia
 - Building footprints and heights: Overture Maps Foundation (includes OpenStreetMap and Microsoft ML Buildings data).
 - Rail centrelines used for checking: Transport features, Queensland series, © State of Queensland, CC BY 4.0.
 - Ground heights: Queensland Government laser survey, Brisbane 2019, © State of Queensland, CC BY 4.0. Outside it: Mapzen terrain tiles on AWS Open Data.
+- Layout of the places near the Doomben line: traced from aerial photographs, Latest State Program, © State of Queensland.
 - Rendering: three.js (MIT).
 - Code in this repository: MIT.
 

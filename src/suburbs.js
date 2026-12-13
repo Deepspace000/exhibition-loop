@@ -3,6 +3,7 @@
 // Hendra: high-set timber and new rendered houses. Ascot: big white Queenslanders behind hedges and pickets.
 import { hAt, rng, inMap, onCarriageway } from './world.js';
 import { LITE } from './device.js';
+import { drawMark } from './localmarks.js';
 
 const MIX = {      // how common each kind is
   albion: { cottage: 48, queens: 14, interwar: 12, brick: 10, modern: 16 },
@@ -21,6 +22,7 @@ export const styles = {};      // how many of each were built
 
 // the larger landmarks of these suburbs: churches and the racecourse grandstands. Returns true when drawn.
 export function suburbSpecial(b, p, area, cx, cz, o, k) {
+  if (b.mk) return drawMark(b, k);
   const church = /church/i.test(b.n || '') || /^(church|chapel)$/.test(b.c) || /^St Marks/.test(b.n || ''), stand = b.sub === 'race' && (b.c === 'grandstand' || /^Eagle Farm Members/.test(b.n || '') || Math.hypot(cx - 4627, cz + 2991) < 12); if (!church && !stand || area < 200) return false;
   const la = o.a1 - o.a0, lb = o.b1 - o.b0, fill = Math.sqrt(Math.min(1, area / (la * lb))), am = (o.a0 + o.a1) / 2, bm = (o.b0 + o.b1) / 2, mx = am * o.ax + bm * o.bx, mz = am * o.az + bm * o.bz, rp = k.nearRoad(cx, cz, 90), tx = stand ? (cx > 4400 ? 4840 : 3985) : rp ? rp[0] : cx + 1, tz = stand ? (cx > 4400 ? -3220 : -3040) : rp ? rp[1] : cz;
   const longA = la >= lb, t = longA ? [o.ax, o.az] : [o.bx, o.bz]; let n = longA ? [o.bx, o.bz] : [o.ax, o.az], L = Math.max(la, lb) * (stand ? fill : 1) / 2, D = Math.min(la, lb) * (stand ? fill : 0.5 + fill / 2) / 2, base = 1e9;

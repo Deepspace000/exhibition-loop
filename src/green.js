@@ -76,7 +76,7 @@ export function buildGreen(scene, S) {
   g.fillStyle = '#000'; g.fillRect(0, 0, SZ, SZ); g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
   g.fillStyle = '#00ff00'; for (const a of S.areas) if (a.k === 'park') { path(a.p, true); g.fill(); }
   g.fillStyle = g.strokeStyle = '#ff0000';
-  for (const a of S.areas) if (a.k === 'water' || a.k === 'pitch' || a.k === 'pool' || a.k === 'construction' || a.k === 'railway') { path(a.p, true); g.fill(); }
+  for (const a of S.areas) if (a.k === 'water' || a.k === 'pitch' || a.k === 'pool' || a.k === 'construction' || a.k === 'dry' || a.k === 'railway') { path(a.p, true); g.fill(); }
   g.lineWidth = 3 * sx; for (const b of S.buildings) { path(b.p, true); g.fill(); g.stroke(); }
   for (const pl of S.platforms) { path(pl.p, true); g.fill(); }
   g.strokeStyle = '#0000ff'; for (const rd of S.roads) { if (rd.layer < 0) continue; g.lineWidth = (rd.w + (rd.w > 4 ? 1.6 : 0.8)) * sx; path(rd.p); g.stroke(); }

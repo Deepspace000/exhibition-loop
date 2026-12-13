@@ -6,7 +6,7 @@ import { hAt, rng } from './world.js';
 
 const centre = p => [p.reduce((a, q) => a + q[0], 0) / p.length, p.reduce((a, q) => a + q[1], 0) / p.length];
 // areas of the parkland that stay open (no trees)
-export const openLawns = S => S.areas.filter(a => /^(Celebration Lawn|Sunset Glade|Banyan Lawn|Frangipani Lawn|Spectacle Garden)$/.test(a.n || '') || (a.k === 'grass' && /^(East Lawn|Kidney Lawn|Lady Bowen Lawn|Rainforest Hideaway)$/.test(a.n || '')) || /P Block Lawn/.test(a.n || '') || (a.k === 'grass' && (([x, z]) => x > 200 && x < 340 && z > 2500 && z < 2640)(centre(a.p))) || (a.k === 'grass' && !a.n && (([x, z]) => Math.hypot(x + 945, z - 883) < 12)(centre(a.p))));
+export const openLawns = S => S.areas.filter(a => /^(Celebration Lawn|Sunset Glade|Banyan Lawn|Frangipani Lawn|Spectacle Garden|Open ground)$/.test(a.n || '') || (a.k === 'grass' && /^(East Lawn|Kidney Lawn|Lady Bowen Lawn|Rainforest Hideaway)$/.test(a.n || '')) || /P Block Lawn/.test(a.n || '') || (a.k === 'grass' && (([x, z]) => x > 200 && x < 340 && z > 2500 && z < 2640)(centre(a.p))) || (a.k === 'grass' && !a.n && (([x, z]) => Math.hypot(x + 945, z - 883) < 12)(centre(a.p))));
 
 function gardenTexture(poly, x0, z0, w, h) {
   const px = 12, c = document.createElement('canvas'); c.width = Math.ceil(w * px); c.height = Math.ceil(h * px); const g = c.getContext('2d'), r = rng(1234), W = c.width, H = c.height;
