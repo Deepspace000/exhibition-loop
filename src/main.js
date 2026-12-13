@@ -151,6 +151,8 @@ function makeComposer() {
   composer = new EffectComposer(renderer, rt); if (LITE) composer.renderTarget1.samples = 0;      // the scene is always drawn into the second one
   composer.addPass(new RenderPass(scene, camera));
   bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.3, 0.45, 1.05); composer.addPass(bloom);
+  { const m = bloom.materialHighPassFilter, was = m.fragmentShader;      // one pixel that is not a number (or is without limit) would be spread by the glow into a big black block: the glow leaves such a pixel out
+    m.fragmentShader = was.replace(/vec4 texel\s*=\s*texture2D\(\s*tDiffuse\s*,\s*vUv\s*\);/, x => x + ' { float bad = texel.r + texel.g + texel.b; if ( isnan( bad ) || isinf( bad ) ) texel = vec4( 0.0 ); }'); if (m.fragmentShader === was) console.warn('glow guard not fitted'); }
   tilt = new ShaderPass(TiltShift); composer.addPass(tilt);
   composer.addPass(new OutputPass());
 }
@@ -189,6 +191,10 @@ function hudClock() {
 const APP = window.APP = { THREE, scene, camera, controls, renderer, env, hooks, hAt };
 weather = APP.weather = buildWeather(scene, camera); hooks.tick.push((sdt, dt) => weather.update(dt));
 // ---- early pictures: the city as far as it is built, drawn behind the loading bar (computers only)
+// A point used only by needle-thin triangles has no surface direction (0,0,0). Its lighting sum is then not a number, and with edge smoothing on one such pixel reaches the picture. The map has these in the airport paving, the racecourse rails, the people and the ground. Here the shaders take 'facing the viewer' for such a point.
+{ const C = THREE.ShaderChunk, v = C.defaultnormal_vertex, f = C.normal_fragment_begin;
+  C.defaultnormal_vertex = v + '\nif ( ! ( dot( transformedNormal, transformedNormal ) > 1e-12 ) ) transformedNormal = vec3( 0.0, 0.0, 1.0 );\n';
+  C.normal_fragment_begin = f.replace(/vec3 normal\s*=\s*normalize\(\s*vNormal\s*\);/, 'vec3 normal = dot( vNormal, vNormal ) > 1e-12 ? normalize( vNormal ) : vec3( 0.0, 0.0, 1.0 );'); if (C.normal_fragment_begin === f) console.warn('direction guard not fitted'); }
 for (const C of [THREE.BufferAttribute, THREE.InterleavedBuffer]) C.prototype.onUploadCallback = function () { this._gpu = true; };      // marks what has reached the graphics card
 let peeks = 0;
 function peek() {
