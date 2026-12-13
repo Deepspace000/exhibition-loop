@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { tileWorld } from './tiles.js';
-import { buildSquare, removeSquare, squaresOf } from './squares.js';
+import { buildSquare, removeSquare, squaresOf, squareFixer, squareGone, squareMaker } from './squares.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -239,7 +239,7 @@ async function boot() {
   buildCutaway(scene, world.S);
   pack(scene, THREE.BufferAttribute);
   APP.squares = { build: k => buildSquare(scene, k), remove: k => removeSquare(scene, k), list: () => squaresOf(scene) };
-  const tiles = APP.tiles = tileWorld(scene, green.LOW); tiles.detail = pick(1, 0.55, 0.35);
+  const tiles = APP.tiles = tileWorld(scene, green.LOW); tiles.detail = pick(1, 0.55, 0.35); squareFixer(m => { if (m.isInstancedMesh) tiles.add(m); }); squareGone(k => tiles.drop(k)); squareMaker(sc => buildGreen(sc, world.S));
   addButton('Cutaway', () => (APP.views?.cutWas ?? cut.uCut.value) > 0.5, v => { if (APP.views?.cutWas != null) APP.views.cutWas = v ? 1 : 0; else cut.uCut.value = v ? 1 : 0; }, 'x');      // on foot the ground is always closed
   addButton('Tilt-shift', () => env.tilt, v => env.tilt = v, 't');
   { const b = document.createElement('button'); b.textContent = 'Level crossing'; b.title = 'Show the next level crossing'; b.onclick = () => { APP.follow = null; APP.views?.set('orbit'); const X = xing.look(camera, controls); APP.shell?.toast?.(X.name, 3500); b.blur(); }; $('buttons').appendChild(b); }
