@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { tileWorld } from './tiles.js';
+import { buildSquare, removeSquare, squaresOf } from './squares.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -225,7 +226,7 @@ async function boot() {
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
   hooks.tick.push((sdt, dt) => river.update(dt, APP.weather ? APP.weather.state.wind : 0.2, APP.weather ? APP.weather.state.rain : 0, env.night));
   APP.power = buildPower(scene, world.S, APP.roadsigns.poles); buildStreetLights(scene, world.S, APP.power.list); delete APP.power.list; APP.lamps = buildLampLight(streetLamps.list, world.S.meta.bounds);
-  if (!KEEP) { const S = world.S; S.airfield = null; S._bg = S._sg = S.fronts = null; S.streets = {}; for (const b of S.buildings) delete b.front; }       // only needed while building
+  if (!KEEP) { const S = world.S; S.airfield = null; S._bg = S._sg = S.fronts = null; S.streets = {}; for (const b of S.buildings) if (b.front) b.front = 1; }      // the plan itself goes; that a wall has a shop front is still needed when a square is built again       // only needed while building
   // the number of cars and people follows the hour and the weekday
   let crowdMin = null, crowdDay = null, crowdT = 0;
   const own = k => APP.traf?.mode === 'own' ? APP.traf[k] : null; APP.trafNow = k => k === 'boats' ? 1 : level(k === 'people' ? 'city' : k === 'bus' ? 'bus' : 'road', env.minutes, env.day ?? 3);
@@ -237,6 +238,7 @@ async function boot() {
   APP.roadTunnels = buildRoadTunnels(scene, world.S); APP.gores = buildGores(scene, world.S); APP.barriers = buildBarriers(scene, world.S);
   buildCutaway(scene, world.S);
   pack(scene, THREE.BufferAttribute);
+  APP.squares = { build: k => buildSquare(scene, k), remove: k => removeSquare(scene, k), list: () => squaresOf(scene) };
   const tiles = APP.tiles = tileWorld(scene, green.LOW); tiles.detail = pick(1, 0.55, 0.35);
   addButton('Cutaway', () => (APP.views?.cutWas ?? cut.uCut.value) > 0.5, v => { if (APP.views?.cutWas != null) APP.views.cutWas = v ? 1 : 0; else cut.uCut.value = v ? 1 : 0; }, 'x');      // on foot the ground is always closed
   addButton('Tilt-shift', () => env.tilt, v => env.tilt = v, 't');

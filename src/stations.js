@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { pick, settle } from './device.js';
 import { lampLight, lampLit } from './figure.js';
 import { hAt, rng } from './world.js';
+import { squareFixer } from './squares.js';
 
 const UP = [0, 1, 0], Z4 = [0, 0, 1, 1];
 const _c = new THREE.Color(), hex = h => { _c.setHex(h); return [_c.r, _c.g, _c.b]; };       // linear colour for vertex colours
@@ -310,15 +311,21 @@ export function buildStations(APP) {
     ER.push({ p, yt: base + Math.max(2.6, b.h), grey: Math.hypot(cx + 800, cz - 1130) >= 330, cx, cz, bi, pl: near2 });
   });
   // The map's canopy slabs sit only about 2.4 m over the platform floor, so trains and people would touch them. Lift each slab (and its posts) to 3.9 m over the platform, still under the 5.3 m wire.
-  for (const bn of ['buildings-main', 'buildings-over']) {
-    const bm = scene.getObjectByName(bn); if (!bm || !bm.geometry.attributes.position.data) continue; const dat = bm.geometry.attributes.position.data, arr = dat.array, stv = dat.stride, cnt = dat.count, done = bm.geometry.userData.stRaised || (bm.geometry.userData.stRaised = {});
+  // The building meshes come one per map square, so each is looked at in turn; a square that is built again later gets the same changes (squareFixer below).
+  const isB = o => o.isMesh && (o.name === 'buildings-main' || o.name === 'buildings-over'), boxOf = bm => { const g = bm.geometry; if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox; };
+  for (const e of ER) {
+    let want = e.pl ? e.pl.y + 4.9 : e.yt; { const bb = [0, 1].map(k => [Math.min(...e.p.map(q => q[k])), Math.max(...e.p.map(q => q[k]))]); for (const r of S.rails) if (r.kind !== 'tunnel') for (const p of r.pts) if (p.x > bb[0][0] - 3 && p.x < bb[0][1] + 3 && p.z > bb[1][0] - 3 && p.z < bb[1][1] + 3 && Math.abs(p.y + 4.5 - want) < 2.5 && (inPoly(e.p, p.x, p.z) || dpoly(e.p, p.x, p.z) < 1.7)) want = Math.max(want, p.y + 4.9); } e.dy = Math.max(0, want - e.yt); e.yt0 = e.yt;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of e.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } e.bb = [x0 - 0.6, x1 + 0.6, z0 - 0.6, z1 + 0.6]; e.pe = expand(e.p, 0.35);
+  }
+  const lift = bm => {
+    const dat = bm.geometry.attributes.position.data; if (!dat || !dat.array) return; const arr = dat.array, stv = dat.stride, cnt = dat.count, done = bm.geometry.userData.stRaised || (bm.geometry.userData.stRaised = {}), B = boxOf(bm);
     for (const e of ER) {
-      let want = e.pl ? e.pl.y + 4.9 : e.yt; { const bb = [0, 1].map(k => [Math.min(...e.p.map(q => q[k])), Math.max(...e.p.map(q => q[k]))]); for (const r of S.rails) if (r.kind !== 'tunnel') for (const p of r.pts) if (p.x > bb[0][0] - 3 && p.x < bb[0][1] + 3 && p.z > bb[1][0] - 3 && p.z < bb[1][1] + 3 && Math.abs(p.y + 4.5 - want) < 2.5 && (inPoly(e.p, p.x, p.z) || dpoly(e.p, p.x, p.z) < 1.7)) want = Math.max(want, p.y + 4.9); } if (e.dy === undefined) e.dy = done[e.bi] !== undefined ? done[e.bi] : Math.max(0, want - e.yt); if (e.dy < 0.05) continue; if (done[e.bi] !== undefined) { e.moved = true; continue; }
-      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of e.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } x0 -= 0.3; x1 += 0.3; z0 -= 0.3; z1 += 0.3;
-      const pe = expand(e.p, 0.35); let moved = 0; for (let i = 0; i < cnt; i++) { const o = i * stv, x = arr[o], z = arr[o + 2], y = arr[o + 1]; if (x < x0 - 0.3 || x > x1 + 0.3 || z < z0 - 0.3 || z > z1 + 0.3 || y < e.yt - 0.45 || y > e.yt + 0.02 || !inPoly(pe, x, z)) continue; arr[o + 1] = y + e.dy; moved++; }
+      if (e.dy < 0.05) continue; if (done[e.bi] !== undefined) { e.moved = true; continue; } const [x0, x1, z0, z1] = e.bb; if (x1 < B.min.x || x0 > B.max.x || z1 < B.min.z || z0 > B.max.z) continue;
+      let moved = 0; for (let i = 0; i < cnt; i++) { const o = i * stv, x = arr[o], z = arr[o + 2], y = arr[o + 1]; if (x < x0 || x > x1 || z < z0 || z > z1 || y < e.yt0 - 0.45 || y > e.yt0 + 0.02 || !inPoly(e.pe, x, z)) continue; arr[o + 1] = y + e.dy; moved++; }
       if (moved) { done[e.bi] = e.dy; dat.needsUpdate = true; e.moved = true; }
     }
-  }
+  };
+  for (const bm of scene.children) if (isB(bm)) lift(bm);
   for (const e of ER) e.yt += e.moved ? e.dy : 0;
   const inRoof = (x, z, pad = 0) => { for (const e of ER) if (inPoly(e.p, x, z) || (pad && dpoly(e.p, x, z) < pad)) return e; return null; };
   // ---- Roma Street: reserve a straight stretch of platform for an escalator pair (built in escalators.js); the roof slab there gets a hole
@@ -336,10 +343,10 @@ export function buildStations(APP) {
       q.esc = { s0, O: [a.x, a.z], U: [ux, uz], N: [a.nx, a.nz], LH: LHZ, roof: null }; break;
     }
   }
-  for (const bn of ['buildings-main', 'buildings-over']) {       // remove the old slab top (and posts) where a hole is cut; the new skin replaces it
-    const bm = scene.getObjectByName(bn); if (!bm || !bm.geometry.index) continue; const g = bm.geometry, pa = g.attributes.position.data.array, ps = g.attributes.position.data.stride, na = g.attributes.normal, ix = g.index.array; let hit = 0;
+  const hole = bm => {       // remove the old slab top (and posts) where a hole is cut; the new skin replaces it
+    const g = bm.geometry; if (!g.index || !g.index.array || !g.attributes.position.data?.array) return; const pa = g.attributes.position.data.array, ps = g.attributes.position.data.stride, ix = g.index.array, B = boxOf(bm); let hit = 0;
     for (const q of openP) if (q.esc && q.esc.roof) {
-      const e = q.esc.roof, H = q.esc.hole, hx0 = Math.min(...H.map(p => p[0])) - 0.3, hx1 = Math.max(...H.map(p => p[0])) + 0.3, hz0 = Math.min(...H.map(p => p[1])) - 0.3, hz1 = Math.max(...H.map(p => p[1])) + 0.3, pe = expand(e.p, 0.35);
+      const e = q.esc.roof, H = q.esc.hole; if (e.bb[1] < B.min.x || e.bb[0] > B.max.x || e.bb[3] < B.min.z || e.bb[2] > B.max.z) continue; const hx0 = Math.min(...H.map(p => p[0])) - 0.3, hx1 = Math.max(...H.map(p => p[0])) + 0.3, hz0 = Math.min(...H.map(p => p[1])) - 0.3, hz1 = Math.max(...H.map(p => p[1])) + 0.3, pe = expand(e.p, 0.35);
       for (let t = 0; t < ix.length; t += 3) {
         const i0 = ix[t], i1 = ix[t + 1], i2 = ix[t + 2]; if (i0 === i1) continue; let top = true, inH = true;
         for (const i of [i0, i1, i2]) { const o = i * ps, x = pa[o], y = pa[o + 1], z = pa[o + 2]; if (Math.abs(y - e.yt) > 0.03 || !inPoly(pe, x, z)) top = false; if (x < hx0 || x > hx1 || z < hz0 || z > hz1 || y > e.yt + 0.03 || y < e.yt - 8) inH = false; if (!top && !inH) break; }
@@ -347,7 +354,9 @@ export function buildStations(APP) {
       }
     }
     if (hit) g.index.needsUpdate = true;
-  }
+  };
+  for (const bm of scene.children) if (isB(bm)) hole(bm);
+  squareFixer(bm => { if (isB(bm)) { lift(bm); hole(bm); } });
   for (const e of ER) {
     const p = e.p, ep0 = expand(p, 0.12), holes = openP.filter(q => q.esc && q.esc.roof === e).map(q => q.esc.hole), ep = ep0.concat(...holes), tri = THREE.ShapeUtils.triangulateShape(ep0.map(q => new THREE.Vector2(q[0], q[1])), holes.map(h => h.map(q => new THREE.Vector2(q[0], q[1])))), A = skin[e.grey ? 1 : 0];
     let bl = 0, ax = 1, az = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > bl) { bl = L; ax = (b[0] - a[0]) / L; az = (b[1] - a[1]) / L; } }

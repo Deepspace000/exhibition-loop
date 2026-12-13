@@ -15,6 +15,7 @@ import { prepArts } from './arts.js';
 import { prepMarks } from './localmarks.js';
 import { prepSouth } from './southbris.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
+import { squareMaker } from './squares.js';
 export { buildingUniforms };
 
 export const W = { meta: null, H: null, H0: null, more: [] };      // the ground of the first model, and of each line added to it ({ meta, H, H0 })
@@ -388,6 +389,6 @@ export async function buildWorld(scene) {
   const terrain = buildTerrain(scene, S); W.parts = W.more.map(g => buildTerrain(scene, S, g));
   buildWater(scene, S);
   buildRoads(scene, S);
-  const b = buildBuildings(scene, S);
+  const b = buildBuildings(scene, S); squareMaker(sc => buildBuildings(sc, S));
   return { S, terrain, buildings: b };
 }

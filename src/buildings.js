@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import { hAt, rng, resample } from './world.js';
 import { suburbHouse, suburbSpecial } from './suburbs.js';
 import { placeLandmarks, buildLandmarks } from './landmarks.js';
+import { SQ, sqKey } from './squares.js';
+
+let MATS = null;      // the two building materials, made once and shared by every square
 
 export const buildingUniforms = { uNight: { value: 0 }, uClock: { value: 0 }, uLate: { value: 0 }, uGold: { value: 0 }, uSunD: { value: new THREE.Vector3(0, 1, 0) } };
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -25,7 +28,7 @@ const hexOf = c => parseInt(c.slice(1), 16);
 const roofMode = (rs, fallback) => rs === 'skillion' ? 'skillion' : GABLED[rs] ? true : HIPPED[rs] ? false : fallback;   // tagged roof shape from OpenStreetMap, else a guess
 
 class Buf {
-  constructor() { this.v = new Float32Array(1 << 22); this.n = 0; this.i = new Uint32Array(1 << 21); this.m = 0; }
+  constructor(n = 1 << 22) { this.v = new Float32Array(n); this.n = 0; this.i = new Uint32Array(n >> 1); this.m = 0; }
   vert(x, y, z, nx, ny, nz, r, g, b, u, v, st, seed, bh) {
     if (this.n + 14 > this.v.length) { const t = new Float32Array(this.v.length * 2); t.set(this.v); this.v = t; }
     const a = this.v, o = this.n; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = nx; a[o + 4] = ny; a[o + 5] = nz; a[o + 6] = r; a[o + 7] = g; a[o + 8] = b; a[o + 9] = u; a[o + 10] = v; a[o + 11] = st; a[o + 12] = seed; a[o + 13] = bh;
@@ -50,7 +53,8 @@ const KGV = {
   'Queensland Academy for Creative Industries': ['#b4453a', '#e2ded6', '#a33a33'], 'The Works': ['#a7abac', '#5c6265', '#c9cccc'], 'The Hub': ['#b7b9b7', '#62686b', '#c9cccc'],
 };
 export function buildBuildings(scene, S) {
-  const sets = { main: new Buf(), over: new Buf() }, col = new THREE.Color();
+  const sets = { main: new Buf(SQ.only ? 16 : 1 << 22), over: new Buf(SQ.only ? 16 : 1 << 22) }, col = new THREE.Color();      // the hand-built landmarks: always loaded
+  const sq = new Map(), setOf = (x, z, over) => { const k = sqKey(x, z) + (over ? '|over' : '|main'); let B = sq.get(k); if (!B) sq.set(k, B = new Buf(1 << 16)); return B; };      // everything else: one set per map square
   // roads, to find which side of a building faces the street
   const RH = new Map(), RC = 16, DRIVE = { residential: 1, tertiary: 1, secondary: 1, primary: 1, unclassified: 1, living_street: 1, pedestrian: 1, trunk: 1, service: 1 };
   for (const rd of S.roads) { if (!DRIVE[rd.k] || rd.layer < 0) continue; for (const q of resample(rd.p, 8)) { const k = Math.floor(q[0] / RC) + ',' + Math.floor(q[1] / RC); let a = RH.get(k); if (!a) RH.set(k, a = []); a.push([q[0], q[1], rd.w]); } }
@@ -106,9 +110,9 @@ export function buildBuildings(scene, S) {
   };
 
   let nHouse = 0, nVer = 0; const KIT = { S, poly, box, walls, pitched, nearRoad, setBase: y => { base = y; }, setLook: (s, h) => { seed = s; bh = h; } };
-  placeLandmarks(S);
+  if (!SQ.only) placeLandmarks(S);
   T = sets.main;
-  { const hexes = new Map(); let kind = 0;
+  if (!SQ.only) { const hexes = new Map(); let kind = 0;
     buildLandmarks({ box: (...a) => box(...a, 0), setBase: y => { base = y; }, setKind: (k, h) => { kind = k; seed = k + 0.5; bh = h; }, color: h => { let c = hexes.get(h); if (!c) { c = new THREE.Color().setHex(h); hexes.set(h, c); } return c; },
       vert: (q, n, c, u, v, ny = 0) => T.vert(q[0], q[1], q[2], n[0], ny, n[1], c.r, c.g, c.b, u, v, kind < 0 ? 0 : 12, seed, bh), tri: (a, b, c) => T.tri(a, c, b),
       flat: (q, hex) => { seed = 0.5; const t = THREE.ShapeUtils.triangulateShape(q.map(v => new THREE.Vector2(v[0], v[2])), []); for (const k of t) poly([q[k[0]], q[k[2]], q[k[1]]], hex, 6, [q[k[0]], q[k[2]], q[k[1]]].map(v => [v[0], v[2]])); } }); }
@@ -116,7 +120,8 @@ export function buildBuildings(scene, S) {
   const lines = new Map(); for (const q of S.rails) if (q.kind !== 'tunnel') for (let i = 1; i < q.p.length; i++) { const a = q.p[i - 1], e = q.p[i], n = Math.ceil(Math.hypot(e[0] - a[0], e[2] - a[2]) / 4); for (let k = 0; k <= n; k++) { const f = k / n, x = a[0] + (e[0] - a[0]) * f, z = a[2] + (e[2] - a[2]) * f, g = Math.floor(x / 20) + ',' + Math.floor(z / 20); let l = lines.get(g); if (!l) lines.set(g, l = []); l.push([x, a[1] + (e[1] - a[1]) * f, z, q.kind]); } }
   const railIn = p => { const X = p.map(q => q[0]), Z = p.map(q => q[1]); let r = null; for (let i = Math.floor(Math.min(...X) / 20); i <= Math.floor(Math.max(...X) / 20); i++) for (let j = Math.floor(Math.min(...Z) / 20); j <= Math.floor(Math.max(...Z) / 20); j++) for (const q of lines.get(i + ',' + j) || []) if (inPoly(p, q[0], q[2])) r = !r ? [q[1], q[1], q[3]] : [Math.min(r[0], q[1]), Math.max(r[1], q[1]), q[3]]; return r; };
   for (let bi = 0; bi < S.buildings.length; bi++) {
-    const b = S.buildings[bi]; let p = b.p; if (p.length < 3 || b.lm) continue; const ra = c => b.ra || c;      // the roof colour read from the aerial photo, where there is one
+    const b = S.buildings[bi]; let p = b.p; if (p.length < 3 || b.lm || SQ.only && SQ.only !== sqKey(p[0][0], p[0][1])) continue; if (b._o) [b.c, b.wc, b.bm, b.rs] = b._o; else b._o = [b.c, b.wc, b.bm, b.rs];      // some steps below rewrite these: start every build from the map's own values
+    const ra = c => b.ra || c;      // the roof colour read from the aerial photo, where there is one
     if (p.length > 3 && p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p = p.slice(0, -1);
     let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; }
     if (A < 0) p = p.slice().reverse();
@@ -130,7 +135,7 @@ export function buildBuildings(scene, S) {
     if (small) { const l = railIn(p); if (l && l[2] === 'bridge' && l[0] > base + 2.5) { hgt = Math.min(hgt, Math.max(2, l[0] - 1.5 - base)); b.h = hgt; } else if (l && b.c === 'train_station') { const top = base + hgt; yb = base = l[1] + 4.7; hgt = Math.max(3.7, top - base); b.y0 = yb; } }      // lower than a rail bridge above it; a station building over the line starts above the trains
     if (b.over) { const X = p.map(q => q[0]), Z = p.map(q => q[1]), x0 = Math.min(...X) - 2, x1 = Math.max(...X) + 2, z0 = Math.min(...Z) - 2, z1 = Math.max(...Z) + 2; let up = -99; for (const q of S.rails) if (q.kind === 'tunnel') for (let i = 1; i < q.p.length; i++) { const a = q.p[i - 1], e = q.p[i]; if (Math.max(a[0], e[0]) < x0 || Math.min(a[0], e[0]) > x1 || Math.max(a[2], e[2]) < z0 || Math.min(a[2], e[2]) > z1) continue; const n = Math.ceil(Math.hypot(e[0] - a[0], e[2] - a[2]) / 4) || 1; for (let k = 0; k <= n; k++) { const f = k / n, x = a[0] + (e[0] - a[0]) * f, z = a[2] + (e[2] - a[2]) * f; if (x > x0 && x < x1 && z > z0 && z < z1) up = Math.max(up, a[1] + (e[1] - a[1]) * f + 6.2); } } if (up < base + hgt - 2) yb = Math.max(yb, up); }      // a building over a station starts above its roof
     const yt = base + hgt, o = obbOf(p), rectish = area / ((o.a1 - o.a0) * (o.b1 - o.b0)) > 0.74;
-    T = b.over ? sets.over : sets.main;
+    T = setOf(b.p[0][0], b.p[0][1], b.over);
     const P2 = (a, bb) => [o.ax * a + o.bx * bb, o.az * a + o.bz * bb];
 
     if (roofOnly) {        // canopies and shelters: a slab on posts
@@ -230,8 +235,8 @@ export function buildBuildings(scene, S) {
     }
   }
 
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
-  mat.onBeforeCompile = sh => {
+  const mat = MATS ? MATS.main : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
+  if (!MATS) mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, buildingUniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 info; attribute float bh; varying vec4 vInfo; varying vec3 vWp; flat varying float vBh; flat varying float vSeed; flat varying float vSt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = position; vInfo = info; vBh = bh; vSeed = info.w; vSt = info.z;');
@@ -406,8 +411,9 @@ export function buildBuildings(scene, S) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (bJit > 0.0 && bGlass > 0.5) normal = normalize(normal + (vec3(h21(bPanel), h21(bPanel + 3.1), h21(bPanel + 7.7)) - 0.5) * 0.022 * bJit);      // no two panes sit quite flat, so each catches the sky differently');
   };
   const out = { houses: nHouse, verandahs: nVer };
-  for (const k of ['main', 'over']) {
-    const B = sets[k]; if (!B.n) continue;
+  if (!MATS) { MATS = { main: mat, over: mat.clone() }; MATS.over.onBeforeCompile = mat.onBeforeCompile; }
+  for (const [k, B, key] of [['main', sets.main], ['over', sets.over], ...[...sq].map(([q, B]) => { const [key, k] = q.split('|'); return [k, B, key]; })]) {
+    if (!B.n) continue;
     const ib = new THREE.InterleavedBuffer(B.v.slice(0, B.n), 14), geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0));
     geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 3));
@@ -415,9 +421,8 @@ export function buildBuildings(scene, S) {
     geo.setAttribute('info', new THREE.InterleavedBufferAttribute(ib, 4, 9));
     geo.setAttribute('bh', new THREE.InterleavedBufferAttribute(ib, 1, 13));
     geo.setIndex(new THREE.BufferAttribute(B.i.slice(0, B.m), 1)); B.v = B.i = null;      // the working copies are large: let them go
-    const mesh = new THREE.Mesh(geo, k === 'over' ? mat.clone() : mat);
-    if (k === 'over') mesh.material.onBeforeCompile = mat.onBeforeCompile;
-    mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'buildings-' + k; scene.add(mesh); out[k] = mesh;
+    const mesh = new THREE.Mesh(geo, MATS[k]);
+    mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'buildings-' + k; scene.add(mesh); if (key) mesh.userData.sq = key; else out[k] = mesh;
   }
   return out;
 }
