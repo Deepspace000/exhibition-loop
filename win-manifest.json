@@ -1,5 +1,5 @@
 {
- "version": "0.20.2",
+ "version": "0.20.3",
  "shell": 1,
  "files": {
   "data/airfield.json": {
@@ -48,7 +48,7 @@
   },
   "index.html": {
    "size": 8152,
-   "sha256": "41286ffe48d6fe6ee37c238eb62e95ad9223fe6b43f7b915c63e3c3f6810cd14"
+   "sha256": "879afead065ef652d71dade379bb4251844ccfd4b27c17adcad10d048ff3b7c0"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -671,8 +671,8 @@
    "sha256": "329adf482abdf5de456c8a38936735eeeeb6c4bc2c6ba745a9239d947968d71c"
   },
   "src/main.js": {
-   "size": 39337,
-   "sha256": "85acccf59ab182f413523ca695f5f6ebf6402a09045515ff64ffc535216f22cc"
+   "size": 40664,
+   "sha256": "ee3571bf851f1b2640184279dae9d3f9b6d32cfaba3ea36671b823aa931954bb"
   },
   "src/mall.js": {
    "size": 18498,
