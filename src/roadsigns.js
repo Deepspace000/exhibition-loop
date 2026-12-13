@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { settle } from './device.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { poleCheck } from './railclear.js';
-import { W, hAt, rng, kerbOf, KERB, onCarriageway, roadLift } from './world.js';
+import { W, grounds, outside, hAt, rng, kerbOf, KERB, onCarriageway, roadLift } from './world.js';
 
 export const roadSignMats = [];
 const RANK = { motorway: 0, motorway_link: 0.5, trunk: 1, trunk_link: 1.5, primary: 2, primary_link: 2.5, secondary: 3, secondary_link: 3.5, tertiary: 4, tertiary_link: 4.5, unclassified: 5, residential: 6, living_street: 7 };
@@ -20,7 +20,8 @@ export function buildRoadSigns(scene, S, green) {
   const bump = k => counts[k] = (counts[k] || 0) + 1;
 
   // ---- hazard mask: buildings, water, rail, platforms (roads are not hazards here; poles sit just off them)
-  const m = W.meta, SZ = 2048, hc = document.createElement('canvas'); hc.width = hc.height = SZ;
+  const SZ = 2048, GR = grounds().map(g => g.meta), HD = new Uint8Array(SZ * SZ * GR.length); GR.forEach((m, mi) => {
+  const hc = document.createElement('canvas'); hc.width = hc.height = SZ;
   const hg = hc.getContext('2d', { willReadFrequently: true }), sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin);
   const path = (p, close) => { hg.beginPath(); p.forEach((q, i) => i ? hg.lineTo((q[0] - m.xmin) * sx, (q[1] - m.zmin) * sz) : hg.moveTo((q[0] - m.xmin) * sx, (q[1] - m.zmin) * sz)); if (close) hg.closePath(); };
   hg.fillStyle = '#000'; hg.fillRect(0, 0, SZ, SZ); hg.fillStyle = hg.strokeStyle = '#fff'; hg.lineJoin = 'round';
@@ -28,8 +29,9 @@ export function buildRoadSigns(scene, S, green) {
   hg.lineWidth = 1.4 * sx; for (const b of S.buildings) { path(b.p, true); hg.fill(); hg.stroke(); }
   for (const pl of S.platforms) { path(pl.p, true); hg.fill(); }
   hg.lineWidth = 9 * sx; for (const rl of S.rails) if (rl.kind !== 'tunnel') { hg.beginPath(); rl.pts.forEach((q, i) => i ? hg.lineTo((q.x - m.xmin) * sx, (q.z - m.zmin) * sz) : hg.moveTo((q.x - m.xmin) * sx, (q.z - m.zmin) * sz)); hg.stroke(); }
-  const HD = (() => { const d = hg.getImageData(0, 0, SZ, SZ).data, o = new Uint8Array(SZ * SZ); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; hc.width = hc.height = 1; return o; })();
-  const hazard = (x, z) => { const i = Math.floor((x - m.xmin) * sx), j = Math.floor((z - m.zmin) * sz); if (i < 2 || j < 2 || i >= SZ - 2 || j >= SZ - 2) return true; return HD[j * SZ + i] > 100 || (green && green.blocked && false); };
+  outside(m, hg, x => (x - m.xmin) * sx, z => (z - m.zmin) * sz);
+  { const d = hg.getImageData(0, 0, SZ, SZ).data, o = HD.subarray(mi * SZ * SZ, (mi + 1) * SZ * SZ); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; hc.width = hc.height = 1; } });
+  const hazard = (x, z) => { for (let k = 0; k < GR.length; k++) { const m = GR[k], i = Math.floor((x - m.xmin) / (m.xmax - m.xmin) * SZ), j = Math.floor((z - m.zmin) / (m.zmax - m.zmin) * SZ); if (i >= 2 && j >= 2 && i < SZ - 2 && j < SZ - 2) return HD[(k * SZ + j) * SZ + i] > 100; } return true; };
 
   // ---- road info and vertex index
   const RI = new Map(), vmap = new Map(), grid = new Map(), CELL = 25;

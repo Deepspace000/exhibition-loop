@@ -208,6 +208,7 @@ async function boot() {
   try { const m = await import('./tip.js'), tp = APP.tip = m.buildTip(scene, world.S); hooks.tick.push(() => tp.update(env.night)); } catch (e) { console.error('southern tip not built', e); }
   await loader.step('Boats and river', 0.94);
   const boats = APP.boats = buildBoats(scene, world.S, APP.tip); APP.life.people.place(byHand);
+  try { const m = await import('./racecourse.js'); const rc = APP.racecourses = m.buildRacecourses(scene, world.S); hooks.tick.push((sdt, dt) => rc.update(Math.min(sdt, dt * 4), camera, env.minutes / 60)); } catch (e) { console.error('racecourses not loaded', e); }
   const pk = APP.parkland = buildParkland(scene, world.S); hooks.tick.push((sdt, dt) => pk.update(dt, env.night));
   const fx = APP.nightfx = buildNightFx(scene, world.S); hooks.tick.push((sdt, dt) => fx.update(dt, env.night));
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
@@ -239,9 +240,10 @@ async function boot() {
   try { const m = await import('./views.js'); m.buildViews(APP); const q = await import('./interior.js'); hooks.tick.push(q.buildInteriors(APP).update); } catch (e) { console.error('views not loaded', e); }
   try { const m = await import('./stations.js'); const st = APP.stations = m.buildStations(APP); hooks.tick.push(st.update); } catch (e) { console.error('stations not loaded', e); }
   try { const m = await import('./escalators.js'); const es = APP.escalators = m.buildEscalators(APP); hooks.tick.push(es.update); } catch (e) { console.error('escalators not loaded', e); }
+  try { const m = await import('./central.js'); const A = Object.values(m.SITES).map(q => m.buildCentral(APP, q)); APP.central = { parts: A, blocked: (x, z) => A.some(q => q.blocked(x, z)) || !!APP.stations?.lineTaken?.(x, z) }; for (const q of A) hooks.tick.push(q.update); } catch (e) { console.error('Central not loaded', e); }
   try {                                   // everything on the platforms follows the slope of the track beside them
     const st = APP.stations, meshes = [scene.getObjectByName('platforms')]; for (const q of st?.P || []) if (q.esc && q.pl.bend) { const b = q.pl.bend, E = q.esc; q.pl.flat = (E.O[0] + E.U[0] * 6.5 - b.cx) * b.ax + (E.O[1] + E.U[1] * 6.5 - b.cz) * b.az; }
-    st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift); APP.life.people.ground(scene.getObjectByName('platforms')); APP.life.people.clearOut(APP.escalators?.blocked || (() => false));
+    st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift); APP.life.people.ground(scene.getObjectByName('platforms')); APP.life.people.clearOut((x, z) => APP.escalators?.blocked?.(x, z) || APP.central?.blocked(x, z));
   } catch (e) { console.error('platform slopes not applied', e); }
   try { const m = await import('./goto.js'); m.buildGoto(APP); } catch (e) { console.error('double click not loaded', e); }
   try { const m = await import('./photo.js'); APP.photo = m.buildPhoto(APP, resize); } catch (e) { console.error('photo button not loaded', e); }
@@ -264,7 +266,7 @@ async function boot() {
     want.set(0, 0, 0);
     if (x || y) { APP.follow = null; camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0); fwd.normalize(); const sp = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.65, 20, 700) * (fast ? 2.5 : 1) / Math.hypot(x, y); want.set(fwd.x * y - fwd.z * x, 0, fwd.z * y + fwd.x * x).multiplyScalar(sp); }
     vel.lerp(want, 1 - Math.exp(-dt * 9)); if (vel.lengthSq() < 0.01) return;
-    const m = world.S.meta, nx = THREE.MathUtils.clamp(controls.target.x + vel.x * dt, m.xmin, m.xmax) - controls.target.x, nz = THREE.MathUtils.clamp(controls.target.z + vel.z * dt, m.zmin, m.zmax) - controls.target.z;
+    const m = world.S.meta.bounds, nx = THREE.MathUtils.clamp(controls.target.x + vel.x * dt, m.xmin, m.xmax) - controls.target.x, nz = THREE.MathUtils.clamp(controls.target.z + vel.z * dt, m.zmin, m.zmax) - controls.target.z;
     controls.target.x += nx; controls.target.z += nz; camera.position.x += nx; camera.position.z += nz;
   };
   hooks.tick.push(() => APP.life.people.folk.end());      // after everybody has been placed

@@ -9,6 +9,9 @@ const SITES = [
   { name: 'Countess Street access, near Roma Street', at: [-1063, 998], shunt: [39, 53] },
   { name: 'Mayne yard, Breakfast Creek side', at: [880.5, -1646], shunt: [11, 13, 411, 31] },
   { name: 'Mayne, on the Exhibition line', at: [845, -1175] },
+  { name: 'Zillman Road, Hendra', at: [3592.9, -3541.2], pub: true, node: [3592.5, -3541] },      // node: where two pieces of the same road meet beside the rails
+  { name: 'Nudgee Road, northbound', at: [4431.1, -2650.3], pub: true, node: [4431.3, -2651.6] },
+  { name: 'Nudgee Road, southbound', at: [4423.6, -2651.1], pub: true },
 ];
 const PUBLIC = /^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living)/, nk = q => Math.round(q[0] * 2) + ',' + Math.round(q[1] * 2);
 
@@ -18,6 +21,7 @@ export function prepareCrossings(S) {
   const J = new Map(); S.roads.forEach((r, i) => { for (const q of r.p) { const k = nk(q); let L = J.get(k); if (!L) J.set(k, L = []); L.push(i); } });
   const far = (r, c) => Math.min(...r.p.map(q => Math.hypot(q[0] - c[0], q[1] - c[1]))), ok = r => r.k === 'service' && !(r.layer < 0); S.accessRoads = new Map();
   for (const s of SITES) {
+    if (s.pub) { const near = (q, c) => Math.hypot(q[0] - c[0], q[1] - c[1]) < 1.5, big = r => PUBLIC.test(r.k) && !/_link/.test(r.k) && r.w > 7; s.ri = s.node ? S.roads.findIndex(r => big(r) && near(r.p.at(-1), s.node)) : -1; if (s.node) s.r2 = S.roads.findIndex(r => big(r) && near(r.p[0], s.node)); else { let bd = 4; S.roads.forEach((r, i) => { if (big(r)) for (const q of resample(r.p, 2)) { const d = Math.hypot(q[0] - s.at[0], q[1] - s.at[1]); if (d < bd) { bd = d; s.ri = i; } } }); } if (s.node && !(s.r2 >= 0)) s.ri = -1; continue; }
     let ri = -1, bd = 12; S.roads.forEach((r, i) => { if (!ok(r)) return; for (const q of resample(r.p, 3)) { const d = Math.hypot(q[0] - s.at[0], q[1] - s.at[1]); if (d < bd - 0.01) { bd = d; ri = i; } } }); s.ri = ri; if (ri < 0) continue;
     const from = new Map([[ri, -1]]), Q = [ri]; let out = 0; S.accessRoads.set(ri, 2);
     while (Q.length) { const i = Q.shift(); if (i !== ri && far(S.roads[i], s.at) < 170 && !S.accessRoads.has(i)) S.accessRoads.set(i, 1); for (const q of S.roads[i].p) for (const j of J.get(nk(q))) { if (from.has(j)) continue; const r = S.roads[j]; if (PUBLIC.test(r.k) && !(r.layer < 0)) { if (out++ < 2) for (let k = i; k >= 0; k = from.get(k)) if (!S.accessRoads.has(k)) S.accessRoads.set(k, 1); } else if (ok(r)) { from.set(j, i); Q.push(j); } } }
@@ -34,7 +38,7 @@ export function buildCrossings(scene, S, APP) {
   const list = [], v = new THREE.Vector3();
   const mesh = (geos, mat, parent) => { const m = new THREE.Mesh(geos.length > 1 ? mergeGeometries(geos) : geos[0], mat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
   for (const site of SITES) {
-    if (!(site.ri >= 0)) continue; const rd = S.roads[site.ri], P = resample(rd.p, 5), D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    if (!(site.ri >= 0)) continue; const rd = S.roads[site.ri], PA = resample(rd.p, 5), LA = PA.reduce((a, q, i) => i ? a + Math.hypot(q[0] - PA[i - 1][0], q[1] - PA[i - 1][1]) : 0, 0), P = site.r2 >= 0 ? PA.concat(resample(S.roads[site.r2].p, 5).slice(1)) : PA, D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
     const at = d => { let i = 0; while (i < P.length - 2 && D[i + 1] < d) i++; const a = P[i], b = P[i + 1], l = D[i + 1] - D[i] || 1, f = (d - D[i]) / l; return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, tx: (b[0] - a[0]) / l, tz: (b[1] - a[1]) / l }; };
     // where the rails cross the road
     const hit = []; for (const r of S.rails) if (r.kind === 'surface') for (let i = 0; i < r.pts.length - 1; i++) { const c = r.pts[i], e = r.pts[i + 1]; if (Math.hypot(c.x - site.at[0], c.z - site.at[1]) > 40) continue;
@@ -49,7 +53,7 @@ export function buildCrossings(scene, S, APP) {
     const geo = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(new Float32Array(A), 8); geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 3)); geo.setIndex(I); const pad = new THREE.Mesh(geo, M.asphalt); pad.receiveShadow = true; g.add(pad); addDeck(A);
     const yAt = d => { const i = surf.findIndex(q => q[0] >= d); return i < 0 ? surf.at(-1)[1] : surf[i][1]; };
     const X = { name: site.name, x: (hit[0].x + hit.at(-1).x) / 2, z: (hit[0].z + hit.at(-1).z) / 2, y: hit[0].y, ri: site.ri, pos: 1, on: 0, off: 9, sig: { st: [0] }, booms: [], lamps: [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0x2a0505, toneMapped: false })), runs: [], blink: 0, downs: 0 }; X.dir = at((d0 + d1) / 2);
-    X.approaches = [1, -1].map(dir => {
+    X.approaches = (rd.ow ? [1] : [1, -1]).map(dir => {
       const stop = dir > 0 ? d0 - m0 - 3.4 : d1 + m0 + 3.4, q = at(stop + dir * 1.2), T = new THREE.Vector3(q.tx * dir, 0, q.tz * dir), L = new THREE.Vector3(T.z, 0, -T.x), Z = T.clone().negate(), o = new THREE.Group(), y = yAt(stop + dir * 1.2), reach = w + 0.7;
       o.matrixAutoUpdate = false; o.matrix.makeBasis(L.clone().negate(), new THREE.Vector3(0, 1, 0), Z).setPosition(q.x + L.x * (w / 2 + 0.75), y, q.z + L.z * (w / 2 + 0.75)); g.add(o);      // local x = across the road, z = towards the driver
       mesh([cyl(0.06, 4.1, 0, 1.85, 0), box(0.5, 0.5, 0.5, 0, 0.05, 0), box(0.34, 0.62, 0.3, 0, 0.75, -0.28)], M.steel, o);
@@ -60,7 +64,7 @@ export function buildCrossings(scene, S, APP) {
       const boom = new THREE.Group(); boom.position.set(0, 1.0, -0.28); o.add(boom); const wh = [], re = []; for (let k = 0, x = 0.2; x < reach; k++, x += 0.7) (k % 2 ? wh : re).push(box(Math.min(0.7, reach - x), 0.11, 0.05, x + Math.min(0.7, reach - x) / 2, 0, 0)); mesh(re, M.red, boom); mesh(wh, M.white, boom); mesh([box(0.7, 0.2, 0.14, -0.35, 0, 0), cyl(0.12, 0.4, 0, 0, 0, 'z')], M.black, boom);
       [0.35, 0.65, 0.97].forEach((f, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), X.lamps[i % 2]); m.position.set(reach * f, 0.1, 0); boom.add(m); }); X.booms.push(boom);
       const c = at(stop), line = new THREE.Mesh(new THREE.BoxGeometry(w / 2 - 0.3, 0.02, 0.4), M.white); line.matrixAutoUpdate = false; line.matrix.makeBasis(L.clone().negate(), new THREE.Vector3(0, 1, 0), Z).setPosition(c.x + L.x * w / 4, yAt(stop) + 0.02, c.z + L.z * w / 4); g.add(line);
-      return { ri: site.ri, d: stop, dir, j: X.sig, g: 0 };
+      const next = site.r2 >= 0 && stop > LA; return { ri: next ? site.r2 : site.ri, d: next ? stop - LA : stop, dir, j: X.sig, g: 0 };
     });
     // which timetabled lines come through, and how far along them
     X.find = () => { for (const R of Object.values(APP.sim.routes)) { let b = null; for (let d = 0; d < R.L; d += 1) { R.pos(d, v); for (const h of hit) { const e = Math.hypot(v.x - h.x, v.z - h.z); if (e < 1.6 && Math.abs(v.y - h.y) < 3 && (!b || e < b.e)) b = { e, d }; } } if (b) X.runs.push({ R, d: b.d }); } };
@@ -68,7 +72,7 @@ export function buildCrossings(scene, S, APP) {
     list.push(X);
   }
   function busy(X) {
-    for (const { R, d } of X.runs) for (const T of APP.sim.trains) { if (T.R !== R) continue; let e = d - (T.ds ?? T.d); if (R.loop) { e = ((e % R.L) + R.L) % R.L; if (e > R.L - T.len - 40) e -= R.L; } if (e < -T.len - 8) continue; if (e <= 4) return true; if (e < Math.max(50, T.v * 20) && (T.v > 0.4 || e < 22)) return true; }
+    for (const { R, d } of X.runs) for (const T of APP.sim.trains) { if (T.R !== R) continue; let e = d - (T.ds ?? T.d); if (R.loop) { e = ((e % R.L) + R.L) % R.L; if (e > R.L - T.len - 40) e -= R.L; } if (e < -T.len - 8) continue; if (e <= 4) return true; if (e < Math.max(50, T.v * 26 + 50) && (T.v > 0.4 || e < 22) || T.state === 'dwell' && T.dwell < 5 && e < 110) return true; }
     const H = X.shunt; if (H) { const f = H.s - H.at, b = f - H.len; if (f > -7 && b < 7) return true; if (H.v && (H.dir > 0 ? f < 0 && -f < Math.max(45, H.v * 16) : b > 0 && b < Math.max(45, H.v * 16))) return true; }
     return false;
   }

@@ -1,6 +1,6 @@
 # Brisbane Trains: Exhibition Loop
 
-A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane, Roma Street, Central, Fortitude Valley, Bowen Hills and the Exhibition loop, with the city around it at real size.
+A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane, Roma Street, Central, Fortitude Valley, Bowen Hills, the Exhibition loop and the Doomben line, with the city and suburbs around it at real size.
 
 **Play it:** open the GitHub Pages link for this repository in Chrome or Edge on a PC with a decent graphics card.
 
@@ -8,6 +8,9 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 
 - Every track in the area from map data, with elevations solved so tunnels, bridges and cuttings sit correctly. Track positions were checked against the Queensland Government rail centrelines: the median difference is about 1 m.
 - NGR (700 series) and IMU/SMU trains running to a timetable on the Suburban, Main and Ferny Grove lines, plus an Exhibition loop service (Roma Street, Central, Fortitude Valley, Mayne Fork, Exhibition, Normanby, Roma Street).
+- The Doomben line: Albion, Wooloowin, Eagle Junction, Clayfield, Hendra, Ascot and Doomben, with each station built to look like the real one. One train at a time uses the single track, and trains turn back at Doomben.
+- The suburbs along it, with about 7,600 more buildings in the style of each suburb: workers' cottages in Albion, gabled timber houses in Wooloowin, Queenslanders, stucco houses and brick flats in Clayfield, large white houses in Ascot and new rendered houses in Hendra. Eagle Farm and Doomben racecourses have grandstands and horses on the track.
+- Central station has its concourse over the tracks, with twelve moving escalators: eight between the platforms and the concourse, and four in two flights up from Ann Street.
 - Four-aspect signals with route locking, platform starters, AWS magnets, speed boards and stop marks. Run numbers follow the Queensland Rail pattern.
 - The southern tip of the city: the City Botanic Gardens, Parliament House, Old Government House, the Riverstage, South Bank, the Riverside Expressway with moored boats, and the Captain Cook, Kangaroo Point, Goodwill and Neville Bonner bridges.
 - Lined railway tunnels with concrete mouths, lamps, walkways and tiled station halls.
@@ -23,7 +26,7 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 - Double click (or double tap) anywhere on the map to go there.
 - Crowds and traffic that follow the time and day: packed trains and full platforms in the weekday peaks, busy footpaths at lunch, a very busy Friday night in Fortitude Valley, and empty streets at 3 am. Pick the day and jump to a time from the panel.
 - Walk inside any train, get off at a station, walk the platforms and the streets, and get on another train. Cars stop for you.
-- Three level crossings with flashing lights and boom gates: one on the Exhibition line at Mayne and two on sidings, where a works locomotive crosses. Cars wait at the stop line.
+- Level crossings with flashing lights and boom gates: Zillman Road at Hendra, Nudgee Road near Doomben, one on the Exhibition line at Mayne and two on sidings, where a works locomotive crosses. Cars wait at the stop line.
 - Works on an iPad in Safari (iPadOS 16.4 or newer) with a lighter picture that loads by itself. One finger turns the view, two fingers move the map and zoom, and a round stick on the screen walks. Share, then Add to Home Screen, opens it full screen.
 - Every panel can be moved by its title bar, resized from any corner and minimised. The layout is remembered. "Put panels back" returns everything to its normal place.
 - The Windows app checks for an update every time it starts, downloads it and offers a restart. The main menu shows how the check went and has a "Check for update" button.

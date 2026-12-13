@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { openLawns } from './parkland.js';
-import { W, hAt, rng, resample, kerbOf, KERB, onCarriageway } from './world.js';
+import { W, grounds, outside, hAt, rng, resample, kerbOf, KERB, onCarriageway } from './world.js';
 
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 const polyArea = p => { let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(A) / 2; };
@@ -67,8 +67,9 @@ function birdGeo() {
 }
 
 export function buildGreen(scene, S) {
-  const m = W.meta, r = rng(2026), SZ = 2048;
+  const r = rng(2026), SZ = 2048, GR = grounds().map(g => g.meta), D = new Uint8Array(SZ * SZ * GR.length), m = W.meta;
   // ---- mask: red = blocked (building, road, track, water), green = park
+  GR.forEach((m, mi) => {
   const c = document.createElement('canvas'); c.width = c.height = SZ; const g = c.getContext('2d', { willReadFrequently: true });
   const sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin), X = x => (x - m.xmin) * sx, Z = z => (z - m.zmin) * sz;
   const path = (p, close) => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[1])) : g.moveTo(X(q[0]), Z(q[1]))); if (close) g.closePath(); };
@@ -81,8 +82,9 @@ export function buildGreen(scene, S) {
   g.strokeStyle = '#0000ff'; for (const rd of S.roads) { if (rd.layer < 0) continue; g.lineWidth = (rd.w + (rd.w > 4 ? 1.6 : 0.8)) * sx; path(rd.p); g.stroke(); }
   g.strokeStyle = '#ff0000'; g.lineWidth = 15 * sx; for (const rl of S.rails) if (rl.kind !== 'tunnel') { g.beginPath(); rl.pts.forEach((q, i) => i ? g.lineTo(X(q.x), Z(q.z)) : g.moveTo(X(q.x), Z(q.z))); g.stroke(); }
   g.fillStyle = '#00ffff'; for (const a of openLawns(S)) { path(a.p); g.fill(); }      // open lawns and flower gardens: no trees
-  const D = (() => { const d = g.getImageData(0, 0, SZ, SZ).data, o = new Uint8Array(SZ * SZ); for (let i = 0; i < o.length; i++) o[i] = (d[i * 4] > 60 ? 1 : 0) | (d[i * 4 + 1] > 128 ? 2 : 0) | (d[i * 4 + 2] > 60 ? 4 : 0); c.width = c.height = 1; return o; })();      // one byte a spot: 1 = blocked, 2 = park, 4 = road
-  const at = (x, z) => { const i = Math.floor(X(x)), j = Math.floor(Z(z)); return (i < 3 || j < 3 || i >= SZ - 3 || j >= SZ - 3) ? -1 : j * SZ + i; };
+  g.fillStyle = '#ff0000'; outside(m, g, X, Z);
+  { const d = g.getImageData(0, 0, SZ, SZ).data, o = D.subarray(mi * SZ * SZ, (mi + 1) * SZ * SZ); for (let i = 0; i < o.length; i++) o[i] = (d[i * 4] > 60 ? 1 : 0) | (d[i * 4 + 1] > 128 ? 2 : 0) | (d[i * 4 + 2] > 60 ? 4 : 0); c.width = c.height = 1; } });      // one byte a spot: 1 = blocked, 2 = park, 4 = road
+  const at = (x, z) => { for (let k = 0; k < GR.length; k++) { const m = GR[k], i = Math.floor((x - m.xmin) / (m.xmax - m.xmin) * SZ), j = Math.floor((z - m.zmin) / (m.zmax - m.zmin) * SZ); if (i >= 3 && j >= 3 && i < SZ - 3 && j < SZ - 3) return (k * SZ + j) * SZ + i; } return -1; };
   const blocked = (x, z) => { if (Math.hypot(x + 314, z - 1518) < 24) return true; const o = at(x, z); return o < 0 || (D[o] & 5) > 0; };
   const hard = (x, z) => { const o = at(x, z); return o < 0 || (D[o] & 1) > 0; };            // buildings, water, track: not just road
   const inPark = (x, z) => { const o = at(x, z); return o >= 0 && (D[o] & 3) === 2; };

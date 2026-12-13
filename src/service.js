@@ -10,7 +10,7 @@ const classOf = (T, set) => T.kind === 'NGR' ? 'NGR' : set < 200 ? 'IMU' : 'SMU'
 
 import { trainLoad } from './crowds.js';
 
-const ORDER = ['SBK', 'SBE', 'RS', 'C', 'FV', 'BH', 'EX'];      // south to north
+const ORDER = ['SBK', 'SBE', 'RS', 'C', 'FV', 'BH', 'EX', 'AL', 'WO', 'EJ', 'CF', 'HD', 'AS', 'DO'];      // south to north
 export function buildService(APP) {
   const { sim, env, hooks, world } = APP, S = world.S, routes = Object.values(sim.routes).filter(R => R.svc), mod = (a, n) => ((a % n) + n) % n;
   let seed = 4711; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -39,6 +39,7 @@ export function buildService(APP) {
   // ---- events
   const news = [], listeners = [], say = (kind, T, text) => { const e = { kind, T, text, t: sim.t }; news.unshift(e); news.length = Math.min(news.length, 40); for (const f of listeners) f(e); };
   sim.onEvent = (kind, T) => {
+    if (kind === 'turn') { const pax = T.pax; T.log = null; T.carW = null; init(T, true); T.pax = Math.round(pax * 0.25); spread(T); T.log.set(0, { arr: sim.t, off: 0, on: 0, late: 0 }); say(kind, T, `${T.run} goes back from ${T.R.stop(0).name} to ${T.dest}`); return; }
     init(T, kind === 'enter'); const i = T.si, n = next(T);
     if (kind === 'enter') say(kind, T, `${T.run} to ${T.dest} has arrived on the map, ${T.R.svc.label} line${n ? `. Due ${n.st.name} platform ${n.st.plat} at ${clock(sim.t + n.t)}` : ''}`);
     else if (kind === 'arrive') {
@@ -68,7 +69,7 @@ export function buildService(APP) {
     for (const R of routes) R.stops.forEach((s, k) => {
       if (s.st !== st) return;
       for (const T of sim.trains) if (T.R === R) for (let i = T.si; i < T.si + R.stops.length; i++) { const q = R.stop(i); if (!q || R.stopD(i) === Infinity) break; if (q === s) { out.push({ t: eta(T, i), dest: T.dest, plat: s.plat, T, at: T.state === 'dwell' && i === T.si, late: late(T) }); break; } }
-      if (!R.loop) for (let n = 0; n < 3; n++) { const t = Math.max(0, R.lastSpawn + R.svc.headway * (n + 1) - sim.t) + cum(R, s.d) + (k + 1) * EXTRA + R.stops.slice(0, k).reduce((a, q) => a + dwell(q.st), 0), d = R.svc.dests[(R.seq + n) % R.svc.dests.length]; out.push({ t, dest: d[0], plat: s.plat }); }
+      if (!R.loop && R.svc.offset < 1e9) for (let n = 0; n < 3; n++) { const t = Math.max(0, R.lastSpawn + R.svc.headway * (n + 1) - sim.t) + cum(R, s.d) + (k + 1) * EXTRA + R.stops.slice(0, k).reduce((a, q) => a + dwell(q.st), 0), d = R.svc.dests[(R.seq + n) % R.svc.dests.length]; out.push({ t, dest: d[0], plat: s.plat }); }
     });
     return out.sort((a, b) => a.t - b.t).slice(0, max);
   }

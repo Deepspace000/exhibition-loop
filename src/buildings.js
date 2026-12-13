@@ -2,6 +2,7 @@
 // pitched iron and tile roofs, verandahs, stilts, awnings and rooftop plant.
 import * as THREE from 'three';
 import { hAt, rng, resample } from './world.js';
+import { suburbHouse, suburbSpecial } from './suburbs.js';
 import { placeLandmarks, buildLandmarks } from './landmarks.js';
 
 export const buildingUniforms = { uNight: { value: 0 }, uClock: { value: 0 }, uLate: { value: 0 } };
@@ -52,7 +53,7 @@ export function buildBuildings(scene, S) {
   const sets = { main: new Buf(), over: new Buf() }, col = new THREE.Color();
   // roads, to find which side of a building faces the street
   const RH = new Map(), RC = 16, DRIVE = { residential: 1, tertiary: 1, secondary: 1, primary: 1, unclassified: 1, living_street: 1, pedestrian: 1, trunk: 1, service: 1 };
-  for (const rd of S.roads) { if (!DRIVE[rd.k] || rd.layer < 0) continue; for (const q of resample(rd.p, 8)) { const k = Math.floor(q[0] / RC) + ',' + Math.floor(q[1] / RC); let a = RH.get(k); if (!a) RH.set(k, a = []); a.push(q); } }
+  for (const rd of S.roads) { if (!DRIVE[rd.k] || rd.layer < 0) continue; for (const q of resample(rd.p, 8)) { const k = Math.floor(q[0] / RC) + ',' + Math.floor(q[1] / RC); let a = RH.get(k); if (!a) RH.set(k, a = []); a.push([q[0], q[1], rd.w]); } }
   const nearRoad = (x, z, rad) => {
     let best = null, bd = rad * rad; const n = Math.ceil(rad / RC), ci = Math.floor(x / RC), cj = Math.floor(z / RC);
     for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) { const a = RH.get(i + ',' + j); if (a) for (const q of a) { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) { bd = d; best = q; } } }
@@ -104,7 +105,7 @@ export function buildBuildings(scene, S) {
     }
   };
 
-  let nHouse = 0, nVer = 0;
+  let nHouse = 0, nVer = 0; const KIT = { S, poly, box, walls, pitched, nearRoad, setBase: y => { base = y; }, setLook: (s, h) => { seed = s; bh = h; } };
   placeLandmarks(S);
   T = sets.main;
   { const hexes = new Map(); let kind = 0;
@@ -143,6 +144,8 @@ export function buildBuildings(scene, S) {
       continue;
     }
 
+    if (b.sub && suburbSpecial(b, p, area, cx, cz, o, KIT)) continue;
+    if (b.sub && suburbHouse(b, p, area, cx, cz, o, KIT)) { nHouse++; continue; }
     if (small) {           // ------------------------------------------------ houses
       nHouse++;
       const v = r(), bm = b.bm, variant = bm === 'brick' ? 1 : bm === 'wood' ? 0 : bm ? 2 : v < 0.56 ? 0 : v < 0.8 ? 1 : 2, wall = b.wc ? hexOf(b.wc) : variant === 0 ? BOARD[(r() * BOARD.length) | 0] : variant === 1 ? BRICK[(r() * BRICK.length) | 0] : RENDER[(r() * RENDER.length) | 0];

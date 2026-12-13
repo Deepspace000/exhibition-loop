@@ -1,0 +1,141 @@
+"""Builds one new section of the model (one railway line and the suburbs along it) as its own file, data/lines/<name>.json, which the viewer joins to the rest at a seam.
+The finished city in data/scene.json is never changed.   python tools/make_line.py doomben
+Sources: OpenStreetMap, Overture buildings, Queensland laser survey (ground). tools/lines/<name>.py holds what is particular to each line."""
+import json, math, os, re, sys, base64, collections, heapq, numpy as np
+from scipy.ndimage import distance_transform_edt
+from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix
+from scipy.sparse.linalg import spsolve
+from shapely.geometry import Polygon, LineString, Point, box
+from shapely.ops import unary_union
+from shapely.prepared import prep
+from shapely.strtree import STRtree
+HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, '..', 'data'); NAME = sys.argv[1]
+CFG = {}; exec(open(os.path.join(HERE, 'lines', NAME + '.py'), encoding='utf8').read(), CFG); SRC = os.path.join(D, CFG['FOLDER'])
+S = json.load(open(os.path.join(D, 'scene.json'), encoding='utf8')); M = S['meta']; CELL = 5
+xz = lambda la, lo: ((lo - 153.027) * 98782.386, -(la + 27.455) * 110750.0)
+gx = lambda c: xz(c['lat'], c['lon'])
+r1 = lambda v: round(float(v), 1)
+r2 = lambda v: round(float(v), 2)
+load = lambda n: json.load(open(os.path.join(SRC, n + '.json'), encoding='utf8'))['elements']
+POLY = [tuple(q) for q in CFG['POLY']]; PG = Polygon(POLY); assert PG.is_valid; pn = prep(PG); core = box(M['xmin'], M['zmin'], M['xmax'], M['edge'])
+X0, Z0, X1, Z1 = CFG['GRID']; NX, NZ = round((X1 - X0) / CELL) + 1, round((Z1 - Z0) / CELL) + 1; print('section', round(PG.area / 1e6, 2), 'square km, grid', NX, NZ)
+geoms = lambda g: list(g.geoms) if hasattr(g, 'geoms') else [g]
+
+# ================================================================ ground
+LID = np.load(os.path.join(SRC, 'lidar.npy')).astype(float); bad = np.isnan(LID)
+if bad.any():
+    ii = distance_transform_edt(bad, return_distances=False, return_indices=True); LID = LID[ii[0], ii[1]]
+pad = np.pad(LID, 2, mode='edge'); acc = np.zeros((NZ, NX))
+for a in range(-1, 2):
+    for b in range(-1, 2): acc += pad[2 + a:2 + a + LID.shape[0], 2 + b:2 + b + LID.shape[1]][::4, ::4]
+H0 = np.maximum(acc / 9, -1)
+cg = lambda s: np.frombuffer(base64.b64decode(s), '<i2').astype(float).reshape(M['nz'], M['nx']) / 10
+CH, CH0 = cg(S['height']), cg(S['height0'])
+def lid(x, z, k=1):
+    i = min(max(int(round((x - X0) / 1.25)), k), LID.shape[1] - 1 - k); j = min(max(int(round((z - Z0) / 1.25)), k), LID.shape[0] - 1 - k)
+    return float(np.median(LID[j - k:j + k + 1, i - k:i + k + 1]))
+def samp(G, x, z):
+    fx = min(max((x - X0) / CELL, 0), NX - 1.001); fz = min(max((z - Z0) / CELL, 0), NZ - 1.001); i, j = int(fx), int(fz); a, b = fx - i, fz - j
+    return G[j, i] * (1 - a) * (1 - b) + G[j, i + 1] * a * (1 - b) + G[j + 1, i] * (1 - a) * b + G[j + 1, i + 1] * a * b
+
+# ================================================================ railway
+RE = load('rail'); tags = {e['id']: e.get('tags', {}) for e in RE if e['type'] == 'node'}; XY = {}; ways = {}; CY = {}
+for r in S['rails']:
+    for n, q in zip(r['n'], r['p']): CY[n] = q[1]; XY[n] = (q[0], q[2])
+coreids = {r['id'] for r in S['rails']}
+for e in RE:
+    if e['type'] != 'way' or e.get('tags', {}).get('railway') != 'rail' or e['id'] in coreids: continue
+    g = [gx(q) for q in e['geometry']]
+    if not any(pn.contains(Point(q)) for q in g): continue
+    for n, q in zip(e['nodes'], g): XY.setdefault(n, q)
+    t = e['tags']
+    ways[e['id']] = dict(id=e['id'], n=e['nodes'], name=t.get('name', ''), kind='bridge' if t.get('bridge') else 'surface', layer=int(t.get('layer', 0) or 0), service=t.get('service', ''),
+                         ms=int(t['maxspeed']) if str(t.get('maxspeed', '')).isdigit() else 0, elec=t.get('electrified') == 'contact_line')
+for w in CFG.get('SKIP', []): ways.pop(w, None)
+OUTL = PG.buffer(-2)      # rails end 2 m inside the edge of the model
+for w in list(ways.values()):      # cut at the outer edge; keep what lies in this section or in the city
+    keep = [pn.contains(Point(XY[n])) or n in CY or core.contains(Point(XY[n])) for n in w['n']]
+    if all(keep): continue
+    a = keep.index(True); b = len(keep) - 1 - keep[::-1].index(True); ids = w['n'][a:b + 1]; full = w['n']
+    for side, k in ((0, a), (1, b)):
+        o = k - 1 if side == 0 else k + 1
+        if not 0 <= o < len(keep): continue
+        p, q = XY[full[k]], XY[full[o]]; x = LineString([p, q]).intersection(OUTL)
+        if x.is_empty or x.length < 1: continue
+        e = x.coords[-1] if math.dist(x.coords[0], p) < 1 else x.coords[0]; nid = 8900000000000 + w['id'] % 1000000000 * 2 + side; XY[nid] = e
+        ids = [nid] + ids if side == 0 else ids + [nid]
+    w['n'] = ids
+    if len(ids) < 2: del ways[w['id']]
+loose = {n for r in S['rails'] for n, q in zip(r['n'], r['p']) if q[2] < M['zmin'] - 1 and pn.contains(Point(q[0], q[2]))}      # ends of the city's tracks that reach into this section: their height is worked out again
+allw = list(ways.values()) + [dict(id=r['id'], n=r['n'], kind=r['kind'], layer=r['layer'], city=1) for r in S['rails'] if any(n in loose for n in r['n'])]
+ids = sorted({n for w in allw for n in w['n']}); ix = {n: i for i, n in enumerate(ids)}; P = np.array([XY[n] for n in ids]); N = len(ids); cnt = collections.Counter()
+for w in allw:
+    for n in w['n']: cnt[n, w['kind']] += 1
+kind = np.array(['surface' if cnt[n, 'surface'] else 'bridge' for n in ids]); fixed = np.array([n in CY and n not in loose for n in ids]); g0 = np.array([lid(*q) for q in P])
+tgt = np.where(fixed, [CY.get(n, 0) for n in ids], g0 + .4); w_ = np.where(fixed, 1e5, np.where(kind == 'surface', .02, 1e-5)); I, J, V = [], [], []
+def term(a, b, w):
+    for i, x in zip(a, b):
+        for j, y_ in zip(a, b): I.append(i); J.append(j); V.append(w * x * y_)
+adj = collections.defaultdict(list)
+for w in allw:
+    for a, b in zip(w['n'], w['n'][1:]):
+        a, b = ix[a], ix[b]; l = max(2, math.dist(P[a], P[b])); adj[a].append((b, l)); adj[b].append((a, l))
+for n in range(N):
+    for x in range(len(adj[n])):
+        for k in range(x + 1, len(adj[n])):
+            a, la = adj[n][x]; b, lb = adj[n][k]
+            if ((P[a] - P[n]) / la) @ ((P[b] - P[n]) / lb) < -.9: term([a, n, b], [1 / la, -1 / la - 1 / lb, 1 / lb], 260)
+for a, b in cKDTree(P).query_pairs(8): term([a, b], [1, -1], .02)
+y = spsolve(coo_matrix((V + list(w_ + 1e-7), (I + list(range(N)), J + list(range(N)))), shape=(N, N)).tocsc(), w_ * tgt); Y = {n: float(y[i]) for n, i in ix.items()}
+print('rails', len(ways), 'points', N, 'rail above ground', np.percentile((y - g0)[~fixed], [0, 5, 50, 95, 100]).round(2), 'steepest %', round(max(abs(y[a] - y[b]) / l * 100 for a in adj for b, l in adj[a] if l > 8), 2))
+for n, q in CY.items(): Y.setdefault(n, q)
+out = dict(id=NAME, title=CFG['TITLE'], meta=dict(xmin=X0, xmax=X1, zmin=Z0, zmax=Z1, cell=CELL, nx=NX, nz=NZ, poly=[list(q) for q in POLY]))
+out['rails'] = [dict(w, p=[[r2(XY[n][0]), r2(Y[n]), r2(XY[n][1])] for n in w['n']]) for w in ways.values()]
+out['railY'] = {str(n): r2(Y[n]) for n in loose}      # new heights for the ends of the city's tracks
+H = H0.copy(); bd = np.full(H.shape, 1e9); tg = np.zeros(H.shape)      # the ground follows the railway
+for w in allw:
+    if w['kind'] != 'surface': continue
+    for a, b in zip(w['n'], w['n'][1:]):
+        p, q = XY[a], XY[b]; m = max(1, int(math.dist(p, q) / 2))
+        for k in range(m + 1):
+            x, z, yy = p[0] + (q[0] - p[0]) * k / m, p[1] + (q[1] - p[1]) * k / m, Y[a] + (Y[b] - Y[a]) * k / m
+            i, j = int(round((x - X0) / CELL)), int(round((z - Z0) / CELL)); i0, i1, j0, j1 = max(0, i - 3), min(NX, i + 4), max(0, j - 3), min(NZ, j + 4)
+            if i0 >= i1 or j0 >= j1: continue
+            dd = np.hypot((X0 + np.arange(i0, i1) * CELL)[None] - x, (Z0 + np.arange(j0, j1) * CELL)[:, None] - z); sb = bd[j0:j1, i0:i1]; ms = dd < sb; sb[ms] = dd[ms]; tg[j0:j1, i0:i1][ms] = yy
+f = np.clip((10 - bd) / 5, 0, 1); f = f * f * (3 - 2 * f); H = H * (1 - f) + (tg - .55) * f
+ci, cj = round((X0 - M['xmin']) / CELL), round((Z0 - M['zmin']) / CELL)      # the same ground heights along the seam as in the city
+assert abs(M['xmin'] + ci * CELL - X0) < 1e-3 and abs(M['zmin'] + cj * CELL - Z0) < 1e-3
+for j in range(NZ):
+    for i in range(NX):
+        a, b = i + ci, j + cj
+        if 0 <= a < M['nx'] and 0 <= b < M['nz']: H[j, i] = CH[b, a]; H0[j, i] = CH0[b, a]
+
+# ================================================================ points on the railway
+out['railnodes'] = [dict(id=n, r=t['railway'], x=r2(XY[n][0]), z=r2(XY[n][1]), y=r2(Y[n]), name=t.get('name', ''), ref=t.get('ref', ''), t={}) for n, t in tags.items()
+                    if t.get('railway') in ('switch', 'buffer_stop') and n in Y and n in XY and pn.contains(Point(XY[n]))]
+rt = cKDTree(P)
+for e in RE:
+    t = e.get('tags', {})
+    if e['type'] == 'node' and t.get('railway') == 'station' and t.get('name') in CFG['STATIONS']:
+        x, z = gx(e); out['railnodes'].append(dict(id=e['id'], r='station', x=r2(x), z=r2(z), y=r2(y[rt.query((x, z))[1]]), name=t['name'], ref='', t={}))
+out['platforms'] = []; PL = {}
+for e in RE:
+    t = e.get('tags', {})
+    if e['type'] != 'way' or t.get('railway') != 'platform' or 'geometry' not in e or e['id'] in CFG.get('NOPLAT', ()): continue
+    p = [gx(q) for q in e['geometry']]; cx, cz = np.mean(p, 0)
+    if not pn.contains(Point(cx, cz)): continue
+    st = min(CFG['STATIONS'], key=lambda s: min(math.hypot(q['x'] - cx, q['z'] - cz) for q in out['railnodes'] if q['r'] == 'station' and q['name'] == s)); ref = t.get('ref', '')
+    out['platforms'].append(dict(ref=ref, name=f'{st} station, platform {ref}', layer=0, y=r2(np.median([y[rt.query(q)[1]] for q in p])), p=[[r2(a), r2(b)] for a, b in p])); PL[st, ref] = p
+print('platforms', [q['name'].replace(' station, platform', '') for q in out['platforms']])
+G = collections.defaultdict(dict)
+for w in list(ways.values()) + S['rails']:
+    for a, b in zip(w['n'], w['n'][1:]): G[a][b] = G[b][a] = w
+exec(open(os.path.join(HERE, 'line_routes.py'), encoding='utf8').read())
+exec(open(os.path.join(HERE, 'line_town.py'), encoding='utf8').read())
+out['height'] = base64.b64encode(np.round(H * 10).astype('<i2').tobytes()).decode(); out['height0'] = base64.b64encode(np.round(H0 * 10).astype('<i2').tobytes()).decode()
+OLD = box(M['xmin'], M['zmin'], M['xmax'], M['edge']).union(Polygon([(M['tip'][0][0], M['edge'] - 60)] + [tuple(q) for q in M['tip']] + [(M['tip'][-1][0], M['edge'] - 60)]))
+u = OLD.buffer(.02, join_style=2).union(PG); u = max(geoms(u), key=lambda q: q.area); assert u.geom_type == 'Polygon' and not u.interiors; out['meta']['outline'] = [[round(a, 3), round(b, 3)] for a, b in u.exterior.coords[:-1]]; b = u.bounds
+out['meta']['bounds'] = dict(xmin=b[0], zmin=b[1], xmax=b[2], zmax=b[3]); print('outline', len(out['meta']['outline']), 'points, bounds', [round(v) for v in b])
+out['base'] = dict(roads=len(S['roads']), signals=len(S['signals']), buildings=len(S['buildings']))
+F = os.path.join(D, 'lines', NAME + '.json'); json.dump(out, open(F, 'w', encoding='utf8'), separators=(',', ':'), ensure_ascii=False); print(F, os.path.getsize(F) // 1024, 'KB')

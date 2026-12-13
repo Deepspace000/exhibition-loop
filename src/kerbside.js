@@ -78,7 +78,8 @@ export function buildKerbside(scene, S) {
         const nopark = np[i], vo = nopark ? 0.5 : 0, base = B.p.length / 3;
         for (const j of [i, i + 1]) for (const [off, v] of [[inner, v0], [hw + K.w, 1]]) {
           const x = pts[j][0] - T[j][1] * off * s, z = pts[j][1] + T[j][0] * off * s;
-          B.p.push(x, hAt(x, z) + lift + (v > 0 ? 0.03 : 0), z); B.uv.push(D[j] / 6, vo + Math.max(0.002, v) * 0.498);
+          let y = hAt(x, z); if (v > 0) { const c = o => hAt(pts[j][0] - T[j][1] * o * s, pts[j][1] + T[j][0] * o * s), y0 = c(inner); for (const f of [0.3, 0.55, 0.8]) y = Math.max(y, Math.min(y + 0.9, y0 + (c(inner + (hw + K.w - inner) * f) - y0) / f)); }      // beside a bank the path must not dip under the ground
+          B.p.push(x, y + lift + (v > 0 ? 0.03 : 0), z); B.uv.push(D[j] / 6, vo + Math.max(0.002, v) * 0.498);
         }
         if (s < 0) B.idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3); else B.idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
       }

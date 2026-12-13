@@ -1,4 +1,6 @@
 // Station detail: textured canopies, platform surfaces, furniture, signs, adverts, live departure monitors, Roma Street concourse and escalators.
+import { centralPlan, SITES } from './central.js';
+import { buildLineStations, LOOK } from './linestations.js';
 import * as THREE from 'three';
 import { pick, settle } from './device.js';
 import { lampLight, lampLit } from './figure.js';
@@ -90,7 +92,7 @@ export function buildStations(APP) {
   // ---- stations by name
   const stn = S.railnodes.filter(n => n.r === 'station' && n.name), tmp = [0, 0, 0, 0, 0];
   const stationOf = (x, z) => { let best = null, bd = 330; for (const n of stn) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n.name; } } return best; };
-  const CODE = { 'Roma Street': 'RS', 'Central': 'C', 'Fortitude Valley': 'FV', 'Bowen Hills': 'BH', 'Exhibition': 'EX', 'Wilston': 'WL', 'South Brisbane': 'SBE', 'South Bank': 'SBK' };
+  const CODE = { 'Roma Street': 'RS', 'Central': 'C', 'Fortitude Valley': 'FV', 'Bowen Hills': 'BH', 'Exhibition': 'EX', 'Wilston': 'WL', 'South Brisbane': 'SBE', 'South Bank': 'SBK', 'Albion': 'AL', 'Wooloowin': 'WO', 'Eagle Junction': 'EJ', 'Clayfield': 'CF', 'Hendra': 'HD', 'Ascot': 'AS', 'Doomben': 'DO' };
 
   // ---- platform analysis: polygon, track-side runs (smoothed edge curve with inward normals and widths)
   const P = [], seen = new Set();
@@ -182,7 +184,7 @@ export function buildStations(APP) {
   const tactMat = new THREE.MeshStandardMaterial({ map: ttex, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); lampLit(tactMat, 0.3); ttex.anisotropy = 16; ptex.anisotropy = 16;
 
   // ---- sign atlas, painted once; cells are cached by key
-  const AW = 2048, AH = 4608, fine = pick(1, 0.6, 0.4), [ac, ag] = cv(Math.round(AW * fine), Math.round(AH * fine)); ag.scale(ac.width / AW, ac.height / AH); ag.fillStyle = '#ffffff'; ag.fillRect(0, 0, AW, AH);
+  const AW = 2048, AH = 6144, fine = pick(1, 0.6, 0.4), [ac, ag] = cv(Math.round(AW * fine), Math.round(AH * fine)); ag.scale(ac.width / AW, ac.height / AH); ag.fillStyle = '#ffffff'; ag.fillRect(0, 0, AW, AH);
   let ax0 = 0, ay0 = 0, arow = 0; const cells = new Map();
   const cell = (key, w, h, paint) => {
     if (cells.has(key)) return cells.get(key); if (ax0 + w > AW) { ax0 = 0; ay0 += arow; arow = 0; } if (ay0 + h > AH) { console.warn('stations: atlas full', key); return [0, 0, 0.01, 0.01]; }
@@ -255,9 +257,9 @@ export function buildStations(APP) {
   const bbUV = [0, 1, 2, 3, 6, 13].map((k, i) => { const a = adSpecs[k], line = ['New album by Graeme Stoddart', 'New album by Uncle Albert', 'Now showing: The Great Hay Dispute', 'Four pies for ten dollars', 'Fresh this week. Ask for Mike', 'Find the right home, or the right shed'][i]; return cell('bb' + i, 640, 224, (g, w, h) => { g.fillStyle = a[2]; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, h * 0.7, w, h * 0.3); glyph(g, a[5], 100, h / 2 - 8, 150, a[4]); text(g, a[0], 390, 70, 56, a[3], 'Georgia', 'bold', 'center', 440); text(g, line, 390, 134, 30, a[3], 'Arial', 'normal', 'center', 440); g.fillStyle = a[4]; g.fillRect(190, 98, 400, 3); text(g, a[6], w / 2, h - 22, 22, a[3], 'Arial', 'bold', 'center', w - 40); }); });
   const lineMap = n => cell('map:' + n, 512, 160, (g, w, h) => {
     g.fillStyle = '#f4f2ea'; g.fillRect(0, 0, w, h); g.fillStyle = BLUE; g.fillRect(0, 0, w, 32); text(g, 'STATIONS ON THIS LINE', w / 2, 17, 20, '#fff');
-    const names = ['South Bank', 'South Brisbane', 'Roma Street', 'Central', 'Fortitude Valley', 'Bowen Hills', 'Exhibition'], sx = i => 44 + i * ((w - 88) / 6);
-    g.strokeStyle = ORANGE; g.lineWidth = 8; g.beginPath(); g.moveTo(sx(0), 86); g.lineTo(sx(6), 86); g.stroke();
-    names.forEach((s, i) => { const here = s === n; g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.lineWidth = 4; g.beginPath(); g.arc(sx(i), 86, here ? 11 : 7, 0, 6.3); g.fill(); g.stroke(); text(g, s, sx(i), i % 2 ? 118 : 56, 14, here ? '#c0392b' : '#111', 'Arial', here ? 'bold' : 'normal', 'center', i % 6 ? 122 : 84); });
+    const DB = ['Bowen Hills', 'Albion', 'Wooloowin', 'Eagle Junction', 'Clayfield', 'Hendra', 'Ascot', 'Doomben'], names = DB.indexOf(n) > 0 ? DB : ['South Bank', 'South Brisbane', 'Roma Street', 'Central', 'Fortitude Valley', 'Bowen Hills', 'Exhibition'], E = names.length - 1, sx = i => 44 + i * ((w - 88) / E);
+    g.strokeStyle = ORANGE; g.lineWidth = 8; g.beginPath(); g.moveTo(sx(0), 86); g.lineTo(sx(E), 86); g.stroke();
+    names.forEach((s, i) => { const here = s === n; g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.lineWidth = 4; g.beginPath(); g.arc(sx(i), 86, here ? 11 : 7, 0, 6.3); g.fill(); g.stroke(); text(g, s, sx(i), i % 2 ? 118 : 56, 14, here ? '#c0392b' : '#111', 'Arial', here ? 'bold' : 'normal', 'center', i % E ? 122 : 84); });
     text(g, n === 'Wilston' ? 'Wilston is not in the timetable' : 'You are at ' + n, w / 2, h - 12, 16, '#111', 'Arial', 'bold');
   });
   const flagCell = (num, n) => cell('flag:' + num + n, 94, 134, (g, w, h) => { g.fillStyle = ORANGE; g.fillRect(0, 0, w, h); text(g, 'Platform', w / 2, 13, 15, '#fff'); text(g, String(num || ''), w / 2, 58, 70, '#fff'); g.fillStyle = '#2b2f34'; g.fillRect(0, h - 36, w, 36); const a = n.split(' '); a.length > 1 ? a.forEach((t, i) => text(g, t, w / 2, h - 26 + i * 16, 15, '#fff', 'Arial', 'bold', 'center', w - 6)) : text(g, n, w / 2, h - 18, 17, '#fff', 'Arial', 'bold', 'center', w - 6); });
@@ -297,6 +299,7 @@ export function buildStations(APP) {
   const polyArea = p => { let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; } return A; };
   const dseg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / L2, 0, 1); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
   const dpoly = (p, x, z) => { if (inPoly(p, x, z)) return 0; let d = 1e9; for (let i = 0; i < p.length; i++) d = Math.min(d, dseg(x, z, p[i], p[(i + 1) % p.length])); return d; };
+  const cenPlan = centralPlan(P), ejPlan = centralPlan(P, SITES.junction), LS = buildLineStations(P, Acc, (x, z, y) => nearRail(x, z, y)), noRoom = (x, z) => cenPlan.taken(x, z) || ejPlan.taken(x, z) || LS.taken(x, z);
   const openP = P.filter(q => !q.under && q.main);
   const ER = [];       // existing roof slabs over open-air platforms
   S.buildings.forEach((b, bi) => {
@@ -365,14 +368,14 @@ export function buildStations(APP) {
 
   // ---- own canopies over the stretches of open-air platform the map data leaves bare
   const COV = { 'Roma Street': 0.62, 'Bowen Hills': 0.5, 'Exhibition': 0.75, 'Wilston': 0.35 };
-  const pillar = hex(0x7e868c), beamC = hex(0x6b7378), fasC = hex(0xd5d8da), gutC = hex(0x8d9498);
+  const pillar0 = hex(0x7e868c), beam0 = hex(0x6b7378), fas0 = hex(0xd5d8da), gutC = hex(0x8d9498);
   for (const q of openP) {
-    const r = q.main, n = r.pts.length, f = COV[q.name] || 0.4; if (r.L < 30 || (q.w || 0) < 3.6) continue;
-    const i0 = Math.floor(n * (0.5 - f / 2)), i1 = Math.floor(n * (0.5 + f / 2)), d0 = 1.5, wall = q.w, skinA = skin[q.name === 'Roma Street' ? 0 : 1];
+    const r = q.main, n = r.pts.length, LK = LOOK[q.name] || {}, f = LK.cov ?? COV[q.name] ?? 0.4; if (!f || r.L < 30 || (q.w || 0) < 3.6) continue;
+    const i0 = Math.floor(n * (0.5 - f / 2)), i1 = Math.floor(n * (0.5 + f / 2)), d0 = 1.5, wall = q.w, skinA = skin[LK.skin ?? (q.name === 'Roma Street' ? 0 : 1)], pillar = LK.pillar ? hex(LK.pillar) : pillar0, beamC = LK.beam ? hex(LK.beam) : beam0, fasC = LK.fas ? hex(LK.fas) : fas0;
     const sec = q.runs.length > 1 && q.runs[1].L > 40, d1 = Math.min(wall + 0.1, 9) - (sec ? 1.2 : 0), dp = clamp(wall * 0.6, 2.7, Math.max(2.7, d1 - 0.6));
     if (d1 - d0 < 2.2) continue;
     let st = -1; const segs = [];
-    for (let i = i0; i <= i1; i++) { const s = r.pts[i], ok = i < i1 && !inRoof(s.x + s.nx * (d0 + d1) / 2, s.z + s.nz * (d0 + d1) / 2, 4) && s.w > d0 + 2 && !(q.esc && i > q.esc.s0 - 5 && i < q.esc.s0 + 18); if (ok && st < 0) st = i; if (!ok && st >= 0) { if (i - st >= 14) segs.push([st, i - 1]); st = -1; } }
+    for (let i = i0; i <= i1; i++) { const s = r.pts[i], ok = i < i1 && !inRoof(s.x + s.nx * (d0 + d1) / 2, s.z + s.nz * (d0 + d1) / 2, 4) && s.w > d0 + 2 && ![d0, (d0 + d1) / 2, d1].some(d => noRoom(s.x + s.nx * d, s.z + s.nz * d)) && !(q.esc && i > q.esc.s0 - 5 && i < q.esc.s0 + 18); if (ok && st < 0) st = i; if (!ok && st >= 0) { if (i - st >= 14) segs.push([st, i - 1]); st = -1; } }
     q.canopy = []; q.cols = [];
     for (const [a, b] of segs) {
       q.canopy.push([a, b]);
@@ -397,6 +400,7 @@ export function buildStations(APP) {
       for (let i = a + 4; i < b - 2; i += 6) for (const d of d1 - d0 > 5 ? [d0 + 1.0, d1 - 1.0] : [(d0 + d1) / 2]) { const s = r.pts[i], pp = P3(s, d, yAt(d) - 0.42); lamps.push([pp[0], pp[1], pp[2], Math.atan2(-s.nx, -s.nz)]); }
     }
   }
+  { const m = new THREE.Mesh(LS.A.geo(), lampLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide }), 0.25)); m.name = 'station-solid line stations'; m.castShadow = m.receiveShadow = true; root.add(m); const gl = new THREE.Mesh(LS.G.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false })); gl.name = 'line station glass'; root.add(gl); }
   const mkMesh = (A, mat, name) => { if (!A.i.length) return null; const m = new THREE.Mesh(A.geo(), mat); m.castShadow = true; m.receiveShadow = true; m.name = 'station-solid ' + name; root.add(m); return m; };
   mkMesh(skin[0], roofMat[0], 'roofsA'); mkMesh(skin[1], roofMat[1], 'roofsB');
   // ---------------------------------------------------------------- furniture, signs, adverts and monitors, platform by platform
@@ -417,7 +421,8 @@ export function buildStations(APP) {
   };
   const cov = (q, s) => q.canopy && q.canopy.some(c => s > c[0] + 1 && s < c[1] - 1);
   const claim = (q, s, d, hs, hd, gap = 0.25) => { for (const o of q.occ) if (s + hs + gap > o[0] && s - hs - gap < o[1] && d + hd + gap > o[2] && d - hd - gap < o[3]) return false; q.occ.push([s - hs, s + hs, d - hd, d + hd]); return true; };
-  const onSite = (q, f, hs, hd) => { for (const cx of [-hs, hs]) for (const cz of [-hd, hd]) { const [x, z] = Wd(f, cx, cz); if (!inPoly(q.p, x, z) || (sim && sim.onPlatform && !sim.onPlatform(x, z))) return false; } return true; };
+  const onSite = (q, f, hs, hd) => { for (const cx of [-hs, hs]) for (const cz of [-hd, hd]) { const [x, z] = Wd(f, cx, cz); if (!inPoly(q.p, x, z) || noRoom(x, z) || (sim && sim.onPlatform && !sim.onPlatform(x, z))) return false; } return true; };
+  for (const q of LS.signs) { const st = stOf(q.name); st.sign.panel(q.x, q.y, q.z, q.nx, q.nz, q.w, q.w * 0.1875, nameCell(q.name)); }
   let adN = 0, bbN = 0;
   for (const q of P) {
     const r = q.main; if (!r || r.pts.length < 14) continue; const st = stOf(q.name), n = r.pts.length, FA = st.furn, top = q.top, num = parseInt(q.ref) || 0, w = q.w || 4;
@@ -560,5 +565,5 @@ export function buildStations(APP) {
   { let tri = 0, calls = 0; root.traverse(o => { if (o.isMesh) { calls++; tri += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); counts.tris = Math.round(tri); counts.draws = calls; }
 
   function update(dtSim, dtReal) { for (const f of upd) f(dtSim, dtReal); }
-  return { update, counts, root, P, people: [], ...out };
+  return { update, counts, root, P, people: [], lineTaken: LS.taken, ...out };
 }
