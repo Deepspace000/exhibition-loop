@@ -2,7 +2,7 @@
 // Signals: clustered from OSM traffic_signals nodes, two-phase cycle per junction, read by buildTraffic (life.js).
 // Signs: one canvas atlas, InstancedMesh plates facing oncoming drivers (never mirrored), poles on the left kerb.
 import * as THREE from 'three';
-import { settle } from './device.js';
+import { settle, LITE } from './device.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { poleCheck } from './railclear.js';
 import { W, grounds, outside, hAt, rng, kerbOf, KERB, onCarriageway, roadLift } from './world.js';
@@ -199,6 +199,8 @@ export function buildRoadSigns(scene, S, green) {
   const AT = 2048, ac = document.createElement('canvas'); ac.width = ac.height = AT;
   const g = ac.getContext('2d'); g.clearRect(0, 0, AT, AT);
   let curX = 0, curY = 0, rowH = 0;
+  // street names have a sheet of their own, so each name gets big letters: 288 x 52 dots for a plate 1.5 m long (bigger than a real one, so it can be read from the air)
+  const BT = LITE ? 2048 : 4096, BW = LITE ? 256 : 288, BH = LITE ? 48 : 52, bc = document.createElement('canvas'); bc.width = bc.height = BT; const bg = bc.getContext('2d'), bCols = Math.floor(BT / BW), bRows = Math.floor(BT / BH); let bN = 0;
   const faces = new Map();
   const cellAlloc = (cw, chh) => { if (curX + cw > AT) { curX = 0; curY += rowH; rowH = 0; } if (curY + chh > AT) return null; const c = { x: curX, y: curY }; curX += cw; rowH = Math.max(rowH, chh); return c; };
   const newFace = (id, cw, chh, w, h, back, draw) => {
@@ -242,11 +244,14 @@ export function buildRoadSigns(scene, S, green) {
     g.beginPath(); g.moveTo(64, 44); g.lineTo(64, 70); g.moveTo(64, 70); g.lineTo(52, 92); g.moveTo(64, 70); g.lineTo(76, 92); g.moveTo(64, 50); g.lineTo(48, 62); g.moveTo(64, 50); g.lineTo(80, 60); g.stroke();
     g.lineWidth = 3; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(34 + i * 20, 102); g.lineTo(44 + i * 20, 102); g.stroke(); }
   });
-  const fBlade = name => newFace('blade:' + name, 256, 48, 0.95, 0.178, 'box', (g, w, h) => {
-    g.fillStyle = '#0b4a97'; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(3, 3, w - 6, h - 6);
-    let s = 30; const f = n => 'bold ' + n + 'px Arial'; g.font = f(s); while (g.measureText(name).width > w - 22 && s > 9) { s--; g.font = f(s); }
-    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, w / 2, h / 2 + 1);
-  });
+  const fBlade = name => {
+    const id = 'blade:' + name; if (faces.has(id)) return faces.get(id); if (bN >= bCols * bRows) { faces.set(id, null); return null; }
+    const x = (bN % bCols) * BW, y = Math.floor(bN / bCols) * BH, w = BW, h = BH; bN++; bg.save(); bg.translate(x, y);
+    bg.fillStyle = '#0b4a97'; bg.fillRect(0, 0, w, h); bg.strokeStyle = '#fff'; bg.lineWidth = h / 18; bg.strokeRect(h / 12, h / 12, w - h / 6, h - h / 6);
+    let z = Math.round(h * 0.66); const ft = n => 'bold ' + n + 'px Arial, Helvetica, sans-serif'; bg.font = ft(z); while (bg.measureText(name).width > w - h * 0.5 && z > 9) { z--; bg.font = ft(z); }
+    bg.fillStyle = '#fff'; bg.textAlign = 'center'; bg.textBaseline = 'middle'; bg.fillText(name, w / 2, h / 2 + 1); bg.restore();
+    const f = { u0: x / BT, v0: 1 - (y + h) / BT, du: w / BT, dv: h / BT, w: 1.5, h: 0.27, back: 'box', sheet: 1 }; faces.set(id, f); return f;
+  };
 
   // ================================================================= sign posts
   const plates = [];    // {f, x, y, z, nx, nz, w, h}
@@ -255,7 +260,7 @@ export function buildRoadSigns(scene, S, green) {
     if (!f || !k) return false; const y0 = hAt(k.x, k.z); post(k.x, k.z, yc + f.h / 2 + 0.2);
     plates.push({ f, x: k.x - k.tx * 0.045, y: y0 + yc, z: k.z - k.tz * 0.045, nx: -k.tx, nz: -k.tz, w: f.w, h: f.h }); return true;
   };
-  const caps = { speed: 360, stop: 120, give: 240, blade: 400, bus: 200, ped: 140, oneway: 70, noentry: 70 };
+  const caps = { speed: 360, stop: 120, give: 240, blade: LITE ? 400 : 2500, bus: 200, ped: 140, oneway: 70, noentry: 70 };
   const sparse = (store, x, z, rad) => { const k = Math.floor(x / rad) + ',' + Math.floor(z / rad); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = store.get((Math.floor(x / rad) + a) + ',' + (Math.floor(z / rad) + b)); if (l) for (const q of l) if (Math.hypot(q[0] - x, q[1] - z) < rad) return false; } let l = store.get(k); if (!l) store.set(k, l = []); l.push([x, z]); return true; };
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const isJoinV = (info, i) => i === 0 || i === info.n - 1 || (vmap.get(key(info.p[i])) || []).length >= 2;
@@ -362,17 +367,22 @@ export function buildRoadSigns(scene, S, green) {
       corners.push({ a, b, bx, bz, gap });
     }
     if (!corners.length) continue;
-    const pick = [corners[0]]; const opp = corners.find(c => c.bx * corners[0].bx + c.bz * corners[0].bz < -0.3); if (opp) pick.push(opp);
-    let placed = false;
+    const opp = corners.find(c => c.bx * corners[0].bx + c.bz * corners[0].bz < -0.3), pick = [corners[0], ...(opp ? [opp] : []), ...corners.filter(c => c !== corners[0] && c !== opp)];      // one corner, the one across from it, then the rest
+    let placed = 0;
     for (const c of pick) {
-      const dist = Math.min(14, (Math.max(c.a.info.hw, c.b.info.hw) + 1.4) / Math.sin(c.gap / 2)), x = q0[0] + c.bx * dist, z = q0[1] + c.bz * dist;
-      if (hazard(x, z) || !ok2(x, z) || onRoad(x, z)) continue;
+      if (placed >= 2) break;
+      const d0 = Math.min(14, (Math.max(c.a.info.hw, c.b.info.hw) + 1.4) / Math.sin(c.gap / 2)); let x = 0, z = 0, good = false;
+      for (const more of [0, 1.5, 3, 4.5, 6]) { x = q0[0] + c.bx * (d0 + more); z = q0[1] + c.bz * (d0 + more); if (!hazard(x, z) && ok2(x, z) && !onRoad(x, z)) { good = true; break; } }      // step back from the corner until the post is off the road
+      if (!good) continue;
       const fa = fBlade(nameOf(c.a.info.name)), fb = fBlade(nameOf(c.b.info.name)); if (!fa || !fb) continue;
-      const y0 = hAt(x, z); post(x, z, 3.0);
+      const y0 = hAt(x, z); post(x, z, 3.25);
       // blade for street A faces drivers on street B (they read the name of the street they reach), and vice versa
-      plates.push({ f: fa, x: x + c.b.ux * 0.04, y: y0 + 2.8, z: z + c.b.uz * 0.04, nx: c.b.ux, nz: c.b.uz, w: fa.w, h: fa.h });
-      plates.push({ f: fb, x: x + c.a.ux * 0.04, y: y0 + 2.58, z: z + c.a.uz * 0.04, nx: c.a.ux, nz: c.a.uz, w: fb.w, h: fb.h });
-      bump('blade'); placed = true;
+      // each name can be read from both sides: a second face on the back of the plate
+      for (const [f, u, yy] of [[fa, c.b, 3.02], [fb, c.a, 2.7]]) {
+        plates.push({ f, x: x + u.ux * 0.04, y: y0 + yy, z: z + u.uz * 0.04, nx: u.ux, nz: u.uz, w: f.w, h: f.h });
+        plates.push({ f, x: x + u.ux * 0.016, y: y0 + yy, z: z + u.uz * 0.016, nx: -u.ux, nz: -u.uz, w: f.w, h: f.h, bare: true });
+      }
+      bump('blade'); placed++;
     }
   }
   // ---- keep-left signs on the ends of the islands, and the islands themselves
@@ -393,7 +403,7 @@ export function buildRoadSigns(scene, S, green) {
   }
   counts.islands = islands.length;
   counts.polesOnRoad = [...poleI, ...signPoleI].filter(p => onCarriageway(S, p.x, p.z) && !islands.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 3)).length;      // must be 0
-  counts.plates = plates.length;
+  counts.plates = plates.filter(p => !p.bare).length;
 
   // ================================================================= build meshes for signs
   const poles = new THREE.InstancedMesh(cyl, grey, Math.max(1, poleI.length + signPoleI.length)); poles.count = poleI.length + signPoleI.length; poles.name = 'road-poles';
@@ -401,31 +411,34 @@ export function buildRoadSigns(scene, S, green) {
   scene.add(poles); poles.computeBoundingSphere();
   const np = plates.length;
   if (np) {
-    const pg = new THREE.PlaneGeometry(1, 1), uvr = new Float32Array(np * 4);
-    pg.setAttribute('uvRect', new THREE.InstancedBufferAttribute(uvr, 4));
-    const tex = new THREE.CanvasTexture(ac); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; settle(tex);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.5, alphaTest: 0.5 });
-    mat.onBeforeCompile = sh => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 uvRect;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv = vMapUv * uvRect.zw + uvRect.xy;\n#endif\n#ifdef USE_EMISSIVEMAP\nvEmissiveMapUv = vEmissiveMapUv * uvRect.zw + uvRect.xy;\n#endif');
+    const sheetMat = canvas => {
+      const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; settle(tex);
+      const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.5, alphaTest: 0.5 });
+      mat.onBeforeCompile = sh => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 uvRect;')
+          .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv = vMapUv * uvRect.zw + uvRect.xy;\n#endif\n#ifdef USE_EMISSIVEMAP\nvEmissiveMapUv = vEmissiveMapUv * uvRect.zw + uvRect.xy;\n#endif');
+      };
+      roadSignMats.push(mat); return mat;
     };
-    roadSignMats.push(mat);
-    const face = new THREE.InstancedMesh(pg, mat, np); face.name = 'road-sign-faces';
     const bkBox = new THREE.BoxGeometry(1, 1, 0.02); bkBox.translate(0, 0, -0.012);
     const bkDisc = new THREE.CylinderGeometry(0.5, 0.5, 0.02, 16); bkDisc.rotateX(Math.PI / 2); bkDisc.translate(0, 0, -0.012);
     const bkMat = new THREE.MeshStandardMaterial({ color: 0x9a9fa3, roughness: 0.6, metalness: 0.5 });
-    const nBox = plates.filter(p => p.f.back === 'box').length, nDisc = np - nBox;
+    const nBox = plates.filter(p => p.f.back === 'box' && !p.bare).length, nDisc = plates.filter(p => p.f.back !== 'box').length;
     const backBox = new THREE.InstancedMesh(bkBox, bkMat, Math.max(1, nBox)); backBox.count = nBox;
     const backDisc = new THREE.InstancedMesh(bkDisc, bkMat, Math.max(1, nDisc)); backDisc.count = nDisc;
-    let ib = 0, id = 0;
-    plates.forEach((p, i) => {
-      const f = p.f; uvr[i * 4] = f.u0; uvr[i * 4 + 1] = f.v0; uvr[i * 4 + 2] = f.du; uvr[i * 4 + 3] = f.dv;
-      face.setMatrixAt(i, setM(p.x, p.y, p.z, p.nx, p.nz, p.w, p.h, 1));
-      if (f.back === 'box') backBox.setMatrixAt(ib++, setM(p.x, p.y, p.z, p.nx, p.nz, p.w, p.h, 1));
-      else backDisc.setMatrixAt(id++, setM(p.x, p.y, p.z, p.nx, p.nz, p.w * f.back, p.h * f.back, 1));
-    });
-    for (const mm of [face, backBox, backDisc]) { mm.instanceMatrix.needsUpdate = true; scene.add(mm); if (mm.count) mm.computeBoundingSphere(); }
-    pg.attributes.uvRect.needsUpdate = true;
+    let ib = 0, id = 0; const all = [backBox, backDisc];
+    for (const [sheet, canvas, name] of [[0, ac, 'road-sign-faces'], [1, bc, 'street-name-faces']]) {
+      const L = plates.filter(p => (p.f.sheet || 0) === sheet); if (!L.length) continue;
+      const pg = new THREE.PlaneGeometry(1, 1), uvr = new Float32Array(L.length * 4); pg.setAttribute('uvRect', new THREE.InstancedBufferAttribute(uvr, 4));
+      const face = new THREE.InstancedMesh(pg, sheetMat(canvas), L.length); face.name = name; all.push(face);
+      L.forEach((p, i) => {
+        const f = p.f; uvr[i * 4] = f.u0; uvr[i * 4 + 1] = f.v0; uvr[i * 4 + 2] = f.du; uvr[i * 4 + 3] = f.dv;
+        face.setMatrixAt(i, setM(p.x, p.y, p.z, p.nx, p.nz, p.w, p.h, 1)); if (p.bare) return;
+        if (f.back === 'box') backBox.setMatrixAt(ib++, setM(p.x, p.y, p.z, p.nx, p.nz, p.w, p.h, 1));
+        else backDisc.setMatrixAt(id++, setM(p.x, p.y, p.z, p.nx, p.nz, p.w * f.back, p.h * f.back, 1));
+      });
+    }
+    for (const mm of all) { mm.instanceMatrix.needsUpdate = true; scene.add(mm); if (mm.count) mm.computeBoundingSphere(); }
   }
   counts.signPoles = signPoleI.length;
 

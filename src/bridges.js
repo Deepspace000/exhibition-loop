@@ -279,7 +279,7 @@ function merivale(S) {
 
 // ------------------------------------------------------------------ Kurilpa Bridge
 function kurilpa(S) {
-  const rf = mine(S, 587), [w0, w1] = waterExt(rf), white = new Bag(), deck = new Bag(), conc = new Bag(), light = new Bag();
+  const rf = mine(S, 587), [w0, w1] = waterExt(rf), white = new Bag(), deck = new Bag(), conc = new Bag(), light = new Bag(), wire = new Bag();      // wire: the cables, which are lit at night
   let seed = 90210; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   sweepBox(deck, rf, 0, rf.L, -2.5, 2.5, (d, p) => p.y - 0.2, (d, p) => p.y - 0.75, 3, (d0, d1) => rf.at(d0).y - hAt(rf.at(d0).x, rf.at(d0).z) < 1.0 && rf.at(d1).y - hAt(rf.at(d1).x, rf.at(d1).z) < 1.0);
   for (const sd of [-1, 1]) sweepBox(light, rf, 0, rf.L, sd * 2.4 - 0.07, sd * 2.4 + 0.07, (d, p) => p.y + 0.05, (d, p) => p.y - 0.12, 4, (d0, d1) => rf.at(d0).y - hAt(rf.at(d0).x, rf.at(d0).z) < 1.0 && rf.at(d1).y - hAt(rf.at(d1).x, rf.at(d1).z) < 1.0);
@@ -299,8 +299,8 @@ function kurilpa(S) {
     white.cyl(base, top, rad(0), rad(1), 7);
     const f = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
     light.cyl(f(base, top, 0.3), f(base, top, 0.97), rad(0.3) + 0.03, rad(0.97) + 0.03, 6);
-    for (const dd of [-34, -16, 16, 34]) { const q = rf.at(clamp(d + dd, 0, rf.L)); white.cyl(top, [q.x + q.nx * sd * 2.3, q.y - 0.1, q.z + q.nz * sd * 2.3], 0.04, 0.04, 4); }
-    const q2 = rf.at(d); white.cyl(top, [q2.x - q2.nx * sd * 2.3, q2.y - 0.1, q2.z - q2.nz * sd * 2.3], 0.035, 0.035, 4);
+    for (const dd of [-34, -16, 16, 34]) { const q = rf.at(clamp(d + dd, 0, rf.L)); wire.cyl(top, [q.x + q.nx * sd * 2.3, q.y - 0.1, q.z + q.nz * sd * 2.3], 0.04, 0.04, 4); }
+    const q2 = rf.at(d); wire.cyl(top, [q2.x - q2.nx * sd * 2.3, q2.y - 0.1, q2.z - q2.nz * sd * 2.3], 0.035, 0.035, 4);
   }
   // floating spars between neighbouring masts, held by cables
   masts.sort((a, b) => a.d - b.d);
@@ -308,10 +308,10 @@ function kurilpa(S) {
     const A = masts[i], B = masts[i + 1], pa = [A.base[0] + (A.top[0] - A.base[0]) * 0.58, A.base[1] + (A.top[1] - A.base[1]) * 0.58, A.base[2] + (A.top[2] - A.base[2]) * 0.58], pb = [B.base[0] + (B.top[0] - B.base[0]) * 0.52, B.base[1] + (B.top[1] - B.base[1]) * 0.52, B.base[2] + (B.top[2] - B.base[2]) * 0.52];
     const lerp = (k) => [pa[0] + (pb[0] - pa[0]) * k, pa[1] + (pb[1] - pa[1]) * k, pa[2] + (pb[2] - pa[2]) * k], s0 = lerp(0.14), s1 = lerp(0.86);
     white.cyl(s0, s1, 0.1, 0.1, 6);
-    white.cyl(s0, pa, 0.025, 0.025, 4); white.cyl(s1, pb, 0.025, 0.025, 4); white.cyl(s0, A.top, 0.025, 0.025, 4); white.cyl(s1, B.top, 0.025, 0.025, 4); white.cyl(s0, B.top, 0.025, 0.025, 4); white.cyl(s1, A.top, 0.025, 0.025, 4);
-    if (i + 2 < masts.length) { const C = masts[i + 2]; white.cyl(A.top, C.top, 0.03, 0.03, 4); }
+    for (const [a, b] of [[s0, pa], [s1, pb], [s0, A.top], [s1, B.top], [s0, B.top], [s1, A.top]]) wire.cyl(a, b, 0.03, 0.03, 4);
+    if (i + 2 < masts.length) { const C = masts[i + 2]; wire.cyl(A.top, C.top, 0.03, 0.03, 4); }
   }
-  return { white, deck, conc, light: light.mesh(new THREE.MeshBasicMaterial({ color: 0, toneMapped: false })), lightKind: 'kurilpa' };
+  return { white, deck, conc, wire, light: light.mesh(new THREE.MeshBasicMaterial({ color: 0, toneMapped: false })), lightKind: 'kurilpa' };
 }
 
 // ------------------------------------------------------------------ plain river bridges: slab, parapet, piers, lights (+ optional arches)
@@ -394,6 +394,7 @@ function victoriaPaths(S) {
 
 // ------------------------------------------------------------------ assembly
 const storyU = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uN: { value: 0 } };
+const KURILPA = [0x2a4cff, 0x5a3cff, 0x2a4cff, 0xc030ff, 0x18b8e8, 0x2a4cff, 0x20d070, 0xff3aa0, 0xffa030, 0xe8f0ff];
 const STORY = [[0x1a35ff, 0x1a35ff], [0x1a35ff, 0xff3a1c], [0x18c8d8, 0xd8f4ff], [0x3a2cff, 0x18d060], [0x9a28ff, 0xff2fa0], [0xffa030, 0xff6a18], [0x18c060, 0x18c8d8]];
 export function buildBridges(scene, S) {
   const mats = {
@@ -404,7 +405,7 @@ export function buildBridges(scene, S) {
     cream: new THREE.MeshStandardMaterial({ color: 0xe6dcc0, roughness: 0.9, side: THREE.DoubleSide }),
     kdeck: new THREE.MeshStandardMaterial({ color: 0xd6d8da, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide }),
   };
-  const items = [], names = [], lights = []; let storyConc = null, storySteel = null;
+  const items = [], names = [], lights = []; let storyConc = null, storySteel = null, kuWhite = null, kuWire = null;
   const put = (name, mesh, mat) => { if (!mesh) return; mesh.name = 'bridge-' + name; if (/light$/.test(name)) mesh.castShadow = mesh.receiveShadow = false; mesh.material = mat || mesh.material; scene.add(mesh); items.push(mesh); };
   const attempt = (name, fn) => {
     try { const r = fn(); names.push(name); return r; } catch (e) { console.warn('bridge failed: ' + name, e); return null; }
@@ -414,19 +415,19 @@ export function buildBridges(scene, S) {
   const mv = attempt('Merivale Bridge', () => merivale(S));
   if (mv) { put('merivale-white', mv.white.mesh(mats.white)); put('merivale-steel', mv.steel.mesh(mats.deckGrey)); put('merivale-conc', mv.conc.mesh(mats.conc)); put('merivale-light', mv.light); lights.push([mv.light, 'cool']); }
   const ku = attempt('Kurilpa Bridge', () => kurilpa(S));
-  if (ku) { put('kurilpa-white', ku.white.mesh(mats.white)); put('kurilpa-deck', ku.deck.mesh(mats.kdeck)); put('kurilpa-conc', ku.conc.mesh(new THREE.MeshStandardMaterial({ color: 0xdedcd6, roughness: 0.85, side: THREE.DoubleSide }))); put('kurilpa-light', ku.light); lights.push([ku.light, 'kurilpa']); }
+  if (ku) { kuWhite = mats.white.clone(); kuWire = new THREE.MeshStandardMaterial({ color: 0xe6eaee, roughness: 0.45, metalness: 0.3 }); put('kurilpa-wire', ku.wire.mesh(kuWire)); put('kurilpa-white', ku.white.mesh(kuWhite)); put('kurilpa-deck', ku.deck.mesh(mats.kdeck)); put('kurilpa-conc', ku.conc.mesh(new THREE.MeshStandardMaterial({ color: 0xdedcd6, roughness: 0.85, side: THREE.DoubleSide }))); put('kurilpa-light', ku.light); lights.push([ku.light, 'kurilpa']); }
   for (const [name, fn, key] of [['William Jolly Bridge', williamJolly, 'wj'], ['Go Between Bridge', goBetween, 'gb'], ['Victoria Bridge', victoria, 'vb']]) {
     const b = attempt(name, () => fn(S)); if (!b) continue;
     put(key + '-deck', b.deck.mesh(mats.conc)); put(key + '-conc', b.conc.mesh(mats.conc)); if (b.arch) put(key + '-arch', b.arch.mesh(mats.cream)); put(key + '-light', b.light);
     if (key === 'vb') attempt('Victoria Bridge paths', () => { const v = victoriaPaths(S), m = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r, side: THREE.DoubleSide }); put('vb-walk', v.walk.mesh(m(0x8b877d))); put('vb-ride', v.ride.mesh(m(0x4a4d4f))); put('vb-line', v.line.mesh(m(0xe8e8e4))); put('vb-rail', v.rail.mesh(m(0x9aa1a5, 0.5))); });
     lights.push([b.light, key === 'vb' ? 'victoria' : key === 'gb' ? 'gb' : 'warm']);
   }
-  const col = new THREE.Color();
+  const col = new THREE.Color(), col2 = new THREE.Color();
   return {
     names,
     update(night, minutes) {
       for (const [mesh, kind] of lights) {
-        if (!mesh) continue; mesh.visible = night > 0.02; if (!mesh.visible) continue;
+        if (!mesh) continue; mesh.visible = night > 0.02; if (!mesh.visible) { if (kind === 'kurilpa' && kuWire) kuWire.emissiveIntensity = kuWhite.emissiveIntensity = 0; continue; }
         if (kind === 'story') { 
           const t = performance.now() / 40000, i = Math.floor(t), f = THREE.MathUtils.smoothstep(t - i, 0.8, 1), P = STORY[i % STORY.length], Q = STORY[(i + 1) % STORY.length];
           storyU.uA.value.setHex(P[0]).lerp(col.setHex(Q[0]), f); storyU.uB.value.setHex(P[1]).lerp(col.setHex(Q[1]), f); storyU.uN.value = 3.4 * night;
@@ -434,7 +435,11 @@ export function buildBridges(scene, S) {
           continue;
         }
         else if (kind === 'cool') col.setRGB(1.0, 1.05, 1.25).multiplyScalar(2.6 * night);
-        else if (kind === 'kurilpa') { const k = 0.5 + 0.5 * Math.sin(minutes * Math.PI * 2 / 9); col.setRGB(0.85 - 0.5 * k, 0.95 - 0.3 * k, 1.2 + 0.4 * k).multiplyScalar(3.0 * night); }
+        else if (kind === 'kurilpa') {      // the bridge's lamps are programmable: mostly blue, and every 30 seconds they fade to the next colour. The cables and masts are washed in the same colour
+          const t = performance.now() / 30000 + 0.4, i = Math.floor(t), f = THREE.MathUtils.smoothstep(t - i, 0.75, 1); col.setHex(KURILPA[i % KURILPA.length]).lerp(col2.setHex(KURILPA[(i + 1) % KURILPA.length]), f);
+          if (kuWire) { kuWire.emissive.copy(col); kuWire.emissiveIntensity = 2.6 * night; kuWhite.emissive.copy(col); kuWhite.emissiveIntensity = 0.55 * night; }
+          col.multiplyScalar(3.0 * night);
+        }
         else if (kind === 'victoria') col.setRGB(1.0, 0.78, 0.45).multiplyScalar(2.4 * night);
         else if (kind === 'gb') col.setRGB(0.55, 0.8, 1.3).multiplyScalar(2.4 * night);
         else col.setRGB(1.0, 0.82, 0.55).multiplyScalar(2.6 * night);
