@@ -120,7 +120,7 @@ export function buildGreen(scene, S) {
       scatter(a, Math.min(roma ? 110 : garden ? 70 : 26, A / (garden ? 700 : 1400)), (x, z) => {              // little groups of people
         if (blocked(x, z)) return; const n = 1 + (r() * 4 | 0); for (let i = 0; i < n; i++) spots.push([x + (r() - 0.5) * 2.2, z + (r() - 0.5) * 2.2]);
       });
-      if (A > 14000) scatter(a, Math.min(4, 1 + A / 90000) | 0, (x, z) => flocks.push({ x, z, park: true }));
+      if (A > 4000) scatter(a, Math.min(6, 1 + A / 50000) | 0, (x, z) => flocks.push({ x, z, park: true }));
     }
   }
   // ---- trees that stand in known places. The Eagle Street figs and the Marshall Park figs are on the heritage register; the Botanic Gardens has its fig avenue, an 1864 kauri pine and old jacarandas;
@@ -249,27 +249,50 @@ export function buildGreen(scene, S) {
   KIT = { GEO, LOW, tg, bx, mats, bellyG, rootG }; if (SQ.only) return null;      // one square: only its meshes are wanted
   counts.hedges = hedges.length; counts.fences = fences.length;
 
-  // ---- birds: flocks circling over the parks and the river
-  r = rng(2027); for (let i = 0; i < 6; i++) flocks.push({ x: m.xmin + 300 + r() * (m.xmax - m.xmin - 600), z: m.zmin + 300 + r() * (m.zmax - m.zmin - 600) });
-  const KINDS = [[0xf4f2ea, 1.5, 5, 0.9], [0x2f9d4a, 0.75, 13, 1.7], [0x17181a, 1.05, 7, 1.1], [0xe9e9e4, 0.9, 8, 1.2]];   // ibis, lorikeet, crow, corella: colour, size, flap rate, speed
-  const birds = [];
+  // ---- birds: flocks circling over the parks, the river and the city. Each kind has its own colours, size, wing beat and habits.
+  r = rng(2027); for (let i = 0; i < 16; i++) flocks.push({ x: m.xmin + 300 + r() * (m.xmax - m.xmin - 600), z: m.zmin + 300 + r() * (m.zmax - m.zmin - 600) });
+  const KINDS = {      // wings, body, head colour; size; wing beats; speed; birds in a flock: at least, and up to this many more; height above the ground: at least, and up to this much more; glides between beats; flies in a V
+    ibis: [0xf4f2ea, 0xf4f2ea, 0x18181a, 1.5, 4.5, 0.9, 5, 9, 18, 30, 1, 1], cockatoo: [0xf6f5ee, 0xf6f5ee, 0xf2d21a, 1.3, 5.5, 1.0, 6, 14, 16, 26, 1, 0], crow: [0x17181a, 0x17181a, 0x17181a, 1.05, 7, 1.1, 2, 5, 10, 22, 0, 0],
+    magpie: [0x17181a, 0xf0f0ec, 0x17181a, 0.9, 8, 1.2, 2, 2, 6, 12, 0, 0], rosella: [0x2f62c8, 0xa8cdea, 0xf3e7a2, 0.65, 12, 1.6, 4, 6, 6, 14, 0, 0], lorikeet: [0x2f9d4a, 0xf07a1a, 0x2a4fd0, 0.6, 13, 1.7, 5, 12, 8, 20, 0, 0],
+  }, PARKB = ['rosella', 'cockatoo', 'magpie', 'crow', 'ibis', 'lorikeet', 'rosella', 'magpie', 'crow'], OPEN = ['ibis', 'crow', 'cockatoo', 'ibis', 'magpie', 'crow'];
+  const birds = [], kindN = {};
   flocks.forEach((f, fi) => { seed(f.x, f.z, 7);
-    const K = KINDS[f.park ? (r() * 4 | 0) : (r() < 0.5 ? 0 : 2)], n = 5 + (r() * 12 | 0); f.R = 25 + r() * 70; f.w = (r() < 0.5 ? -1 : 1) * K[3] * 11 / f.R; f.y = hAt(f.x, f.z) + 16 + r() * 30; f.th = r() * 6.283;
-    for (let i = 0; i < n; i++) birds.push({ f, K, ph: (r() - 0.5) * 0.7, dr: (r() - 0.5) * 12, dy: (r() - 0.5) * 6, s: r() * 6.283 });
+    const name = (f.park ? PARKB : OPEN)[r() * (f.park ? PARKB : OPEN).length | 0], K = KINDS[name], n = K[6] + (r() * (K[7] + 1) | 0); f.R = 25 + r() * 70; f.w = (r() < 0.5 ? -1 : 1) * K[5] * 11 / f.R; f.y = hAt(f.x, f.z) + K[8] + r() * K[9]; f.th = r() * 6.283; f.kind = name; kindN[name] = (kindN[name] || 0) + n;
+    for (let i = 0; i < n; i++) { const rank = Math.ceil(i / 2), side = i % 2 ? 1 : -1; birds.push(K[11] ? { f, K, ph: -rank * 2.4 / f.R * Math.sign(f.w), dr: side * rank * 1.9, dy: 0, s: r() * 0.6 } : { f, K, ph: (r() - 0.5) * 0.7, dr: (r() - 0.5) * 12, dy: (r() - 0.5) * 6, s: r() * 6.283 }); }
   });
-  const bm = new THREE.InstancedMesh(birdGeo(), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide }), birds.length);
-  birds.forEach((b, i) => bm.setColorAt(i, col.setHex(b.K[0]))); bm.frustumCulled = false; scene.add(bm);
+  // a bird is three parts in three colours: wings, body, head
+  const tri = pos => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
+  const wingG = tri([0, 0, 0.28, 0, 0, -0.2, -1, 1, -0.08, 0, 0, -0.2, 0, 0, 0.28, 1, 1, -0.08]), bodyG = tri([0, 0.05, 0.36, -0.09, 0, -0.1, 0.09, 0, -0.1, 0, 0.05, 0.36, 0.09, 0, -0.1, 0, -0.02, -0.55, 0, 0.05, 0.36, 0, -0.02, -0.55, -0.09, 0, -0.1]), headG = tri([0, 0.09, 0.34, -0.06, 0, 0.34, 0.06, 0, 0.34, 0, 0.09, 0.34, 0.06, 0, 0.34, 0, 0.0, 0.62, 0, 0.09, 0.34, 0, 0.0, 0.62, -0.06, 0, 0.34]);
+  const birdMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide }), bm = new THREE.InstancedMesh(wingG, birdMat, Math.max(1, birds.length)), bparts = [bm, new THREE.InstancedMesh(bodyG, birdMat, Math.max(1, birds.length)), new THREE.InstancedMesh(headG, birdMat, Math.max(1, birds.length))];
+  bparts.forEach((p, j) => { p.count = birds.length; birds.forEach((b, i) => p.setColorAt(i, col.setHex(b.K[j]))); p.instanceMatrix = bm.instanceMatrix; p.frustumCulled = false; p.name = 'birds'; scene.add(p); });
+  // ibis on the ground: they stand about in the parks and squares and peck at the grass
+  const walkers = []; r = rng(2028);
+  for (const a of S.areas) { if (a.k !== 'park') continue; const A = polyArea(a.p), city = /Botanic|South Bank|Roma Street|Anzac|Post Office|King George|Emma Miller|Queen's Gardens/.test(a.n || '');
+    scatter(a, Math.min(city ? 22 : 8, Math.ceil(A / (city ? 2500 : 9000))), (x, z) => { const n = 1 + (r() * 4 | 0); for (let i = 0; i < n; i++) { const px = x + (r() - 0.5) * 5, pz = z + (r() - 0.5) * 5; if (!hard(px, pz) && !onCarriageway(S, px, pz, 0.6)) walkers.push({ x: px, z: pz, y: hAt(px, pz), a: r() * 6.283, s: r() * 6.283, k: 0.9 + r() * 0.3 }); } }); }
+  const cyl = (x0, y0, z0, x1, y1, z1, rad) => { const g = new THREE.CylinderGeometry(rad, rad, Math.hypot(x1 - x0, y1 - y0, z1 - z0), 5); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(x1 - x0, y1 - y0, z1 - z0).normalize())); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return g.toNonIndexed(); };
+  const ibW = (() => { const g = new THREE.SphereGeometry(1, 8, 6).toNonIndexed(); g.scale(0.13, 0.13, 0.24); g.translate(0, 0.42, 0); return g; })();      // the white body; the ground is at 0 and the head points to +z
+  const ibB = mergeGeometries([cyl(-0.05, 0, 0, -0.05, 0.36, -0.02, 0.012), cyl(0.05, 0, 0, 0.05, 0.36, -0.02, 0.012), cyl(0, 0.46, 0.2, 0, 0.66, 0.3, 0.03), cyl(0, 0.66, 0.3, 0, 0.64, 0.42, 0.035), cyl(0, 0.64, 0.42, 0, 0.56, 0.55, 0.014), cyl(0, 0.56, 0.55, 0, 0.47, 0.6, 0.009), cyl(0, 0.43, -0.2, 0, 0.4, -0.3, 0.05)]);      // legs, neck, head, the long curved bill, the black tail
+  for (const g of [ibW, ibB]) g.deleteAttribute('uv');
+  const wm = new THREE.InstancedMesh(ibW, new THREE.MeshStandardMaterial({ color: 0xf2f0e8, roughness: 0.9 }), Math.max(1, walkers.length)), wb = new THREE.InstancedMesh(ibB, new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.8 }), Math.max(1, walkers.length));
+  wb.instanceMatrix = wm.instanceMatrix; for (const p of [wm, wb]) { p.count = walkers.length; p.frustumCulled = false; p.castShadow = true; p.name = 'ibis'; if (walkers.length) scene.add(p); }
+  const E = new THREE.Euler(0, 0, 0, 'YXZ'); let wi = 0;
   function update(dt, t) {
     for (const f of flocks) { f.th += f.w * dt; }
     birds.forEach((b, i) => {
-      const f = b.f, a = f.th + b.ph, R = f.R + b.dr + Math.sin(t * 0.3 + b.s) * 4, s = b.K[1];
-      P.set(f.x + Math.cos(a) * R, f.y + b.dy + Math.sin(t * 0.6 + b.s) * 1.8, f.z + Math.sin(a) * R);
+      const f = b.f, K = b.K, a = f.th + b.ph, R = f.R + b.dr + Math.sin(t * 0.3 + b.s) * (K[11] ? 0.6 : 4), s = K[3], beat = K[10] ? 0.3 + 0.7 * THREE.MathUtils.smoothstep(Math.sin(t * 0.45 + b.s * 0.3 + f.th * 0.2), -0.2, 0.4) : 1;      // big birds beat a few times, then glide
+      P.set(f.x + Math.cos(a) * R, f.y + b.dy + Math.sin(t * 0.6 + b.s) * (K[11] ? 0.5 : 1.8), f.z + Math.sin(a) * R);
       Q.setFromAxisAngle(UP, Math.atan2(-Math.sin(a) * f.w, Math.cos(a) * f.w));
-      M.compose(P, Q, Sc.set(s, s * (0.15 + 0.75 * Math.sin(t * b.K[2] + b.s)), s)); bm.setMatrixAt(i, M);
+      M.compose(P, Q, Sc.set(s, s * (0.15 + 0.75 * beat * Math.sin(t * K[4] + b.s)), s)); bm.setMatrixAt(i, M);
     });
     bm.instanceMatrix.needsUpdate = true;
+    if (walkers.length) {      // each ibis now and then turns a little, steps forward, and bends down to peck
+      for (let i = 0; i < walkers.length; i++) { const w = walkers[i], c = t * 0.35 + w.s, peck = Math.max(0, Math.sin(c * 2.3)) ** 6, walk = Math.max(0, Math.sin(c * 0.6 + 1)) ** 4;
+        if (dt && walk > 0.05) { const nx = w.x + Math.sin(w.a) * 0.5 * walk * dt, nz = w.z + Math.cos(w.a) * 0.5 * walk * dt; if (hard(nx, nz) || onCarriageway(S, nx, nz, 0.6)) w.a += 2.5; else { w.x = nx; w.z = nz; if (((wi + i) & 31) === 0) w.y = hAt(nx, nz); } w.a += Math.sin(c * 1.7) * 0.4 * dt; }
+        E.set(peck * 0.75, w.a, 0); Q.setFromEuler(E); M.compose(P.set(w.x, w.y + 0.03, w.z), Q, Sc.set(w.k * 1.5, w.k * 1.5, w.k * 1.5)); wm.setMatrixAt(i, M); }
+      wm.instanceMatrix.needsUpdate = true; wi++;
+    }
   }
   update(0, 0);
-  counts.birds = birds.length; counts.trees = nTrunk;
-  return { update, counts, LOW, inPark, blocked, spots };
+  counts.birds = birds.length; counts.birdKinds = kindN; counts.ibisGround = walkers.length; counts.trees = nTrunk;
+  return { update, counts, LOW, inPark, blocked, spots, flocks };
 }

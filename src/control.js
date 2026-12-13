@@ -71,7 +71,7 @@ export function buildControl(APP, DAYS) {
     const T = APP.life?.traffic, P = APP.life?.people, tr = APP.sim?.trains || [], by = {}; for (const v of T?.veh || []) by[v.type] = (by[v.type] || 0) + 1;
     return [['Trains running', num(tr.length)], ['Carriages', num(tr.reduce((a, t) => a + (Array.isArray(t.cars) ? t.cars.length : +t.cars || 0), 0))], ['Passengers on trains', num(tr.reduce((a, t) => a + (t.pax || 0), 0))],
       ['Cars', num(by.car || 0)], ['SUVs', num(by.suv || 0)], ['Utes', num(by.ute || 0)], ['Vans', num(by.van || 0)], ['Trucks', num(by.truck || 0)], ['Uber cars', num(by.uber || 0)], ['Buses', num(by.bus || 0)],
-      ['People', num(P?.count)], ['People on platforms', num(P?.platform)], ['Boats', num(APP.boats?.count)], ['Planes', num(APP.planes?.now?.length)], ['Birds', num(APP.green?.counts?.birds)],
+      ['People', num(P?.count)], ['People on platforms', num(P?.platform)], ['Boats', num(APP.boats?.count)], ['Planes', num(APP.planes?.now?.length)], ['Birds flying', num(APP.green?.counts?.birds)], ...Object.entries(APP.green?.counts?.birdKinds || {}).map(([k, v]) => [({ ibis: 'Ibis flying', cockatoo: 'Cockatoos', crow: 'Crows', magpie: 'Magpies', rosella: 'Rosellas', lorikeet: 'Lorikeets' })[k] || k, num(v)]), ['Ibis on the ground', num(APP.green?.counts?.ibisGround)],
       ['Pictures each second', pic.fps ? num(pic.fps) : '…'], ['Triangles drawn each picture', pic.tri ? num(pic.tri) : '…'], ['Things drawn each picture', pic.calls ? num(pic.calls) : '…']];
   };
   tabs.stats = ['Stats', () => {
