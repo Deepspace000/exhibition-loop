@@ -16,7 +16,7 @@ import { fitPlatforms, warpPlatforms } from './platfit.js';
 import { buildLampLight, lampLight } from './lamplight.js';
 import { buildCutaway, buildOverhead, dressPlatforms, buildStreetLights, streetLamps, cut, platformLamps } from './extras.js';
 import { nightGlow } from './world.js';
-import { buildSigns, buildTraffic, buildPeople, signMats, lifeMats } from './life.js';
+import { buildSigns, buildTraffic, buildPeople, signMats, lifeMats, uberPlaces } from './life.js';
 import { buildRoadSigns } from './roadsigns.js';
 import { buildCrossings } from './crossings.js';
 import { LITE, KEEP, TOUCH, pack, pick, gpu, running, dropLow, release } from './device.js';
@@ -245,6 +245,7 @@ async function boot() {
   await step('Traffic and people', 0.86);
   await loadPeople();
   const xing = APP.crossings = buildCrossings(scene, world.S, APP);
+  uberPlaces([-100, 1450, 950], [7600, -5400, 2300]);      // ride-share cars keep mostly to the city centre and the airport
   APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, pick(4600, 2800, 1500), APP.roadsigns = buildRoadSigns(scene, world.S, green), xing), people: buildPeople(scene, world.S, stationOf, green) };
   await step('Street details', 0.91);
   { const { mats, ...n } = buildFronts(scene, world.S); APP.front = n; for (const m of mats) nightGlow.push(m); }
@@ -322,6 +323,7 @@ async function boot() {
   addEventListener('keyup', e => held.delete(e.key.toLowerCase())); addEventListener('blur', () => held.clear());
   let fast = false; for (const n of ['keydown', 'keyup']) addEventListener(n, e => fast = e.shiftKey);
   const slide = dt => {
+    if (held.size && !document.hasFocus()) held.clear();      // the page lost the keyboard while a key was down: its release never arrives, so let go of it here
     let x = 0, y = 0; if (!document.body.classList.contains('menu-open')) for (const k of held) { x += WAY[k][0]; y += WAY[k][1]; }
     want.set(0, 0, 0);
     if (x || y) { APP.follow = null; if (APP.planes) APP.planes.chase = null; camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0); fwd.normalize(); const sp = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.65, 20, 700) * (fast ? 2.5 : 1) / Math.hypot(x, y); want.set(fwd.x * y - fwd.z * x, 0, fwd.z * y + fwd.x * x).multiplyScalar(sp); }
