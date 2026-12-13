@@ -22,6 +22,9 @@ export function prepMarks(S) {
     for (const q of S.buildings) { if (Math.abs(q.p[0][0] - x) > 60 || Math.abs(q.p[0][1] - z) > 60) continue; if (inside(q.p, x, z)) { b = q; break; } const e = Math.hypot(mid(q.p, 0) - x, mid(q.p, 1) - z); if (e < d) { d = e; b = q; } }
     if (b) { b.mk = n; b.n = ''; b.c = 'school'; }
   }
+  // Nundah and Toombul, and the memorial at the airport: walls and roofs as they are
+  const SEEN = { 'Toombul Shire Hall': { bm: 'brick', wc: '#9a4a36', rs: 'gabled', rc: '#8f959a', h: 7.5 }, 'Royal English Hotel': { wc: '#f0ede2', h: 8 }, 'Prince of Wales Hotel': { wc: '#efe6cc', h: 8, rs: 'hipped', rc: '#8a3a2a' }, 'Main Building and Administration': { bm: 'brick', wc: '#b0653f', rs: 'hipped', rm: 'roof_tiles', rc: '#9c4a30', h: 10 }, 'Nundah-Northgate Memorial Hall': { wc: '#e8e0c8', rs: 'gabled', rc: '#8f959a' }, 'convent': { bm: 'brick', wc: '#9a4a36', rs: 'hipped', rm: 'roof_tiles', rc: '#8a4632', h: 9.5 }, 'Nundah Library': { bm: 'brick', wc: '#b98a62', rs: 'flat' }, 'Sir Charles Kingsford Smith Memorial': { c: 'commercial', bm: 'glass', h: 9 }, 'Brisbane Aviation Rescue Fire Fighting Station': { c: 'industrial', wc: '#b5382c' } };
+  for (const b of S.buildings) if (SEEN[b.n] && !b.mk) Object.assign(b, SEEN[b.n]);
   for (const b of S.buildings) if (b.c === 'school' && !b.mk && inside(b.p, 4667, -3728)) { b.c = 'roof'; b.h = 3.2; }
   S.buildings.push({ h: 13, s: 'o', c: 'grandstand', p: STAND, sub: 'albion', mk: 'pace' });
   for (const a of S.areas) if (/Albion Park Raceway/.test(a.n || '') || a.k === 'construction' && inside(a.p, 1385, -2850)) { if (a.k === 'construction') a.mill = 1; a.k = 'dry'; }

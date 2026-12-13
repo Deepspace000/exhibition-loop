@@ -51,6 +51,9 @@ tg_ = []
 for e in load('buildings'):
     for p in rings(e)[:1]:
         if len(p) > 3: tg_.append((np.mean(p[:-1], 0), e.get('tags', {})))
+NOB = None
+if CFG.get('AERO'):      # the bridges to the planes and the control tower are built by src/airport.js
+    ae_ = load('aero'); NOB = prep(unary_union([LineString([gx(q) for q in e['geometry']]).buffer(6, cap_style=2) if e['tags']['aeroway'] == 'jet_bridge' else Polygon([gx(q) for q in e['geometry']]).buffer(6) for e in ae_ if e.get('tags', {}).get('aeroway') in ('jet_bridge', 'tower')]))
 bt = cKDTree(np.array([q[0] for q in tg_])); num = lambda v: float(re.match(r'[\d.]+', str(v)).group()) if v and re.match(r'[\d.]+', str(v)) else 0
 railshape = unary_union([LineString([XY[n] for n in w['n']]) for w in allw if len(w['n']) > 1]).buffer(2.4); B = []; seen = set(); drop = collections.Counter(); SUB = [(k, Polygon(p)) for k, p in CFG['SUBURBS']]; PLP = [Polygon(p).buffer(0) for p in PL.values()]
 for f_ in json.load(open(os.path.join(SRC, 'overture_buildings.geojson'), encoding='utf8'))['features']:
@@ -65,6 +68,7 @@ for f_ in json.load(open(os.path.join(SRC, 'overture_buildings.geojson'), encodi
         cl = pr.get('class') or ''; ar = q.area; d, i = bt.query(np.mean(ring[:-1], 0)); t = tg_[i][1] if d < 2.5 else {}; ob = t.get('building', ''); cl = cl or (ob if ob not in ('yes', '') else '')
         nm = ((pr.get('names') or {}).get('primary')) or t.get('name') or ''
         if ar < 14 or cl in ('shed', 'garage', 'carport', 'garages') and ar < 34: drop['tiny'] += 1; continue
+        if NOB and NOB.contains(Point(cx, cz)): drop['airport'] += 1; continue
         if cl == 'train_station' or q.intersects(railshape) or any(q.intersection(p).area > 3 for p in PLP): drop['railway'] += 1; continue      # the stations are modelled by hand
         key = (round(cx), round(cz), round(ar / 5))
         if key in seen: continue
@@ -94,11 +98,13 @@ print('buildings', len(B), dict(collections.Counter(b.get('sub', '-') for b in B
 WID = dict(motorway=11, motorway_link=6, trunk=11, trunk_link=6, primary=10, primary_link=6, secondary=9, secondary_link=5.5, tertiary=8, tertiary_link=5, residential=6.5, unclassified=6.5, living_street=5, service=3.6, busway=7.5, pedestrian=5, footway=1.8, cycleway=2.4, path=1.5, track=2.5, steps=1.6)
 FOOT = {'footway', 'cycleway', 'path', 'steps', 'pedestrian'}; R = []; FB = []; lanes, turn, bus, power = {}, {}, {}, {}; K0 = len(S['roads']); RTAG = []
 II = lambda v: int(v) if v and v.isdigit() else None
+RWY = Polygon()      # service roads stop at the edge of a runway
+if CFG.get('AERO') and os.path.exists('data/airfield.json'): RWY = unary_union([LineString([r_['a'], r_['b']]).buffer(r_['w'] / 2 + 8, cap_style=2) for r_ in json.load(open('data/airfield.json'))['runways']])
 for e in load('roads'):
     t = e.get('tags', {}); hw = t.get('highway')
     if hw not in WID or 'geometry' not in e or t.get('tunnel') or t.get('indoor') or t.get('area') == 'yes' or (t.get('layer') or '0').startswith('-'): continue
     if hw in FOOT and t.get('footway') in ('sidewalk', 'crossing') and not t.get('bridge'): continue      # the kerbs draw their own footpaths
-    for seg in geoms(LineString([gx(q) for q in e['geometry']]).intersection(PG)):
+    for seg in geoms(LineString([gx(q) for q in e['geometry']]).intersection(PG).difference(RWY)):
         if seg.geom_type != 'LineString' or seg.length < 3: continue
         w = WID[hw]
         if t.get('lanes', '').isdigit() and hw not in FOOT: w = max(w, int(t['lanes']) * 3.3 + 1)
@@ -133,6 +139,13 @@ def dense(p, step=8):
     o = [p[0]]
     for a, b in zip(p, p[1:]): n = max(1, math.ceil(math.dist(a, b) / step)); o += [[r1(a[0] + (b[0] - a[0]) * k / n), r1(a[1] + (b[1] - a[1]) * k / n)] for k in range(1, n + 1)]
     return o
+LOW = [(LineString(q['p']), r_) for q, r_ in ((q, q) for q in R) if not q.get('br') and (q['k'] not in FOOT or q['k'] == 'cycleway')] if PREV else []; LOWT = STRtree([q[0] for q in LOW]) if LOW else None
+def roadtop(line):      # places where a bridge crosses a road, as [distance along it, lowest height for the deck]
+    o = []; L_ = line.length
+    for j in (LOWT.query(line) if LOWT else ()):
+        for p in geoms(line.intersection(LOW[j][0])):
+            if p.geom_type == 'Point' and 8 < line.project(p) < L_ - 8: o.append((line.project(p), samp(H0, p.x, p.y) + (6.0 if LOW[j][1]['k'] not in ('cycleway', 'service', 'track') else 3.4)))
+    return o
 DECKS = []; RAMP = {}; end = collections.defaultdict(list); done = set()
 for i, r in enumerate(R):
     if r.get('br') and r['k'] not in FOOT: end[tuple(r['p'][0])].append(i); end[tuple(r['p'][-1])].append(i)
@@ -151,13 +164,13 @@ for i, r in enumerate(R):      # road bridges: level with the ground at both end
     for q, _ in RS:
         for p in geoms(line.intersection(q)):
             if p.geom_type == 'Point': need.append((line.project(p), raily(p) + 5.7))
-    lin = lambda s: ya + (yb - ya) * s / L
+    need += roadtop(line); lin = lambda s: ya + (yb - ya) * s / L
     sh = lambda s: max(0, math.sin(math.pi * min(1, max(0, s / L)))) ** .6
     near_ = lambda q: max(lid(q[0] + u * 2.5, q[1] + v * 2.5) for u in range(-2, 3) for v in range(-2, 3)); ya, yb = min(near_(allp[0]), ya + 3), min(near_(allp[-1]), yb + 3)
     bump = max([0] + [(yy - lin(s)) / max(.15, sh(s)) for s, yy in need]); top = min(bump, .022 * L); up_ = max([0] + [yy - lin(s) - top * sh(s) for s, yy in need]); ya += up_; yb += up_; bump = top      # a short bridge lies nearly flat and its approaches climb to it
     ht = [lin(s) + bump * sh(s) for s in d]; yy = dict(zip(map(tuple, allp), ht)); RAMP[tuple(allp[0])] = ya; RAMP[tuple(allp[-1])] = yb
     for j in ch: R[j]['vy'] = [r2(yy[tuple(q)]) for q in R[j]['p']]
-    DECKS.append((line, d, ht)); print('  bridge', r.get('n', r['k']), 'length', round(L), 'ends', r1(ya), r1(yb), 'hump', r1(bump), 'approaches', r1(up_), 'over', len(need), 'tracks')
+    DECKS.append((line, d, ht)); print('  bridge', r.get('n', r['k']), 'length', round(L), 'ends', r1(ya), r1(yb), 'hump', r1(bump), 'approaches', r1(up_), 'crosses', len(need))
 for r in R:
     if r.get('br') and r['k'] in FOOT:
         r['p'] = dense(r['p']); l, d, ht = min(DECKS, key=lambda q: q[0].distance(Point(r['p'][len(r['p']) // 2]))); r['vy'] = [r2(np.interp(l.project(Point(q)), d, ht)) for q in r['p']]
@@ -185,6 +198,35 @@ for i, r in enumerate(R):
                     gx_, gz_ = X0 + i_ * CELL, Z0 + j * CELL; dd = math.hypot(gx_ - x, gz_ - z); want_ = yy - .25 - max(0, dd - rad) * .55
                     if want_ > H[j, i_] and dd < rad + 12 and rr_.distance(Point(gx_, gz_)) > 7.5: H[j, i_] = want_
 print('roads on approach banks', nb)
+# road tunnels: down from each mouth at no more than seven in a hundred, kept clear of the ground above; a long one is only built for its first stretch
+nt = 0; far_ = CFG.get('TUNNEL', 380); MOUTH = []
+TN = [(LineString([gx(q) for q in e['geometry']]), e['tags']) for e in load('roads') if 'geometry' in e and e.get('tags', {}).get('tunnel') == 'yes' and e['tags'].get('highway') in ('motorway', 'motorway_link', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified')]
+opened = collections.defaultdict(list)
+for r in R:
+    if not r.get('br') and r['k'] not in FOOT:
+        for a, b in ((0, 1), (-1, -2)): q = LineString([r['p'][a], r['p'][b]]).interpolate(12); opened[(round(r['p'][a][0]), round(r['p'][a][1]))].append(min(samp(H, *r['p'][a]), samp(H, q.x, q.y)))
+chain_ = {}
+for l, t in TN:
+    for e in (l.coords[0], l.coords[-1]): chain_.setdefault((round(e[0]), round(e[1])), opened.get((round(e[0]), round(e[1])), [None])[0])
+dist_ = {k_: 0 if v_ is not None else 1e9 for k_, v_ in chain_.items()}; hgt_ = {k_: v_ for k_, v_ in chain_.items() if v_ is not None}
+for _ in range(12):      # heights carried along the pieces of a tunnel
+    for l, t in TN:
+        a, b = [(round(e[0]), round(e[1])) for e in (l.coords[0], l.coords[-1])]
+        for p_, q_2 in ((a, b), (b, a)):
+            if dist_[p_] + l.length < dist_[q_2]: dist_[q_2] = dist_[p_] + l.length; hgt_[q_2] = hgt_[p_] - .055 * l.length
+for l, t in TN:
+    a, b = [(round(e[0]), round(e[1])) for e in (l.coords[0], l.coords[-1])]
+    if min(dist_[a], dist_[b]) > far_ or not prep(PG.buffer(5)).contains(Point(l.interpolate(.5, normalized=True) if l.length < far_ else (l.coords[0] if dist_[a] < dist_[b] else l.coords[-1]))): continue
+    c = list(l.coords); c = c if dist_[a] <= dist_[b] else c[::-1]; l2 = LineString(c); L_ = l2.length; keep = min(L_, max(40, far_ - min(dist_[a], dist_[b]))) if dist_[b if c[0] == l.coords[0] else a] > 0 else L_
+    sv = sorted({0, keep, *[l2.project(Point(q)) for q in c if l2.project(Point(q)) < keep], *np.arange(12, keep, 12)}); ys = []; h0_, h1_ = (hgt_[a], hgt_[b]) if dist_[a] <= dist_[b] else (hgt_[b], hgt_[a]); both = keep == L_ and max(dist_[a], dist_[b]) == 0
+    for s_ in sv:
+        q = l2.interpolate(s_); y_ = h0_ + (h1_ - h0_) * s_ / L_
+        if both: y_ = max(min(y_, samp(H, q.x, q.y) - 7), h0_ - .07 * s_, h1_ - .07 * (L_ - s_)); y_ = min(y_, h0_ + .07 * s_, h1_ + .07 * (L_ - s_))
+        ys.append(y_)
+    p_ = [[r1(l2.interpolate(s_).x), r1(l2.interpolate(s_).y)] for s_ in sv]
+    if c[0] != l.coords[0]: p_, ys = p_[::-1], ys[::-1]
+    r = dict(k=t['highway'], w=max(WID[t['highway']], int(t.get('lanes', '2')) * 3.3 + 1), p=p_, tn=1, layer=-1, vy=[r2(v) for v in ys], n=t.get('name', '')); r.update({'ow': 1} if t.get('oneway') == 'yes' or t['highway'].startswith('motorway') else {}); R.append(r); RTAG.append(t); nt += 1
+print('road tunnels', nt)
 for i, (r, t) in enumerate(zip(R, RTAG)):
     k = str(K0 + i)
     if r['k'] in FOOT: continue

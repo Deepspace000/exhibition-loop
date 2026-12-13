@@ -31,7 +31,7 @@ export function buildGoto(APP) {
   function go(x, y) {
     let p = pick(x, y); if (!p || !inMap(p.x, p.z, 0)) p = ground(x, y); if (!p) return false;
     if (APP.views && APP.views.mode !== 'orbit') { const at = camera.position.clone(), q = p.clone().sub(at); APP.views.set('orbit'); camera.position.copy(at); controls.target.copy(at).add(q); }
-    APP.follow = null; T0.copy(controls.target); C0.copy(camera.position); T1.set(p.x, hAt(p.x, p.z) + 1.5, p.z);
+    APP.follow = null; if (APP.planes) APP.planes.chase = null; T0.copy(controls.target); C0.copy(camera.position); T1.set(p.x, hAt(p.x, p.z) + 1.5, p.z);
     const v = C0.clone().sub(T0), L = v.length(), far = Math.min(L, Math.max(140, L * 0.5)), high = Math.max(0, p.y - T1.y); v.multiplyScalar(Math.max(far, high * 1.6) / L); C1.copy(T1).add(v); fly = { t: 0, n: Math.min(1.6, 0.6 + T0.distanceTo(T1) / 2500) }; return true;
   }
   hooks.tick.push((_, dt) => {

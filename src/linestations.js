@@ -10,6 +10,8 @@ export const LOOK = {       // colours for the standard platform shelters
   'Eagle Junction': { cov: 0.3, pillar: 0xe4e6e6, beam: 0x8b9297, fas: 0xf2f4f4, skin: 1 },
   'Clayfield': { cov: 0.16, pillar: 0x8d949a, beam: 0x8d949a, fas: 0xb5bbbe, skin: 1 },
   'Hendra': { cov: 0, pillar: 0x8d949a, beam: 0x8d949a, fas: 0xb5bbbe, skin: 1 }, 'Ascot': { cov: 0 }, 'Doomben': { cov: 0 },
+  'Toombul': { cov: 0.22, pillar: 0x8d949a, beam: 0x8d949a, fas: 0xb5bbbe, skin: 1 }, 'Nundah': { cov: 0.24, pillar: 0x2f5f9e, beam: 0xdfe3e5, fas: 0xf2f4f4, skin: 1 },
+  'International Airport': { cov: 0.8, pillar: 0xe4e8ea, beam: 0xc9d0d4, fas: 0xf6f8f8, skin: 1 }, 'Domestic Airport': { cov: 0.8, pillar: 0xe4e8ea, beam: 0xc9d0d4, fas: 0xf6f8f8, skin: 1 },
 };
 const CREAM = 0xeee2c2, RUST = 0x8a3a26, PLAN = {
   'Albion': [['bridge', '1', 0.13, { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xf2f4f4, post: 0x2f5f9e, lift: 0x3a4146, roof: 0xf2f4f4 }], ['hall', '1', 0.42, { len: 9, dep: 3, h: 2.7, wall: 0xd9dcdc, base: 0x2f5f9e, roof: 0xf2f4f4, kind: 'flat' }]],
@@ -18,6 +20,10 @@ const CREAM = 0xeee2c2, RUST = 0x8a3a26, PLAN = {
   'Clayfield': [['entry', '1', 0.95, { dir: -1, wall: 0xb5633c, roof: 0x6c7277 }], ['hall', '1', 0.36, { len: 6, dep: 2.4, h: 2.6, wall: 0xa9aeb0, base: 0x7c8286, roof: 0x8d949a, kind: 'flat', open: 1 }]],
   'Hendra': [['bridge', '1', 0.12, { dir: 1, deck: 0x9a9c9b, side: 'rail', frame: 0x8d949a, post: 0x8d949a, ext: 7 }], ['hall', '1', 0.5, { len: 20, dep: 4, h: 3, wall: CREAM, base: 0xd2c49c, roof: 0x5b4436, trim: 0x23452f, kind: 'hip', eave: 2.4 }]],
   'Ascot': [['bridge', '1', 0.9, { dir: -1, deck: 0x8d7c68, side: 'lattice', frame: 0xf4f2ea, post: 0xf4f2ea }], ['hall', '1', 0.5, { len: 24, dep: 4.2, h: 3.4, wall: CREAM, base: 0x6b4a34, roof: RUST, trim: 0x6b4a34, kind: 'hip', eave: 2.8 }], ['hall', '2', 0.52, { len: 12, dep: 3.4, h: 3.2, wall: CREAM, base: 0x6b4a34, roof: RUST, trim: 0x6b4a34, kind: 'hip', eave: 2 }], ['kiosk', '1', 0.3, { wall: CREAM, roof: RUST }]],
+  'Toombul': [['bridge', '1', 0.12, { dir: 1, deck: 0x9a9c9b, side: 'lattice', frame: 0x8d949a, post: 0x8d949a }], ['hall', '2', 0.45, { len: 14, dep: 3.2, h: 3, wall: CREAM, base: 0xb9a47a, roof: 0x8a3a2a, kind: 'gable' }], ['hall', '3', 0.45, { len: 9, dep: 3, h: 2.9, wall: CREAM, base: 0xb9a47a, roof: 0x8f959a, kind: 'flat' }]],
+  'Nundah': [['bridge', '1', 0.5, { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xf2f4f4, post: 0x2f5f9e, lift: 0x3a4146, roof: 0xf2f4f4 }], ['hall', '2', 0.3, { len: 11, dep: 3, h: 2.9, wall: 0x9a4a36, base: 0x7d3a2c, roof: 0x8f959a, kind: 'flat' }]],
+  'International Airport': [['hall', '1', 0.45, { len: 9, dep: 2.8, h: 2.8, wall: 0xe6eaec, base: 0x2f6f9e, roof: 0xf2f4f4, kind: 'flat' }]],
+  'Domestic Airport': [['hall', '1', 0.45, { len: 9, dep: 2.8, h: 2.8, wall: 0xe6eaec, base: 0x2f6f9e, roof: 0xf2f4f4, kind: 'flat' }]],
   'Doomben': [['bridge', '1', 0.95, { dir: -1, deck: 0xb3a58a, side: 'rail', frame: 0x6b4a34, post: 0xb3a58a, w: 4.2, roof: 0x5b4436, hall: 0xd9c9a0 }], ['hall', '1', 0.45, { len: 15, dep: 3.6, h: 3, wall: 0x7a5540, base: 0x5f4030, roof: 0x5b4436, trim: 0xd9c9a0, kind: 'hip', eave: 2.2 }], ['hall', '2', 0.4, { len: 10, dep: 3.2, h: 3, wall: 0x7a5540, base: 0x5f4030, roof: 0x5b4436, trim: 0xd9c9a0, kind: 'hip', eave: 2 }]],
 };
 

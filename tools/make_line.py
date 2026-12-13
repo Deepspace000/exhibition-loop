@@ -12,7 +12,7 @@ from shapely.prepared import prep
 from shapely.strtree import STRtree
 HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, '..', 'data'); NAME = sys.argv[1]
 CFG = {}; exec(open(os.path.join(HERE, 'lines', NAME + '.py'), encoding='utf8').read(), CFG); SRC = os.path.join(D, CFG['FOLDER'])
-S = json.load(open(os.path.join(D, 'scene.json'), encoding='utf8')); M = S['meta']; CELL = 5; PREV = []
+S = json.load(open(os.path.join(D, 'scene.json'), encoding='utf8')); M = S['meta']; CELL = CFG.get('CELL', 5); Q = round(CELL / 1.25); PREV = []
 for n_ in CFG.get('ON', []):      # the sections built before this one, joined the same way as src/lines.js does
     L_ = json.load(open(os.path.join(D, 'lines', n_ + '.json'), encoding='utf8')); PREV.append(L_); assert L_['base'] == dict(roads=len(S['roads']), signals=len(S['signals']), buildings=len(S['buildings'])), 'rebuild ' + n_
     for r in S['rails']:
@@ -30,12 +30,14 @@ X0, Z0, X1, Z1 = CFG['GRID']; NX, NZ = round((X1 - X0) / CELL) + 1, round((Z1 - 
 geoms = lambda g: list(g.geoms) if hasattr(g, 'geoms') else [g]
 
 # ================================================================ ground
-LID = np.load(os.path.join(SRC, 'lidar.npy')).astype(float); bad = np.isnan(LID)
+LID = np.load(os.path.join(SRC, 'lidar.npy')).astype(float)
+if 'LID0' in CFG: i_, j_ = round((X0 - CFG['LID0'][0]) / 1.25), round((Z0 - CFG['LID0'][1]) / 1.25); LID = LID[max(0, j_):j_ + (NZ - 1) * Q + 1, max(0, i_):i_ + (NX - 1) * Q + 1]
+bad = np.isnan(LID)
 if bad.any():
     ii = distance_transform_edt(bad, return_distances=False, return_indices=True); LID = LID[ii[0], ii[1]]
 pad = np.pad(LID, 2, mode='edge'); acc = np.zeros((NZ, NX))
 for a in range(-1, 2):
-    for b in range(-1, 2): acc += pad[2 + a:2 + a + LID.shape[0], 2 + b:2 + b + LID.shape[1]][::4, ::4]
+    for b in range(-1, 2): acc += pad[2 + a:2 + a + LID.shape[0], 2 + b:2 + b + LID.shape[1]][::Q, ::Q]
 H0 = np.maximum(acc / 9, -1)
 cg = lambda s: np.frombuffer(base64.b64decode(s), '<i2').astype(float).reshape(M['nz'], M['nx']) / 10
 CH, CH0 = cg(S['height']), cg(S['height0'])
@@ -80,8 +82,8 @@ if PREV:      # tracks the last section cut off at its edge go on here under the
     for r in S['rails']:
         for side in (0, -1):
             n = r['n'][side]
-            if n < 8900000000000 or r['id'] not in full_ or not PG.buffer(6).contains(Point(XY[n])): continue
-            f_ = full_[r['id']]; f_ = f_ if side == -1 else f_[::-1]; k_ = f_.index(r['n'][-2 if side == -1 else 1]); rest = [n] + f_[k_ + 1:]
+            if r['id'] not in full_ or n < 8900000000000 and n in (full_[r['id']][0], full_[r['id']][-1]) or not PG.buffer(6).contains(Point(XY[n])): continue
+            f_ = full_[r['id']]; f_ = f_ if side == -1 else f_[::-1]; k_ = f_.index(n if n < 8900000000000 else r['n'][-2 if side == -1 else 1]); rest = [n] + f_[k_ + 1:]
             for e in RE:
                 if e['type'] == 'way' and e['id'] == r['id']:
                     for a_, q_ in zip(e['nodes'], e['geometry']): XY.setdefault(a_, gx(q_))
@@ -97,6 +99,11 @@ for w in allw:
     for n in w['n']: cnt[n, w['kind']] += 1
 kind = np.array(['surface' if cnt[n, 'surface'] else 'bridge' for n in ids]); fixed = np.array([n in CY and n not in loose for n in ids]); g0 = np.array([lid(*q) for q in P])
 tgt = np.where(fixed, [CY.get(n, 0) for n in ids], g0 + .4); w_ = np.where(fixed, 1e5, np.where(kind == 'surface', .02, 1e-5)); I, J, V = [], [], []
+for w in allw:      # viaducts keep a set height above the ground
+    if CFG.get('LIFT', {}).get(w['id']):
+        for n in w['n']:
+            i = ix[n]
+            if not fixed[i] and kind[i] == 'bridge': tgt[i] = g0[i] + CFG['LIFT'][w['id']]; w_[i] = .004
 def term(a, b, w):
     for i, x in zip(a, b):
         for j, y_ in zip(a, b): I.append(i); J.append(j); V.append(w * x * y_)
@@ -128,15 +135,18 @@ for w in allw:
             dd = np.hypot((X0 + np.arange(i0, i1) * CELL)[None] - x, (Z0 + np.arange(j0, j1) * CELL)[:, None] - z); sb = bd[j0:j1, i0:i1]; ms = dd < sb; sb[ms] = dd[ms]; tg[j0:j1, i0:i1][ms] = yy
 f = np.clip((10 - bd) / 5, 0, 1); f = f * f * (3 - 2 * f); H = H * (1 - f) + (tg - .55) * f
 for L_ in PREV:
-    m_ = L_['meta']; hg = [np.frombuffer(base64.b64decode(L_[k]), '<i2').astype(float).reshape(m_['nz'], m_['nx']) / 10 for k in ('height', 'height0')]; pp = prep(Polygon(m_['poly']).buffer(8)); i0, j0 = round((X0 - m_['xmin']) / m_['cell']), round((Z0 - m_['zmin']) / m_['cell']); nn = 0
-    assert m_['cell'] == CELL and abs(m_['xmin'] + i0 * CELL - X0) < 1e-3 and abs(m_['zmin'] + j0 * CELL - Z0) < 1e-3
-    for j in range(max(0, -j0), min(NZ, m_['nz'] - j0)):
-        for i in range(max(0, -i0), min(NX, m_['nx'] - i0)):
-            if pp.contains(Point(X0 + i * CELL, Z0 + j * CELL)): H[j, i], H0[j, i] = hg[0][j + j0, i + i0], hg[1][j + j0, i + i0]; nn += 1
+    m_ = L_['meta']; hg = [np.frombuffer(base64.b64decode(L_[k]), '<i2').astype(float).reshape(m_['nz'], m_['nx']) / 10 for k in ('height', 'height0')]; pq = Polygon(m_['poly']).buffer(8); pp = prep(pq); nn = 0; b_ = pq.bounds
+    for j in range(max(0, math.floor((b_[1] - Z0) / CELL)), min(NZ, math.ceil((b_[3] - Z0) / CELL) + 1)):
+        for i in range(max(0, math.floor((b_[0] - X0) / CELL)), min(NX, math.ceil((b_[2] - X0) / CELL) + 1)):
+            x, z = X0 + i * CELL, Z0 + j * CELL
+            if not pp.contains(Point(x, z)): continue
+            fx, fz = min(max((x - m_['xmin']) / m_['cell'], 0), m_['nx'] - 1.001), min(max((z - m_['zmin']) / m_['cell'], 0), m_['nz'] - 1.001); a, b = int(fx), int(fz); u, v = fx - a, fz - b; nn += 1
+            for G_, h_ in ((H, hg[0]), (H0, hg[1])): G_[j, i] = h_[b, a] * (1 - u) * (1 - v) + h_[b, a + 1] * u * (1 - v) + h_[b + 1, a] * (1 - u) * v + h_[b + 1, a + 1] * u * v
     print('ground heights shared with', L_['id'], nn)
-ci, cj = round((X0 - M['xmin']) / CELL), round((Z0 - M['zmin']) / CELL)      # the same ground heights along the seam as in the city
-assert abs(M['xmin'] + ci * CELL - X0) < 1e-3 and abs(M['zmin'] + cj * CELL - Z0) < 1e-3
-for j in range(NZ):
+if CELL == 5:
+  ci, cj = round((X0 - M['xmin']) / CELL), round((Z0 - M['zmin']) / CELL)      # the same ground heights along the seam as in the city
+  assert abs(M['xmin'] + ci * CELL - X0) < 1e-3 and abs(M['zmin'] + cj * CELL - Z0) < 1e-3
+  for j in range(NZ):
     for i in range(NX):
         a, b = i + ci, j + cj
         if 0 <= a < M['nx'] and 0 <= b < M['nz']: H[j, i] = CH[b, a]; H0[j, i] = CH0[b, a]
@@ -157,6 +167,18 @@ for e in RE:
     if not pn.contains(Point(cx, cz)): continue
     st = min(CFG['STATIONS'], key=lambda s: min(math.hypot(q['x'] - cx, q['z'] - cz) for q in out['railnodes'] if q['r'] == 'station' and q['name'] == s)); ref = t.get('ref', '')
     out['platforms'].append(dict(ref=ref, name=f'{st} station, platform {ref}', layer=0, y=r2(np.median([y[rt.query(q)[1]] for q in p])), p=[[r2(a), r2(b)] for a, b in p])); PL[st, ref] = p
+for st, (ra, ta), (rb, tb), p0, p1 in CFG.get('ISLANDS', []):      # island platforms drawn from the tracks on both sides
+    side = []
+    for tn in (ta, tb):
+        ls = [LineString([XY[n] for n in w['n']]) for w in ways.values() if w['name'] == tn and len(w['n']) > 1]; m_ = max(2, round(math.dist(p0, p1) / 8)); row = []
+        for k in range(m_ + 1):
+            q = Point(p0[0] + (p1[0] - p0[0]) * k / m_, p0[1] + (p1[1] - p0[1]) * k / m_); l = min(ls, key=lambda l: l.distance(q)); c = l.interpolate(l.project(q)); row.append((c.x, c.y))
+        side.append(row)
+    for ref, me, he in ((ra, side[0], side[1]), (rb, side[1], side[0])):
+        near, mid = [], []
+        for a, b in zip(me, he): g_ = math.dist(a, b); near.append((a[0] + (b[0] - a[0]) * 1.62 / g_, a[1] + (b[1] - a[1]) * 1.62 / g_)); mid.append(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+        p = near + mid[::-1] + near[:1]; out['platforms'].append(dict(ref=ref, name=f'{st} station, platform {ref}', layer=0, y=r2(np.median([y[rt.query(q)[1]] for q in me])), p=[[r2(a), r2(b)] for a, b in p])); PL[st, ref] = p
+    print('island', st, ra, rb, 'width', round(math.dist(side[0][3], side[1][3]) - 3.24, 1))
 print('platforms', [q['name'].replace(' station, platform', '') for q in out['platforms']])
 G = collections.defaultdict(dict)
 for w in list(ways.values()) + S['rails']:

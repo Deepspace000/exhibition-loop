@@ -37,6 +37,8 @@ CODE = CFG['STATIONS']
 def chain(ws, start):      # the points of a list of tracks, starting at a point
     ids = [start]
     for w in ws:
+        q_ = ways[w]['n'] if w in ways else next(r['n'] for r in S['rails'] if r['id'] == w)
+        if ids[-1] not in q_: ids = ids[:max(i for i, n in enumerate(ids) if n in q_) + 1]      # the last track is left at a set of points part of the way along
         n = ways[w]['n'] if w in ways else next(r['n'] for r in S['rails'] if r['id'] == w); e = ids[-1]
         if e in (n[0], n[-1]): n = n if n[0] == e else n[::-1]
         else: k = n.index(e); n = n[k:] if w not in CFG.get('BACK', ()) else n[:k + 1][::-1]

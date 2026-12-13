@@ -1,6 +1,6 @@
 # Brisbane Trains: Exhibition Loop
 
-A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane, Roma Street, Central, Fortitude Valley, Bowen Hills, the Exhibition loop and the Doomben line, with the city and suburbs around it at real size.
+A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane, Roma Street, Central, Fortitude Valley, Bowen Hills, the Exhibition loop, the Doomben line and the Airport line, with the city and suburbs around it at real size.
 
 **Play it:** open the GitHub Pages link for this repository in Chrome or Edge on a PC with a decent graphics card.
 
@@ -12,6 +12,10 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 - A red Live button: Brisbane's time, weather and train timetable of this moment.
 - The Doomben line: Albion, Wooloowin, Eagle Junction, Clayfield, Hendra, Ascot and Doomben, with each station built to look like the real one. One train at a time uses the single track, and trains turn back at Doomben.
 - The suburbs along it, with about 7,600 more buildings in the style of each suburb: workers' cottages in Albion, gabled timber houses in Wooloowin, Queenslanders, stucco houses and brick flats in Clayfield, large white houses in Ascot and new rendered houses in Hendra. Eagle Farm and Doomben racecourses have grandstands and horses on the track.
+- The Airport line: Toombul, Nundah, International Airport and Domestic Airport stations, with the raised railway and its single track, and the suburbs of Nundah, Kalinga and Toombul beside it.
+- Brisbane Airport: both runways, the taxiways, 164 stands, the two terminals, the control tower, and bridges that move out to the planes. At night the lights on the field come on.
+- Planes that follow one real weekday and one real weekend day: 463 flights in and 446 out, with their real times, runways, paths and types of plane. "Next plane" follows the next one to land or take off.
+- The Airport Link toll tunnel entrances at Kalinga and Toombul, and the Sandgate Road tunnel in Nundah.
 - Central station has its concourse over the tracks, with twelve moving escalators: eight between the platforms and the concourse, and four in two flights up from Ann Street.
 - Four-aspect signals with route locking, platform starters, AWS magnets, speed boards and stop marks. Run numbers follow the Queensland Rail pattern.
 - The southern tip of the city: the City Botanic Gardens, Parliament House, Old Government House, the Riverstage, South Bank, the Riverside Expressway with moored boats, and the Captain Cook, Kangaroo Point, Goodwill and Neville Bonner bridges.
@@ -84,6 +88,7 @@ To rebuild the scene from source data: `python tools/build_scene.py` (needs nump
 Sounds: recordings from freesound.org (CC0) and, for rain and thunder, Wikimedia Commons (public domain, and two by Richard Humphries under CC BY). The list is in [sounds/CREDITS.md](sounds/CREDITS.md).
 
 - Map data © OpenStreetMap contributors, Open Database Licence.
+- Plane movements at Brisbane Airport: adsb.lol contributors, Open Database Licence. `data/planes.json` is made from their history of 8 to 9 and 12 to 13 December 2026 and is shared under the same licence.
 - Positions of traffic lights: checked against Brisbane City Council open data (CC BY 4.0). Shops, lanes and turn arrows: OpenStreetMap.
 - Building footprints and heights: Overture Maps Foundation (includes OpenStreetMap and Microsoft ML Buildings data).
 - Rail centrelines used for checking: Transport features, Queensland series, © State of Queensland, CC BY 4.0.

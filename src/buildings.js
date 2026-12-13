@@ -145,7 +145,7 @@ export function buildBuildings(scene, S) {
     }
 
     if (b.sub && suburbSpecial(b, p, area, cx, cz, o, KIT)) continue;
-    if (b.sub && suburbHouse(b, p, area, cx, cz, o, KIT)) { nHouse++; continue; }
+    if (b.sub && b.sub !== 'airport' && suburbHouse(b, p, area, cx, cz, o, KIT)) { nHouse++; continue; }
     if (small) {           // ------------------------------------------------ houses
       nHouse++;
       const v = r(), bm = b.bm, variant = bm === 'brick' ? 1 : bm === 'wood' ? 0 : bm ? 2 : v < 0.56 ? 0 : v < 0.8 ? 1 : 2, wall = b.wc ? hexOf(b.wc) : variant === 0 ? BOARD[(r() * BOARD.length) | 0] : variant === 1 ? BRICK[(r() * BRICK.length) | 0] : RENDER[(r() * RENDER.length) | 0];
@@ -383,6 +383,7 @@ export function buildBuildings(scene, S) {
           float bc = h21(vec2(seed, 9.1)); vec3 tone = bc < 0.6 ? vec3(1.0, 0.68, 0.34) : bc < 0.82 ? vec3(1.0, 0.86, 0.62) : bc < 0.92 ? vec3(0.78, 0.9, 1.0) : vec3(0.84, 1.0, 0.9);
           if (bKind > 0.5) tone = k < 0.08 ? vec3(0.45, 0.6, 1.0) : mix(vec3(1.0, 0.7, 0.4), vec3(1.0, 0.86, 0.66), k);
           bLitC = tone * (0.16 + 0.95 * k * k); bLit = bGlass * on;
+          if (abs(seed - 777.0) < 0.5) { bLitC = vec3(1.0, 0.9, 0.72) * (0.5 + 0.35 * k); bLit = bGlass * uNight; }      // the airport terminals stay lit all night
         }
       }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (bRo >= 0.0) roughnessFactor = bRo; roughnessFactor = mix(roughnessFactor, bJit > 0.9 ? 0.035 : 0.07, bGlass);')
@@ -413,7 +414,7 @@ export function buildBuildings(scene, S) {
     geo.setAttribute('color', new THREE.InterleavedBufferAttribute(ib, 3, 6));
     geo.setAttribute('info', new THREE.InterleavedBufferAttribute(ib, 4, 9));
     geo.setAttribute('bh', new THREE.InterleavedBufferAttribute(ib, 1, 13));
-    geo.setIndex(new THREE.BufferAttribute(B.i.slice(0, B.m), 1));
+    geo.setIndex(new THREE.BufferAttribute(B.i.slice(0, B.m), 1)); B.v = B.i = null;      // the working copies are large: let them go
     const mesh = new THREE.Mesh(geo, k === 'over' ? mat.clone() : mat);
     if (k === 'over') mesh.material.onBeforeCompile = mat.onBeforeCompile;
     mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'buildings-' + k; scene.add(mesh); out[k] = mesh;

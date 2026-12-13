@@ -1,13 +1,13 @@
 // Road, busway and bicycle tunnels: a tiled lining with lamps, and the portal where the road goes under the ground. Heights come from tools/road_levels.py.
 import * as THREE from 'three';
-import { hAt, W, resample, deckLine } from './world.js';
+import { hAt, W, grounds, resample, deckLine } from './world.js';
 import { slim } from './device.js';
 import { Kit, clamp } from './tipkit.js';
 const FT = new Set(['footway', 'cycleway', 'path', 'steps', 'pedestrian']), high = r => FT.has(r.k) ? 3.1 : 5, key = q => Math.round(q[0] * 2) + ',' + Math.round(q[1] * 2);
 
 // Finds the portals and marks the ground squares that would hang in their openings. Call before the ground is built.
 export function planRoadTunnels(S) {
-  const m = W.meta, open = new Set(), ends = [], lines = []; S.roads.forEach(r => { if (!r.tn) { open.add(key(r.p[0])); open.add(key(r.p[r.p.length - 1])); } });
+  const GR = grounds(), open = new Set(), ends = [], lines = []; S.roads.forEach(r => { if (!r.tn) { open.add(key(r.p[0])); open.add(key(r.p[r.p.length - 1])); } });
   S.roads.forEach((r, ri) => {
     if (!r.tn || !r.vy) return; const pts = resample(r.p, 5), Y = deckLine(r, pts), P = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return { x: p[0], z: p[1], y: Y[i] + 0.4, tx: (b[0] - a[0]) / L, tz: (b[1] - a[1]) / L }; });
     let d = 0; P.forEach((p, i) => { if (i) d += Math.hypot(p.x - P[i - 1].x, p.z - P[i - 1].z); p.d = d; }); lines.push({ r, ri, P, w: r.w / 2 + (FT.has(r.k) ? 0.25 : 0.9), h: high(r) });
@@ -21,11 +21,12 @@ export function planRoadTunnels(S) {
     // how far in the ground is above the roof again
     let deep = back + 4; const lim = back + Math.min(46, ...g.map(q => q.far)); for (; deep < lim; deep += 2) { let ok = true; for (let u = x0; u <= x1; u += 3) { const q = at(u, deep); if (hAt(...q) < roof + 0.5) ok = false; } if (ok) break; } deep = Math.min(deep + 3, lim + 1);
     const gnd = []; for (let u = x0; u <= x1; u += 2) { const q = at(u, deep); gnd.push(hAt(...q)); } gnd.sort((a, b) => a - b); const top = clamp(gnd[gnd.length >> 1] + 0.5, roof + 0.6, roof + 3);
+    GR.forEach((gr, gi) => { const m = gr.meta, H = gr.H;
     const i0 = p => Math.floor((p[0] - m.xmin) / m.cell), j0 = p => Math.floor((p[1] - m.zmin) / m.cell), C = [at(x0, front), at(x1, front), at(x1, deep), at(x0, deep)];
     for (let i = Math.min(...C.map(i0)) - 1; i <= Math.max(...C.map(i0)) + 1; i++) for (let j = Math.min(...C.map(j0)) - 1; j <= Math.max(...C.map(j0)) + 1; j++) {
       const x = m.xmin + (i + 0.5) * m.cell - e.p.x, z = m.zmin + (j + 0.5) * m.cell - e.p.z, al = x * D[0] + z * D[1], lat = x * U[0] + z * U[1]; if (al < front - 2 || al > deep - 1 || lat < x0 - 0.5 || lat > x1 + 0.5) continue;
-      const h = [[0, 0], [1, 0], [0, 1], [1, 1]].map(q => W.H[(j + q[1]) * m.nx + i + q[0]]); if (Math.max(...h) > base + 0.3 && Math.min(...h) < roof + 0.6) S.groundHoles.add(j * m.nx + i);
-    }
+      if (i < 0 || j < 0 || i > m.nx - 2 || j > m.nz - 2) continue; const h = [[0, 0], [1, 0], [0, 1], [1, 1]].map(q => H[(j + q[1]) * m.nx + i + q[0]]); if (Math.max(...h) > base + 0.3 && Math.min(...h) < roof + 0.6) S.groundHoles.add(gi * 1e7 + j * m.nx + i);
+    } });
     portals.push({ name: (g.find(q => q.n) || {}).n || '', T, x0, x1, front, deep, base, roof, top, at, D, U, h: e.h });
   }
   return S.roadTunnels = { lines, portals };

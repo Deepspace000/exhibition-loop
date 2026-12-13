@@ -4,7 +4,7 @@ import csv, io, re, sys, json, zipfile, collections, datetime, urllib.request, o
 src = sys.argv[1] if len(sys.argv) > 1 else None
 if not src: src = io.BytesIO(urllib.request.urlopen(urllib.request.Request('https://gtfsrt.api.translink.com.au/GTFS/SEQ_GTFS.zip', headers={'User-Agent': 'map-research/1.0'}), timeout=300).read())
 z = zipfile.ZipFile(src); rd = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8-sig'))
-NAME = {'South Bank': 'SBK', 'South Brisbane': 'SBE', 'Roma Street': 'RS', 'Central': 'C', 'Fortitude Valley': 'FV', 'Bowen Hills': 'BH', 'Albion': 'AL', 'Wooloowin': 'WO', 'Eagle Junction': 'EJ', 'Clayfield': 'CF', 'Hendra': 'HD', 'Ascot': 'AS', 'Doomben': 'DO', 'Windsor': 'WI', 'International Airport': 'IN', 'Domestic Airport': 'DM'}
+NAME = {'South Bank': 'SBK', 'South Brisbane': 'SBE', 'Roma Street': 'RS', 'Central': 'C', 'Fortitude Valley': 'FV', 'Bowen Hills': 'BH', 'Albion': 'AL', 'Wooloowin': 'WO', 'Eagle Junction': 'EJ', 'Clayfield': 'CF', 'Hendra': 'HD', 'Ascot': 'AS', 'Doomben': 'DO', 'Windsor': 'WI', 'Toombul': 'TO', 'Nundah': 'NU', 'International Airport': 'IN', 'Domestic Airport': 'DM'}
 LINE = dict(CA=1, IP=1, NA=1, RW=1, GY=1, SP=2, RP=2, DB=3, SH=4, CL=4, BD=5, VL=5, FG=6, BN=6)
 feed = next(rd('feed_info.txt')); D = lambda s: datetime.date(int(s[:4]), int(s[4:6]), int(s[6:])); d0, d1 = D(feed['feed_start_date']), D(feed['feed_end_date']); nd = (d1 - d0).days + 1
 routes = {r['route_id']: r['route_short_name'] for r in rd('routes.txt') if r['route_type'] == '2'}; trips = {t['trip_id']: t for t in rd('trips.txt') if t['route_id'] in routes}
@@ -21,11 +21,12 @@ for r in w:
 out = {}; skipped = collections.Counter()
 for t, L in st.items():
     L.sort(); P = [x[2] for x in L]; plat = {x[2]: x[3] for x in L}; code = routes[trips[t]['route_id']]
-    if 'C' not in P and 'DO' not in P: skipped['not here'] += 1; continue
-    O = ['SBK', 'SBE', 'RS', 'C', 'FV', 'BH', 'WI', 'AL', 'WO', 'EJ', 'CF', 'HD', 'AS', 'DO']; n = [O.index(p) for p in P if p in O]
+    if 'C' not in P and 'DO' not in P and 'DM' not in P: skipped['not here'] += 1; continue
+    O = ['SBK', 'SBE', 'RS', 'C', 'FV', 'BH', 'WI', 'AL', 'WO', 'EJ', 'CF', 'HD', 'AS', 'DO', 'TO', 'NU', 'IN', 'DM']; n = [O.index(p) for p in P if p in O]
     if len(n) < 2: skipped['one stop'] += 1; continue
     down = n[-1] > n[0]; side = 'SBE' in P or 'SBK' in P
-    if 'C' not in P: R = 'DB_DN' if down else 'DB_UP'
+    if 'DM' in P or 'IN' in P: R = 'AIR_DN' if down else 'AIR_UP'
+    elif 'C' not in P: R = 'DB_DN' if down else 'DB_UP'
     elif 'DO' in P: R = 'DB_DN' if down else 'DB_UP'
     elif 'WI' in P: R = 'FG_DN' if down else 'FG_UP'
     elif side or plat['C'] not in '56' : R = 'SUB_DN' if down else 'SUB_UP'

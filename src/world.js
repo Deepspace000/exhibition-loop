@@ -26,7 +26,7 @@ function decodeGrid(b64) {
   return a;
 }
 function sampleGrid(key, x, z) {
-  let m = W.meta, G = W[key]; if (z < m.zmin || x < m.xmin || x > m.xmax) for (const g of W.more) { const q = g.meta; if (x >= q.xmin && x <= q.xmax && z >= q.zmin && z <= q.zmax) { m = q; G = g[key]; break; } }
+  let m = W.meta, G = W[key]; if (z < m.zmin || x < m.xmin || x > m.xmax) for (const g of W.more) { const q = g.meta; if (x >= q.xmin && x <= q.xmax && z >= q.zmin && z <= q.zmax) { const own = !g.own || g.own[Math.min(q.nz - 1, (z - q.zmin) / q.cell | 0) * q.nx + Math.min(q.nx - 1, (x - q.xmin) / q.cell | 0)]; if (own || m === W.meta) { m = q; G = g[key]; } if (own) break; } }
   let fx = (x - m.xmin) / m.cell, fz = (z - m.zmin) / m.cell;
   fx = Math.min(Math.max(fx, 0), m.nx - 1.001); fz = Math.min(Math.max(fz, 0), m.nz - 1.001);
   const i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, o = j * m.nx + i;
@@ -70,13 +70,14 @@ export function roadLine(r, ri, pts) {
 const AREA_COL = { park: '#4c7238', grass: '#587c3c', pitch: '#4f8a40', wood: '#3e6a34', scrub: '#58764a', water: '#6f6b60', pool: '#4fb2d4', railway: '#6b655d', turf: '#5d8a3c', dry: '#7c8149', construction: '#a8926f' };
 const HOMES = new Set(['', 'house', 'detached', 'residential', 'apartments', 'terrace', 'semidetached_house', 'bungalow', 'shed', 'garage', 'garages', 'school', 'church', 'stable', 'grandstand']);
 function paintGround(S, m) {
-  const SZ = 4096, c = document.createElement('canvas'), fine = pick(1, 0.625, 0.5), tall = m.edge ? 1.25 : 0.75; c.width = SZ * fine; c.height = SZ * fine * tall;
-  const g = c.getContext('2d'); g.scale(fine, fine * tall); const sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin);
+  const SZ = 4096, c = document.createElement('canvas'), fine = pick(1, 0.625, 0.5) * (m.poly ? pick(1, 0.72, 0.6) : 1), tall = m.edge ? 1.25 : 0.75; c.width = SZ * fine; c.height = SZ * fine * tall;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.scale(fine, fine * tall); const sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin);
   const X = x => (x - m.xmin) * sx, Z = z => (z - m.zmin) * sz;
   if (!m.poly) { g.fillStyle = '#7d796f'; g.fillRect(0, 0, SZ, SZ); }
   const poly = p => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[1])) : g.moveTo(X(q[0]), Z(q[1]))); g.closePath(); };
   const order = ['railway', 'construction', 'turf', 'dry', 'grass', 'park', 'scrub', 'wood', 'pitch', 'water', 'pool'], near = p => p.some(q => q[0] > m.xmin - 60 && q[0] < m.xmax + 60 && q[q.length - 1] > m.zmin - 60 && q[q.length - 1] < m.zmax + 60);
-  for (const k of order) { g.fillStyle = AREA_COL[k]; for (const a of S.areas) if (a.k === k) { poly(a.p); g.fill(); } }
+  const hits = p => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; } return x1 > m.xmin && x0 < m.xmax && z1 > m.zmin && z0 < m.zmax; };
+  for (const k of order) { g.fillStyle = AREA_COL[k]; for (const a of S.areas) if (a.k === k && hits(a.p)) { poly(a.p); g.fill(); } }
   if (m.poly) {      // suburbs: lawns everywhere, with paved ground around the shops and workshops
     g.fillStyle = '#5f7a41'; g.globalCompositeOperation = 'destination-over'; g.fillRect(0, 0, SZ, SZ); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#7d796f';
     for (const b of S.buildings) if (b.sub && !HOMES.has(b.c)) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of b.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } g.beginPath(); g.ellipse(X((x0 + x1) / 2), Z((z0 + z1) / 2), ((x1 - x0) / 2 + 11) * sx, ((z1 - z0) / 2 + 11) * sz, 0, 0, 7); g.fill(); }
@@ -91,7 +92,7 @@ function paintGround(S, m) {
   g.lineCap = 'round'; g.lineJoin = 'round';
   const stroke = (r, w, col) => { g.strokeStyle = col; g.lineWidth = w * (sx + sz) / 2; if (!near(r.p)) return; g.beginPath(); r.p.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[q.length - 1])) : g.moveTo(X(q[0]), Z(q[q.length - 1]))); g.stroke(); };
   for (const r of S.roads) if (!r.br && !r.tn && r.w > 4 && (r.k === 'residential' || r.k === 'tertiary' || r.k === 'unclassified' || r.k === 'living_street' || r.k === 'secondary')) stroke(r, r.w + 12, '#465f33');
-  for (const r of S.roads) if (!r.br && !r.tn && r.w > 4) stroke(r, r.w + 5, '#aaa69d');
+  for (const r of S.roads) if (!r.br && !r.tn && r.w > 4 && r.k !== 'service') stroke(r, r.w + 5, '#aaa69d');
   for (const r of S.roads) if (!r.br && !r.tn && r.w > 3) stroke(r, r.w, '#45464a');
   // ballast stain along the railway
   for (const r of S.rails) if (r.kind !== 'tunnel') stroke(r, 6.5, '#6f685f');
@@ -102,9 +103,9 @@ function paintGround(S, m) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; t.flipY = false; settle(t);
   // street-light spill for the night view
   const c2 = document.createElement('canvas'); c2.width = c2.height = 1024; const g2 = c2.getContext('2d'), k = 1024 / SZ;
-  g2.fillStyle = '#000'; g2.fillRect(0, 0, 1024, 1024); g2.filter = 'blur(3px)'; g2.lineCap = g2.lineJoin = 'round'; g2.strokeStyle = 'rgb(150,105,60)';
-  for (const r of S.roads) if (!r.br && r.w > 4.5 && !(r.layer < 0)) { g2.lineWidth = (r.w + 16) * sx * k; g2.beginPath(); r.p.forEach((q, i) => i ? g2.lineTo(X(q[0]) * k, Z(q[1]) * k) : g2.moveTo(X(q[0]) * k, Z(q[1]) * k)); g2.stroke(); }
-  soften(c2, 3); const glow = new THREE.CanvasTexture(c2); glow.colorSpace = THREE.SRGBColorSpace; glow.flipY = false; settle(glow);
+  g2.fillStyle = '#000'; g2.fillRect(0, 0, 1024, 1024); g2.lineCap = g2.lineJoin = 'round'; g2.strokeStyle = 'rgb(150,105,60)';
+  for (const r of S.roads) if (!r.br && r.w > 4.5 && !(r.layer < 0) && near(r.p)) { g2.lineWidth = (r.w + 16) * sx * k; g2.beginPath(); r.p.forEach((q, i) => i ? g2.lineTo(X(q[0]) * k, Z(q[1]) * k) : g2.moveTo(X(q[0]) * k, Z(q[1]) * k)); g2.stroke(); }
+  if (!soften(c2, 3)) { const c3 = document.createElement('canvas'); c3.width = c3.height = 1024; c3.getContext('2d').drawImage(c2, 0, 0); g2.filter = 'blur(3px)'; g2.drawImage(c3, 0, 0); g2.filter = 'none'; c3.width = 0; } const glow = new THREE.CanvasTexture(c2); glow.colorSpace = THREE.SRGBColorSpace; glow.flipY = false; settle(glow);
   return [t, glow];
 }
 
@@ -179,7 +180,7 @@ function buildTerrain(scene, S, ground = W) {
     uv[o * 2] = i / (m.nx - 1); uv[o * 2 + 1] = j / (m.nz - 1);
   }
   const idx = new Uint32Array((m.nx - 1) * (m.nz - 1) * 6); let k = 0;
-  const rim = { p: [], uv: [], i: [] };
+  const rim = { p: [], uv: [], i: [] }, gi = grounds().findIndex(g => g.meta === m);
   const inside = m.poly && new Uint8Array(n); if (inside) for (let o = 0; o < n; o++) inside[o] = inPoly(m.poly, m.xmin + o % m.nx * m.cell + 1e-3, m.zmin + (o / m.nx | 0) * m.cell - 1e-3) ? 1 : 0;
   for (let j = 0; j < m.nz - 1; j++) for (let i = 0; i < m.nx - 1; i++) {
     const o4 = j * m.nx + i, cnt = inside ? inside[o4] + inside[o4 + 1] + inside[o4 + m.nx] + inside[o4 + m.nx + 1] : 4;
@@ -187,7 +188,7 @@ function buildTerrain(scene, S, ground = W) {
       const x0 = m.xmin + i * m.cell, z0 = m.zmin + j * m.cell, x1 = x0 + m.cell, z1 = z0 + m.cell, full = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], c = inside ? cnt : full.filter(q => inMap(q[0], q[1])).length;
       if (c < 4) { const q = cutSquare(m, x0, z0, x1, z1); if (q.length > 2) { const o = n + rim.p.length / 3; for (const v of q) { rim.p.push(v[0], hAt(v[0], v[1]), v[1]); rim.uv.push((v[0] - m.xmin) / ((m.nx - 1) * m.cell), (v[1] - m.zmin) / ((m.nz - 1) * m.cell)); } for (const t of THREE.ShapeUtils.triangulateShape(q.map(v => new THREE.Vector2(v[0], v[1])), [])) { const [a, b, c2] = t, ar = (q[b][0] - q[a][0]) * (q[c2][1] - q[a][1]) - (q[b][1] - q[a][1]) * (q[c2][0] - q[a][0]); ar > 0 ? rim.i.push(o + a, o + c2, o + b) : rim.i.push(o + a, o + b, o + c2); } } continue; }
     }
-    const a = j * m.nx + i, b = a + 1, c = a + m.nx, d = c + 1; if (!inside && S.groundHoles?.has(a)) continue;       // the mouth of a road tunnel
+    const a = j * m.nx + i, b = a + 1, c = a + m.nx, d = c + 1; if (S.groundHoles?.has(gi * 1e7 + a)) continue;       // the mouth of a road tunnel
     idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d;
   }
   let use = null; if (inside) { use = new Int32Array(n).fill(-1); let c = 0; for (let i = 0; i < k; i++) { const v = idx[i]; if (use[v] < 0) { use[v] = c; c++; } } const p2 = new Float32Array(c * 3), u2 = new Float32Array(c * 2); for (let v = 0; v < n; v++) if (use[v] >= 0) { const w = use[v]; p2.set([m.xmin + v % m.nx * m.cell, H[v], m.zmin + (v / m.nx | 0) * m.cell], w * 3); u2.set([v % m.nx / (m.nx - 1), (v / m.nx | 0) / (m.nz - 1)], w * 2); } for (let i = 0; i < k; i++) idx[i] = use[idx[i]]; rim.i = rim.i.map(v => v - n + c); pos = p2; uv = u2; }      // only the points that are used
@@ -307,6 +308,10 @@ function buildRoads(scene, S) {
   const MARK = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'busway']);
   const PATH = new Set(['footway', 'cycleway', 'path', 'steps', 'pedestrian']);
   const dense = P => { const o = []; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2)); for (let k = 0; k <= n; k++) o.push([a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n, a.z + (b.z - a.z) * k / n]); } return o; };
+  let RB = null; const none = [], railsBy = (x, z) => {      // points of the railway within about 9 m, from squares of 9 m
+    if (!RB) { RB = new Map(); for (const r of S.rails) for (const q of dense(r.p.map(q => ({ x: q[0], y: q[1], z: q[2] })))) { const i = Math.floor(q[0] / 9), j = Math.floor(q[2] / 9); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const k = (i + u) * 100003 + j + v; let l = RB.get(k); if (!l) RB.set(k, l = []); l.push(q); } } }
+    return RB.get(Math.floor(x / 9) * 100003 + Math.floor(z / 9)) || none;
+  };
   let ri = -1; const { onTrack } = railClear(S), SK = { p: [], n: [], i: [] };
   for (const r of S.roads) {
     ri++; if (PATH.has(r.k) && !r.br && r.layer < 0 && !r.tn) continue;        // subways are not drawn on the ground
@@ -328,7 +333,7 @@ function buildRoads(scene, S) {
         if (!r.br && !r.tn && (YL || !PATH.has(r.k))) sk[s < 0 ? 0 : 1].push([x, y, z, hAt(x, z), tz * -s, tx * s]);
       }
     }
-    for (const E of sk) for (let i = 1; i < E.length; i++) { const a = E[i - 1], b = E[i]; if (a[1] - a[3] < lift + 0.12 && b[1] - b[3] < lift + 0.12) continue; let ov = -99; for (const r of S.rails) for (const q of r.sk || (r.sk = dense(r.p.map(q => ({ x: q[0], y: q[1], z: q[2] }))))) if (Math.abs(q[0] - a[0]) < 9 && Math.abs(q[2] - a[2]) < 9 && q[1] + 5.4 > Math.min(a[3], b[3]) && q[1] + 3 < Math.max(a[1], b[1]) && (Math.hypot(q[0] - a[0], q[2] - a[2]) < 2.4 || Math.hypot(q[0] - b[0], q[2] - b[2]) < 2.4 || Math.hypot(q[0] - (a[0] + b[0]) / 2, q[2] - (a[2] + b[2]) / 2) < 2.4)) ov = Math.max(ov, q[1] + 5.4);
+    for (const E of sk) for (let i = 1; i < E.length; i++) { const a = E[i - 1], b = E[i]; if (a[1] - a[3] < lift + 0.12 && b[1] - b[3] < lift + 0.12) continue; let ov = -99; for (const q of railsBy(a[0], a[2])) if (Math.abs(q[0] - a[0]) < 9 && Math.abs(q[2] - a[2]) < 9 && q[1] + 5.4 > Math.min(a[3], b[3]) && q[1] + 3 < Math.max(a[1], b[1]) && (Math.hypot(q[0] - a[0], q[2] - a[2]) < 2.4 || Math.hypot(q[0] - b[0], q[2] - b[2]) < 2.4 || Math.hypot(q[0] - (a[0] + b[0]) / 2, q[2] - (a[2] + b[2]) / 2) < 2.4)) ov = Math.max(ov, q[1] + 5.4);
       const o = SK.p.length / 3; for (const [e, y] of [[a, a[1] - 0.01], [b, b[1] - 0.01], [a, Math.max(Math.min(a[1] - 0.1, ov), a[3] - 0.6)], [b, Math.max(Math.min(b[1] - 0.1, ov), b[3] - 0.6)]]) { SK.p.push(e[0], y, e[2]); SK.n.push(e[4], 0, e[5]); } SK.i.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }      // a low wall under road edges that stand above a slope
     grp.idx = grp.idx || [];
     let runs = [[0, n - 1]];        // footpaths stop at the railway
@@ -348,7 +353,7 @@ function buildRoads(scene, S) {
   const o = { roughness: .93, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: new THREE.Color(1, 0.7, 0.4), emissiveIntensity: 0 };
   const m1 = roadMaterial(o), m2 = roadMaterial({ ...o, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   nightGlow.push([m1, 0.9], [m2, 0.9]);
-  addDeck(groups.plain); addDeck(groups.marked);
+  addDeck(groups.plain); addDeck(groups.marked); TRI = TRI.slice(0, nTri * 9);
   for (const r of S.rails) delete r.sk;
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(SK.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(SK.n, 3)); g.setIndex(SK.i); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x8e8b85, roughness: 0.95, side: THREE.DoubleSide })); m.name = 'road-edge'; m.receiveShadow = true; m.userData.cuttable = true; scene.add(m); }
   mk(groups.plain, m1);
@@ -367,6 +372,7 @@ export async function buildWorld(scene) {
   })();
   const st = await streets, ln = await lines; joinLines(S, st, ln);
   W.more = S.lines.map(L => ({ id: L.id, meta: L.meta, H: decodeGrid(L.height), H0: decodeGrid(L.height0) })); for (const L of S.lines) delete L.height, delete L.height0;
+  if (W.more.length > 1) for (const g of W.more) { const q = g.meta, a = g.own = new Uint8Array(q.nx * q.nz), c = q.cell; for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) if (inPoly(q.poly, q.xmin + (i + 0.5) * c, q.zmin + (j + 0.5) * c)) for (const [u, v] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (i + u >= 0 && i + u < q.nx && j + v >= 0 && j + v < q.nz) a[(j + v) * q.nx + i + u] = 1; }      // which squares of ground belong to which section
   W.meta = S.meta; W.H = decodeGrid(S.height); W.H0 = decodeGrid(S.height0);
   { const T = TERMINALS.map(t => [(t[2] - 153.027) * 98782.386, -(t[1] + 27.455) * 110750]);      // the ferry terminals have their own pontoons and bridges: end the mapped walkways at the bank
     for (const r of S.roads) if (/footway|path|steps|pedestrian/.test(r.k) && r.p.some(q => T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 60))) { const wet = r.p.map(q => hAt(q[0], q[1]) < 0.45 && T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 75)); if (!wet.includes(true)) continue; let a = 0, b = r.p.length; while (a < b && wet[a]) a++; while (b > a && wet[b - 1]) b--; if (b - a < 2) { r.layer = -1; delete r.br; } else if (!r.br) { if (Array.isArray(r.vy) && r.vy.length === r.p.length) r.vy = r.vy.slice(a, b); if (!r.vy || Array.isArray(r.vy)) r.p = r.p.slice(a, b); } } }

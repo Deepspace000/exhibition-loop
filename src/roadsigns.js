@@ -20,7 +20,7 @@ export function buildRoadSigns(scene, S, green) {
   const bump = k => counts[k] = (counts[k] || 0) + 1;
 
   // ---- hazard mask: buildings, water, rail, platforms (roads are not hazards here; poles sit just off them)
-  const SZ = 2048, GR = grounds().map(g => g.meta), HD = new Uint8Array(SZ * SZ * GR.length); GR.forEach((m, mi) => {
+  const SZ = 2048, GR = grounds().map(g => g.meta), HZ = [new Uint8Array(SZ * SZ * GR.length)]; GR.forEach((m, mi) => {
   const hc = document.createElement('canvas'); hc.width = hc.height = SZ;
   const hg = hc.getContext('2d', { willReadFrequently: true }), sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin);
   const path = (p, close) => { hg.beginPath(); p.forEach((q, i) => i ? hg.lineTo((q[0] - m.xmin) * sx, (q[1] - m.zmin) * sz) : hg.moveTo((q[0] - m.xmin) * sx, (q[1] - m.zmin) * sz)); if (close) hg.closePath(); };
@@ -30,8 +30,8 @@ export function buildRoadSigns(scene, S, green) {
   for (const pl of S.platforms) { path(pl.p, true); hg.fill(); }
   hg.lineWidth = 9 * sx; for (const rl of S.rails) if (rl.kind !== 'tunnel') { hg.beginPath(); rl.pts.forEach((q, i) => i ? hg.lineTo((q.x - m.xmin) * sx, (q.z - m.zmin) * sz) : hg.moveTo((q.x - m.xmin) * sx, (q.z - m.zmin) * sz)); hg.stroke(); }
   outside(m, hg, x => (x - m.xmin) * sx, z => (z - m.zmin) * sz);
-  { const d = hg.getImageData(0, 0, SZ, SZ).data, o = HD.subarray(mi * SZ * SZ, (mi + 1) * SZ * SZ); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; hc.width = hc.height = 1; } });
-  const hazard = (x, z) => { for (let k = 0; k < GR.length; k++) { const m = GR[k], i = Math.floor((x - m.xmin) / (m.xmax - m.xmin) * SZ), j = Math.floor((z - m.zmin) / (m.zmax - m.zmin) * SZ); if (i >= 2 && j >= 2 && i < SZ - 2 && j < SZ - 2) return HD[(k * SZ + j) * SZ + i] > 100; } return true; };
+  { const d = hg.getImageData(0, 0, SZ, SZ).data, o = HZ[0].subarray(mi * SZ * SZ, (mi + 1) * SZ * SZ); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; hc.width = hc.height = 1; } });
+  const hazard = (x, z) => { for (let k = 0; k < GR.length; k++) { const m = GR[k], i = Math.floor((x - m.xmin) / (m.xmax - m.xmin) * SZ), j = Math.floor((z - m.zmin) / (m.zmax - m.zmin) * SZ); if (i >= 2 && j >= 2 && i < SZ - 2 && j < SZ - 2) return HZ[0][(k * SZ + j) * SZ + i] > 100; } return true; };
 
   // ---- road info and vertex index
   const RI = new Map(), vmap = new Map(), grid = new Map(), CELL = 25;
@@ -440,6 +440,6 @@ export function buildRoadSigns(scene, S, green) {
     for (const j of junctions) { const s = stateAt(j, t); for (let gi = 0; gi < 2; gi++) { j.st[gi] = s[gi]; if (j.shown[gi] !== s[gi]) { j.shown[gi] = s[gi]; setLamps(j, gi, s[gi]); setPeds(j, gi, s[gi]); } } }
     for (const mm of roadSignMats) mm.emissiveIntensity = 0.5 * night;
   }
-  update(0, 0);
+  update(0, 0); HZ.length = 0;
   return { update, approaches, junctions, counts, islands, poles: poleI, plates, faces, mats: roadSignMats, time: () => t, stateAt };
 }

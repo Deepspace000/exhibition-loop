@@ -21,7 +21,7 @@ function cluster(seed, parts, fine = 1) {   // parts: [x, y, z, scale, sy]; the 
   return mergeGeometries(parts.map((q, i) => { const g = blob(seed + i * 17, i ? 0 : fine, q[4] || 0.85); g.scale(q[3], q[3], q[3]); g.translate(q[0], q[1], q[2]); return g; }));
 }
 function leafTexture() {          // red: single leaves (close up); green: overlapping bunches of foliage, light in the middle and dark at the rim
-  const N = 512, mk = () => { const c = document.createElement('canvas'); c.width = c.height = N; return [c, c.getContext('2d')]; }, r = rng(808), [c, g] = mk(), [c2, g2] = mk();
+  const N = 512, mk = () => { const c = document.createElement('canvas'); c.width = c.height = N; return [c, c.getContext('2d', { willReadFrequently: true })]; }, r = rng(808), [c, g] = mk(), [c2, g2] = mk();
   const wrap = (x, y, rad, fn) => { for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) if (x + ox > -rad && x + ox < N + rad && y + oy > -rad && y + oy < N + rad) fn(x + ox, y + oy); };
   g.fillStyle = '#242424'; g.fillRect(0, 0, N, N);
   for (let i = 0; i < 2600; i++) { const x = r() * N, y = r() * N, v = (80 + r() * 175) | 0, a = r() * 3.14, l = 9 + r() * 10, w = 3.5 + r() * 4; g.fillStyle = `rgb(${v},${v},${v})`; wrap(x, y, 22, (px, py) => { g.beginPath(); g.ellipse(px, py, l, w, a, 0, 7); g.fill(); }); }
@@ -67,7 +67,7 @@ function birdGeo() {
 }
 
 export function buildGreen(scene, S) {
-  const r = rng(2026), SZ = 2048, GR = grounds().map(g => g.meta), D = new Uint8Array(SZ * SZ * GR.length), m = W.meta;
+  const r = rng(2026), SZ = 2048, GS = grounds(), GR = GS.map(g => g.meta), D = new Uint8Array(SZ * SZ * GR.length), m = W.meta;
   // ---- mask: red = blocked (building, road, track, water), green = park
   GR.forEach((m, mi) => {
   const c = document.createElement('canvas'); c.width = c.height = SZ; const g = c.getContext('2d', { willReadFrequently: true });
@@ -82,9 +82,9 @@ export function buildGreen(scene, S) {
   g.strokeStyle = '#0000ff'; for (const rd of S.roads) { if (rd.layer < 0) continue; g.lineWidth = (rd.w + (rd.w > 4 ? 1.6 : 0.8)) * sx; path(rd.p); g.stroke(); }
   g.strokeStyle = '#ff0000'; g.lineWidth = 15 * sx; for (const rl of S.rails) if (rl.kind !== 'tunnel') { g.beginPath(); rl.pts.forEach((q, i) => i ? g.lineTo(X(q.x), Z(q.z)) : g.moveTo(X(q.x), Z(q.z))); g.stroke(); }
   g.fillStyle = '#00ffff'; for (const a of openLawns(S)) { path(a.p); g.fill(); }      // open lawns and flower gardens: no trees
-  g.fillStyle = '#ff0000'; outside(m, g, X, Z);
+  g.fillStyle = '#ff0000'; for (const p of S.airfield?.bare || []) { path(p, true); g.fill(); } outside(m, g, X, Z);
   { const d = g.getImageData(0, 0, SZ, SZ).data, o = D.subarray(mi * SZ * SZ, (mi + 1) * SZ * SZ); for (let i = 0; i < o.length; i++) o[i] = (d[i * 4] > 60 ? 1 : 0) | (d[i * 4 + 1] > 128 ? 2 : 0) | (d[i * 4 + 2] > 60 ? 4 : 0); c.width = c.height = 1; } });      // one byte a spot: 1 = blocked, 2 = park, 4 = road
-  const at = (x, z) => { for (let k = 0; k < GR.length; k++) { const m = GR[k], i = Math.floor((x - m.xmin) / (m.xmax - m.xmin) * SZ), j = Math.floor((z - m.zmin) / (m.zmax - m.zmin) * SZ); if (i >= 3 && j >= 3 && i < SZ - 3 && j < SZ - 3) return (k * SZ + j) * SZ + i; } return -1; };
+  const at = (x, z) => { for (let k = 0; k < GR.length; k++) { const m = GR[k], o = GS[k].own; if (o && x >= m.xmin && z >= m.zmin && x < m.xmax && z < m.zmax && !o[((z - m.zmin) / m.cell | 0) * m.nx + ((x - m.xmin) / m.cell | 0)]) continue; const i = Math.floor((x - m.xmin) / (m.xmax - m.xmin) * SZ), j = Math.floor((z - m.zmin) / (m.zmax - m.zmin) * SZ); if (i >= 3 && j >= 3 && i < SZ - 3 && j < SZ - 3) return (k * SZ + j) * SZ + i; } return -1; };
   const blocked = (x, z) => { if (Math.hypot(x + 314, z - 1518) < 24) return true; const o = at(x, z); return o < 0 || (D[o] & 5) > 0; };
   const hard = (x, z) => { const o = at(x, z); return o < 0 || (D[o] & 1) > 0; };            // buildings, water, track: not just road
   const inPark = (x, z) => { const o = at(x, z); return o >= 0 && (D[o] & 3) === 2; };

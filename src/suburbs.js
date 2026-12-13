@@ -2,6 +2,7 @@
 // Albion: small workers' cottages. Wooloowin: gabled timber houses between the wars. Clayfield: Queenslanders, Spanish stucco, brick flats.
 // Hendra: high-set timber and new rendered houses. Ascot: big white Queenslanders behind hedges and pickets.
 import { hAt, rng, inMap, onCarriageway } from './world.js';
+import * as THREE from 'three';
 import { LITE } from './device.js';
 import { drawMark } from './localmarks.js';
 
@@ -13,6 +14,7 @@ const MIX = {      // how common each kind is
   hendra: { queens: 30, interwar: 15, brick: 19, modern: 36 },
 };
 MIX.race = MIX.hendra;
+MIX.nundah = { cottage: 24, interwar: 26, queens: 12, brick: 20, modern: 18 }; MIX.kalinga = { queens: 26, interwar: 40, cottage: 10, brick: 14, modern: 10 };
 const WHITE = [0xf4f2ea, 0xf1eee4, 0xeef0ee, 0xf6f3e6], SOFT = [0xe9e2cc, 0xdfe5e2, 0xcfd9d3, 0xe8dcc0, 0xd5dde2, 0xc9d3c4, 0xefe6c6, 0xb9c6cc], SILVER = [0xb9bdbf, 0xa9aeb1, 0xc6c9c8, 0x989da0], GREY = [0x868c90, 0x9fa4a7, 0x63696e, 0x92979a], RED = [0x8a3227, 0x99402f, 0x7a2c25, 0xa24a38];
 const CLAY = [0x94492f, 0x87402b, 0x9c563a, 0x7c3c2a], BRICKS = [0x9a4a36, 0x8a4634, 0xb98a62, 0xc8a878, 0xa8603f, 0x7d4438, 0xcdb48c], MAROON = [0x6e2a26, 0x7a3029, 0x4a5a48, 0x3f4f5e, 0x5a2a2a], NEWW = [0xf2f2ef, 0xdedcd6, 0x9b9d9c, 0x4b4f52, 0xcfc8ba, 0xe8e6e0];
 const HOME = new Set(['', 'house', 'detached', 'residential', 'apartments', 'terrace', 'semidetached_house', 'bungalow']);
@@ -20,9 +22,21 @@ const HOME = new Set(['', 'house', 'detached', 'residential', 'apartments', 'ter
 let by = null; const nearLine = (S, x, z) => { if (!by) { by = new Set(); for (const r of S.rails) for (const q of r.pts || []) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) by.add((Math.floor(q.x / 70) + i) * 4096 + Math.floor(q.z / 70) + j); } return by.has(Math.floor(x / 70) * 4096 + Math.floor(z / 70)); };
 export const styles = {};      // how many of each were built
 
+// the two terminals: a plain ground floor for the bags and the trucks, a long wall of glass above it and a pale roof that reaches out over the walls
+function terminal(b, p, cx, cz, k) {
+  const intl = /International/.test(b.n), base = Math.min(...p.map(q => hAt(q[0], q[1]))), yF = base + 4.3, yT = base + (intl ? 14.5 : 10.4), n = p.length, N = p.map((q, i) => { const a = p[(i + n - 1) % n], c = p[(i + 1) % n], tx = c[0] - a[0], tz = c[1] - a[1], L = Math.hypot(tx, tz) || 1; return [tz / L, -tx / L]; }), out = d => p.map((q, i) => [q[0] + N[i][0] * d, q[1] + N[i][1] * d]);
+  k.setBase(base); k.setLook(5, 4); k.walls(p, base - 1, yF, 0xbfc2c2, 0, 1e9); k.setLook(3, 12); k.walls(out(0.15), yF - 0.5, yF, 0xeceeec, 0, 1e9); k.setLook(777, 10); k.walls(p, yF, yT - 1, intl ? 0x7fa3b4 : 0x8fb0b8, 2, 3); k.setLook(3, 12); const rim = out(1.8); k.walls(rim, yT - 1, yT, 0xf3f4f2, 0, 1e9);
+  const tri = (poly, y, hex, st, s) => { for (const t of THREE.ShapeUtils.triangulateShape(poly.map(q => new THREE.Vector2(q[0], q[1])), [])) k.poly([t[0], t[2], t[1]].map(i => [poly[i][0], y, poly[i][1]]), hex, st, [t[0], t[2], t[1]].map(i => [poly[i][0] * 0.89 + poly[i][1] * 0.456, 0])); };
+  tri(rim, yT, 0xe9ebea, 4); tri(rim.slice().reverse(), yT - 1, 0xd9dbd9, 0);
+  // posts between the panes, and plant boxes on the roof
+  for (let i = 0, run = 0; i < n; i++) { const a = p[i], c = p[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); for (let s = (9 - run % 9) % 9; s < L; s += 9) { const f = s / L; k.box(a[0] + (c[0] - a[0]) * f + N[i][0] * 0.25, a[1] + (c[1] - a[1]) * f + N[i][1] * 0.25, N[i][0], N[i][1], 0.3, 0.14, base, yT - 1, 0xf1f2f0, 0, false); } run += L; }
+  styles.terminal = (styles.terminal || 0) + 1; return true;
+}
+
 // the larger landmarks of these suburbs: churches and the racecourse grandstands. Returns true when drawn.
 export function suburbSpecial(b, p, area, cx, cz, o, k) {
   if (b.mk) return drawMark(b, k);
+  if (b.sub === 'airport') { if (/^Brisbane (International|Domestic) Terminal/.test(b.n || '')) return terminal(b, p, cx, cz, k); if (b.c === 'parking') { b.wc = '#b3b0a8'; b.bm = 'concrete'; b.rs = 'flat'; } if (!b.c || /^(yes|roof|shed|carport|bridge|hangar|industrial)$/.test(b.c)) { b.c = 'industrial'; b.wc ||= '#dcdfe0'; b.bm ||= 'metal'; b.rs = 'flat'; } return false; }
   const church = /church/i.test(b.n || '') || /^(church|chapel)$/.test(b.c) || /^St Marks/.test(b.n || ''), stand = b.sub === 'race' && (b.c === 'grandstand' || /^Eagle Farm Members/.test(b.n || '') || Math.hypot(cx - 4627, cz + 2991) < 12); if (!church && !stand || area < 200) return false;
   const la = o.a1 - o.a0, lb = o.b1 - o.b0, fill = Math.sqrt(Math.min(1, area / (la * lb))), am = (o.a0 + o.a1) / 2, bm = (o.b0 + o.b1) / 2, mx = am * o.ax + bm * o.bx, mz = am * o.az + bm * o.bz, rp = k.nearRoad(cx, cz, 90), tx = stand ? (cx > 4400 ? 4840 : 3985) : rp ? rp[0] : cx + 1, tz = stand ? (cx > 4400 ? -3220 : -3040) : rp ? rp[1] : cz;
   const longA = la >= lb, t = longA ? [o.ax, o.az] : [o.bx, o.bz]; let n = longA ? [o.bx, o.bz] : [o.ax, o.az], L = Math.max(la, lb) * (stand ? fill : 1) / 2, D = Math.min(la, lb) * (stand ? fill : 0.5 + fill / 2) / 2, base = 1e9;

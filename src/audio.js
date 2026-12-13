@@ -8,7 +8,7 @@ export const VOLUMES = [['all', 'All sound', 0.8], ['trains', 'Trains and statio
 export function buildAudio(APP) {
   const { camera, controls, env, hooks, hAt } = APP, V3 = THREE.Vector3, sim = APP.sim, life = APP.life;
   const A = { on: true, ready: false, vol: Object.fromEntries(VOLUMES.map(v => [v[0], v[2]])), played: {} };
-  let ctx = null, bus = {}, buf = {}, out = null, muffle = null, beds = {}, voices = [], bells = [];
+  let ctx = null, bus = {}, buf = {}, out = null, muffle = null, beds = {}, voices = [], bells = [], jets = [];
   const ear = new V3(), fwd = new V3(), tmp = new V3(), tmp2 = new V3(), Q = new THREE.Quaternion(), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
   const to = (p, v, t = 0.12) => p.setTargetAtTime(v, ctx.currentTime, t);
 
@@ -29,6 +29,10 @@ export function buildAudio(APP) {
       for (const n of group) if (buf[n]) { if (['city', 'traffic', 'motorway', 'birds'].includes(n)) beds[n] = loopNode(n, bus.city); else if (n.startsWith('rain')) beds[n] = loopNode(n, bus.weather); else if (n === 'crowd') beds[n] = loopNode(n, bus.people); else if (n === 'station') beds[n] = loopNode(n, bus.trains); else if (n === 'inside') beds[n] = loopNode(n, bus.own); }
       if (buf.roll && buf.motor && !voices.length) for (let i = 0; i < (LITE ? 3 : 5); i++) { const p = place3(14, bus.trains), v = { p, T: null, roll: loopNode('roll', p), motor: loopNode('motor', p), squeal: buf.squeal ? loopNode('squeal', p) : null, at: new V3(), d0: 0 }; voices.push(v); }
       if (buf.bell && !bells.length) for (const X of APP.crossings?.list || []) { const p = place3(16, bus.trains), b = { X, p, b: loopNode('bell', p), was: false }; move(p, tmp.set(X.x, X.y + 3, X.z)); bells.push(b); }
+    }
+    if (APP.planes) {      // jet engines, made from noise: a deep roar and a whine on top
+      const sr = ctx.sampleRate, b = ctx.createBuffer(1, sr * 4, sr), d = b.getChannelData(0); let a = 0, c = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; a = a * 0.985 + w * 0.06; c = c * 0.9 + w * 0.1; d[i] = a * 1.6 + c * 0.45; } const F = sr * 0.25 | 0; for (let i = 0; i < F; i++) { const k = i / F; d[i] = d[i] * k + d[d.length - F + i] * (1 - k); }
+      for (let i = 0; i < (LITE ? 1 : 2); i++) { const p = place3(95, bus.city), s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), w = ctx.createBufferSource(), wf = ctx.createBiquadFilter(), wg = ctx.createGain(); for (const q of [s, w]) { q.buffer = b; q.loop = true; q.loopEnd = 4 - 0.25; } f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = 0; wf.type = 'bandpass'; wf.Q.value = 7; wf.frequency.value = 2300; wg.gain.value = 0; s.connect(f).connect(g).connect(p); w.connect(wf).connect(wg).connect(p); s.start(); w.start(0, 1.7); jets.push({ p, s, f, g, w, wf, wg, m: null, d0: 0 }); }
     }
     A.ready = true;
   }
@@ -109,6 +113,11 @@ export function buildAudio(APP) {
       to(v.roll.g, run * fade * Math.pow(f, 1.2) * (own ? 0.35 : 1.1), 0.12); to(v.roll.r, (0.72 + 0.5 * f) * dop, 0.12);
       const pull = T.state === 'run' && sp < 16 ? 0.35 + 0.3 * Math.sin(Math.min(1, sp / 16) * Math.PI) : 0.22; to(v.motor.g, run * fade * pull * (own ? 0.8 : 1), 0.25); to(v.motor.r, (0.85 + sp * 0.055) * dop, 0.2);
       if (v.squeal) { const t1 = bend(T); to(v.squeal.g, run * fade * clamp((t1 - 0.0035) * 160) * clamp((sp - 4) / 6) * 0.4, 0.5); to(v.squeal.r, 0.9 + 0.15 * f, 0.4); }
+    }
+    if (jets.length) {      // the loudest planes
+      const PL = APP.planes, u = PL.when(env.minutes, env.day ?? 3)[1], N = []; if (!quick && !still) for (const s of PL.now) { if (!s.on || s.d > 7000) continue; const d = Math.hypot(s.x - ear.x, s.y - ear.y, s.z - ear.z), w = PL.power(s, u); N.push([w / (1 + d / 95), w, d, s]); } N.sort((a, b) => b[0] - a[0]); N.length = Math.min(N.length, jets.length);
+      for (const j of jets) if (j.m && !N.some(q => q[3].p === j.m)) { j.m = null; to(j.g.gain, 0, 0.25); to(j.wg.gain, 0, 0.25); }
+      for (const [, w, d, s] of N) { let j = jets.find(q => q.m === s.p); if (!j) { j = jets.find(q => !q.m); if (!j) continue; j.m = s.p; j.d0 = d; } move(j.p, tmp.set(s.x, s.y + 3, s.z)); const dop = clamp(1 + (j.d0 - d) / step / 340, 0.75, 1.3); j.d0 = d; const big = s.p.type === 'DH8D' ? 0.7 : 1, dull = 1 / (1 + d / 1500); to(j.g.gain, 1.5 * w * big * place, 0.3); to(j.f.frequency, (350 + 2600 * w) * dull, 0.3); to(j.s.playbackRate, dop, 0.2); to(j.wg.gain, (0.25 + w) * 0.35 * big * dull * dull * place, 0.3); to(j.wf.frequency, (1500 + 1700 * w) * dop * (s.p.type === 'DH8D' ? 0.3 : 1), 0.3); }
     }
     for (const b of bells) to(b.b.g, !quick && !still && b.X.on > 0 ? 0.6 : 0, 0.03);
   }

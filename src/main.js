@@ -214,12 +214,14 @@ async function boot() {
   const boats = APP.boats = buildBoats(scene, world.S, APP.tip); APP.life.people.place(byHand);
   let harness = null; try { const m = await import('./localmarks.js'); harness = (APP.places = m.buildMarks(scene, world.S)).run; } catch (e) { console.error('places not loaded', e); }
   try { const m = await import('./racecourse.js'); const rc = APP.racecourses = m.buildRacecourses(scene, world.S, harness); hooks.tick.push((sdt, dt) => rc.update(Math.min(sdt, dt * 4), camera, env.minutes / 60)); } catch (e) { console.error('racecourses not loaded', e); }
+  if (world.S.airfield) try { const m = await import('./airport.js'), ap = APP.airport = m.buildAirport(scene, world.S.airfield); hooks.tick.push(() => ap.update(env.night, innerHeight * renderer.getPixelRatio()));
+    const pm = await import('./planes.js'), pl = APP.planes = pm.buildPlanes(scene, await pm.loadPlanes(window.BTEL_V ? '?v=' + window.BTEL_V : ''), ap); let pc = 0; hooks.tick.push((sdt, dt) => { pl.hold(env.minutes, env.day ?? 3, controls, camera); pl.update(env.minutes, env.day ?? 3, env.night, camera, pc += Math.min(dt, 0.1)); }); } catch (e) { console.error('airport not built', e); }
   const pk = APP.parkland = buildParkland(scene, world.S); hooks.tick.push((sdt, dt) => pk.update(dt, env.night));
   const fx = APP.nightfx = buildNightFx(scene, world.S); hooks.tick.push((sdt, dt) => fx.update(dt, env.night));
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
   hooks.tick.push((sdt, dt) => river.update(dt, APP.weather ? APP.weather.state.wind : 0.2, APP.weather ? APP.weather.state.rain : 0, env.night));
   APP.power = buildPower(scene, world.S, APP.roadsigns.poles); buildStreetLights(scene, world.S, APP.power.list); delete APP.power.list; APP.lamps = buildLampLight(streetLamps.list, world.S.meta.bounds);
-  if (LITE) { const S = world.S; S._bg = S._sg = S.fronts = null; S.streets = {}; for (const b of S.buildings) delete b.front; }       // only needed while building
+  if (LITE) { const S = world.S; S.airfield = null; S._bg = S._sg = S.fronts = null; S.streets = {}; for (const b of S.buildings) delete b.front; }       // only needed while building
   // the number of cars and people follows the hour and the weekday
   let crowdMin = null, crowdDay = null, crowdT = 0;
   const own = k => APP.traf?.mode === 'own' ? APP.traf[k] : null; APP.trafNow = k => k === 'boats' ? 1 : level(k === 'people' ? 'city' : k === 'bus' ? 'bus' : 'road', env.minutes, env.day ?? 3);
@@ -235,6 +237,7 @@ async function boot() {
   addButton('Cutaway', () => (APP.views?.cutWas ?? cut.uCut.value) > 0.5, v => { if (APP.views?.cutWas != null) APP.views.cutWas = v ? 1 : 0; else cut.uCut.value = v ? 1 : 0; }, 'x');      // on foot the ground is always closed
   addButton('Tilt-shift', () => env.tilt, v => env.tilt = v, 't');
   { const b = document.createElement('button'); b.textContent = 'Level crossing'; b.title = 'Show the next level crossing'; b.onclick = () => { APP.follow = null; APP.views?.set('orbit'); const X = xing.look(camera, controls); APP.shell?.toast?.(X.name, 3500); b.blur(); }; $('buttons').appendChild(b); }
+  if (APP.planes) { const b = document.createElement('button'); b.textContent = 'Next plane'; b.title = 'Follow the next plane that lands or takes off. Press again for another one'; b.onclick = () => { APP.follow = null; APP.views?.set('orbit'); APP.shell?.toast?.(APP.planes.next(env.minutes, env.day ?? 3, controls, camera), 4500); b.blur(); }; $('buttons').appendChild(b); }
   const speed = document.createElement('div'), sb = [1, 2, 5, 10, 60, 600].map(r => { const b = document.createElement('button'); b.textContent = '×' + r; b.title = r === 1 ? 'Clock and trains at normal speed' : `Clock and trains ${r} times faster` + (r > 60 ? ' (trains 60 times)' : ''); b.onclick = () => { APP.shell?.manualClock(); APP.setRate(r); }; b._r = r; speed.appendChild(b); return b; });
   speed.className = 'speed'; speed.prepend(Object.assign(document.createElement('span'), { textContent: 'Speed' })); $('buttons').appendChild(speed);
   APP.setRate = r => { env.rate = r; for (const b of sb) b.classList.toggle('on', b._r === r); }; APP.setRate(env.rate);
@@ -272,7 +275,7 @@ async function boot() {
   const slide = dt => {
     let x = 0, y = 0; if (!document.body.classList.contains('menu-open')) for (const k of held) { x += WAY[k][0]; y += WAY[k][1]; }
     want.set(0, 0, 0);
-    if (x || y) { APP.follow = null; camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0); fwd.normalize(); const sp = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.65, 20, 700) * (fast ? 2.5 : 1) / Math.hypot(x, y); want.set(fwd.x * y - fwd.z * x, 0, fwd.z * y + fwd.x * x).multiplyScalar(sp); }
+    if (x || y) { APP.follow = null; if (APP.planes) APP.planes.chase = null; camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0); fwd.normalize(); const sp = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.65, 20, 700) * (fast ? 2.5 : 1) / Math.hypot(x, y); want.set(fwd.x * y - fwd.z * x, 0, fwd.z * y + fwd.x * x).multiplyScalar(sp); }
     vel.lerp(want, 1 - Math.exp(-dt * 9)); if (vel.lengthSq() < 0.01) return;
     const m = world.S.meta.bounds, nx = THREE.MathUtils.clamp(controls.target.x + vel.x * dt, m.xmin, m.xmax) - controls.target.x, nz = THREE.MathUtils.clamp(controls.target.z + vel.z * dt, m.zmin, m.zmax) - controls.target.z;
     controls.target.x += nx; controls.target.z += nz; camera.position.x += nx; camera.position.z += nz;
@@ -284,7 +287,7 @@ async function boot() {
     { const nm = env.minutes + dt * env.rate / 60; if (nm >= 1440 && env.day != null) env.day = (env.day + 1) % 7; env.minutes = nm % 1440; }      // past midnight: the next weekday
     for (const f of hooks.tick) f(dt * Math.min(env.rate, 60), dt);
     const lock = APP.camLock; if (!lock) { slide(dt); controls.update(); }
-    const ty = hAt(controls.target.x, controls.target.z) + 1.5; if (!APP.follow) controls.target.y += (ty - controls.target.y) * 0.1;
+    const ty = hAt(controls.target.x, controls.target.z) + 1.5; if (!APP.follow && !APP.planes?.chase) controls.target.y += (ty - controls.target.y) * 0.1;
     const gy = hAt(camera.position.x, camera.position.z) + 3; if (!lock && camera.position.y < gy) camera.position.y = gy;
     const nearWant = THREE.MathUtils.clamp(Math.min(camera.position.y - gy + 3, camera.position.distanceTo(controls.target) * 0.25) * 0.2, 0.4, 40);
     if (!lock && Math.abs(nearWant - camera.near) > camera.near * 0.15) { camera.near = nearWant; camera.updateProjectionMatrix(); }
