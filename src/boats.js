@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { W, rng, hAt } from './world.js';
-import { ferryModels, ferryMats, buildLines, buildTerminals } from './ferries.js';
+import { makeLook, POSE } from './people.js';
+import { RIDERS, ferryModels, ferryMats, buildLines, buildTerminals } from './ferries.js';
 
 const WATER_Y = 0.25, CELL = 8;
 // terminals inside the modelled area (lat, lon)
@@ -157,6 +158,9 @@ export function buildBoats(scene, S, tip) {
     }
     for (const k in mesh) mesh[k].instanceMatrix.needsUpdate = true; wake.instanceMatrix.needsUpdate = true;
   }
+  // the passengers on the open decks of the ferries
+  const FOLK = Array.from({ length: 90 }, () => makeLook(r, 'park')), L = new THREE.Matrix4(), RT = new THREE.Matrix4(), SC = new THREE.Matrix4();
+  const riders = (folk, camera) => { let bi = 0; for (const b of boats) { const R = RIDERS[b.k]; if (!R) continue; bi++; if (b.rank > part || Math.hypot(b.x - camera.position.x, b.z - camera.position.z) > 500) continue; mesh[b.k].getMatrixAt(b.i, M); R.forEach((p, i) => { const q = FOLK[(i * 7 + bi * 13) % 90]; L.copy(M).multiply(RT.makeRotationY(p[3] ? i * 2.1 : 0).setPosition(p[0], p[1], p[2])).multiply(SC.makeScale(q.h, q.h, q.h)); folk.addM(q, L, p[3] ? POSE.stand : POSE.sit, 0, Math.sin(i * 5 + bi) * 0.6); }); } };
   update(0, 0);
-  return { update, count: boats.length, stops: Object.keys(docks), boats, lines, docks, setLevel(f) { part = f; } };
+  return { update, riders, count: boats.length, stops: Object.keys(docks), boats, lines, docks, setLevel(f) { part = f; } };
 }

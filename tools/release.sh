@@ -6,6 +6,6 @@ $G commit -q -m "$MSG
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"; git push -q origin HEAD:main; git log --oneline | head -1
 npm run -s pack 2>&1 | tail -2
-for f in index.html style.css README.md app.webmanifest; do cp "$f" dist/itch-html5/; done; for d in src lib icons sounds; do cp -r "$d" dist/itch-html5/; done; mkdir -p dist/itch-html5/data; cp data/scene.json data/streets.json dist/itch-html5/data/
+for f in index.html style.css README.md app.webmanifest; do cp "$f" dist/itch-html5/; done; for d in src lib icons sounds; do cp -r "$d" dist/itch-html5/; done; mkdir -p dist/itch-html5/data; cp data/scene.json data/streets.json data/people.bin dist/itch-html5/data/
 cd dist; ~/butler-dl/butler.exe push itch-html5 bickering-goat/brisbane-trains-the-exhibition-loop:html5 --userversion $V 2>&1 | tail -1
 ~/butler-dl/butler.exe push "Brisbane Trains - Exhibition Loop-win32-x64" bickering-goat/brisbane-trains-the-exhibition-loop:windows --userversion $V 2>&1 | tail -1

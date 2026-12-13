@@ -182,7 +182,7 @@ export function buildStations(APP) {
   const tactMat = new THREE.MeshStandardMaterial({ map: ttex, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); lampLit(tactMat, 0.3); ttex.anisotropy = 16; ptex.anisotropy = 16;
 
   // ---- sign atlas, painted once; cells are cached by key
-  const AW = 2048, AH = 4096, fine = pick(1, 0.6, 0.4), [ac, ag] = cv(Math.round(AW * fine), Math.round(AH * fine)); ag.scale(ac.width / AW, ac.height / AH); ag.fillStyle = '#ffffff'; ag.fillRect(0, 0, AW, AH);
+  const AW = 2048, AH = 4608, fine = pick(1, 0.6, 0.4), [ac, ag] = cv(Math.round(AW * fine), Math.round(AH * fine)); ag.scale(ac.width / AW, ac.height / AH); ag.fillStyle = '#ffffff'; ag.fillRect(0, 0, AW, AH);
   let ax0 = 0, ay0 = 0, arow = 0; const cells = new Map();
   const cell = (key, w, h, paint) => {
     if (cells.has(key)) return cells.get(key); if (ax0 + w > AW) { ax0 = 0; ay0 += arow; arow = 0; } if (ay0 + h > AH) { console.warn('stations: atlas full', key); return [0, 0, 0.01, 0.01]; }
@@ -198,7 +198,7 @@ export function buildStations(APP) {
   const dirCell = (t, dir) => cell('dir:' + t + dir, 256, 64, (g, w, h) => { g.fillStyle = BLUE; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(3, 3, w - 6, h - 6); const ax = dir > 0 ? w - 36 : 36; arrow(g, ax, h / 2, 20, dir, '#fff'); text(g, t, dir > 0 ? w / 2 - 22 : w / 2 + 22, h / 2, 28, '#fff', 'Arial', 'bold', 'center', 170); });
   const sgn = (key, w, h, bg, fg, lines, border) => cell(key, w, h, (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); if (border) { g.strokeStyle = border; g.lineWidth = 3; g.strokeRect(4, 4, W - 8, H - 8); } const n = lines.length; lines.forEach((l, i) => text(g, l[0], W / 2, H * (i + 0.5) / n, l[1], l[2] || fg, 'Arial', 'bold', 'center', W - 16)); });
   const UVc = {
-    gap: sgn('gap', 256, 64, '#f2c200', '#111', [['MIND THE GAP', 34]]), yline: sgn('yline', 320, 96, '#f2c200', '#111', [['STAND BEHIND', 30], ['THE YELLOW LINE', 30]]),
+    gap: sgn('gap', 384, 64, '#f2c200', '#111', [['BEHIND THE LINE IS FINE', 29]]), yline: sgn('yline', 320, 96, '#f2c200', '#111', [['STAND BEHIND', 30], ['THE YELLOW LINE', 30]]),
     noent: sgn('noent', 256, 128, '#c62828', '#fff', [['NO ENTRY', 40], ['PAST THIS POINT', 26]], '#fff'), help: cell('help', 128, 128, (g, w, h) => { g.fillStyle = '#0a7d3b'; g.fillRect(0, 0, w, h); text(g, 'HELP', w / 2, 30, 34, '#fff'); text(g, '?', w / 2, 82, 70, '#fff'); }),
     out: [dirCell('WAY OUT', 1), dirCell('WAY OUT', -1)], lift: sgn('lift', 128, 128, BLUE, '#fff', [['LIFT', 40], ['to street', 22]], '#fff'),
     tt: cell('tt', 256, 320, (g, w, h) => { g.fillStyle = '#f4f2ea'; g.fillRect(0, 0, w, h); g.fillStyle = BLUE; g.fillRect(0, 0, w, 44); text(g, 'TIMETABLE', w / 2, 23, 28, '#fff'); for (let i = 0; i < 17; i++) { g.fillStyle = i % 2 ? '#d9d6cb' : '#e8e5da'; g.fillRect(10, 54 + i * 15.5, w - 20, 14); for (let k = 0; k < 6; k++) { g.fillStyle = '#555'; g.fillRect(16 + k * 38, 58 + i * 15.5, 18 + (i * k) % 12, 5); } } text(g, 'Trains run every 6 to 12 minutes.', w / 2, h - 14, 13, '#222', 'Arial', 'normal', 'center', w - 20); }),
@@ -209,7 +209,10 @@ export function buildStations(APP) {
     clock: cell('clock', 256, 256, (g, w, h) => { g.fillStyle = '#f6f6f2'; g.beginPath(); g.arc(128, 128, 126, 0, 6.3); g.fill(); g.strokeStyle = '#1a1a1a'; g.lineWidth = 6; g.stroke(); for (let i = 0; i < 60; i++) { const a = i / 60 * 6.2832, r0 = i % 5 ? 112 : 100; g.lineWidth = i % 5 ? 2 : 5; g.beginPath(); g.moveTo(128 + Math.sin(a) * r0, 128 - Math.cos(a) * r0); g.lineTo(128 + Math.sin(a) * 118, 128 - Math.cos(a) * 118); g.stroke(); } for (let i = 1; i <= 12; i++) { const a = i / 12 * 6.2832; text(g, String(i), 128 + Math.sin(a) * 82, 128 - Math.cos(a) * 82, 26, '#111'); } }),
     qlock: cell('qlock', 256, 256, (g, w, h) => { g.fillStyle = '#111'; g.fillRect(0, 0, w, h); }),
   };
+  const ALBUM = ["It's Alright I Guess", 'The new album by\nGraeme Stoddart', '#c8472b', '#fff6e0', '#f5c542', 'record', 'Out now'];
+  const CUP = ['In a Cup', 'The new album by\nUncle Albert', '#1f5c57', '#fff6e0', '#f0b445', 'teacup', 'Out now'];
   const adSpecs = [
+    ALBUM, CUP,
     ['Bickering Goat Studios', 'Cartoons made by goats.\nThe goats argue about every frame.', '#7a3fa0', '#fff', '#f2c200', 'goat', 'Studio tours on Saturdays'],
     ["Gus's Pies", 'Hot pies since 1974.\nMince, cheese, or mince and cheese.', '#b8571f', '#fff', '#ffd54a', 'pie', 'Open from 6 am'],
     ['Tidy Tooth Dental', 'Open on Saturdays.\nPlease bring your own toothbrush.', '#1b8ea6', '#fff', '#ffffff', 'tooth', 'Walk-ins welcome'],
@@ -226,7 +229,9 @@ export function buildStations(APP) {
   ];
   const glyph = (g, kind, cx, cy, s, c) => {
     g.fillStyle = c; g.strokeStyle = c; g.lineWidth = s * 0.07; g.lineCap = 'round';
-    if (kind === 'goat') { g.beginPath(); g.ellipse(cx, cy + s * 0.1, s * 0.34, s * 0.4, 0, 0, 6.3); g.fill(); g.lineWidth = s * 0.09; g.beginPath(); g.arc(cx - s * 0.42, cy - s * 0.2, s * 0.3, 0.2, 2.4); g.stroke(); g.beginPath(); g.arc(cx + s * 0.42, cy - s * 0.2, s * 0.3, 0.74, 2.95, true); g.stroke(); g.fillStyle = '#222'; g.beginPath(); g.arc(cx - s * 0.14, cy, s * 0.05, 0, 6.3); g.arc(cx + s * 0.14, cy, s * 0.05, 0, 6.3); g.fill(); g.fillRect(cx - s * 0.04, cy + s * 0.3, s * 0.08, s * 0.1); }
+    if (kind === 'record') { g.fillStyle='#101014';g.beginPath();g.arc(cx,cy,s*0.5,0,6.3);g.fill();g.lineWidth=1.2;g.strokeStyle='rgba(255,255,255,.22)';for(let i=0;i<7;i++){g.beginPath();g.arc(cx,cy,s*(0.23+i*0.037),0,6.3);g.stroke();}g.fillStyle='rgba(255,255,255,.16)';for(const a of [0.5,3.64]){g.beginPath();g.moveTo(cx,cy);g.arc(cx,cy,s*0.48,a,a+0.5);g.fill();}g.fillStyle=c;g.beginPath();g.arc(cx,cy,s*0.18,0,6.3);g.fill();g.fillStyle='#101014';g.beginPath();g.arc(cx,cy,s*0.03,0,6.3);g.fill(); }
+    else if (kind === 'teacup') { g.save();g.translate(cx,cy);g.scale(s/100,s/100);g.lineCap='round';g.strokeStyle='rgba(255,255,255,.75)';g.lineWidth=4;for(const x of [-16,0,16]){g.beginPath();g.moveTo(x,-34);g.bezierCurveTo(x-9,-44,x+9,-50,x,-62);g.stroke();}g.fillStyle='#e9dfcb';g.beginPath();g.ellipse(0,42,50,9,0,0,7);g.fill();g.strokeStyle='#f8f1e2';g.lineWidth=9;g.beginPath();g.arc(38,0,16,-1.5,1.7);g.stroke();g.fillStyle='#f8f1e2';g.beginPath();g.moveTo(-38,-24);g.bezierCurveTo(-36,22,-24,40,0,40);g.bezierCurveTo(24,40,36,22,38,-24);g.fill();g.fillStyle='#101014';g.beginPath();g.ellipse(0,-24,38,10,0,0,7);g.fill();g.strokeStyle='rgba(255,255,255,.3)';g.lineWidth=1;for(const k of [.85,.7,.55]){g.beginPath();g.ellipse(0,-24,38*k,10*k,0,0,7);g.stroke();}g.fillStyle='#e8a13a';g.beginPath();g.ellipse(0,-24,14,3.8,0,0,7);g.fill();g.restore(); }
+    else if (kind === 'goat') { g.beginPath(); g.ellipse(cx, cy + s * 0.1, s * 0.34, s * 0.4, 0, 0, 6.3); g.fill(); g.lineWidth = s * 0.09; g.beginPath(); g.arc(cx - s * 0.42, cy - s * 0.2, s * 0.3, 0.2, 2.4); g.stroke(); g.beginPath(); g.arc(cx + s * 0.42, cy - s * 0.2, s * 0.3, 0.74, 2.95, true); g.stroke(); g.fillStyle = '#222'; g.beginPath(); g.arc(cx - s * 0.14, cy, s * 0.05, 0, 6.3); g.arc(cx + s * 0.14, cy, s * 0.05, 0, 6.3); g.fill(); g.fillRect(cx - s * 0.04, cy + s * 0.3, s * 0.08, s * 0.1); }
     else if (kind === 'pie') { g.beginPath(); g.ellipse(cx, cy, s * 0.46, s * 0.32, 0, 0, 6.3); g.fill(); g.strokeStyle = '#8a4a14'; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(cx + i * s * 0.14, cy - s * 0.2); g.lineTo(cx + i * s * 0.1, cy + s * 0.2); g.stroke(); } }
     else if (kind === 'tooth') { g.beginPath(); g.moveTo(cx - s * 0.3, cy - s * 0.3); g.quadraticCurveTo(cx, cy - s * 0.5, cx + s * 0.3, cy - s * 0.3); g.lineTo(cx + s * 0.22, cy + s * 0.1); g.lineTo(cx + s * 0.14, cy + s * 0.45); g.lineTo(cx, cy + s * 0.15); g.lineTo(cx - s * 0.14, cy + s * 0.45); g.lineTo(cx - s * 0.22, cy + s * 0.1); g.closePath(); g.fill(); }
     else if (kind === 'umb') { g.beginPath(); g.arc(cx, cy, s * 0.45, Math.PI, 0); g.fill(); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx, cy + s * 0.45); g.arc(cx - s * 0.06, cy + s * 0.45, s * 0.06, 0, Math.PI); g.stroke(); }
@@ -243,10 +248,11 @@ export function buildStations(APP) {
   const wrapT = (g, t, x, y, maxW, lh, size, col) => { g.font = `${size}px Arial`; g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const para of t.split('\n')) { let line = ''; for (const w of para.split(' ')) { const tt = line ? line + ' ' + w : w; if (g.measureText(tt).width > maxW && line) { g.fillText(line, x, y); y += lh; line = w; } else line = tt; } g.fillText(line, x, y); y += lh; } };
   const adUV = adSpecs.map((a, i) => cell('ad' + i, 256, 384, (g, w, h) => {
     g.fillStyle = a[2]; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, h * 0.62, w, h * 0.38); g.strokeStyle = a[4]; g.lineWidth = 4; g.strokeRect(8, 8, w - 16, h - 16);
+    if (a === ALBUM || a === CUP) { text(g, a === CUP ? 'Uncle Albert' : 'Graeme Stoddart', w / 2, 34, 27, a[3], 'Georgia', 'bold', 'center', w - 30); glyph(g, a[5], w / 2, a === CUP ? 146 : 132, a === CUP ? 136 : 158, a[4]); text(g, 'New album', w / 2, 236, 20, a[4], 'Arial', 'bold'); text(g, a[0], w / 2, 268, 34, a[3], 'Georgia', 'bold', 'center', w - 30); g.fillStyle = a[4]; g.fillRect(8, h - 66, w - 16, 58); text(g, 'OUT NOW', w / 2, h - 36, 34, '#1a1410'); return; }
     glyph(g, a[5], w / 2, 118, 120, a[4]); text(g, a[0], w / 2, 226, 29, a[3], 'Georgia', 'bold', 'center', w - 30);
     g.fillStyle = a[4]; g.fillRect(w / 2 - 36, 244, 72, 3); wrapT(g, a[1], w / 2, 272, w - 36, 19, 15, a[3]); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(8, h - 52, w - 16, 44); text(g, a[6], w / 2, h - 30, 16, '#fff', 'Arial', 'bold', 'center', w - 30);
   }));
-  const bbUV = [0, 1, 4, 11].map((k, i) => { const a = adSpecs[k], line = ['Now showing: The Great Hay Dispute', 'Four pies for ten dollars', 'Fresh this week. Ask for Mike', 'Find the right home, or the right shed'][i]; return cell('bb' + i, 640, 224, (g, w, h) => { g.fillStyle = a[2]; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, h * 0.7, w, h * 0.3); glyph(g, a[5], 100, h / 2 - 8, 150, a[4]); text(g, a[0], 390, 70, 56, a[3], 'Georgia', 'bold', 'center', 440); text(g, line, 390, 134, 30, a[3], 'Arial', 'normal', 'center', 440); g.fillStyle = a[4]; g.fillRect(190, 98, 400, 3); text(g, a[6], w / 2, h - 22, 22, a[3], 'Arial', 'bold', 'center', w - 40); }); });
+  const bbUV = [0, 1, 2, 3, 6, 13].map((k, i) => { const a = adSpecs[k], line = ['New album by Graeme Stoddart', 'New album by Uncle Albert', 'Now showing: The Great Hay Dispute', 'Four pies for ten dollars', 'Fresh this week. Ask for Mike', 'Find the right home, or the right shed'][i]; return cell('bb' + i, 640, 224, (g, w, h) => { g.fillStyle = a[2]; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, h * 0.7, w, h * 0.3); glyph(g, a[5], 100, h / 2 - 8, 150, a[4]); text(g, a[0], 390, 70, 56, a[3], 'Georgia', 'bold', 'center', 440); text(g, line, 390, 134, 30, a[3], 'Arial', 'normal', 'center', 440); g.fillStyle = a[4]; g.fillRect(190, 98, 400, 3); text(g, a[6], w / 2, h - 22, 22, a[3], 'Arial', 'bold', 'center', w - 40); }); });
   const lineMap = n => cell('map:' + n, 512, 160, (g, w, h) => {
     g.fillStyle = '#f4f2ea'; g.fillRect(0, 0, w, h); g.fillStyle = BLUE; g.fillRect(0, 0, w, 32); text(g, 'STATIONS ON THIS LINE', w / 2, 17, 20, '#fff');
     const names = ['South Bank', 'South Brisbane', 'Roma Street', 'Central', 'Fortitude Valley', 'Bowen Hills', 'Exhibition'], sx = i => 44 + i * ((w - 88) / 6);
@@ -254,6 +260,8 @@ export function buildStations(APP) {
     names.forEach((s, i) => { const here = s === n; g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.lineWidth = 4; g.beginPath(); g.arc(sx(i), 86, here ? 11 : 7, 0, 6.3); g.fill(); g.stroke(); text(g, s, sx(i), i % 2 ? 118 : 56, 14, here ? '#c0392b' : '#111', 'Arial', here ? 'bold' : 'normal', 'center', i % 6 ? 122 : 84); });
     text(g, n === 'Wilston' ? 'Wilston is not in the timetable' : 'You are at ' + n, w / 2, h - 12, 16, '#111', 'Arial', 'bold');
   });
+  const flagCell = (num, n) => cell('flag:' + num + n, 94, 134, (g, w, h) => { g.fillStyle = ORANGE; g.fillRect(0, 0, w, h); text(g, 'Platform', w / 2, 13, 15, '#fff'); text(g, String(num || ''), w / 2, 58, 70, '#fff'); g.fillStyle = '#2b2f34'; g.fillRect(0, h - 36, w, 36); const a = n.split(' '); a.length > 1 ? a.forEach((t, i) => text(g, t, w / 2, h - 26 + i * 16, 15, '#fff', 'Arial', 'bold', 'center', w - 6)) : text(g, n, w / 2, h - 18, 17, '#fff', 'Arial', 'bold', 'center', w - 6); });
+  const noteCell = k => { const q = [['#f2c200', '#111', ['Behind', 'the line', 'is fine'], 'Wait behind the yellow line'], ['#b3211b', '#fff', ['No', 'smoking'], 'anywhere in the station'], ['#0e3b7a', '#fff', ['Cameras', 'operate', 'here'], 'day and night'], ['#0a7d3b', '#fff', ['Need', 'help?'], 'Ask staff or press Help']][k % 4]; return cell('note' + k % 4, 94, 134, (g, w, h) => { g.fillStyle = q[0]; g.fillRect(0, 0, w, h); g.strokeStyle = q[1]; g.lineWidth = 2; g.strokeRect(3, 3, w - 6, h - 6); q[2].forEach((t, i) => text(g, t, w / 2, 46 + (i - (q[2].length - 1) / 2) * 24, 21, q[1], 'Arial', 'bold', 'center', w - 12)); text(g, q[3], w / 2, h - 18, 11, q[1], 'Arial', 'normal', 'center', w - 10); }); };
   // the timetable poster of a station: where the trains go, from which platform, how often
   const ttOf = (st, n) => { const R = Object.values(sim.routes).filter(r => r.svc && r.stops.some(q => q.st === st)); if (!R.length) return UVc.tt; return cell('tt:' + st, 256, 320, (g, w, h) => {
     g.fillStyle = '#f4f2ea'; g.fillRect(0, 0, w, h); g.fillStyle = BLUE; g.fillRect(0, 0, w, 44); text(g, n, w / 2, 16, 21, '#fff', 'Arial', 'bold', 'center', w - 16); text(g, 'Train timetable', w / 2, 35, 13, '#fff', 'Arial', 'normal'); text(g, 'Trains to', 8, 55, 11, '#555', 'Arial', 'bold', 'left'); text(g, 'Platform', 196, 55, 11, '#555', 'Arial', 'bold', 'right'); text(g, 'Every', w - 8, 55, 11, '#555', 'Arial', 'bold', 'right');
@@ -356,7 +364,7 @@ export function buildStations(APP) {
   counts.roofs = ER.length;
 
   // ---- own canopies over the stretches of open-air platform the map data leaves bare
-  const COV = { 'Roma Street': 0.62, 'Bowen Hills': 0.5, 'Exhibition': 0.4, 'Wilston': 0.35 };
+  const COV = { 'Roma Street': 0.62, 'Bowen Hills': 0.5, 'Exhibition': 0.75, 'Wilston': 0.35 };
   const pillar = hex(0x7e868c), beamC = hex(0x6b7378), fasC = hex(0xd5d8da), gutC = hex(0x8d9498);
   for (const q of openP) {
     const r = q.main, n = r.pts.length, f = COV[q.name] || 0.4; if (r.L < 30 || (q.w || 0) < 3.6) continue;
@@ -365,7 +373,7 @@ export function buildStations(APP) {
     if (d1 - d0 < 2.2) continue;
     let st = -1; const segs = [];
     for (let i = i0; i <= i1; i++) { const s = r.pts[i], ok = i < i1 && !inRoof(s.x + s.nx * (d0 + d1) / 2, s.z + s.nz * (d0 + d1) / 2, 4) && s.w > d0 + 2 && !(q.esc && i > q.esc.s0 - 5 && i < q.esc.s0 + 18); if (ok && st < 0) st = i; if (!ok && st >= 0) { if (i - st >= 14) segs.push([st, i - 1]); st = -1; } }
-    q.canopy = [];
+    q.canopy = []; q.cols = [];
     for (const [a, b] of segs) {
       q.canopy.push([a, b]);
       const yF = q.top + 3.95, yB = q.top + 3.55, yAt = d => yF + (yB - yF) * (d - d0) / (d1 - d0), P3 = (s, d, y) => [s.x + s.nx * d, y, s.z + s.nz * d];
@@ -379,7 +387,7 @@ export function buildStations(APP) {
         under.box(pp[0], q.top + (top - q.top) / 2 + 0.05, pp[2], 0.24, top - q.top - 0.1, 0.24, 0, pillar); under.box(pp[0], q.top + 0.04, pp[2], 0.4, 0.08, 0.4, 0, hex(0x5d6469));
         under.bar(P3(s, d0 + 0.05, yF - 0.32), P3(s, d1 - 0.05, yB - 0.32), 0.12, 0.3, beamC);
         const pa = r.pts[Math.max(a, i - 2)], pb = r.pts[Math.min(b, i + 2)]; for (const o of [pa, pb]) under.bar(P3(s, dp, top - 1.4), P3(o, dp, top - 0.12), 0.08, 0.08, beamC);
-        under.bar(P3(s, dp - 0.17, q.top + 0.1), P3(s, dp - 0.17, top), 0.06, 0.06, gutC); q.occ.push([i - 0.5, i + 0.5, dp - 0.35, dp + 0.35]);       // cable conduit up the column
+        under.bar(P3(s, dp - 0.17, q.top + 0.1), P3(s, dp - 0.17, top), 0.06, 0.06, gutC); q.occ.push([i - 0.5, i + 0.5, dp - 0.35, dp + 0.35]); q.cols.push([i, dp]);       // cable conduit up the column
         if (i + 9 <= b - 3) { const s2 = r.pts[i + 9], p2 = P3(s2, dp, top - 0.12); under.bar(P3(s, dp, top - 0.12), p2, 0.14, 0.34, beamC); }
         if (Math.abs(k) % 2 === 0) { const bp = P3(s, d1 - 0.25, q.top); under.cyl(bp[0], q.top, bp[2], 0.05, yB - 0.25 - q.top, gutC, 6); }
       }
@@ -432,11 +440,15 @@ export function buildStations(APP) {
       const m = fr(s, (d0 + d1) / 2); if (onSite(q, m, 0.4, 0.1)) dpan(st, m, 0, 0.78, 0, 1, 0, 0.7, 0.35, UVc.noent); q.occ.push([s - 1.2, s + 1.2, 0, 30]);
     });
     // ---- floor stickers beside the tactile strip
-    for (let s = 14; s < n - 8; s += 26) { const f = fr(s, 1.3); if (!onSite(q, f, 0.9, 0.25)) continue; const c = Wd(f, 0, 0), y = top + 0.024, ru = [-f.ax[0], -f.ax[1]], up = f.az, hw = 0.8, hh = 0.2; st.sign.quad([c[0] - ru[0] * hw - up[0] * hh, y, c[1] - ru[1] * hw - up[1] * hh], [c[0] + ru[0] * hw - up[0] * hh, y, c[1] + ru[1] * hw - up[1] * hh], [c[0] + ru[0] * hw + up[0] * hh, y, c[1] + ru[1] * hw + up[1] * hh], [c[0] - ru[0] * hw + up[0] * hh, y, c[1] - ru[1] * hw + up[1] * hh], UVc.gap, null, UP); }
+    for (let s = 14; s < n - 8; s += 26) { const f = fr(s, 1.3); if (!onSite(q, f, 1.1, 0.25)) continue; const c = Wd(f, 0, 0), y = top + 0.024, ru = [-f.ax[0], -f.ax[1]], up = f.az, hw = 1.08, hh = 0.18; st.sign.quad([c[0] - ru[0] * hw - up[0] * hh, y, c[1] - ru[1] * hw - up[1] * hh], [c[0] + ru[0] * hw - up[0] * hh, y, c[1] + ru[1] * hw - up[1] * hh], [c[0] + ru[0] * hw + up[0] * hh, y, c[1] + ru[1] * hw + up[1] * hh], [c[0] - ru[0] * hw + up[0] * hh, y, c[1] - ru[1] * hw + up[1] * hh], UVc.gap, null, UP); }
     // ---- name boards, platform numbers, clock
-    for (const s of [0.12 * n, 0.88 * n]) hang(s, 3.1, f => { support(f, 2.4, 3.0, 2.6, false); dpan(st, f, 0, 2.75, 0, 1, 0, 2.7, 0.51, nameCell(q.name)); });
-    for (const s of [0.3 * n, 0.7 * n]) hang(s, 2.9, f => { support(f, 2.2, 3.18, 0.95, false); dpan(st, f, 0, 2.7, 0, 1, 0, 0.95, 0.95, numCell(num)); });
+    for (const s of [0.06 * n, 0.24 * n, 0.46 * n, 0.64 * n, 0.82 * n, 0.95 * n]) hang(s, 3.1, f => { support(f, 2.4, 3.0, 2.6, false); dpan(st, f, 0, 2.75, 0, 1, 0, 2.7, 0.51, nameCell(q.name)); });
+    for (const s of [0.16 * n, 0.35 * n, 0.55 * n, 0.74 * n, 0.9 * n]) hang(s, 2.9, f => { support(f, 2.2, 3.18, 0.95, false); dpan(st, f, 0, 2.7, 0, 1, 0, 0.95, 0.95, numCell(num)); });
     hang(0.5 * n, 2.9, f => { support(f, 2.5, 3.25, 0.7, false); lb(FA, f, 0, 2.9, 0, 0.04, 0.78, 0.78, C.dark); dpan(st, f, 0, 2.9, 0, 1, 0, 0.7, 0.7, UVc.clock, UVc.clock, false); for (const sd of [1, -1]) { const nxv = f.ax[0] * sd, nzv = f.ax[1] * sd; clocks.push([f.x + nxv * 0.07, top + 2.9, f.z + nzv * 0.07, nzv, -nxv, nxv, nzv]); } });
+    // the station name along the platform, so it can be read from inside a train
+    for (let s = 9; s < n - 6; s += 17) { const d = dc(island ? w / 2 : Math.min(3.6, w - 0.7)), f = fr(s, d); if (!onSite(q, f, 1.0, 0.12) || !claim(q, s, d, 1.05, 0.12, 0.12)) continue; const h = rf(f) ? 2.62 : 2.45; support(f, h - 0.2, h + 0.2, 2.1, true); if (!rf(f)) for (const k of [-0.8, 0.8]) lc(FA, f, k, 0, 0, h, 0.045, C.steel); dpan(st, f, 0, h, 0, 0, 1, 2.1, 0.4, nameCell(q.name)); }
+    // a flag on the columns with the platform number and the name, and a notice at eye height on every other column
+    (q.cols || []).forEach(([i, d], k) => { const f = fr(i, d), off = 0.43; lb(FA, f, 0, 2.86, off - 0.15, 0.04, 0.04, 0.4, C.steel); lb(FA, f, 0, 2.5, off, 0.045, 0.7, 0.5, C.dark); for (const e of [-1, 1]) lpan(st.sign, f, e * 0.03, 2.5, off, e, 0, 0.47, 0.67, flagCell(num, q.name)); if (k % 2) { const z = -0.135; lb(FA, f, 0, 1.62, z, 0.3, 0.42, 0.02, C.dark); lpan(st.sign, f, 0, 1.62, z - 0.014, 0, -1, 0.27, 0.39, noteCell(k >> 1)); } });
     // ---- way out and other-platform signs, parallel to the track, arrow toward the stairs end (low index end first, high index end second)
     [[0.2 * n, 1], [0.8 * n, -1]].forEach(([s, sd]) => hang(s, 2.8, f => {
       const e = [f.ax[0] * sd, f.ax[1] * sd]; support(f, 2.3, 2.96, 1.3, true); lb(FA, f, 0, 2.78, 0, 1.34, 0.36, 0.05, C.dark);
@@ -447,7 +459,7 @@ export function buildStations(APP) {
     }));
     // ---- departure monitors: two a platform, hung from the canopy or on poles, facing along the platform
     const MA = new Acc([0.002, 0.002, 0.004, 0.004]); let nm = 0;
-    [0.4, 0.6].forEach(k => hang(k * n, 3.3, f => {
+    const big = /^(RS|C|FV)$/.test(q.st); (big ? [0.1, 0.22, 0.31, 0.41, 0.53, 0.62, 0.72, 0.85] : [0.2, 0.41, 0.6, 0.79]).forEach(k => hang(k * n, 3.3, f => {
       nm++; support(f, 2.28, 2.92, 1.0, false);
       for (const sd of [1, -1]) MA.panel(f.x + f.ax[0] * sd * 0.05, top + 2.6, f.z + f.ax[1] * sd * 0.05, f.ax[0] * sd, f.ax[1] * sd, 1.0, 0.56, [0, 0, 1, 1], [1, 1, 1]);
       MA.ob(f.x, top + 2.6, f.z, [f.ax[0], 0, f.ax[1]], UP, [f.az[0], 0, f.az[1]], 0.045, 0.34, 0.54, [0.45, 0.47, 0.5]);
@@ -469,8 +481,8 @@ export function buildStations(APP) {
     if (w >= 5.5) put(0.07 * n + 4, dBack - 1.3, 1.2, 1.2, f => { lb(FA, f, 0, 1.6, 0, 2.2, 3.2, 2.2, hex(0x8ea1ab)); lb(FA, f, 0, 3.28, 0, 2.5, 0.16, 2.5, C.dark); lb(FA, f, 0, 1.0, 1.11, 1.3, 2.0, 0.04, C.glass); lpan(st.sign, f, 0, 2.7, 1.12, 0, 1, 0.6, 0.6, UVc.lift); for (const k of [-0.65, 0.65]) lb(FA, f, k, 1.0, 1.12, 0.08, 2.0, 0.06, C.steel); });
     put(0.34 * n, dB(0.1), 1.3, 0.12, f => { for (const k of [-1.25, 1.25]) lb(FA, f, k, 0.9, 0, 0.1, 1.8, 0.1, C.steel); lb(FA, f, 0, 1.3, 0, 2.6, 1.1, 0.04, C.dark); dpan(st, f, 0.8, 1.3, 0, 0, 1, 0.8, 1.0, ttOf(q.st, q.name), null, false); dpan(st, f, -0.5, 1.3, 0, 0, 1, 1.3, 0.4, lineMap(q.name), null, false); });
     // ---- adverts and benches along the back edge
-    [0.27, 0.58, 0.9, 0.42, 0.66].forEach((k, j) => { const a = adUV[(adN++) % adUV.length], b = adUV[(adN + 6) % adUV.length]; if (island && j > 1) return; put(k * n, dB(0.07), 0.62, 0.1, f => { for (const m of [-0.5, 0.5]) lb(FA, f, m, 0.27, 0, 0.07, 0.54, 0.07, C.steel); lb(FA, f, 0, 1.25, 0, 1.12, 1.62, 0.1, C.dark); lpan(st.sign, f, 0, 1.25, 0.056, 0, 1, 1.0, 1.5, a); lpan(st.sign, f, 0, 1.25, -0.056, 0, -1, 1.0, 1.5, b); }); });
-    if (!island && w >= 4.6) put(0.8 * n, dBack - 0.2, 1.4, 0.2, f => { for (const m of [-1.15, 1.15]) lb(FA, f, m, 1.3, 0, 0.1, 2.6, 0.1, C.steel); lb(FA, f, 0, 2.55, 0, 2.5, 0.9, 0.12, C.dark); const a = bbUV[(bbN++) % 4], b = bbUV[(bbN + 1) % 4]; lpan(st.sign, f, 0, 2.55, 0.066, 0, 1, 2.4, 0.84, a); lpan(st.sign, f, 0, 2.55, -0.066, 0, -1, 2.4, 0.84, b); });
+    [0.27, 0.58, 0.9, 0.42, 0.66, 0.13, 0.5, 0.82].forEach((k, j) => { const a = j === 1 ? adUV[0] : adUV[(adN++) % adUV.length], b = j === 1 ? adUV[1] : adUV[(adN + 6) % adUV.length]; if (island && j > 3) return; put(k * n, dB(0.07), 0.62, 0.1, f => { for (const m of [-0.5, 0.5]) lb(FA, f, m, 0.27, 0, 0.07, 0.54, 0.07, C.steel); lb(FA, f, 0, 1.25, 0, 1.12, 1.62, 0.1, C.dark); lpan(st.sign, f, 0, 1.25, 0.056, 0, 1, 1.0, 1.5, a); lpan(st.sign, f, 0, 1.25, -0.056, 0, -1, 1.0, 1.5, b); }); });
+    if (!island && w >= 4.6) put(0.8 * n, dBack - 0.2, 1.4, 0.2, f => { for (const m of [-1.15, 1.15]) lb(FA, f, m, 1.3, 0, 0.1, 2.6, 0.1, C.steel); lb(FA, f, 0, 2.55, 0, 2.5, 0.9, 0.12, C.dark); const a = bbUV[(bbN++) % 6], b = bbUV[(bbN + 1) % 6]; lpan(st.sign, f, 0, 2.55, 0.066, 0, 1, 2.4, 0.84, a); lpan(st.sign, f, 0, 2.55, -0.066, 0, -1, 2.4, 0.84, b); });
     for (let s = 0.1 * n, k = 0; s < n - 6; s += 12 + (k % 2) * 3, k++) {
       if (k % 3 === 2) put(s, dB(0.3), 0.6, 0.3, f => { for (const m of [-0.2, 0.2]) { lb(FA, f, m, 0.45, 0, 0.4, 0.9, 0.4, m < 0 ? C.green : hex(0x2a4f7a)); lb(FA, f, m, 0.93, 0, 0.44, 0.06, 0.44, m < 0 ? hex(0x1f3d2a) : C.yellow); lb(FA, f, m, 0.7, 0.205, 0.18, 0.05, 0.02, C.dark); } }, 0.15);
       else put(s, dB(0.3), 1.0, 0.3, f => { lb(FA, f, 0, 0.45, 0.05, 1.8, 0.06, 0.48, C.timber); lb(FA, f, 0, 0.78, -0.2, 1.8, 0.4, 0.06, C.timber); for (const m of [-0.8, 0.8]) { lb(FA, f, m, 0.22, 0.05, 0.06, 0.44, 0.42, C.dark); lb(FA, f, m, 0.62, -0.22, 0.06, 0.6, 0.06, C.dark); lb(FA, f, m, 0.5, -0.2, 0.06, 0.04, 0.3, C.dark); } });

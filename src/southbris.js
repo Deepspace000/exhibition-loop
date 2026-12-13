@@ -5,6 +5,7 @@ import { W, hAt } from './world.js';
 import { Kit, ccw, grow, inPoly, mix } from './tipkit.js';
 import { Frame } from './arts.js';
 import { settle, LITE } from './device.js';
+import { extra } from './people.js';
 
 const own = {};
 export function prepSouth(S) {
@@ -12,6 +13,8 @@ export function prepSouth(S) {
     if (b.n === 'South Brisbane Station') { own.stn = b; b.lm = 1; }
     if (b.n === 'Brisbane Convention and Exhibition Centre') { own[b.c === 'commercial' ? 'hall' : 'over'] = b; b.lm = 1; }
   }
+  // two sheds on the map swallow the Exhibition platform and its tracks: the station has open platform roofs there
+  for (const b of S.buildings) if (!b.n && !b.c && b.h < 8 && [[463, -595], [432, -569]].some(q => Math.hypot(b.p.reduce((a, v) => a + v[0], 0) / b.p.length - q[0], b.p.reduce((a, v) => a + v[1], 0) / b.p.length - q[1]) < 14)) b.lm = 1;
   if (own.stn) for (const b of S.buildings) if (b.c === 'roof' && !b.n) { let x = 0, z = 0; for (const q of b.p) { x += q[0] / b.p.length; z += q[1] / b.p.length; } const o = (x + 821) * 0.852 - (z - 2214.85) * 0.523, a = -(x + 821) * 0.523 - (z - 2214.85) * 0.852; if (o > -2 && o < 8 && Math.abs(a) < 34) b.lm = 1; }      // the street awnings, modelled with the building
   // the railway bank stops at the painted wall: the paved ground in front of it runs flat up to the platform
   const P = S.platforms.find(q => q.name === 'South Brisbane station, platform 1'), m = W.meta;
@@ -29,7 +32,7 @@ export function buildSouth(scene, S) {
   const arch = (F, a, y, b, w, h, kit, hex) => { const n = LITE ? 6 : 10, r = w / 2, top = y + h - r; F.quad(kit, [a - r, y, b], [a + r, y, b], [a + r, top, b], [a - r, top, b], hex); for (let i = 0; i < n; i++) { const t = Math.PI * i / n, u = Math.PI * (i + 1) / n; kit.tri(F.at(a, top, b), F.at(a + Math.cos(t) * r, top + Math.sin(t) * r, b), F.at(a + Math.cos(u) * r, top + Math.sin(u) * r, b), hex); } };
   const window = (F, a, y, b, w, h) => { arch(F, a, y - 0.1, b + 0.06, w + 0.56, h + 0.4, K, CREAM); arch(F, a, y + 0.06, b + 0.1, w, h, K, 0x6b3a26); arch(F, a, y + 0.14, b + 0.14, w - 0.16, h - 0.16, G, GLS); F.box(K, a - w / 2 - 0.4, a + w / 2 + 0.4, y - 0.24, y - 0.02, b, b + 0.22, CREAM); F.box(K, a - 0.04, a + 0.04, y + 0.1, y + h - 0.12, b + 0.14, b + 0.18, 0xe6e0d0); F.box(K, a - w / 2, a + w / 2, y + h * 0.5, y + h * 0.5 + 0.08, b + 0.14, b + 0.18, 0xe6e0d0); };
   const sash = (F, a, y, b, w, h) => { F.box(K, a - w / 2 - 0.14, a + w / 2 + 0.14, y - 0.14, y + h + 0.14, b, b + 0.08, CREAM); F.box(G, a - w / 2, a + w / 2, y, y + h, b + 0.04, b + 0.12, GLS, null); F.box(K, a - w / 2, a + w / 2, y + h / 2 - 0.04, y + h / 2 + 0.04, b + 0.1, b + 0.16, 0xe6e0d0); };
-  const person = (F, a, b, i) => { const p = F.at(a, 0, b), y = hAt(p[0], p[2]) + 0.12, c = [0xd9dde0, 0x3a6ea5, 0xc0392b, 0x2f3640, 0xe1b12c, 0x6ab04c, 0x8e5ea2][i % 7], s = i * 1.7; K.box(p[0], y, p[2], 0.4, 0.85, 0.26, s, 0x2a3140); K.box(p[0], y + 0.85, p[2], 0.48, 0.6, 0.3, s, c); K.box(p[0], y + 1.48, p[2], 0.22, 0.26, 0.24, s, [0xc99873, 0x7a5236, 0xe0b490][i % 3]); };
+  const person = (F, a, b, i) => { const p = F.at(a, 0, b); extra.push([p[0], hAt(p[0], p[2]) + 0.12, p[2], i * 1.7]); };
   const P1 = S.platforms.find(q => q.name === 'South Brisbane station, platform 1');
 
   if (own.stn && P1) {      // ------------------------------------------------ the station building

@@ -1,6 +1,7 @@
 // Roma Street escalator pairs from the subway under the station up to the open-air platforms, with moving steps, moving handrails and people riding.
 import * as THREE from 'three';
-import { figureBody, figureHead, lampLit } from './figure.js';
+import { lampLit, lampLight } from './figure.js';
+import { makeLook } from './people.js';
 import { Acc } from './stations.js';
 import { rng } from './world.js';
 import { level } from './crowds.js';
@@ -99,9 +100,7 @@ export function buildEscalators(APP) {
     const wA = up ? side : plat.slice().reverse(), wE = up ? plat : side.slice().reverse(), tA = len(wA) / WALK, tR = E.P / v, tE = len(wE) / WALK, C = 14 / WALK + E.P / v + 6.2 / WALK;
     agents.push({ E, up, lane, v, wA, wE, tA, tR, tE, cyc: C, t0: k / n * C + tA, dc, u: ((k * 0.618) % 1) * 0.94 + 0.03, on: true, c: CL[(R() * CL.length) | 0], s: SK[(R() * SK.length) | 0] });
   } });
-  const body = new THREE.InstancedMesh(figureBody(), lampLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 0.3), agents.length), head = new THREE.InstancedMesh(figureHead(), lampLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), 0.3), agents.length), col = new THREE.Color();
-  agents.forEach((a, i) => { body.setColorAt(i, col.setHex(a.c)); head.setColorAt(i, col.setHex(a.s)); });
-  body.castShadow = true; for (const m of [body, head]) { m.frustumCulled = false; m.name = 'escalator people'; root.add(m); }
+  const folk = APP.life.people.folk; agents.forEach((a, i) => { a.L = makeLook(R, 'platform'); });
   const along = (w, d, o) => { for (let i = 1; i < w.length; i++) { const L = Math.hypot(w[i][0] - w[i - 1][0], w[i][1] - w[i - 1][1]); if (d <= L || i === w.length - 1) { const k = clamp(d / (L || 1), 0, 1); o[0] = w[i - 1][0] + (w[i][0] - w[i - 1][0]) * k; o[1] = w[i - 1][1] + (w[i][1] - w[i - 1][1]) * k; o[2] = w[i - 1][2]; return o; } d -= L; } return o; };
   const Qp = new THREE.Quaternion(), pos = [0, 0, 0], hyo = [0, 0], c0 = esc[0].O; let T = 0, busy = 0.5, seen = null;
   const place = (a, i, t) => {
@@ -111,10 +110,9 @@ export function buildEscalators(APP) {
     else if (t < a.tA + a.tR + a.tE) { const d = t - a.tA - a.tR; along(a.wE, d * WALK, pos); u = pos[0]; l = pos[1]; y = pos[2]; bob = 1; sc = Math.min(1, (a.tE - d) / 0.8); }
     else { sc = 0; a.on = a.u < busy; }
     if (!a.on) sc = 0;
-    if (sc <= 0.001) { M.makeScale(0, 0, 0); body.setMatrixAt(i, M); head.setMatrixAt(i, M); return; }
-    y += bob * Math.abs(Math.sin(T * 7 + i)) * 0.03; const x = E.O[0] + E.U[0] * u + E.N[0] * l, z = E.O[1] + E.U[1] * u + E.N[1] * l;
-    if (a.px != null) { const dx = x - a.px, dz = z - a.pz, d = dx * dx + dz * dz; if (d > 1e-6 && d < 1) a.yaw = Math.atan2(dx, dz); } a.px = x; a.pz = z; Qp.setFromAxisAngle(Yv, a.yaw || 0);      // face the way they move
-    Sv.set(sc, sc, sc); M.compose(Pv.set(x, y + 0.68 * sc, z), Qp, Sv); body.setMatrixAt(i, M); M.compose(Pv.set(x, y + 1.52 * sc, z), Qp, Sv); head.setMatrixAt(i, M);
+    if (sc <= 0.001) return; const x = E.O[0] + E.U[0] * u + E.N[0] * l, z = E.O[1] + E.U[1] * u + E.N[1] * l;
+    if (a.px != null) { const dx = x - a.px, dz = z - a.pz, d = dx * dx + dz * dz; if (d > 1e-6 && d < 1) a.yaw = Math.atan2(dx, dz); } a.px = x; a.pz = z;      // face the way they move
+    folk.add(a.L, x, y, z, a.yaw || 0, bob ? 1 : 0, T * WALK * 4.8 + i, 0, lampLight.value * 0.14, sc);
   };
   const update = (dtSim, dtReal) => {
     const k = Math.min(dtSim, dtReal * 3); T += k; busy = level('platform', env.minutes, env.day ?? 3); if (seen == null || Math.abs(env.minutes - seen) > 25) for (const a of agents) a.on = a.u < busy; seen = env.minutes; const near = camera.position.distanceTo(Pv.set(c0[0], esc[0].top, c0[1])) < 700; root.visible = near; if (!near) return;
@@ -130,7 +128,7 @@ export function buildEscalators(APP) {
       }
     }
     stepsM.count = n; stepsM.instanceMatrix.needsUpdate = true;
-    agents.forEach((a, i) => place(a, i, ((T + a.t0) % a.cyc + a.cyc) % a.cyc)); body.instanceMatrix.needsUpdate = head.instanceMatrix.needsUpdate = true;
+    agents.forEach((a, i) => place(a, i, ((T + a.t0) % a.cyc + a.cyc) % a.cyc));
   };
   update(0, 0); stepsM.count = NS * esc.length * 2;
   let tris = 0, draws = 0; root.traverse(o => { if (o.isMesh) { draws++; tris += (o.geometry.index ? o.geometry.index.count : 0) / 3 * (o.isInstancedMesh ? o.count : 1); } });

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { hAt } from './world.js';
 import { Kit, ccw, grow, inPoly, tidy, mix } from './tipkit.js';
 import { settle, LITE } from './device.js';
+import { extra } from './people.js';
 
 const NAMES = { 'Gallery of Modern Art': 'goma', 'State Library of Queensland': 'slq', 'Queensland Art Gallery': 'qag', 'Queensland Museum': 'museum', 'Queensland Performing Arts Centre': 'qpac', 'Glasshouse Theatre': 'glass' };
 const own = {};
@@ -35,7 +36,7 @@ export function buildArts(scene, S) {
   const poster = (F, a, y, b, w, h, c1, c2) => { F.box(K, a - w / 2 - 0.1, a + w / 2 + 0.1, y - 0.1, y + h + 0.1, b, b + 0.12, 0x333538); F.box(W, a - w / 2, a + w / 2, y, y + h, b + 0.1, b + 0.2, c1); F.box(W, a - w * 0.3, a + w * 0.3, y + h * 0.3, y + h * 0.62, b + 0.18, b + 0.24, c2); };
   // a wall of glass with its bars between two corners
   const glaze = (F, a0, a1, y0, y1, b, sa, sy, hex = GLS, bar = MET, kit = G) => { F.box(kit, a0, a1, y0, y1, b - 0.12, b, hex, null); const n = Math.max(1, Math.round((a1 - a0) / sa)), m = Math.max(1, Math.round((y1 - y0) / sy)); for (let i = 0; i <= n; i++) { const a = mix(a0, a1, i / n); F.box(K, a - 0.06, a + 0.06, y0, y1, b, b + 0.14, bar, null); } for (let j = 0; j <= m; j++) { const y = mix(y0, y1, j / m); F.box(K, a0, a1, y - 0.05, y + 0.05, b, b + 0.1, bar); } };
-  const person = (F, a, b, i, y = 0) => { const c = [0xd9dde0, 0x3a6ea5, 0xc0392b, 0x2f3640, 0xe1b12c, 0x6ab04c, 0x8e5ea2][i % 7]; F.box(K, a - 0.2, a + 0.2, y, y + 0.85, b - 0.14, b + 0.14, 0x2a3140); F.box(K, a - 0.24, a + 0.24, y + 0.85, y + 1.45, b - 0.16, b + 0.16, c); F.box(K, a - 0.11, a + 0.11, y + 1.48, y + 1.75, b - 0.12, b + 0.12, 0xc99873); };
+  const person = (F, a, b, i, y = 0) => { const p = F.at(a, y, b); extra.push([p[0], p[1], p[2], i * 1.7]); };
 
   goma: {      // ---------------------------------------------------------------- Gallery of Modern Art
     const F = new Frame(-977, 1721.5, 0.655, 0.755, low(own.goma.p) + 0.1), V = new Frame(-977, 1721.5, 0.755, -0.655, F.y), N = new Frame(-977, 1721.5, -0.655, -0.755, F.y);      // F: the side with the entrance; V: the river end; N: the side to the bridge

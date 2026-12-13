@@ -13,6 +13,8 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 - Lined railway tunnels with concrete mouths, lamps, walkways and tiled station halls.
 - A signaller's panel, signal IDs, run-number tags, a tunnel cutaway, a day-night clock and a tilt-shift lens.
 - About 9,600 buildings from their real footprints, 24,000 trees, street traffic, pedestrians, birds, CityCats and other boats on the river.
+- People in twelve kinds of clothes (suits, office shirts, hi-vis, school uniform and more) walk the streets, wait on the platforms, ride the trains and ferries. They are sculpted by `tools/make_people.py`.
+- Rain falls only where there is open sky: not in tunnels, under roofs or inside trains.
 - A **Weather / Traffic / Settings** window (button in the panel, or the O key): set the weather, the time, and how many cars, buses, people and boats there are, without leaving the view.
 - Brisbane buses that stop at their stops: the blue, white and yellow city bus, the blue and the maroon CityGlider, the 18 m articulated bus and the three-car Brisbane Metro.
 - CityCats (one deck and two decks) and KittyCats that run between the river terminals in the real order.

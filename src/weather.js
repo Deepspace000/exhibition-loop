@@ -1,5 +1,6 @@
 // Weather: cloud cover, rain, storms (lightning), fog and wind. Set by hand, or follow the weather in Brisbane right now.
 import * as THREE from 'three';
+import { LITE } from './device.js';
 
 // The Bureau of Meteorology refuses requests made by programs, so the figures come from Open-Meteo (open data, no key, only the fixed Brisbane location is sent).
 const FIELDS = 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
@@ -42,19 +43,37 @@ export function buildWeather(scene, camera) {
   const NR = 9000, rp = new Float32Array(NR * 6), re = new Float32Array(NR * 2);
   for (let i = 0; i < NR; i++) { const x = Math.random(), y = Math.random(), z = Math.random(); rp.set([x, y, z, x, y, z], i * 6); re[i * 2 + 1] = 1; }
   const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rg.setAttribute('end', new THREE.BufferAttribute(re, 1));
-  const RU = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uSlant: { value: new THREE.Vector2() }, uAlpha: { value: 0 }, uCol: { value: new THREE.Color(0.8, 0.85, 0.9) } };
+  // what is overhead: the surroundings seen straight from above, drawn as heights. Below a roof, a bridge, the ground over a tunnel or a tree no rain is drawn
+  const CW = 190, CN = LITE ? 256 : 512, cover = new THREE.WebGLRenderTarget(CN, CN, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), above = new THREE.OrthographicCamera(-CW / 2, CW / 2, CW / 2, -CW / 2, 1, 900); above.up.set(0, 0, -1);
+  const heights = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying float vY; void main(){ vec3 transformed = position; vec4 w = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n w = instanceMatrix * w;\n#endif\n w = modelMatrix * w; vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: 'varying float vY; void main(){ gl_FragColor = vec4(vY + 100.0, 0.0, 0.0, 1.0); }' });
+  let gl = null, coverT = 0, coverN = 0; const at = new THREE.Vector3(1e9, 0, 0), hide = [], noCar = new THREE.Matrix4().makeScale(0, 0, 0).setPosition(0, -99, 0), old = new THREE.Color();
+  function lookDown() {
+    const c = camera.position; at.copy(c); above.position.set(c.x, c.y + 420, c.z); above.lookAt(c.x, c.y, c.z); above.updateMatrixWorld(); hide.length = 0; const APP = window.APP, cars = new Set(); for (const T of APP?.sim?.trains || []) for (const q of T.model.cars) cars.add(q.obj);
+    const walk = o => { if (!o.visible) return; const m = Array.isArray(o.material) ? o.material[0] : o.material; if (cars.has(o) || o.name === 'people' || (o.isMesh || o.isLine || o.isPoints || o.isSprite) && (!o.isMesh || m?.transparent || m?.blending === THREE.AdditiveBlending || m?.side === THREE.BackSide || Object.prototype.hasOwnProperty.call(o, 'onBeforeRender'))) { o.visible = false; hide.push(o); return; } for (const k of o.children) walk(k); }; walk(scene);
+    const rt = gl.getRenderTarget(), bg = scene.background, sh = gl.shadowMap.needsUpdate, al = gl.getClearAlpha(), au = gl.shadowMap.autoUpdate; gl.getClearColor(old); scene.background = null; scene.overrideMaterial = heights; gl.shadowMap.autoUpdate = gl.shadowMap.needsUpdate = false; gl.setRenderTarget(cover); gl.setClearColor(0, 0); gl.clear(); gl.render(scene, above);
+    gl.setRenderTarget(rt); gl.setClearColor(old, al); scene.overrideMaterial = null; scene.background = bg; gl.shadowMap.needsUpdate = sh; gl.shadowMap.autoUpdate = au; for (const o of hide) o.visible = true; RU.uC.value.set(c.x, c.z, CW); coverN++;
+  }
+  const RU = { uCover: { value: cover.texture }, uC: { value: new THREE.Vector3(0, 0, CW) }, uCar: { value: [noCar.clone(), noCar.clone(), noCar.clone()] }, uLen: { value: [0, 0, 0] }, uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uSlant: { value: new THREE.Vector2() }, uAlpha: { value: 0 }, uCol: { value: new THREE.Color(0.8, 0.85, 0.9) } };
   const rain = new THREE.LineSegments(rg, new THREE.ShaderMaterial({
     uniforms: RU, transparent: true, depthWrite: false, fog: false,
-    vertexShader: `attribute float end; uniform float uT; uniform vec3 uCam; uniform vec2 uSlant; varying float vA;
+    vertexShader: `attribute float end; uniform float uT; uniform vec3 uCam; uniform vec2 uSlant; uniform sampler2D uCover; uniform vec3 uC; uniform mat4 uCar[3]; uniform float uLen[3]; varying float vA;
       void main(){ vec3 box = vec3(150.0, 90.0, 150.0), p = position * box; float sp = 26.0 + 14.0 * fract(position.x * 37.0);
         p.y -= uT * sp; p.xz += uSlant * uT * sp;
         p = uCam + mod(p - uCam, box) - box * 0.5; float len = 1.1 + 1.6 * fract(position.z * 91.0);
+        bool dry = false; vec2 q = vec2(p.x - uC.x, uC.y - p.z) / uC.z + 0.5; if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) dry = p.y < texture2D(uCover, q).r - 100.0 - 0.35;
+        for (int i = 0; i < 3; i++) { vec3 c = (uCar[i] * vec4(p, 1.0)).xyz; if (uLen[i] > 0.0 && abs(c.x) < 1.75 && c.y > -0.5 && c.y < 4.4 && abs(c.z) < uLen[i]) dry = true; }
+        if (dry) { vA = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         p += vec3(-uSlant.x, 1.0, -uSlant.y) * len * end; vA = 1.0 - end * 0.7;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
     fragmentShader: 'uniform float uAlpha; uniform vec3 uCol; varying float vA; void main(){ gl_FragColor = vec4(uCol, uAlpha * vA); }',
   }));
   rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 5; scene.add(rain);
 
+  // the map of roofs follows the camera; the cars around the camera are passed on every frame, because they move
+  const roofs = () => {
+    const c = camera.position, now = performance.now(); if (gl && (Math.hypot(c.x - at.x, c.z - at.z) > 10 && now - coverT > 220 || Math.abs(c.y - at.y) > 60 || now - coverT > 4000)) { coverT = now; lookDown(); }
+    let n = 0; for (const T of window.APP?.sim?.trains || []) for (const q of T.model.cars) if (n < 3 && q.obj.visible && q.obj.position.distanceToSquared(c) < 324) { q.obj.updateWorldMatrix(true, false); RU.uCar.value[n].copy(q.obj.matrixWorld).invert(); RU.uLen.value[n++] = q.len / 2 + 0.6; } for (; n < 3; n++) RU.uLen.value[n] = 0;
+  };
   // ---- control
   W.set = v => { for (const k of Object.keys(state)) if (v && typeof v[k] === 'number') manual[k] = clamp01(v[k]); if (W.mode === 'manual') { Object.assign(target, manual); Object.assign(state, manual); } };
   let liveTimer = 0, liveBusy = false, data = null, failed = false, dioMinutes = null, dioReal = true, lastPick = '';
@@ -118,6 +137,7 @@ export function buildWeather(scene, camera) {
   };
   // called after the sun and sky are set for this frame
   W.apply = ({ sun, hemi, sky, renderer, day, night, sunDir }) => {
+    gl = renderer;
     const cover = THREE.MathUtils.smoothstep(Math.max(state.cloud, state.rain * 0.9, state.storm), 0.3, 0.95), dark = Math.max(state.storm, state.rain * 0.6);
     CU.uCover.value = Math.max(state.cloud, state.rain > 0.05 ? 0.8 : 0, state.storm > 0.05 ? 0.92 : 0); CU.uDark.value = dark; CU.uFlash.value = W.flash * 2.5; CU.uCam.value.copy(camera.position);
     CU.uSun.value.set(sunDir.x, sunDir.z);
@@ -133,7 +153,7 @@ export function buildWeather(scene, camera) {
     renderer.toneMappingExposure *= 1 - 0.14 * dark;
     scene.environmentIntensity = (0.15 + 0.75 * day) * (1 - 0.4 * cover);
     rain.visible = state.rain > 0.02;
-    if (rain.visible) { rg.setDrawRange(0, Math.round(NR * Math.min(1, 0.15 + state.rain)) * 2); RU.uAlpha.value = (0.16 + 0.3 * state.rain) * (0.35 + 0.65 * day); RU.uCam.value.copy(camera.position); RU.uSlant.value.set(0.1 + 0.55 * state.wind, 0.05 + 0.2 * state.wind); }
+    if (rain.visible) { rg.setDrawRange(0, Math.round(NR * Math.min(1, 0.15 + state.rain)) * 2); RU.uAlpha.value = (0.16 + 0.3 * state.rain) * (0.35 + 0.65 * day); RU.uCam.value.copy(camera.position); RU.uAlpha.value *= 1 - 0.98 * (window.APP?.tunnelDark || 0); roofs(); RU.uSlant.value.set(0.1 + 0.55 * state.wind, 0.05 + 0.2 * state.wind); }
   };
   return W;
 }

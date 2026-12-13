@@ -20,6 +20,7 @@ import { LITE, TOUCH, pack, pick, gpu, running, dropLow } from './device.js';
 import { buildGreen } from './green.js';
 import { buildBoats } from './boats.js';
 import { ferryMats } from './ferries.js';
+import { loadPeople, extra as byHand } from './people.js';
 import { buildBarriers } from './barriers.js';
 import { buildGores } from './gores.js';
 import { buildRoadTunnels } from './roadtunnels.js';
@@ -194,6 +195,7 @@ async function boot() {
   await loader.step('Trees', 0.78);
   const green = APP.green = buildGreen(scene, world.S);
   await loader.step('Traffic and people', 0.86);
+  await loadPeople();
   const xing = APP.crossings = buildCrossings(scene, world.S, APP);
   APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, pick(4600, 2800, 1500), APP.roadsigns = buildRoadSigns(scene, world.S, green), xing), people: buildPeople(scene, world.S, stationOf, green) };
   await loader.step('Street details', 0.91);
@@ -205,7 +207,7 @@ async function boot() {
   try { const m = await import('./southbris.js'), sb = APP.south = m.buildSouth(scene, world.S); hooks.tick.push((sdt, dt) => sb.update(dt, env.night)); } catch (e) { console.error('South Brisbane not loaded', e); }
   try { const m = await import('./tip.js'), tp = APP.tip = m.buildTip(scene, world.S); hooks.tick.push(() => tp.update(env.night)); } catch (e) { console.error('southern tip not built', e); }
   await loader.step('Boats and river', 0.94);
-  const boats = APP.boats = buildBoats(scene, world.S, APP.tip);
+  const boats = APP.boats = buildBoats(scene, world.S, APP.tip); APP.life.people.place(byHand);
   const pk = APP.parkland = buildParkland(scene, world.S); hooks.tick.push((sdt, dt) => pk.update(dt, env.night));
   const fx = APP.nightfx = buildNightFx(scene, world.S); hooks.tick.push((sdt, dt) => fx.update(dt, env.night));
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
@@ -217,7 +219,7 @@ async function boot() {
   const own = k => APP.traf?.mode === 'own' ? APP.traf[k] : null; APP.trafNow = k => k === 'boats' ? 1 : level(k === 'people' ? 'city' : k === 'bus' ? 'bus' : 'road', env.minutes, env.day ?? 3);
   const crowd = APP.crowd = now => { const d = env.day ?? 3, jump = now === true || crowdMin == null || d !== crowdDay && Math.abs(env.minutes - crowdMin) < 1400 || Math.abs(env.minutes - crowdMin) > 25 && Math.abs(env.minutes - crowdMin) < 1415; if (!jump && ++crowdT % 6) return; crowdMin = env.minutes; crowdDay = d;
     APP.life.traffic.setLevel(own('road') ?? level('road', env.minutes, d), camera.position, jump, own('bus') ?? level('bus', env.minutes, d)); APP.life.people.setLevels(k => own('people') ?? level(k, env.minutes, d)); boats.setLevel?.(own('boats') ?? 1); if (jump) APP.service?.repack?.(); };
-  let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt, camera); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); boats.update(sdt, lifeT); });
+  let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt, camera); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); boats.riders(APP.life.people.folk, camera); boats.update(sdt, lifeT); });
   await loader.step('Cutaway view', 0.96);
   try { const m = await import('./tunnels.js'); APP.tunnels = m.buildTunnels(scene, world.S); } catch (e) { console.error('tunnels not built', e); }
   APP.roadTunnels = buildRoadTunnels(scene, world.S); APP.gores = buildGores(scene, world.S); APP.barriers = buildBarriers(scene, world.S);
@@ -239,7 +241,7 @@ async function boot() {
   try { const m = await import('./escalators.js'); const es = APP.escalators = m.buildEscalators(APP); hooks.tick.push(es.update); } catch (e) { console.error('escalators not loaded', e); }
   try {                                   // everything on the platforms follows the slope of the track beside them
     const st = APP.stations, meshes = [scene.getObjectByName('platforms')]; for (const q of st?.P || []) if (q.esc && q.pl.bend) { const b = q.pl.bend, E = q.esc; q.pl.flat = (E.O[0] + E.U[0] * 6.5 - b.cx) * b.ax + (E.O[1] + E.U[1] * 6.5 - b.cz) * b.az; }
-    st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift); APP.life.people.clearOut(APP.escalators?.blocked || (() => false));
+    st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift); APP.life.people.ground(scene.getObjectByName('platforms')); APP.life.people.clearOut(APP.escalators?.blocked || (() => false));
   } catch (e) { console.error('platform slopes not applied', e); }
   try { const m = await import('./goto.js'); m.buildGoto(APP); } catch (e) { console.error('double click not loaded', e); }
   try { const m = await import('./photo.js'); APP.photo = m.buildPhoto(APP, resize); } catch (e) { console.error('photo button not loaded', e); }
@@ -265,6 +267,7 @@ async function boot() {
     const m = world.S.meta, nx = THREE.MathUtils.clamp(controls.target.x + vel.x * dt, m.xmin, m.xmax) - controls.target.x, nz = THREE.MathUtils.clamp(controls.target.z + vel.z * dt, m.zmin, m.zmax) - controls.target.z;
     controls.target.x += nx; controls.target.z += nz; camera.position.x += nx; camera.position.z += nz;
   };
+  hooks.tick.push(() => APP.life.people.folk.end());      // after everybody has been placed
   let last = performance.now();
   const frame = now => {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;

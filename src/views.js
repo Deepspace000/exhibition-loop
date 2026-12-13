@@ -71,8 +71,8 @@ export function buildViews(APP) {
   function tunnel(T, riding, dt) { const n = T && riding && inTun(T.R, D(T) - 6) && inTun(T.R, D(T) + 6) ? 1 : 0; dark = T && riding ? dark + (n - dark) * Math.min(1, dt * 1.6) : 0; APP.tunnelDark = dark; }
   // ---- interiors are attached to the car and the car's own shell is hidden while the camera is inside
   let cab = null, hidden = [], inside = null;
-  const restore = () => { for (const o of hidden) o.visible = true; hidden = []; if (inside) { inside.removeFromParent(); inside = null; } };
-  const enter = (car, model) => { car.obj.children[0].traverse(o => { if (o.isMesh && o.visible && !T_isBeam(o)) { o.visible = false; hidden.push(o); } }); inside = model; car.obj.add(model); };
+  const marked = [], restore = () => { for (const o of hidden) o.visible = true; hidden = []; for (const o of marked) delete o.userData.cab; marked.length = 0; if (inside) { inside.removeFromParent(); inside = null; } };
+  const enter = (car, model) => { car.obj.children[0].traverse(o => { if (o.isMesh && !T_isBeam(o)) { o.userData.cab = q => hidden.push(q); marked.push(o); } if (o.isMesh && o.visible && !T_isBeam(o)) { o.visible = false; hidden.push(o); } }); inside = model; car.obj.add(model); };
   const T_isBeam = o => o.material.blending === THREE.AdditiveBlending;
   const drawScreen = (T) => {
     const u = cab.userData.screen, nx = T.R.sigS(T.sj), st = T.R.stop(T.si), lv = nx >= 0 ? sim.level[nx] : 3, txt = [Math.round(T.v * 3.6), Math.round(T.R.msAt(T.d) * 3.6), nx, lv, st?.name, T.state, Math.ceil(T.dwell)].join(); if (txt === u.last) return; u.last = txt;

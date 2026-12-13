@@ -1,6 +1,7 @@
 // Brisbane's river ferries, shaped from photographs: the CityCat (25 m, one deck), the newer double-deck CityCat (27 m, open top deck with a
 // shade roof) and the 12 m KittyCat with its yellow arch. They run the real order of stops, and wait at the pontoon while people get on and off.
 import * as THREE from 'three';
+import { extra } from './people.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { settle, LITE } from './device.js';
 
@@ -18,8 +19,9 @@ function hull(cx, w, L, top, hex, low) {      // one slim hull: fine bow that ri
   face(0, 1, hex); face(4, 5, hex); face(1, 4, low); { const p = []; for (let i = 0; i < S; i++) { const a = sec[i][0], b = sec[i][5], d = sec[i + 1][0], e = sec[i + 1][5]; p.push(...a, ...b, ...d, ...d, ...b, ...e); } const s = sec[0]; for (let k = 1; k < 5; k++) p.push(...s[0], ...s[k], ...s[k + 1]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); out.push(tint(g, WH)); } return out;
 }
 const rail = (x0, z0, x1, z1, y, h = 1.0) => { const o = [rod([x0, y + h, z0], [x1, y + h, z1], 0.03, GR), rod([x0, y + h * 0.55, z0], [x1, y + h * 0.55, z1], 0.02, GR)], n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.6)); for (let i = 0; i <= n; i++) { const f = i / n, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f; o.push(rod([x, y, z], [x, y + h, z], 0.025, GR)); } return o; };
-const SHIRT = [0xd9dde0, 0x3a6ea5, 0xc0392b, 0x2f3640, 0xe1b12c, 0x6ab04c, 0x8e5ea2, 0xf3f3ee];
-const person = (x, y, z, i) => [box(x, y + 0.62, z, 0.42, 0.56, 0.26, SHIRT[i % 8]), box(x, y + 1.05, z, 0.22, 0.26, 0.22, [0xc99873, 0x8d5f43, 0xe3b994][i % 3]), box(x, y + 0.25, z + 0.18, 0.38, 0.2, 0.5, 0x2a3140)];
+// passengers: where they sit or stand on each kind of ferry. They are drawn with everybody else (people.js)
+export const RIDERS = { cat1: [], cat2: [], kitty: [] }; let deck = null;
+const person = (x, y, z, stands) => { deck.push([x, y, z, stands === true]); return []; };
 
 function cityCat(two) {
   const L = two ? 27.2 : 25, B = two ? 7.4 : 7.2, h = L / 2, w = B / 2 - 0.35, P = [], G = [], roof = 4.25;
@@ -40,7 +42,7 @@ function cityCat(two) {
   for (const s of [-1, 1]) P.push(...rail(s * (w + 0.1), h - 3.9, s * (B / 2 - 0.95), h - 1.0, 1.6), ...rail(s * (w + 0.1), -h + 4.1, s * (w + 0.1), -h + 0.5, 1.6), rod([s * w, 1.6, -h + 1.4], [s * w, roof, -h + 1.4], 0.06, WH));
   P.push(...rail(-B / 2 + 0.95, h - 1.0, B / 2 - 0.95, h - 1.0, 1.6), ...rail(-w, -h + 0.5, w, -h + 0.5, 1.6), box(0, roof + 0.02, -h + 2.6, w * 2 + 0.2, 0.1, 3.2, two ? WH : BL), box(0, 2.15, -h + 0.5, w * 1.4, 0.75, 0.05, YL));
   for (let i = 0; i < 4; i++) { P.push(box((i - 1.5) * 1.45, 2.0, -h + 2.1, 1.2, 0.12, 0.5, SEAT), box((i - 1.5) * 1.45, 2.35, -h + 2.35, 1.2, 0.6, 0.08, SEAT)); if (i !== 1) P.push(...person((i - 1.5) * 1.45, 1.62, -h + 2.0, i)); }
-  P.push(...person(-0.9, 1.75, h - 2.6, 4), ...person(0.6, 1.75, h - 2.9, 5), ...person(1.6, 1.75, h - 3.1, 7));
+  P.push(...person(-0.9, 1.6, h - 2.6, true), ...person(0.6, 1.6, h - 2.9, true), ...person(1.6, 1.6, h - 3.1, true));
   if (two) {      // top deck: rails, rows of seats, a shade sail on white posts, and the stairs
     const y = roof + 0.15, z0 = z1 - 5.4, zE = -h + 3.6; for (const s of [-1, 1]) { P.push(...rail(s * w, z0, s * w, zE, y), ...[z0 - 0.2, (z0 + zE) / 2, zE + 0.2].map(z => rod([s * (w - 0.1), y, z], [s * (w - 0.25), y + 2.25, z], 0.06, WH))); P.push(...pair([[z0, y], [z0 - 0.4, y + 0.62], [zE, y + 0.62], [zE, y]], w + 0.01, 0.02, BL)); }
     P.push(...rail(-w, zE, w, zE, y), slab([...arc([[z0 + 0.5, y + 2.25], [(z0 + zE) / 2, y + 2.6], [zE - 0.5, y + 2.2]]), [zE - 0.5, y + 2.1], [z0 + 0.5, y + 2.15]], -w + 0.1, w - 0.1, 0xdfe6ea)); let n = 0; for (let z = z0 - 1.2; z > zE + 0.9; z -= 1.5) for (const x of [-2.2, -1.2, 1.2, 2.2]) { P.push(box(x, y + 0.42, z, 0.85, 0.1, 0.45, SEAT), box(x, y + 0.75, z - 0.22, 0.85, 0.55, 0.07, SEAT)); if (n++ % 3) P.push(...person(x, y, z, n)); }
@@ -65,7 +67,7 @@ function labelTex() { const c = document.createElement('canvas'); c.width = 384;
 export const ferryMats = { glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.2, emissive: 0xffdf9e, emissiveIntensity: 0, side: THREE.DoubleSide }) };
 export function ferryModels() {
   const label = new THREE.MeshBasicMaterial({ map: labelTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, color: 0xd8dde2 }); ferryMats.label = label;
-  return { cat1: cityCat(false), cat2: cityCat(true), kitty: kittyCat() };
+  const on = (k, f) => { deck = RIDERS[k]; deck.length = 0; return f(); }; return { cat1: on('cat1', () => cityCat(false)), cat2: on('cat2', () => cityCat(true)), kitty: on('kitty', kittyCat) };
 }
 
 // The lines, in the order the ferries call. Upstream and downstream ends of the CityCat line are the ends of the river on the map.
@@ -108,7 +110,7 @@ export function buildTerminals(scene, docks, hAt, isLand) {
     Q.push(box(0, 0.45, 0, 5.4, 1.5, L, 0xa9adad), box(0, 1.22, 0, 5.2, 0.06, L - 0.2, 0xc9cbc6), box(sx * 2.55, 1.26, 0, 0.28, 0.05, L, YL)); for (const z of [-L / 2 + 0.2, L / 2 - 0.2]) Q.push(box(0, 0.6, z, 5.5, 0.5, 0.3, 0x22272b));
     for (const z of [-L / 2 + 1.2, -4, 4, L / 2 - 1.2]) { const x = -sx * 2.95; Q.push(rod([x, -4, z], [x, 6.3, z], 0.36, 0x3b4146), tint(new THREE.ConeGeometry(0.42, 0.6, 10).translate(x, 6.6, z), WH)); }
     for (let i = -1; i <= 1; i++) { const z = i * 5.4; Q.push(slab([[z - 2.6, 4.0], [z, 4.9], [z + 2.6, 4.0], [z + 2.6, 3.88], [z, 4.76], [z - 2.6, 3.88]], -2.6, 2.5, WH)); for (const s of [-1.9, 1.9]) Q.push(rod([s, 1.2, z - 2.5], [s, 4, z - 2.5], 0.08, GR), rod([s, 1.2, z + 2.5], [s, 4, z + 2.5], 0.08, GR)); Q.push(box(-sx * 1.95, 2.25, z, 0.06, 1.5, 4.4, 0x9fc3cf), box(-sx * 1.4, 1.65, z, 0.5, 0.1, 3.4, SEAT)); }
-    for (let i = 0; i < 9; i++) { const z = (i - 4) * 1.75 + (i * 37 % 10) * 0.07; Q.push(box((i % 3 - 1) * 0.9 + sx * 0.5, 2.05, z, 0.4, 0.62, 0.28, SHIRT[(i + n) % 8]), box((i % 3 - 1) * 0.9 + sx * 0.5, 1.5, z, 0.3, 0.8, 0.24, 0x2a3140), box((i % 3 - 1) * 0.9 + sx * 0.5, 2.5, z, 0.2, 0.26, 0.22, [0xc99873, 0x8d5f43, 0xe3b994][i % 3])); }
+    for (let i = 0; i < 9; i++) { const z = (i - 4) * 1.75 + (i * 37 % 10) * 0.07; const f = new THREE.Vector3((i % 3 - 1) * 0.9 + sx * 0.5, 1.25, z).applyMatrix4(M); extra.push([f.x, f.y, f.z, i * 2.3 + n]); }
     for (const q of Q) { q.applyMatrix4(M); P.push(q); }
     // the bridge to the bank: the shortest way to dry land
     let e = null; for (let r = 4; r < 90 && !e; r += 2) for (let k = -10; k <= 10; k++) { const b = Math.atan2(-d.out[0], -d.out[1]) + k * 0.12, x = cx + Math.sin(b) * r, z = cz + Math.cos(b) * r; if (isLand(x, z)) { e = [x + Math.sin(b) * 2, z + Math.cos(b) * 2]; break; } }
