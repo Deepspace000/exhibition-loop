@@ -5,7 +5,7 @@ import { LITE, pick } from './device.js';
 import { lampLight } from './figure.js';
 
 const J = { hip: [0.09, 0.92, 0], knee: [0.095, 0.50, 0.005], ankle: [0.095, 0.085, -0.012], sho: [0.170, 1.412, -0.012], elb: [0.243, 1.147, -0.018], neck: 1.50 };
-export const POSE = { stand: 0, walk: 1, sit: 2, read: 3, phone: 4, rail: 5 };
+export const POSE = { stand: 0, walk: 1, sit: 2, read: 3, phone: 4, rail: 5, ground: 6, swim: 7, lie: 8 };
 const uFace = { value: new THREE.Texture() };      // the sheet of 20 painted faces, 5 x 4 (tools/make_faces.py)
 const uT = { value: 0 }, v3 = a => `vec3(${a.map(x => x.toFixed(4)).join(', ')})`;
 const HEAD = `
@@ -26,6 +26,12 @@ void setPose() {
     aDrop = dr - 0.835; aLean = 0.05; aSway = 0.025 * sin(ph); aTurn *= 0.5;
   } else if (pose == 2.0 || pose == 3.0) {
     aDrop = -0.365; aLean = pose == 3.0 ? 0.05 : -0.08; for (int i = 0; i < 2; i++) { aTh[i] = 1.48; aKn[i] = 1.46; aUa[i] = 0.34; aFa[i] = 0.95; } if (pose == 3.0) { aNod = 0.42; aTurn = 0.0; for (int i = 0; i < 2; i++) { aUa[i] = 0.5; aFa[i] = 1.3; } aSpl = -0.16; } else aTurn += id * 0.12;
+  } else if (pose == 6.0) {      // on the sand with the knees up
+    aDrop = -0.80; aLean = -0.18; for (int i = 0; i < 2; i++) { float j = fract(sd * 5.3 + float(i) * 0.37); aTh[i] = 1.95 + 0.2 * j; aKn[i] = 1.2 + 0.2 * j; aFt[i] = 0.5; aUa[i] = 0.95; aFa[i] = 0.35; } aTurn += id * 0.25;
+  } else if (pose == 7.0) {      // swimming: the arms go round, the legs kick
+    for (int i = 0; i < 2; i++) { float f = ph + float(i) * 3.14159; aUa[i] = 3.14159 - f; aFa[i] = 0.25 + 0.5 * max(0.0, sin(f)); aTh[i] = 0.22 * sin(ph * 2.0 + float(i) * 3.14159); aKn[i] = 0.18; aFt[i] = -0.7; } aNod = -0.35; aTurn = 0.6 * sin(ph);
+  } else if (pose == 8.0) {      // lying on a towel
+    float k = fract(sd * 9.1) < 0.5 ? 0.0 : 1.0; aTh[0] = 0.75 * k; aKn[0] = 1.35 * k; aSpl = -0.3; aFt[1] = -0.4; aFt[0] = -0.4 * (1.0 - k);
   } else {
     float k = fract(sd * 7.31) < 0.5 ? 1.0 : -1.0; aSway = 0.018 * k + id * 0.008; aTurn += id * 0.22; aTh[0] = 0.05 * k; aTh[1] = -0.05 * k; aKn[0] = 0.05; aKn[1] = 0.05; aFt[0] = 0.0; aFt[1] = 0.05 * k; aFt[0] = -0.05 * k + 0.05;
     if (pose == 4.0) { aUa[0] = 0.5; aFa[0] = 1.5; aNod = 0.36; aTurn = -0.12; } else if (pose == 5.0) { aUa[1] = 2.65; aFa[1] = 0.3; } else if (fract(sd * 3.7) < 0.22) { aUa[0] = 0.35; aUa[1] = 0.35; aFa[0] = 0.95; aFa[1] = 0.95; aSpl = -0.2; }
@@ -56,10 +62,11 @@ const FRAG = `
   { vec3 c = vCol; float s = floor(vRest.w + 0.5); vec3 r = vRest.xyz;
     if (s == 2.0 && vPat.x > 0.5 && vPat.x < 4.5) { float a = atan(r.x, r.z) * 0.15, e = fwidth(r.y) + fwidth(a) * 2.0, f = smoothstep(0.012, 0.004, e);
       if (vPat.x < 1.5) c = mix(c, c * 0.62 + 0.02, f * step(0.72, fract(a * 70.0))); else if (vPat.x < 2.5) c = mix(c, vec3(0.75), step(0.5, fract(r.y * 14.0)) * step(abs(r.x), 0.2)); else if (vPat.x > 3.5 && vPat.x < 4.5) { c = r.y < 0.955 ? vec3(0.012, 0.022, 0.06) : c; if (abs(r.y - 1.13) < 0.026 || abs(r.y - 1.02) < 0.026 || (r.y > 1.13 && abs(abs(r.x) - 0.1) < 0.024)) c = vec3(0.62, 0.65, 0.68); } else c *= 1.0 - f * 0.42 * (step(0.6, fract(r.y * 26.0)) + step(0.6, fract(a * 30.0))) ; }
-    if (s == 2.0 && vPat.x > 5.5 && r.y > 1.365 && abs(r.x) > 0.085 && abs(r.x) < 0.185 && abs(r.z + 0.012) < 0.034) c = abs(r.x) > 0.158 ? vec3(0.8, 0.84, 0.9) : vec3(0.012, 0.045, 0.2);      // the blue shoulder lapels of the ferry crew
+    if (s == 2.0 && vPat.x > 5.5 && vPat.x < 6.5 && r.y > 1.365 && abs(r.x) > 0.085 && abs(r.x) < 0.185 && abs(r.z + 0.012) < 0.034) c = abs(r.x) > 0.158 ? vec3(0.8, 0.84, 0.9) : vec3(0.012, 0.045, 0.2);      // the blue shoulder lapels of the ferry crew
     if (s == 3.0 && vPat.x > 3.5 && vPat.x < 4.5 && abs(r.y - 0.33) < 0.028) c = vec3(0.62, 0.65, 0.68);
     if (s == 3.0) c *= 0.97 + 0.03 * sin(r.y * 300.0 + sin(r.x * 260.0) * 2.0);                       // the weave of trousers
-    if (s == 5.0 && vPat.x > 4.5 && (abs(r.y - 1.13) < 0.026 || abs(r.y - 0.99) < 0.026 || (r.y > 1.13 && abs(abs(r.x) - 0.1) < 0.024))) c = vec3(0.66, 0.69, 0.72);
+    if (vPat.x > 6.5) { vec3 k = vSk * 0.95; if (s == 3.0 && r.y < (vPat.x < 7.5 ? 0.50 : 0.86)) c = k; if (s == 2.0 && (vPat.x < 7.5 ? r.y > 0.97 : abs(r.x) > 0.165 || r.y > 1.36 || abs(r.y - 1.12) < 0.07)) c = k; if (s == 4.0 || s == 5.0 || s == 6.0 || s > 9.5 && s < 11.5) c = k; }      // swimwear
+    if (s == 5.0 && vPat.x > 4.5 && vPat.x < 6.5 && (abs(r.y - 1.13) < 0.026 || abs(r.y - 0.99) < 0.026 || (r.y > 1.13 && abs(abs(r.x) - 0.1) < 0.024))) c = vec3(0.66, 0.69, 0.72);
     if (s == 1.0) { float a = r.x * 1.0 + r.z * 0.45, w = sin(r.y * 70.0 + r.x * 40.0) * 1.8; c *= 0.94 + 0.16 * sin(a * 310.0 + w) * sin(a * 730.0 + w * 2.3 + r.y * 90.0) + 0.22 * smoothstep(1.71, 1.79, r.y); }      // strands
     if (s == 0.0 && r.y > 1.5) { float f = floor(abs(vPat.z) + 0.5) - 2.0; vec2 u = vec2((r.x + 0.085) / 0.17, (r.y - 1.5175) / 0.2125), e = fwidth(u); vec2 w = (vec2(mod(f, 5.0), 3.0 - floor(f / 5.0)) + clamp(u, 0.02, 0.98)) / vec2(5.0, 4.0); vec3 q = pow(texture2D(uFace, w).rgb, vec3(2.2)) / vSk;
       c *= mix(vec3(1.0), q, smoothstep(0.0, 0.035, r.z) * step(0.0, u.x) * step(u.x, 1.0) * step(u.y, 1.0) * smoothstep(0.16, 0.07, max(e.x, e.y))); if (r.y < 1.545) c *= 0.95; }
@@ -114,6 +121,11 @@ export function makeLook(r, place = 'street') {
   const hair = P.hair, pat = n === 'office' ? (r() < 0.35 ? 1 : r() < 0.3 ? 3 : 0) : n === 'tee' || n === 'jeans' ? (r() < 0.18 ? 2 : 0) : n === 'polo' ? (r() < 0.25 ? 2 : 0) : n === 'hivis' ? 4 : 0;
   const under = n === 'scarf' ? pk(SCARVES) : pk(UNDER), bag = n === 'polo' ? pk(CAPS) : n === 'suit' ? pk([0x15110e, 0x2d1c12, 0x1b1d21]) : pk(BAGC);
   return { k, name: n, h: (n === 'school' ? 0.74 + r() * 0.14 : fem ? 0.90 + r() * 0.08 : 0.965 + r() * 0.085), hd: n === 'school' ? 1.14 : 1.0, pat, face: P.f, seed: n === 'suit' ? (0.3 + r() * 0.65) / 3.7 : r(), c: [top, LEGC[n] ? pk(LEGC[n]) : top, skin, hair, pk(SHOES[n]), bag, under, pk(TIE)] };
+}
+// somebody in swimwear: shorts, or a two-piece
+export function makeBather(r) {
+  const fem = r() < 0.5, P = who(r, fem), pk = a => a[r() * a.length | 0], c = pk([0x1f3f7a, 0xc8342c, 0x15171b, 0x2f8f8c, 0xe0702a, 0x7a3f7f, 0xe8b02a, 0x2f6f4a, 0xd65a8a]);
+  return { k: LIB.findIndex(a => a.name === (fem ? 'gym' : 'tee')), name: 'bather', h: fem ? 0.90 + r() * 0.08 : 0.965 + r() * 0.085, hd: 1, pat: fem ? 8 : 7, face: P.f, seed: r(), c: [c, c, P.skin, P.hair, P.skin, P.skin, P.skin, P.skin] };
 }
 // railway staff: 'porter' (station staff), 'crew' (drivers and guards), 'works' (track workers and cleaners), 'ferry' (the crew of the river ferries)
 export function makeStaff(r, kind) {

@@ -98,7 +98,7 @@ export function buildGreen(scene, S) {
   // the trees: broad-leaf, fig, gum, palm, poinciana, jacaranda, wattle, lemon-scented gum, kauri pine, bottle tree, flame tree, Moreton Bay fig
   const TREES = ['broad', 'fig', 'gum', 'palm', 'poin', 'jac', 'wattle', 'lemon', 'kauri', 'bottle', 'flame', 'mbf'];
   const T = { broad: [], fig: [], gum: [], palm: [], poin: [], jac: [], wattle: [], lemon: [], kauri: [], bottle: [], flame: [], mbf: [], shrub: [], flower: [], bed: [] };
-  const put = (x, z, sp, k = 1, col) => { if (!blocked(x, z)) T[sp].push([x, z, k, col]); };
+  const put = (x, z, sp, k = 1, col) => { if (T[sp] && S.coast && /jac|poin|flame|wattle|lemon|gum|kauri|bottle/.test(sp) && S.coast(x, z)) { sp = ['palm', 'broad', 'fig'][(Math.abs(x * 7 + z * 3) | 0) % 3]; k *= 0.75; } if (!blocked(x, z)) T[sp].push([x, z, k, col]); };
   const pick = (w) => { let t = r(); for (const k in w) { t -= w[k]; if (t <= 0) return k; } return 'broad'; };
   const STREET = { broad: 0.36, poin: 0.12, jac: 0.14, palm: 0.12, gum: 0.08, fig: 0.1, flame: 0.03, lemon: 0.03, kauri: 0.02 }, PARK = { broad: 0.36, fig: 0.1, palm: 0.1, poin: 0.07, jac: 0.09, gum: 0.1, lemon: 0.08, wattle: 0.04, kauri: 0.03, flame: 0.03 }, BUSH = { gum: 0.4, broad: 0.33, lemon: 0.15, wattle: 0.12 }, GARDEN = { broad: 0.32, fig: 0.2, palm: 0.18, poin: 0.07, jac: 0.09, gum: 0.03, kauri: 0.06, bottle: 0.02, flame: 0.03 }, tipz = m.edge ?? 1e9;
   for (const t of S.trees) { if (far(t[0], t[1], t[0], t[1], 0)) continue; seed(t[0], t[1], 1); put(t[0], t[1], t[2] || pick(STREET), t[3] || 1); } for (const t of S.wet || []) T[t[2]].push([t[0], t[1], t[3]]);

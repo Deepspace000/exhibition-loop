@@ -36,7 +36,7 @@ import { buildRoadMarks } from './roadpaint.js';
 import { buildKerbside } from './kerbside.js';
 import { loadFleet, fleetNight } from './vehicles.js';
 import { loadRiver, riverNight } from './riverboats.js';
-import { loadTerminals, buildBeds, updateTerminals } from './terminals.js'; import { buildHarbour, updateHarbour, harbour } from './harbour.js';
+import { loadTerminals, buildBeds, updateTerminals } from './terminals.js'; import { buildHarbour, updateHarbour, harbour } from './harbour.js'; import { buildSeaside, updateSeaside } from './seaside.js';
 import { buildBridges } from './bridges.js';
 import { loader, initShell, peekClock } from './shell.js';
 import { buildParkland } from './parkland.js';
@@ -340,6 +340,7 @@ async function boot() {
     const m = world.S.meta.bounds, nx = THREE.MathUtils.clamp(controls.target.x + vel.x * dt, m.xmin, m.xmax) - controls.target.x, nz = THREE.MathUtils.clamp(controls.target.z + vel.z * dt, m.zmin, m.zmax) - controls.target.z;
     controls.target.x += nx; controls.target.z += nz; camera.position.x += nx; camera.position.z += nz;
   };
+  try { buildSeaside(scene, world.S, APP); hooks.tick.push((sdt, dt) => updateSeaside(APP, camera, dt)); } catch (e) { console.error('beaches not built', e); }
   hooks.tick.push(() => APP.life.people.folk.end());      // after everybody has been placed
   let last = performance.now();
   const frame = now => {
