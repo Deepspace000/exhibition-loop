@@ -1,5 +1,5 @@
 {
- "version": "0.28.0",
+ "version": "0.29.0",
  "shell": 1,
  "files": {
   "data/airfield.json": {
@@ -263,8 +263,12 @@
    "sha256": "86ac9496452e8eca8c55e964a4bbcf7687299294043f13ee1a4a294ec4cfd86f"
   },
   "data/region.webp": {
-   "size": 561026,
-   "sha256": "500955a3726604939adb4a118353c7e1ec039576772c5789fe394c9337081f89"
+   "size": 498312,
+   "sha256": "65a88a7851de9e4de1d068a988f50cfa5e66cdf49fd6bbf63834d9a681d1e8f2"
+  },
+  "data/regionroads.bin": {
+   "size": 6235409,
+   "sha256": "ab281082ea4f085709fd2d8c2cdd01759b49f4a31752b6730b07f90d2008a5eb"
   },
   "data/river.bin": {
    "size": 1969724,
@@ -291,8 +295,8 @@
    "sha256": "09e51e5a776b014160efaff23a4fe7dda4610b2d288468e52cd60a0ad95f1415"
   },
   "index.html": {
-   "size": 9625,
-   "sha256": "68683e91cab952c7eb338829b08f58d27dc265362b6a453684244426c3f49cb1"
+   "size": 9680,
+   "sha256": "356603d178bbf711891e785b9b4c00f5e6ffe469f847da5bffad011ee0c2a98a"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -979,8 +983,8 @@
    "sha256": "329adf482abdf5de456c8a38936735eeeeb6c4bc2c6ba745a9239d947968d71c"
   },
   "src/main.js": {
-   "size": 44802,
-   "sha256": "de77b1cb35014c887ae793ddd8657ee25f4b820feb583ac52d352171d89c0b42"
+   "size": 44897,
+   "sha256": "1b39451a1999b9e1f704b600cf6563945193ee663d8104f6a7592f7d171a6b1e"
   },
   "src/mall.js": {
    "size": 18498,
@@ -1055,8 +1059,12 @@
    "sha256": "946aa61ef5f7e1bb17dbdcbba6b9ea09b797b3b081e5bbe93f5b66386c2e8095"
   },
   "src/region.js": {
-   "size": 12574,
-   "sha256": "fbc8eab59879727e8acf557b782e71a249e1f41ddf8e75c58c6dcc694834c72e"
+   "size": 13803,
+   "sha256": "a78a61faf4752467700203d09916359f129be5214cee26d07484ff192a52a5c1"
+  },
+  "src/regionroads.js": {
+   "size": 19114,
+   "sha256": "7750eff4358de5ffd352ebee266fefe031146a2fba1cd286bfb6d7550c5217ef"
   },
   "src/ride.js": {
    "size": 15764,
