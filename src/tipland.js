@@ -84,7 +84,7 @@ export function buildTipLand(S, own, { K, F, win, lamp, neon, fine }) {
     } }
   }
   const near = q => { const c = [0, 1].map(i => (Math.min(...q.p.map(a => a[i])) + Math.max(...q.p.map(a => a[i]))) / 2); return !/Marina/.test(q.n || '') && TERMINALS.some(t => Math.hypot(c[0] - (t[2] - 153.027) * 98782.386, c[1] + (t[1] + 27.455) * 110750) < 45); };      // the ferry terminals are built in ferries.js
-  for (const q of S.piers || []) {        // pontoons and jetties
+  for (const q of S.piers || []) { if (q.built) continue;        // pontoons and jetties
     if (near(q)) continue;
     const c = ccw(tidy(q.p, 0.5)), [lo] = floorOf(c), y = 0.95; if (lo > 1.2) continue; K.prism(c, -0.4, y, 0x8f938f, 0xb3aea2); let d = 0, long = 0, yaw = 0;
     for (let i = 0; i < c.length; i++) { const a = c[i], b = c[(i + 1) % c.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > long) { long = L; yaw = Math.atan2(b[0] - a[0], b[1] - a[1]); } for (; d < L; d += 14) { const x = mix(a[0], b[0], d / L), z = mix(a[1], b[1], d / L); if (hAt(x, z) < 0.3) K.cone(x, -4, z, 0.28, 0.28, 7.2, 8, 0xe9ebe8); } d -= L; }

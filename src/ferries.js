@@ -104,7 +104,7 @@ export function buildLines(grid, docks) {
 }
 // A ferry terminal at each stop: floating pontoon held by tall piles, white folded roof, name board, people waiting, and a covered bridge to the bank.
 export function buildTerminals(scene, docks, hAt, isLand) {
-  const P = [], list = Object.values(docks).filter(d => !d.end), q0 = LITE ? 0.5 : 1, tex = document.createElement('canvas'); tex.width = 512 * q0; tex.height = 64 * 16 * q0; const g = tex.getContext('2d'); g.scale(q0, q0); g.fillStyle = '#12469a'; g.fillRect(0, 0, 512, 1024); const signs = [];
+  const P = [], list = Object.values(docks).filter(d => !d.end && !d.model), q0 = LITE ? 0.5 : 1, tex = document.createElement('canvas'); tex.width = 512 * q0; tex.height = 64 * 16 * q0; const g = tex.getContext('2d'); g.scale(q0, q0); g.fillStyle = '#12469a'; g.fillRect(0, 0, 512, 1024); const signs = [];
   list.forEach((d, n) => {
     const a = Math.atan2(d.hx, d.hz), M = new THREE.Matrix4(), sx = d.hz * d.out[0] - d.hx * d.out[1] > 0 ? 1 : -1, cx = d.x - d.out[0] * 6.7, cz = d.z - d.out[1] * 6.7, L = 25, Q = []; M.makeRotationY(a).setPosition(cx, 0, cz);      // local: z along the pontoon, x * sx towards the river
     Q.push(box(0, 0.45, 0, 5.4, 1.5, L, 0xa9adad), box(0, 1.22, 0, 5.2, 0.06, L - 0.2, 0xc9cbc6), box(sx * 2.55, 1.26, 0, 0.28, 0.05, L, YL)); for (const z of [-L / 2 + 0.2, L / 2 - 0.2]) Q.push(box(0, 0.6, z, 5.5, 0.5, 0.3, 0x22272b));

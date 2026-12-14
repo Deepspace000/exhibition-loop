@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { openLawns } from './parkland.js';
+import { BEDS } from './terminals.js';
 import { SQ, sqKey, sqBox } from './squares.js';
 import { W, grounds, outside, hAt, rng, seedAt, resample, kerbOf, KERB, onCarriageway } from './world.js';
 
@@ -82,6 +83,7 @@ export function buildGreen(scene, S) {
   for (const a of S.areas) if (a.k === 'water' || a.k === 'pitch' || a.k === 'pool' || a.k === 'construction' || a.k === 'dry' || a.k === 'railway' || a.k === 'parking' || a.k === 'sand') { path(a.p, true); g.fill(); }
   g.lineWidth = 3 * sx; for (const b of S.buildings) { path(b.p, true); g.fill(); g.stroke(); }
   for (const pl of S.platforms) { path(pl.p, true); g.fill(); } for (const p of S.bare || []) { path(p, true); g.fill(); g.stroke(); }      // and what is built by hand: no trees through it
+  for (const [id, x, z] of BEDS) { path(Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * 0.628) * (id === 'rosettes' ? 4 : 7), z + Math.sin(i * 0.628) * (id === 'rosettes' ? 4 : 7)]), true); g.fill(); }      // nor through the modelled flower beds
   g.strokeStyle = '#0000ff'; for (const rd of S.roads) { if (rd.layer < 0) continue; g.lineWidth = (rd.w + (rd.w > 4 ? 1.6 : 0.8)) * sx; path(rd.p); g.stroke(); }
   g.strokeStyle = '#ff0000'; g.lineWidth = 15 * sx; for (const rl of S.rails) if (rl.kind !== 'tunnel') { g.beginPath(); rl.pts.forEach((q, i) => i ? g.lineTo(X(q.x), Z(q.z)) : g.moveTo(X(q.x), Z(q.z))); g.stroke(); }
   g.fillStyle = '#00ffff'; for (const a of openLawns(S)) { path(a.p); g.fill(); }      // open lawns and flower gardens: no trees

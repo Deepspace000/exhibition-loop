@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { W, rng, hAt } from './world.js';
 import { makeLook, makeStaff, POSE } from './people.js';
 import { buildLines, buildTerminals } from './ferries.js';
+import { terminals, buildTerminalModels } from './terminals.js';
 import { river, riverMesh, riverDark } from './riverboats.js';
 
 const WATER_Y = 0.25, CELL = 8;
@@ -49,12 +50,13 @@ export function buildBoats(scene, S, tip) {
   // ferries: each stop is beside its pontoon, on the river side
   const docks = {};
   for (const t of TERMINALS) {
+    const T = terminals.list[t[0]]; if (T) { docks[t[0]] = { n: t[0], x: T.berth[0], z: T.berth[1], hx: T.along[0], hz: T.along[1], out: T.out, busy: null, model: true, br: { s: T.way[0], e: T.way[T.way.length - 1], way: T.way } }; continue; }
     const p = ll(t[1], t[2]); let b = null, bd = 45; for (const q of S.piers || []) { const c = [0, 1].map(i => (Math.min(...q.p.map(a => a[i])) + Math.max(...q.p.map(a => a[i]))) / 2), d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < bd && !/Marina/.test(q.n || '')) { bd = d; b = { c, p: q.p }; } }
     let c = b ? b.c : p; { const q = nearestCell(c[0], c[1], 2.4, 99); if (q && clr(c[0], c[1]) < 2.4) c = [q[0], q[1]]; } const w = nearestCell(c[0], c[1], 5, 99); if (!w || t[0] === 'Dockside' && !b) continue; let a = flow(w[0], w[1]); const e = nearestCell(c[0], c[1], 1.5, 4); if (e) a = flow(e[0], e[1]);
     let hx = Math.sin(a), hz = Math.cos(a), ox = -hz, oz = hx; if (ox * (w[0] - c[0]) + oz * (w[1] - c[1]) < 0) { ox = -ox; oz = -oz; }
     docks[t[0]] = { n: t[0], x: c[0] + ox * 6.7, z: c[1] + oz * 6.7, hx, hz, out: [ox, oz], busy: null };
   }
-  buildTerminals(scene, docks, hAt, (x, z) => clr(x, z) < 0.5 && hAt(x, z) > 0.8);
+  buildTerminalModels(scene, WATER_Y); buildTerminals(scene, docks, hAt, (x, z) => clr(x, z) < 0.5 && hAt(x, z) > 0.8);
   const lines = buildLines({ nx, nz, dist, cell: CELL, x0: m.xmin, z0: m.zmin }, docks);
   const boats = [], deep = cells.filter(q => q[2] >= 4);
   for (const k in KIND) for (let i = 0; i < KIND[k].n; i++) { const q = deep[(r() * deep.length) | 0]; boats.push({ K: KIND[k], k, m: pk(KIND[k].m), x: q[0], z: q[1], hd: flow(q[0], q[1]) + (r() < 0.5 ? Math.PI : 0), v: KIND[k].v * (0.85 + r() * 0.3), tx: null, tz: null, dock: 0, cool: 20 + r() * 60, ph: r() * 6.28 }); }
@@ -136,7 +138,7 @@ export function buildBoats(scene, S, tip) {
     const F = FERRY[b.m]; if (!F || !s.br) return; const sx = Math.cos(b.hd), sz = -Math.sin(b.hd), fx = Math.sin(b.hd), fz = Math.cos(b.hd), side = sx * s.out[0] + sz * s.out[1] < 0 ? 1 : -1, y = WATER_Y + F.y, loc = (x, z) => [b.x + sx * x + fx * z, y, b.z + sz * x + fz * z];
     const g = loc(side * F.gx, F.gz), mid = loc(0, F.gz), cab = loc(0, F.cz), cx = s.x - s.out[0] * 6.7, cz = s.z - s.out[1] * 6.7, t = (g[0] - cx) * s.out[0] + (g[2] - cz) * s.out[1] - 2.2, pg = [g[0] - s.out[0] * t, 1.25, g[2] - s.out[1] * t];
     s.ferry = b; b.at = { crew: [pg[0] + fx * 1.3, 1.25, pg[2] + fz * 1.3], yaw: Math.atan2(-fx, -fz) };
-    for (let i = 0, n = 2 + (r() * 4 | 0); i < n; i++) go(pk(FOLK), [cab, mid, g, pg, s.br.s, s.br.e], 1.5 + i * 1.5, true);
+    for (let i = 0, n = 2 + (r() * 4 | 0); i < n; i++) go(pk(FOLK), [cab, mid, g, pg, ...(s.br.way || [s.br.s, s.br.e])], 1.5 + i * 1.5, true);
     (s.wait || []).forEach((w, i) => go(w.look, [w.at, pg, g, mid, cab], 8 + i * 1.4, false)); s.wait = [];
   }
   const piers = Object.values(docks).filter(d => d.br); for (const s of piers) { s.wait = []; s.coming = 0; s.next = r() * 15; }
@@ -144,7 +146,7 @@ export function buildBoats(scene, S, tip) {
     for (const s of piers) {
       if (s.ferry && s.ferry.dock <= 0) { s.ferry.at = null; s.ferry = null; }
       if ((s.next -= dt) > 0) continue; s.next = 10 + r() * 22; if (s.wait.length + s.coming >= 6) continue;      // somebody new comes down the bridge and waits on the pontoon
-      const a = (r() - 0.5) * 14, o = 0.5 + r() * 1.3 - 6.7, at = [s.x + s.out[0] * o + s.hx * a, 1.25, s.z + s.out[1] * o + s.hz * a], look = pk(FOLK); s.coming++; go(look, [s.br.e, s.br.s, at], 0, false, () => { s.coming--; s.wait.push({ look, at }); });
+      const a = (r() - 0.5) * 14, o = 0.5 + r() * 1.3 - 6.7, at = [s.x + s.out[0] * o + s.hx * a, 1.25, s.z + s.out[1] * o + s.hz * a], look = pk(FOLK); s.coming++; go(look, [...(s.br.way ? [...s.br.way].reverse() : [s.br.e, s.br.s]), at], 0, false, () => { s.coming--; s.wait.push({ look, at }); });
     }
     for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i]; w.d += WSP * dt; if (w.d >= w.D[w.D.length - 1]) { w.then?.(); walkers.splice(i, 1); } }
   }

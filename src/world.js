@@ -16,6 +16,7 @@ import { prepMarks } from './localmarks.js';
 import { prepBay } from './bayside.js';
 import { prepNorth } from './northside.js';
 import { prepPeninsula } from './peninsula.js';
+import { prepTerminals } from './terminals.js';
 import { prepSouth } from './southbris.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
 import { squareMaker, SQ, sqKey } from './squares.js';
@@ -390,7 +391,7 @@ export async function buildWorld(scene) {
   { const T = TERMINALS.map(t => [(t[2] - 153.027) * 98782.386, -(t[1] + 27.455) * 110750]);      // the ferry terminals have their own pontoons and bridges: end the mapped walkways at the bank
     for (const r of S.roads) if (/footway|path|steps|pedestrian/.test(r.k) && r.p.some(q => T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 60))) { const wet = r.p.map(q => hAt(q[0], q[1]) < 0.45 && T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 75)); if (!wet.includes(true)) continue; let a = 0, b = r.p.length; while (a < b && wet[a]) a++; while (b > a && wet[b - 1]) b--; if (b - a < 2) { r.layer = -1; delete r.br; } else if (!r.br) { if (Array.isArray(r.vy) && r.vy.length === r.p.length) r.vy = r.vy.slice(a, b); if (!r.vy || Array.isArray(r.vy)) r.p = r.p.slice(a, b); } } }
 
-  prepMarks(S); prepBay(S); prepNorth(S); prepPeninsula(S); levelStory(S); prepareCrossings(S); prepareStreets(S, st); planFronts(S); lowerWater(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
+  prepMarks(S); prepBay(S); prepNorth(S); prepPeninsula(S); prepTerminals(S); levelStory(S); prepareCrossings(S); prepareStreets(S, st); planFronts(S); lowerWater(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
   const terrain = buildTerrain(scene, S); W.parts = W.more.map(g => buildTerrain(scene, S, g));
   buildWater(scene, S);
   buildRoads(scene, S); squareMaker(sc => buildRoads(sc, S));

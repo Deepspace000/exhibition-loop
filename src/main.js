@@ -35,6 +35,7 @@ import { buildRoadMarks } from './roadpaint.js';
 import { buildKerbside } from './kerbside.js';
 import { loadFleet, fleetNight } from './vehicles.js';
 import { loadRiver, riverNight } from './riverboats.js';
+import { loadTerminals, buildBeds, updateTerminals } from './terminals.js';
 import { buildBridges } from './bridges.js';
 import { loader, initShell, peekClock } from './shell.js';
 import { buildParkland } from './parkland.js';
@@ -247,7 +248,7 @@ async function boot() {
   let mall = null; try { mall = await import('./mall.js'); mall.mallTrees(world.S); } catch (e) { console.error('mall not loaded', e); }
   const green = APP.green = buildGreen(scene, world.S);
   await step('Traffic and people', 0.86);
-  await loadPeople(); APP.fleet = await loadFleet(); await loadRiver();
+  await loadPeople(); APP.fleet = await loadFleet(); await loadRiver(); await loadTerminals(world.S);
   const xing = APP.crossings = buildCrossings(scene, world.S, APP);
   uberPlaces([-100, 1450, 950], [7600, -5400, 2300]);      // ride-share cars keep mostly to the city centre and the airport
   APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, pick(4600, 2800, 1500), APP.roadsigns = buildRoadSigns(scene, world.S, green), xing), people: buildPeople(scene, world.S, stationOf, green) };
@@ -266,7 +267,7 @@ async function boot() {
   try { const m = await import('./racecourse.js'); const rc = APP.racecourses = m.buildRacecourses(scene, world.S, harness); hooks.tick.push((sdt, dt) => rc.update(Math.min(sdt, dt * 4), camera, env.minutes / 60)); } catch (e) { console.error('racecourses not loaded', e); }
   if (world.S.airfield) try { const m = await import('./airport.js'), ap = APP.airport = m.buildAirport(scene, world.S.airfield); hooks.tick.push(() => ap.update(env.night, innerHeight * renderer.getPixelRatio()));
     const pm = await import('./planes.js'), pl = APP.planes = pm.buildPlanes(scene, await pm.loadPlanes(window.BTEL_V ? '?v=' + window.BTEL_V : ''), ap); let pc = 0; hooks.tick.push((sdt, dt) => { pl.hold(env.minutes, env.day ?? 3, controls, camera); pl.update(env.minutes, env.day ?? 3, env.night, camera, pc += Math.min(dt, 0.1)); }); } catch (e) { console.error('airport not built', e); }
-  const pk = APP.parkland = buildParkland(scene, world.S); hooks.tick.push((sdt, dt) => pk.update(dt, env.night));
+  const pk = APP.parkland = buildParkland(scene, world.S); buildBeds(scene); hooks.tick.push(() => updateTerminals(scene, camera, env.night)); hooks.tick.push((sdt, dt) => pk.update(dt, env.night));
   const fx = APP.nightfx = buildNightFx(scene, world.S); hooks.tick.push((sdt, dt) => fx.update(dt, env.night));
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
   hooks.tick.push((sdt, dt) => river.update(dt, APP.weather ? APP.weather.state.wind : 0.2, APP.weather ? APP.weather.state.rain : 0, env.night));

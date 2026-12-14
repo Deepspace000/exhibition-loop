@@ -1,6 +1,7 @@
 // Roma Street Parkland: the Spectacle Garden's patterned flower beds, the lake fountain, the garden pond with floating flower pots, pavilions.
 import * as THREE from 'three';
 import { settle } from './device.js';
+import { BEDS } from './terminals.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hAt, rng } from './world.js';
 
@@ -19,14 +20,8 @@ function gardenTexture(poly, x0, z0, w, h) {
   // sweeping beds in strips of colour, hedged edges, paths between
   [[0.16, [VIO, YEL, VIO]], [0.36, [PINK, WHT, LIL]], [0.62, [RED, ORG, YEL]], [0.84, [LIL, PINK, VIO]]].forEach(([y, cs], k) => { cs.forEach((col, j) => band(curve(y + (j - 1) * 2.6 / h, 0.035, k), 2.4, col)); band(curve(y - 4.4 / h, 0.035, k), 0.7, HEDGE); band(curve(y + 4.4 / h, 0.035, k), 0.7, HEDGE); });
   [0.26, 0.5, 0.74].forEach((y, k) => band(curve(y, 0.035, k + 0.5), 3, PATH));
-  // zigzag hedge over gold and white diamonds
-  const zz = Array.from({ length: 13 }, (_, i) => [0.5 + i * 0.037, 0.43 + (i % 2 ? 0.05 : -0.02)]); band(zz.map(q => [q[0], q[1] + 0.03]), 3, YEL); band(zz, 1.1, '#7d9a1e');
-  // swirls in violet on gold
-  g.lineCap = 'round'; for (let i = 0; i < 26; i++) { const x = (0.08 + r() * 0.36) * W, y = (0.56 + r() * 0.12) * H, rad = (0.6 + r() * 1.1) * px; g.strokeStyle = i % 2 ? VIO : YEL; g.lineWidth = 0.55 * px; g.beginPath(); g.arc(x, y, rad, r() * 6, r() * 6 + 4); g.stroke(); }
-  // the round bed: ring path, lilac ring, pink and gold star
-  const cx = 0.3 * W, cy = 0.36 * H, R = Math.min(11, h * 0.16) * px, disc = (rad, col) => { g.fillStyle = col; g.beginPath(); g.arc(cx, cy, rad, 0, 7); g.fill(); };
-  const star = (n, a, b, col, rot = 0) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i < n * 2; i++) { const t = rot + i * Math.PI / n, q = i % 2 ? b : a; g.lineTo(cx + Math.cos(t) * q, cy + Math.sin(t) * q); } g.fill(); };
-  disc(R, '#cfc9c2'); disc(R * 0.8, LAWN); disc(R * 0.74, LIL); star(6, R * 0.74, R * 0.42, PINK); star(6, R * 0.5, R * 0.28, VIO, 0.52); disc(R * 0.3, YEL); star(8, R * 0.26, R * 0.12, RED); disc(R * 0.08, WHT);
+  // lawn round the modelled flower beds (terminals.js)
+  g.fillStyle = LAWN; for (const [id, x, z] of BEDS) { g.beginPath(); g.arc((x - x0) * px, (z - z0) * px, (id === 'rosettes' ? 4.2 : 7) * px, 0, 7); g.fill(); }
   // speckle so the beds read as flowers
   const img = g.getImageData(0, 0, W, H), d = img.data; for (let i = 0; i < d.length; i += 4) { const k = 0.5 + r() * 0.42, m = (d[i] * 0.3 + d[i + 1] * 0.5 + d[i + 2] * 0.2), leaf = r() < 0.3 ? 0.55 : 0.22; d[i] = (d[i] * 0.78 + m * 0.22) * k * (1 - leaf) + 52 * leaf; d[i + 1] = (d[i + 1] * 0.78 + m * 0.22) * k * (1 - leaf) + 84 * leaf; d[i + 2] = (d[i + 2] * 0.78 + m * 0.22) * k * (1 - leaf) + 34 * leaf; } g.putImageData(img, 0, 0); g.restore();
   // keep only the garden outline
