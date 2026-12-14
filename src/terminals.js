@@ -17,9 +17,9 @@ async function read(url) {      // -> name -> { geo, ...what the packer wrote }
   }
   return out;
 }
-// the fourth colour number says what a face is: 0 plain, 1 lamp (lit at night), 2 glass
-const material = rough => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, roughness: rough }); m.onBeforeCompile = s => {
-  s.uniforms.uTLamp = uLamp; s.fragmentShader = 'uniform float uTLamp;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float kd = vColor.a * 255.0; if (kd > 0.5 && kd < 1.5) totalEmissiveRadiance += vec3(1.0, 0.82, 0.55) * uTLamp * 2.6; else if (kd > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.35, 0.46, 0.5), 0.5); else totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.9, 0.72) * uTLamp * 0.10; }'); }; m.customProgramCacheKey = () => 'terminals'; return m; };
+// the fourth colour number says what a face is: 0 plain, 1 lamp (lit at night), 2 glass, 3 a glass wall with a lit room behind it
+export const material = rough => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, roughness: rough }); m.onBeforeCompile = s => {
+  s.uniforms.uTLamp = uLamp; s.fragmentShader = 'uniform float uTLamp;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float kd = vColor.a * 255.0; if (kd > 0.5 && kd < 1.5) totalEmissiveRadiance += vec3(1.0, 0.82, 0.55) * uTLamp * 2.6; else if (kd > 2.5) totalEmissiveRadiance += vec3(1.0, 0.8, 0.52) * uTLamp * 0.42; else if (kd > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.35, 0.46, 0.5), 0.5); else totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.9, 0.72) * uTLamp * 0.10; }'); }; m.customProgramCacheKey = () => 'terminals'; return m; };
 
 // the way on foot from the pontoon to the bank, in the model's own metres [x, height, z] (read off the models)
 const WAYS = {

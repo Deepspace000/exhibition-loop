@@ -96,6 +96,7 @@ Sounds: recordings from freesound.org (CC0) and, for rain and thunder, Wikimedia
 
 - Map data © OpenStreetMap contributors, Open Database Licence.
 - Plane movements at Brisbane Airport: adsb.lol contributors, Open Database Licence. `data/planes.json` is made from their history of 8 to 9 and 12 to 13 December 2026 and is shared under the same licence.
+- Scarborough Boat Harbour and its boats: modelled by Astra on OpenStreetMap lines (ODbL). Boats, signs and building details are an interpretation, not a record.
 - Ferry terminals (positions and sizes from Brisbane City Council open data, CC BY 4.0) and the flower beds of Roma Street Parkland: modelled by Astra. The flower beds are planting designs in the style of the garden, not a record of it.
 - Positions of traffic lights: checked against Brisbane City Council open data (CC BY 4.0). Shops, lanes and turn arrows: OpenStreetMap.
 - Building footprints and heights: Overture Maps Foundation (includes OpenStreetMap and Microsoft ML Buildings data).

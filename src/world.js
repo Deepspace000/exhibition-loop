@@ -15,7 +15,7 @@ import { prepArts } from './arts.js';
 import { prepMarks } from './localmarks.js';
 import { prepBay } from './bayside.js';
 import { prepNorth } from './northside.js';
-import { prepPeninsula } from './peninsula.js'; import { prepHospital } from './hospital.js';
+import { prepPeninsula } from './peninsula.js'; import { prepHospital } from './hospital.js'; import { prepHarbour } from './harbour.js';
 import { prepTerminals } from './terminals.js';
 import { prepSouth } from './southbris.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
@@ -78,7 +78,7 @@ export function roadLine(r, ri, pts) {
 }
 
 // ------------------------------------------------------------------ ground paint
-const AREA_COL = { park: '#4c7238', grass: '#587c3c', pitch: '#4f8a40', wood: '#3e6a34', scrub: '#58764a', water: '#6f6b60', pool: '#4fb2d4', railway: '#6b655d', turf: '#5d8a3c', dry: '#7c8149', construction: '#a8926f', sand: '#cbb98c', parking: '#5d5f62' };
+const AREA_COL = { park: '#4c7238', grass: '#587c3c', pitch: '#4f8a40', wood: '#3e6a34', scrub: '#58764a', water: '#6f6b60', pool: '#4fb2d4', railway: '#6b655d', turf: '#5d8a3c', dry: '#7c8149', construction: '#a8926f', yard: '#9a978e', sand: '#cbb98c', parking: '#5d5f62' };
 const HOMES = new Set(['', 'house', 'detached', 'residential', 'apartments', 'terrace', 'semidetached_house', 'bungalow', 'shed', 'garage', 'garages', 'school', 'church', 'stable', 'grandstand']);
 // The picture of one section of ground, drawn in small steps (a section outside the city is made while the game runs). raw: give back the two drawings themselves.
 const paintGround = (S, m) => { const it = paintSteps(S, m); let r; do r = it.next(); while (!r.done); return r.value; };
@@ -102,6 +102,7 @@ export function* paintSteps(S, m, raw) {
     let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length;
     g.beginPath(); g.arc(X(cx), Z(cz), 21 * sx, 0, 7); g.fill();
   }
+  g.fillStyle = g.strokeStyle = AREA_COL.yard; for (const a of S.areas) if (a.k === 'yard' && hits(a.p)) { poly(a.p); g.fill(); g.lineWidth = a.rim * 2 * sx; g.stroke(); } g.fillStyle = AREA_COL.parking; for (const a of S.areas) if (a.k === 'parking' && a.p[0][1] < -28600 && hits(a.p)) { poly(a.p); g.fill(); }      // paved yards, over the lawns; the car parks on top
   // footpath / kerb casing under roads
   g.lineCap = 'round'; g.lineJoin = 'round';
   const stroke = (r, w, col) => { g.strokeStyle = col; g.lineWidth = w * (sx + sz) / 2; if (!near(r.p)) return; g.beginPath(); r.p.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[q.length - 1])) : g.moveTo(X(q[0]), Z(q[q.length - 1]))); g.stroke(); };
@@ -403,7 +404,7 @@ export async function buildWorld(scene) {
   { const T = TERMINALS.map(t => [(t[2] - 153.027) * 98782.386, -(t[1] + 27.455) * 110750]);      // the ferry terminals have their own pontoons and bridges: end the mapped walkways at the bank
     for (const r of S.roads) if (/footway|path|steps|pedestrian/.test(r.k) && r.p.some(q => T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 60))) { const wet = r.p.map(q => hAt(q[0], q[1]) < 0.45 && T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 75)); if (!wet.includes(true)) continue; let a = 0, b = r.p.length; while (a < b && wet[a]) a++; while (b > a && wet[b - 1]) b--; if (b - a < 2) { r.layer = -1; delete r.br; } else if (!r.br) { if (Array.isArray(r.vy) && r.vy.length === r.p.length) r.vy = r.vy.slice(a, b); if (!r.vy || Array.isArray(r.vy)) r.p = r.p.slice(a, b); } } }
 
-  prepMarks(S); prepBay(S); prepNorth(S); prepPeninsula(S); prepHospital(S); prepTerminals(S); levelStory(S); prepareCrossings(S); prepareStreets(S, st); planFronts(S); lowerWater(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
+  prepMarks(S); prepBay(S); prepNorth(S); prepPeninsula(S); prepHospital(S); prepHarbour(S); prepTerminals(S); levelStory(S); prepareCrossings(S); prepareStreets(S, st); planFronts(S); lowerWater(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
   const terrain = buildTerrain(scene, S);      // the ground of the lines outside the city: farground.js
   buildWater(scene, S);
   buildRoads(scene, S); squareMaker(sc => buildRoads(sc, S));
