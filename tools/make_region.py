@@ -111,3 +111,5 @@ for f in glob.glob(D + 'roads/*.json'):
         seen.add(e['id']); dg.line([(x / SS, z / SS) for x, z in P(XY(e['geometry']))], fill=255, width=1)
 town = np.clip(np.asarray(dn.filter(ImageFilter.GaussianBlur(7))).astype(float) / 255 * 2.1, 0, 0.5)[:, :, None]
 im = im.resize((N, M), Image.LANCZOS); a = np.asarray(im).astype(float); ld = (a[:, :, 2:3] < a[:, :, 1:2]); a = a * (1 - town * ld) + np.array([150., 146., 130.]) * town * ld; r = np.random.default_rng(3); nse = np.asarray(Image.fromarray((r.random((M // 8 + 1, N // 8 + 1)) * 255).astype('u1')).resize((N, M), Image.BICUBIC)).astype(float) / 255 - 0.5; a *= (1 + nse[:, :, None] * 0.07); Image.fromarray(a.clip(0, 255).astype('u1')).save('data/region.webp', quality=84); print([(f, os.path.getsize('data/' + f) // 1000) for f in ('region.json', 'region.hgt', 'region.webp')])
+
+import moreton_standin; moreton_standin.run()      # the picture and the hills of Moreton Island

@@ -4,7 +4,13 @@ import { inMap } from './world.js';
 import { landAt, region } from './region.js';
 import { SEATS } from './dash.js';
 import { COLS, ROWS, PICS } from './ridepics.js';
+import { ISLE } from './moretonride.js';
+import { islandGap } from './moreton.js';
+import { portGap } from './port.js';
 
+// places on Moreton Island, measured from its middle: name, x, z, how far away to look from, and from which side
+const MORETON = [['Tangalooma Wrecks', -2262, -2174, 420, 250], ['Tangalooma Island Resort', -1744, -540, 700, 250], ['The Desert (sand dunes)', -1556, 1204, 1100, 200], ['Mount Tempest', 1253, -4536, 1300, 200], ['Cape Moreton Lighthouse', 7403, -16768, 420, 60], ['North Point Lighthouse', 6290, -17799, 420, 20], ['Blue Lagoon', 4646, -10508, 900, 90], ['Bulwer Wrecks', -2440, -11947, 380, 250], ['Big Sandhills', 1555, 10824, 1500, 250], ['Champagne Pools', 6601, -17543, 400, 20], ['Mirapool Lagoon', 4753, 16764, 900, 120], ['Blue Hole', 217, 15455, 900, 200], ['Five Hill Lookout', 1687, -15385, 800, 0], ['Moreton Island, the whole island', 0, 0, 30000, 230]];
+const PORTS = [['Port of Brisbane, container cranes', -700, 150, 700, 230], ['Port of Brisbane, coal terminal', -1953, 2348, 700, 230], ['Port of Brisbane, grain silos', -1514, 1417, 500, 230], ['Port of Brisbane, freight trains', -876, 1214, 600, 200], ['Fisherman Islands, the whole island', -300, 300, 5200, 220]];
 const PLANES = ['B738', 'A320', 'A21N', 'E190', 'DH8D', 'A333', 'B789', 'A359', 'B77W', 'A388'];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const mk = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -12,14 +18,16 @@ const KEYS = [['turn', 'Left drag', 'turn around the middle of the picture'], ['
 
 export function buildDock(APP) {
   const $ = id => document.getElementById(id), { controls, sim } = APP, X = APP.ride, V = APP.views, P = APP.places, H = APP.hire, pl = APP.planes, box = $('buttons'), src = `icons/rides.webp?v=${window.BTEL_V || ''}`, toast = (t, ms = 5000) => APP.shell?.toast(t, ms);
-  const pic = id => { const i = PICS.indexOf(id); return `<i class="dk-pic" style="background-image:url(${src});background-size:${COLS * 100}% ${ROWS * 100}%;background-position:${(i % COLS) / (COLS - 1) * 100}% ${(i / COLS | 0) / (ROWS - 1) * 100}%"></i>`; };
+  const pic = id => { const m = ISLE.findIndex(k => k[0] === id); if (m >= 0) return `<i class="dk-pic" style="background-image:url(icons/island.webp?v=${window.BTEL_V || ''});background-size:100% ${ISLE.length * 100}%;background-position:0 ${m / (ISLE.length - 1) * 100}%"></i>`; const i = PICS.indexOf(id); return `<i class="dk-pic" style="background-image:url(${src});background-size:${COLS * 100}% ${ROWS * 100}%;background-position:${(i % COLS) / (COLS - 1) * 100}% ${(i / COLS | 0) / (ROWS - 1) * 100}%"></i>`; };
   const take = re => [...box.querySelectorAll('button')].find(b => re.test(b.textContent));
   // ---- every place that GO TO offers: the stations and suburbs of the whole region, and the places people visit
-  const J = region.data, lines = J?.lines || [], clean = s => s.replace(/ (railway )?station$/i, ''), built = (x, z) => inMap(x, z, 10), real = new Map(sim.stations.map(s => [clean(s.n), s]));
+  const J = region.data, lines = J?.lines || [], clean = s => s.replace(/ (railway )?station$/i, ''), isle = (x, z) => islandGap(x, z) === 0, port = (x, z) => portGap(x, z) === 0, built = (x, z) => inMap(x, z, 10), real = new Map(sim.stations.map(s => [clean(s.n), s]));
   const ALL = []; for (const [n, x, z, L] of J?.stations || []) { const s = real.get(clean(n)); ALL.push({ k: 's', n: clean(n), x: s ? s.p.x : x, z: s ? s.p.z : z, y: s ? s.p.y + 2 : null, L, d: s ? 170 : 2200, on: !!s }); real.delete(clean(n)); }
   for (const [n, s] of real) ALL.push({ k: 's', n, x: s.p.x, z: s.p.z, y: s.p.y + 2, L: [], d: 170, on: true });
-  for (const [n, x, z, ha, L] of J?.suburbs || P.subs.map(q => [q[0], q[1], q[2], 200, []])) { const on = built(x, z); ALL.push({ k: 'u', n, x, z, L, on, d: on ? 480 : Math.max(2200, Math.min(9000, Math.sqrt(ha * 1e4) * 1.2)) }); }
+  for (const [n, x, z, ha, L] of J?.suburbs || P.subs.map(q => [q[0], q[1], q[2], 200, []])) { const on = built(x, z) || isle(x, z) || n === 'Port of Brisbane'; ALL.push({ k: 'u', n, x, z, L, on, d: built(x, z) ? 480 : on ? 900 : Math.max(2200, Math.min(9000, Math.sqrt(ha * 1e4) * 1.2)) }); }
   for (const q of P.pops) ALL.push({ k: 'p', n: q[0], x: q[1], z: q[2], d: q[3], dir: q[4], L: [], on: true });
+  for (const [n, x, z, d, dir] of MORETON) ALL.push({ k: 'p', n, x: x + 35968, z: z - 30176, d, dir, L: [], on: true });
+  for (const [n, x, z, d, dir] of PORTS) ALL.push({ k: 'p', n, x: x + 15114, z: z - 9414, d, dir, L: [], on: true });
   ALL.sort((a, b) => a.n.localeCompare(b.n)); ALL.forEach((o, i) => { o.i = i; });
   const name0 = X.placeName; X.placeName = (x, z) => region.at?.(x, z) || name0(x, z);
 
@@ -36,8 +44,9 @@ export function buildDock(APP) {
     if (!b) return null; APP.follow = b; if (V.mode === 'orbit' || V.mode === 'free') V.set('side'); return [s, left, b];
   };
   function go(o) {
-    const m = mode(), far = !built(o.x, o.z); if (m.k === 'plane') { X.keep = X.mode; X.fly(m.id, { x: o.x, z: o.z, name: o.n }); return; }
-    if (far && m.k !== 'camera') { P.fly(o.x, o.z, o.d, 0); toast(`${o.n} is only on the map so far, without streets or trains. You are there with the free camera. A plane can fly there.`, 7000); return; }
+    const m = mode(), far = !built(o.x, o.z), on = isle(o.x, o.z); if (on && m.k === 'foot') { X.isleWalk(o.x, o.z + (o.k === 'p' ? 45 : 0), 0); return; } if (on && m.k === 'isle') { X.keep = X.mode; X.isle(m.id, { x: o.x, z: o.z }); return; } if (m.k === 'plane') { X.keep = X.mode; X.fly(m.id, { x: o.x, z: o.z, name: o.n }); return; }
+    if (on && m.k !== 'camera') { spot(o.x, o.z); P.fly(o.x, o.z, o.d, o.dir ?? 0); toast(`You are at ${o.n} on Moreton Island with the free camera. For its 4WDs, boats and planes, press Choose a vehicle.`, 7000); return; }
+    if (m.k === 'isle') { X.stop(); P.fly(o.x, o.z, o.d, 0); return; } if (port(o.x, o.z) && m.k !== 'camera') { spot(o.x, o.z); P.fly(o.x, o.z, o.d, o.dir ?? 20); toast(`You are at ${o.n} with the free camera. You cannot walk or drive there yet.`, 6000); return; } if (far && m.k !== 'camera') { P.fly(o.x, o.z, o.d, 0); toast(`${o.n} is only on the map so far, without streets or trains. You are there with the free camera. A plane can fly there.`, 7000); return; }
     if (m.k === 'car') { X.keep = X.mode; if (X.sit(m.id, { x: o.x, z: o.z })) toast(`The ${m.n.toLowerCase()} is now in ${o.n}.`); }
     else if (m.k === 'foot') foot(o.x, o.z); else if (m.k === 'scooter') scooter(o.x, o.z);
     else if (m.k === 'train') { const r = train(o.x, o.z); if (r) toast(r[1] < 60 ? `This train is at ${clean(r[0].n)}.` : `This is the next train to stop at ${clean(r[0].n)}. It is ${(r[1] / 1000).toFixed(1)} km away.`, 6000); else { P.fly(o.x, o.z, o.d, o.dir ?? 20, o.y ?? null); toast('No train is on its way there at the moment. You are there with the free camera.'); } }
@@ -53,14 +62,14 @@ export function buildDock(APP) {
   }
   pop.addEventListener('click', e => { if (e.target.closest('[data-x]')) shut(); }); pop.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); e.stopPropagation(); });
   const tile = (id, n, f, on, sub) => { const b = mk('button', 'dk-tile' + (on ? ' on' : ''), `${pic(id)}<b>${esc(n)}</b>${sub ? `<small>${sub}</small>` : ''}`); b.onclick = () => { b.blur(); if (f() !== false) { for (const q of pop.querySelectorAll('.dk-tile.on')) q.classList.remove('on'); b.classList.add('on'); } }; return b; };
-  const cars = el => { const m = mode(); for (const [n, L] of SEATS) { el.append(mk('h5', '', n)); const g = mk('div', 'dk-tiles'); for (const q of L) g.append(tile(q[0], q[1], () => { V.set('orbit'); return X.sit(q[0]); }, m.id === q[0])); el.append(g); } };
+  const cars = el => { const m = mode(); for (const [n, L] of SEATS) { el.append(mk('h5', '', n)); const g = mk('div', 'dk-tiles'); for (const q of L) g.append(tile(q[0], q[1], () => { V.set('orbit'); return X.sit(q[0]); }, m.id === q[0])); el.append(g); } if (X.isle) { const g = mk('div', 'dk-tiles'); for (const q of ISLE) g.append(tile(q[0], q[1], () => { V.set('orbit'); X.isle(q[0]); }, m.id === q[0], q[2])); el.prepend(mk('h5', '', 'On Moreton Island'), g); if (!isle(controls.target.x, controls.target.z)) el.append(el.children[0], el.children[1]); } };
   let realOnly = false; const planes = el => {
     const m = mode(), row = mk('div', 'dk-seg'), g = mk('div', 'dk-tiles'); for (const [v, t] of [[false, 'Fly around here'], [true, 'Real landing or take-off']]) { const b = mk('button', v === realOnly ? 'on' : '', t); b.onclick = () => { realOnly = v; for (const q of row.children) q.classList.toggle('on', q === b); }; row.append(b); }
     for (const t of PLANES) g.append(tile(t, pl.name(t), () => { V.set('orbit'); return X.fly(t, null, realOnly); }, m.id === t)); el.append(row, g);
   };
   const roam = el => {
-    const m = mode(), g = mk('div', 'dk-tiles'), t = controls.target, ok = () => { if (built(t.x, t.z)) return true; toast('There are no streets here yet. Go to a built suburb first.'); return false; };
-    g.append(tile('foot', 'On foot', () => ok() && foot(t.x, t.z), m.k === 'foot', 'W A S D to walk'), tile('scooter', 'On a scooter', () => ok() && scooter(t.x, t.z), m.k === 'scooter', 'W A S D to ride')); el.append(g, mk('p', 'dk-note', 'More ways to get around will be added here.'));
+    const m = mode(), g = mk('div', 'dk-tiles'), t = controls.target, ok = () => { if (built(t.x, t.z)) return true; if (isle(t.x, t.z)) { toast('Scooters are only in the city. On Moreton Island you can walk, or choose a 4WD, a boat or a plane.'); return false; } toast('There are no streets here yet. Go to a built suburb first.'); return false; };
+    g.append(tile('foot', 'On foot', () => isle(t.x, t.z) && X.isleWalk ? void X.isleWalk(t.x, t.z) : ok() && foot(t.x, t.z), m.k === 'foot', 'W A S D to walk'), tile('scooter', 'On a scooter', () => ok() && scooter(t.x, t.z), m.k === 'scooter', 'W A S D to ride')); el.append(g, mk('p', 'dk-note', 'More ways to get around will be added here.'));
   };
   const dot = o => o.L.slice(0, 3).map(i => `<i class="dk-dot" style="background:${lines[i][1]}" title="${esc(lines[i][0])}"></i>`).join(''), KIND = { s: 'station', u: 'suburb', p: 'place' };
   const row = o => `<button class="dk-row${o.on ? '' : ' off'}" data-i="${o.i}"><span>${esc(o.n)}</span>${dot(o)}<small>${KIND[o.k]}</small></button>`;
@@ -94,7 +103,7 @@ export function buildDock(APP) {
   addEventListener('keydown', e => { if (e.key.toLowerCase() === 'l' && !e.repeat && !e.ctrlKey && !e.metaKey && !document.body.classList.contains('menu-open') && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); big.onclick(); } });
   // ---- which section is in use
   let t = 0, was = ''; APP.hooks.tick.push((_, dt) => {
-    if ((t -= dt) > 0) return; t = 0.3; const m = mode(), k = m.k + m.n; if (k === was) return; was = k; for (const [s, q] of [[T, 'train'], [C, 'car'], [A, 'plane'], [R, 'foot scooter']]) s.classList.toggle('live', q.split(' ').includes(m.k));
+    if ((t -= dt) > 0) return; t = 0.3; const m = mode(), k = m.k + m.n; if (k === was) return; was = k; for (const [s, q] of [[T, 'train'], [C, 'car isle'], [A, 'plane'], [R, 'foot scooter']]) s.classList.toggle('live', q.split(' ').includes(m.k));
     how.textContent = 'You travel by: ' + m.n; if (open?.key === 'go' && document.activeElement !== pop.querySelector('input')) refresh();
   });
   return APP.dock = { go, mode, all: ALL, shut, show: k => ({ car: C, plane: A, roam: R }[k]?.querySelector('.main') || big).click() };

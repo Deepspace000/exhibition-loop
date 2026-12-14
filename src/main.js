@@ -150,12 +150,12 @@ const TiltShift = {
       gl_FragColor = vec4(mix(vec3(l), col, sat), 1.0);
     }`,
 };
-let composer, bloom, tilt;
+let composer, bloom, tilt, basePass;
 function makeComposer() {
   const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio();
-  const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: pick(4, 4, 2) });
+  const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: pick(4, 4, 2), stencilBuffer: true });
   composer = new EffectComposer(renderer, rt); if (LITE) composer.renderTarget1.samples = 0;      // the scene is always drawn into the second one
-  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(basePass = new RenderPass(scene, camera));
   bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.3, 0.45, 1.05); composer.addPass(bloom);
   { const m = bloom.materialHighPassFilter, was = m.fragmentShader;      // one pixel that is not a number (or is without limit) would be spread by the glow into a big black block: the glow leaves such a pixel out
     m.fragmentShader = was.replace(/vec4 texel\s*=\s*texture2D\(\s*tDiffuse\s*,\s*vUv\s*\);/, x => x + ' { float bad = texel.r + texel.g + texel.b; if ( isnan( bad ) || isinf( bad ) ) texel = vec4( 0.0 ); }'); if (m.fragmentShader === was) console.warn('glow guard not fitted'); }
@@ -342,6 +342,7 @@ async function boot() {
   };
   try { buildSeaside(scene, world.S, APP); hooks.tick.push((sdt, dt) => updateSeaside(APP, camera, dt)); } catch (e) { console.error('beaches not built', e); }
   try { await loadRegion('?v=' + (window.BTEL_V || '')); APP.region = buildRegion(scene, world.S, APP); await (await import('./regionroads.js')).buildRegionRoads(APP, '?v=' + (window.BTEL_V || '')); } catch (e) { console.error('region map not loaded', e); }
+  try { const I = (await import('./moreton.js')).buildMoreton(APP); const Q = (await import('./port.js')).buildPort(APP); region.over = (x, z) => I.at(x, z) ?? Q.at(x, z); if (APP.ride) (await import('./moretonride.js')).buildIsleRides(APP); } catch (e) { console.error('Moreton Island not set up', e); }
   try { (await import('./highup.js')).buildHighUp(APP); } catch (e) { console.error('high view not set up', e); }
   try { const m = await import('./dock.js'); m.buildDock(APP); APP.ride.onview.push(() => APP.views.sync()); } catch (e) { console.error('main panel not built', e); }
   hooks.tick.push(() => APP.life.people.folk.end());      // after everybody has been placed
@@ -368,7 +369,7 @@ async function boot() {
     streetLamps.mat.color.setScalar(6 * env.night); lampLight.lampOn.value = env.night > 0.15 ? 5 * env.night : 0;
     if (shadeT-- <= 0) { renderer.shadowMap.needsUpdate = true; shadeT = pick(1, 2); trim(); } if (LITE) pace(dt);      // shadows are redrawn every second frame (every third on a tablet)
     cullTrains(); scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once a frame, not again for the shadows and the reflection
-    river.before(camera); composer.render(); river.after();
+    APP.moreton?.before(composer, basePass, dt); river.before(camera); composer.render(); river.after();
   };
   // tablets: if the picture is not smooth, draw it a little smaller (never below 0.6 of the chosen quality)
   const trim = () => { for (const T of APP.sim?.trains || []) for (const c of T.model.cars) { const far = c.obj.position.distanceToSquared(camera.position) > TRIM * TRIM; if (far !== !!c.far) { c.far = far; const k = c.obj.children[0].children; k[3].visible = k[4].visible = !far; } const e = c.obj.position.distanceTo(camera.position); for (const [q, m] of c.small || []) q.layers.mask = e < m ? 2 : 0; } };      // wheels and small parts under far trains

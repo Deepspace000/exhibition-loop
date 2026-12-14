@@ -102,6 +102,7 @@ Sounds: recordings from freesound.org (CC0) and, for rain and thunder, Wikimedia
 - Building footprints and heights: Overture Maps Foundation (includes OpenStreetMap and Microsoft ML Buildings data).
 - Rail centrelines used for checking: Transport features, Queensland series, © State of Queensland, CC BY 4.0.
 - Ground heights: Queensland Government laser survey, Brisbane 2019, © State of Queensland, CC BY 4.0. Outside it: Mapzen terrain tiles on AWS Open Data.
+- Moreton Island (`moreton/`): copied from the Moreton Island Simulator by `tools/make_moreton.py`. Imagery: Sentinel-2 cloudless by EOX (Copernicus data 2016). Aerial photos and elevation: © State of Queensland (Department of Natural Resources and Mines, Manufacturing and Regional and Rural Development). Map data © OpenStreetMap contributors.
 - Roof colours: read from Queensland Government aerial photos (State Remotely Sensed Image Library), © State of Queensland, CC BY-NC (free for non-commercial use). Only one colour per building is kept; the photos themselves are not part of the game. If the game is ever sold, remove `data/roofs.json` (the game then picks roof colours itself, as before) or get permission.
 - Layout of the places near the Doomben line: traced from aerial photographs, Latest State Program, © State of Queensland.
 - Rendering: three.js (MIT).

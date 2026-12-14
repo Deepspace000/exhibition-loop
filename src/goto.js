@@ -1,5 +1,6 @@
 // Mouse in the free camera: left drag turns the view around the place in the middle, right drag turns it around yourself (you stay where you are and look around), middle drag or Shift and drag moves the map, and a double click flies to that spot.
 import * as THREE from 'three';
+import { region } from './region.js';
 import { hAt, inMap } from './world.js';
 
 export function buildGoto(APP) {
@@ -24,14 +25,14 @@ export function buildGoto(APP) {
     m2.set(x / w * 2 - 1, 1 - y / h * 2); const p = new THREE.Vector3(m2.x, m2.y, Math.min(d, 1) * 2 - 1).unproject(camera); return p;
   }
   function ground(x, y) {      // the sky or the far distance: where the line of sight meets the ground
-    m2.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); ray.setFromCamera(m2, camera); const o = ray.ray.origin, d = ray.ray.direction; for (let t = 5; t < 6000; t *= 1.015) { const X = o.x + d.x * t, Z = o.z + d.z * t; if (inMap(X, Z, 0) && o.y + d.y * t <= hAt(X, Z)) return new THREE.Vector3(X, hAt(X, Z), Z); } return null;
+    m2.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); ray.setFromCamera(m2, camera); const o = ray.ray.origin, d = ray.ray.direction; for (let t = 5; t < 60000; t *= 1.015) { const X = o.x + d.x * t, Z = o.z + d.z * t; const isle = region.over?.(X, Z), h = isle ?? (inMap(X, Z, 0) ? hAt(X, Z) : null); if (h !== null && o.y + d.y * t <= h) return new THREE.Vector3(X, h, Z); } return null;
   }
   // ---- the flight
   let fly = null; const T0 = new THREE.Vector3(), C0 = new THREE.Vector3(), T1 = new THREE.Vector3(), C1 = new THREE.Vector3();
   function go(x, y) {
-    let p = pick(x, y); if (!p || !inMap(p.x, p.z, 0)) p = ground(x, y); if (!p) return false;
+    let p = pick(x, y); if (!p || !inMap(p.x, p.z, 0)) p = ground(x, y);      // (Moreton Island too) if (!p) return false;
     if (APP.views && APP.views.mode !== 'orbit') { const at = camera.position.clone(), q = p.clone().sub(at); APP.views.set('orbit'); camera.position.copy(at); controls.target.copy(at).add(q); }
-    APP.follow = null; if (APP.planes) APP.planes.chase = null; T0.copy(controls.target); C0.copy(camera.position); T1.set(p.x, hAt(p.x, p.z) + 1.5, p.z);
+    APP.follow = null; if (APP.planes) APP.planes.chase = null; T0.copy(controls.target); C0.copy(camera.position); T1.set(p.x, (region.over?.(p.x, p.z) ?? hAt(p.x, p.z)) + 1.5, p.z);
     const v = C0.clone().sub(T0), L = v.length(), far = Math.min(L, Math.max(140, L * 0.5)), high = Math.max(0, p.y - T1.y); v.multiplyScalar(Math.max(far, high * 1.6) / L); C1.copy(T1).add(v); fly = { t: 0, n: Math.min(1.6, 0.6 + T0.distanceTo(T1) / 2500) }; return true;
   }
   hooks.tick.push((_, dt) => {
