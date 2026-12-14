@@ -43,13 +43,14 @@ export function buildService(APP) {
     if (kind === 'turn') { const pax = T.pax; T.log = null; T.carW = null; init(T, true); T.pax = Math.round(pax * 0.25); spread(T); T.log.set(0, { arr: sim.t, off: 0, on: 0, late: 0 }); say(kind, T, `${T.run} goes back from ${T.R.stop(0).name} to ${T.dest}`); return; }
     init(T, kind === 'enter'); const i = T.si, n = next(T);
     if (kind === 'enter') say(kind, T, `${T.run} to ${T.dest} has arrived on the map, ${T.R.svc.label} line${n ? `. Due ${n.st.name} platform ${n.st.plat} at ${clock(sim.t + n.t)}` : ''}`);
+    else if (kind === 'arrive' && T.R.stop(i).hid) { T.pax = 0; spread(T); T.log.set(i, { arr: sim.t, off: 0, on: 0, late: 0 }); say(kind, T, `${T.run} is waiting in the ${T.R.stop(i).name}`); }
     else if (kind === 'arrive') {
-      const s = T.R.stop(i), k = T.R.loop ? 0.5 : (i + 1) / T.R.stops.length, off = Math.round(T.pax * Math.min(0.8, (0.15 + 0.3 * k + 0.15 * rnd()) * ((s.st === 'C' ? 1.25 : s.st === 'SBK' && (env.day === 0 || env.day === 6) ? 1.3 : 1)))), want = T.cap * (load(T, false) * (1 - k) + load(T, true) * k);
-      const on = Math.min(T.cap - T.pax + off, Math.max(Math.round(3 + rnd() * 12), Math.round(want - (T.pax - off)))), l = Math.max(0, sim.t - plan(T, i));
+      const s = T.R.stop(i), k = T.R.loop ? 0.5 : (i + 1) / T.R.stops.length, ends = !T.R.loop && T.R.stops.at(-1).hid && !T.R.stops.slice(i + 1).some((q, j) => !q.hid && (!T.sch || T.sch[i + 1 + j] != null)), off = ends ? T.pax : Math.round(T.pax * Math.min(0.8, (0.15 + 0.3 * k + 0.15 * rnd()) * ((s.st === 'C' ? 1.25 : s.st === 'SBK' && (env.day === 0 || env.day === 6) ? 1.3 : 1)))), want = T.cap * (load(T, false) * (1 - k) + load(T, true) * k);
+      const on = ends ? 0 : Math.min(T.cap - T.pax + off, Math.max(Math.round(3 + rnd() * 12), Math.round(want - (T.pax - off)))), l = Math.max(0, sim.t - plan(T, i));
       T.pax += on - off; spread(T); T.log.set(i, { arr: sim.t, off, on, late: l }); T.lastLate = l; if (T.log.size > 24) T.log.delete(T.log.keys().next().value);
-      say(kind, T, `${T.run} to ${T.dest} is at ${s.name} platform ${s.plat}. ${lateText(l)}. ${off} people off, ${on} on`);
+      say(kind, T, `${T.run} to ${T.dest} is at ${s.name} platform ${s.plat}. ${lateText(l)}. ${ends ? 'This train ends here. ' : ''}${off} people off, ${on} on`);
     } else if (kind === 'depart') {
-      const s = T.R.stop(i - 1); say(kind, T, `${T.run} has left ${s.name}${n ? `. Next stop ${n.st.name} platform ${n.st.plat} at ${clock(sim.t + n.t)}` : ' and is leaving the map'}`);
+      const s = T.R.stop(i - 1); say(kind, T, `${T.run} has left ${s.name}${n ? `. Next stop ${n.st.name}${n.st.plat ? ' platform ' + n.st.plat : ''} at ${clock(sim.t + n.t)}` : ' and is leaving the map'}`);
       if (T.R.loop && mod(i, T.R.stops.length) === 0) T.plan = { t: sim.t, d: T.d, i };                  // the loop is booked one lap at a time
     } else if (kind === 'wait') say(kind, T, `${T.run} is waiting at signal ${nextSig(T)}`);
     else if (kind === 'leave') say(kind, T, `${T.run} to ${T.dest} has left the map`);
@@ -84,6 +85,6 @@ export function buildService(APP) {
     }
     return out;
   }
-  const stations = () => { const m = new Map(); for (const R of routes) for (const s of R.stops) m.set(s.st, s.name); return [...m].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])); };
+  const stations = () => { const m = new Map(); for (const R of routes) for (const s of R.stops) if (!s.hid) m.set(s.st, s.name); return [...m].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])); };
   return APP.service = { repack, routes, eta, plan, late, lateText, clock, mins, type, status, next, power, departures, timetable, stations, news, listeners, classOf, SPECS };
 }

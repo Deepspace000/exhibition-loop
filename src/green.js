@@ -176,7 +176,7 @@ export function buildGreen(scene, S) {
   }
 
   for (const sp of [...TREES, 'shrub']) if (sp !== 'mbf') T[sp] = T[sp].filter(q => !T.mbf.some(f => Math.abs(f[0] - q[0]) < 11 && Math.abs(f[1] - q[1]) < 11 && Math.hypot(f[0] - q[0], f[1] - q[1]) < 10 * f[2] && (q[0] !== f[0] || q[1] !== f[1])));      // a big fig shades out what would grow under it
-  if (SQ.only) { for (const sp in T) T[sp] = T[sp].filter(q => sqKey(q[0], q[1]) === SQ.only); const f = fronts.filter(q => sqKey(q[0], q[1]) === SQ.only); fronts.length = 0; fronts.push(...f); }      // a thing belongs to the square it stands in
+  if (SQ.only) { for (const sp in T) T[sp] = T[sp].filter(q => sqKey(q[0], q[1]) === SQ.only); const f = fronts.filter(q => sqKey(q[0], q[1]) === SQ.only); fronts.length = 0; fronts.push(...f); } else if (SQ.later) { for (const sp in T) T[sp] = T[sp].filter(q => !SQ.later(sqKey(q[0], q[1]))); const f = fronts.filter(q => !SQ.later(sqKey(q[0], q[1]))); fronts.length = 0; fronts.push(...f); }      // a thing belongs to the square it stands in
   // ---- meshes
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), col = new THREE.Color(), col2 = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
   if (!KIT) leafUni.uLeaf.value = leafTexture();

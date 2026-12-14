@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { tileWorld } from './tiles.js';
-import { buildSquare, removeSquare, squaresOf, squareFixer, squareGone, squareMaker, manageSquares } from './squares.js';
+import { buildSquare, removeSquare, squaresOf, squareFixer, squareGone, squareMaker, manageSquares, lazySquares, laterSquare, SQ } from './squares.js';
+if (!/[?&]allsquares\b/.test(location.search)) SQ.later = laterSquare;      // before the city is built
 import { groundPacked, groundBusy } from './groundpack.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -310,6 +311,7 @@ async function boot() {
   try { const m = await import('./photo.js'); APP.photo = m.buildPhoto(APP, resize); } catch (e) { console.error('photo button not loaded', e); }
   try { const m = await import('./audio.js'); APP.audio = m.buildAudio(APP); } catch (e) { console.error('sound not loaded', e); }
   try { const m = await import('./trainspace.js'); APP.trainSpace = m.clearTrainSpace(scene, APP.sim); } catch (e) { console.error('train space not checked', e); }
+  if (SQ.later) { const lz = APP.lazy = lazySquares(scene, camera, controls, world.S, pick(4200, 2600, 1500)); hooks.tick.push(() => lz.update()); }
   { const r = +new URLSearchParams(location.search).get('squares'); if (r > 0) { const mg = APP.squares.manager = manageSquares(scene, camera, controls, r); hooks.tick.push(() => mg.update()); } }      // trial: see manageSquares
   try { const m = await import('./windows.js'); m.buildWindows(APP); } catch (e) { console.error('windows not loaded', e); }
   if (TOUCH) {      // no keyboard: leave the key letters out of the buttons, and say how to use fingers
