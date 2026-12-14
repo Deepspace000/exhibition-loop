@@ -27,7 +27,7 @@ app.whenReady().then(async () => {
   updater.choose(); updater.tidy();
   const port = await serve();
   Menu.setApplicationMenu(null);
-  const win = new BrowserWindow({ width: 1600, height: 950, backgroundColor: '#10141a', title: 'Brisbane Trains: Exhibition Loop', autoHideMenuBar: true, show: !TEST, webPreferences: { contextIsolation: true, preload: path.join(__dirname, 'preload.js'), backgroundThrottling: !TEST } });
+  const win = new BrowserWindow({ width: 1600, height: 950, backgroundColor: '#10141a', title: 'Brisbane Trains (Early Access)', autoHideMenuBar: true, show: !TEST, webPreferences: { contextIsolation: true, preload: path.join(__dirname, 'preload.js'), backgroundThrottling: !TEST } });
   if (!TEST) win.maximize();
   win.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && input.key === 'F11') win.setFullScreen(!win.isFullScreen()); });
   win.webContents.session.on('will-download', (e, item) => { const d = path.join(app.getPath('pictures'), 'Brisbane Trains'); try { fs.mkdirSync(d, { recursive: true }); item.setSavePath(path.join(d, path.basename(item.getFilename()))); } catch {} });      // photos

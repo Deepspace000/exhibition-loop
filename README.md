@@ -1,4 +1,4 @@
-# Brisbane Trains: Exhibition Loop
+# Brisbane Trains (Early Access)
 
 A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane, Roma Street, Central, Fortitude Valley, Bowen Hills, the Exhibition loop, the Doomben line, the Airport line and the Shorncliffe line, with the city and suburbs around it at real size.
 

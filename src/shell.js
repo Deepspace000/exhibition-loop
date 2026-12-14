@@ -1,6 +1,6 @@
 // App shell: loading screen, title screen, save/load, settings, real-time clock, offline catch-up.
 // Storage keys (all prefixed "btel."): btel.settings, btel.slot.1, btel.slot.2, btel.slot.3, btel.slot.auto
-const NAME = 'Brisbane Trains: Exhibition Loop', STUDIO = 'Bickering Goat Studios';
+const NAME = 'Brisbane Trains (Early Access)', STUDIO = 'Bickering Goat Studios';
 const KEY_SET = 'btel.settings', slotKey = n => 'btel.slot.' + n;
 const CATCHUP_CAP = 1800;          // at most 30 simulated minutes of train warm-up after being away
 const CATCHUP_STEP = 0.5;          // seconds per sim step (same as the start-up pre-run)
@@ -172,7 +172,7 @@ export function initShell(APP) {
 
   function mainView() {
     const auto = read(slotKey('auto')), box = h('div', { class: 'mn-box' });
-    box.append(h('div', { class: 'mn-title' }, NAME), h('div', { class: 'mn-by' }, STUDIO));
+    box.append(h('div', { class: 'mn-title' }, NAME.replace(' (', '\n(')), h('div', { class: 'mn-by' }, STUDIO));
     const list = h('div', { class: 'mn-list' });
     if (running) list.append(h('button', { class: 'primary', onclick: api.close }, 'Back to the diorama'));
     if (auto) list.append(h('button', { class: running ? '' : 'primary', onclick: () => api.load('auto') }, 'Continue'), h('div', { class: 'mn-note' }, `Last session: saved ${when(auto.savedAt)}, time of day ${hhmm(auto.minutes)}.`));
