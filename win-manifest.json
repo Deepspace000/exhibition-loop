@@ -1,5 +1,5 @@
 {
- "version": "0.24.0",
+ "version": "0.24.1",
  "shell": 1,
  "files": {
   "data/airfield.json": {
@@ -63,8 +63,8 @@
    "sha256": "7beb4f4290c48d3c0cce86c0afbeb0a1b97a6025e2c1f3b13efc2819f0dd974c"
   },
   "index.html": {
-   "size": 8622,
-   "sha256": "d86ced89c63f13c7610086ed9f18a1f8dab52b32feb98c07d0f7b25dc2ad5bc9"
+   "size": 8618,
+   "sha256": "373b909c9940918f7016aa59c4308849ef3c75a37cfa95fbe2465afe771d6492"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -795,8 +795,8 @@
    "sha256": "e2952628a797deefb1fe5e210ed0a27cd8e2f3d86ec031bdd039c74e856969a1"
   },
   "src/shell.js": {
-   "size": 23957,
-   "sha256": "4b171a9154c285bfec42cc7efcf4c297bec8cba9674a441fd216a9f5be9dc706"
+   "size": 23976,
+   "sha256": "306f1a774a4f10ff87f45a18133ca0bc2946317bd0a187a3d67a15df3049a439"
   },
   "src/shoppaint.js": {
    "size": 12337,
@@ -903,8 +903,8 @@
    "sha256": "887df0e9bb53cf0bd05d4e5cdbb831a7de38fac5a1af2ec38bba5786fb78b644"
   },
   "style.css": {
-   "size": 28167,
-   "sha256": "d97ab1e74ae7b4d62030c97f48c2b5d0a1722ef1267ffa8a72c38ca76df3e760"
+   "size": 28204,
+   "sha256": "7aad79abb1351df9a69368c014be9fcb7d0215905e2784b9e8653e9ba29e1137"
   }
  }
 }
