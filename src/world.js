@@ -15,6 +15,7 @@ import { prepArts } from './arts.js';
 import { prepMarks } from './localmarks.js';
 import { prepBay } from './bayside.js';
 import { prepNorth } from './northside.js';
+import { prepPeninsula } from './peninsula.js';
 import { prepSouth } from './southbris.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
 import { squareMaker, SQ, sqKey } from './squares.js';
@@ -83,7 +84,7 @@ function paintGround(S, m) {
   const poly = p => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[1])) : g.moveTo(X(q[0]), Z(q[1]))); g.closePath(); };
   const order = ['railway', 'construction', 'turf', 'dry', 'grass', 'park', 'scrub', 'wood', 'pitch', 'sand', 'parking', 'water', 'pool'], near = p => p.some(q => q[0] > m.xmin - 60 && q[0] < m.xmax + 60 && q[q.length - 1] > m.zmin - 60 && q[q.length - 1] < m.zmax + 60);
   const hits = p => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; } return x1 > m.xmin && x0 < m.xmax && z1 > m.zmin && z0 < m.zmax; };
-  for (const k of order) { g.fillStyle = AREA_COL[k]; for (const a of S.areas) if (a.k === k && hits(a.p)) { poly(a.p); g.fill(); } }
+  for (const k of order) { g.fillStyle = AREA_COL[k]; for (const a of S.areas) if (a.k === k && hits(a.p)) { poly(a.p); g.fill(); if (a.rim) { g.strokeStyle = AREA_COL[k]; g.lineJoin = 'round'; g.lineWidth = a.rim * 2 * sx; g.stroke(); } } }
   if (m.poly) {      // suburbs: lawns everywhere, with paved ground around the shops and workshops
     g.fillStyle = '#5f7a41'; g.globalCompositeOperation = 'destination-over'; g.fillRect(0, 0, SZ, SZ); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#7d796f';
     for (const b of S.buildings) if (b.sub && !HOMES.has(b.c)) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of b.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } g.beginPath(); g.ellipse(X((x0 + x1) / 2), Z((z0 + z1) / 2), ((x1 - x0) / 2 + 11) * sx, ((z1 - z0) / 2 + 11) * sz, 0, 0, 7); g.fill(); }
@@ -187,7 +188,9 @@ function buildTerrain(scene, S, ground = W) {
   }
   const idx = new Uint32Array((m.nx - 1) * (m.nz - 1) * 6); let k = 0;
   const rim = { p: [], uv: [], i: [] }, gi = grounds().findIndex(g => g.meta === m);
-  const inside = m.poly && new Uint8Array(n); if (inside) for (let o = 0; o < n; o++) inside[o] = inPoly(m.poly, m.xmin + o % m.nx * m.cell + 1e-3, m.zmin + (o / m.nx | 0) * m.cell - 1e-3) ? 1 : 0;
+  const inside = m.poly && new Uint8Array(n); if (inside) for (let j = 0; j < m.nz; j++) {      // row by row: where the outline crosses the row, inside and outside change places
+    const z = m.zmin + j * m.cell - 1e-3, X = []; for (let i = 0, l = m.poly.length - 1; i < m.poly.length; l = i++) { const a = m.poly[i], b = m.poly[l]; if ((a[1] > z) !== (b[1] > z)) X.push((b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]); } X.sort((a, b) => a - b);
+    for (let q = 0; q + 1 < X.length; q += 2) for (let i = Math.max(0, Math.ceil((X[q] - m.xmin - 1e-3) / m.cell)); i < m.nx && m.xmin + i * m.cell + 1e-3 < X[q + 1]; i++) inside[j * m.nx + i] = 1; }
   for (let j = 0; j < m.nz - 1; j++) for (let i = 0; i < m.nx - 1; i++) {
     const o4 = j * m.nx + i, cnt = inside ? inside[o4] + inside[o4 + 1] + inside[o4 + m.nx] + inside[o4 + m.nx + 1] : 4;
     if (cnt < 4 || m.tip && m.zmin + j * m.cell > m.edge - m.cell) {        // past the straight edge only the shaped tip is kept; the squares on its outline are cut to it
@@ -381,13 +384,13 @@ export async function buildWorld(scene) {
       if (q.n !== n || q.k !== (k + 1000000007) % 1000000007) { console.warn('roof colours do not match the map file: run tools/make_roofs.py', id); return; } for (let i = 0; i < n; i++) if (q.c[i] && !S.buildings[at + i].rc) S.buildings[at + i].ra = q.c[i]; };      // a colour mapped by hand wins
     put('scene', 0, S.lines.length ? S.lines[0].at.buildings : S.buildings.length); S.lines.forEach((L, i) => put(L.id, L.at.buildings, (S.lines[i + 1] ? S.lines[i + 1].at.buildings : S.buildings.length) - L.at.buildings)); }
 
-  W.more = S.lines.map(L => ({ id: L.id, meta: L.meta, H: decodeGrid(L.height), H0: decodeGrid(L.height0) })); for (const L of S.lines) delete L.height, delete L.height0;
+  W.more = S.lines.map(L => { const H = decodeGrid(L.height), H0 = H.slice(), b = s => { const t = atob(s); return Uint8Array.from(t, c => c.charCodeAt(0)).buffer; }, at = new Uint32Array(b(L.h0[0])), v = new Int16Array(b(L.h0[1])); at.forEach((o, i) => { H0[o] = v[i] / 10; }); return { id: L.id, meta: L.meta, H, H0 }; }); for (const L of S.lines) delete L.height, delete L.h0;
   if (W.more.length > 1) for (const g of W.more) { const q = g.meta, a = g.own = new Uint8Array(q.nx * q.nz), c = q.cell; for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) if (inPoly(q.poly, q.xmin + (i + 0.5) * c, q.zmin + (j + 0.5) * c)) for (const [u, v] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (i + u >= 0 && i + u < q.nx && j + v >= 0 && j + v < q.nz) a[(j + v) * q.nx + i + u] = 1; }      // which squares of ground belong to which section
   W.meta = S.meta; W.H = decodeGrid(S.height); W.H0 = decodeGrid(S.height0);
   { const T = TERMINALS.map(t => [(t[2] - 153.027) * 98782.386, -(t[1] + 27.455) * 110750]);      // the ferry terminals have their own pontoons and bridges: end the mapped walkways at the bank
     for (const r of S.roads) if (/footway|path|steps|pedestrian/.test(r.k) && r.p.some(q => T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 60))) { const wet = r.p.map(q => hAt(q[0], q[1]) < 0.45 && T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 75)); if (!wet.includes(true)) continue; let a = 0, b = r.p.length; while (a < b && wet[a]) a++; while (b > a && wet[b - 1]) b--; if (b - a < 2) { r.layer = -1; delete r.br; } else if (!r.br) { if (Array.isArray(r.vy) && r.vy.length === r.p.length) r.vy = r.vy.slice(a, b); if (!r.vy || Array.isArray(r.vy)) r.p = r.p.slice(a, b); } } }
 
-  prepMarks(S); prepBay(S); prepNorth(S); levelStory(S); prepareCrossings(S); prepareStreets(S, st); planFronts(S); lowerWater(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
+  prepMarks(S); prepBay(S); prepNorth(S); prepPeninsula(S); levelStory(S); prepareCrossings(S); prepareStreets(S, st); planFronts(S); lowerWater(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
   const terrain = buildTerrain(scene, S); W.parts = W.more.map(g => buildTerrain(scene, S, g));
   buildWater(scene, S);
   buildRoads(scene, S); squareMaker(sc => buildRoads(sc, S));

@@ -1,6 +1,6 @@
 # Brisbane Trains (Early Access)
 
-A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane, Roma Street, Central, Fortitude Valley, Bowen Hills, the Exhibition loop, the Doomben line, the Airport line, the Shorncliffe line and the line to Petrie, with the city and suburbs around it at real size.
+A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane, Roma Street, Central, Fortitude Valley, Bowen Hills, the Exhibition loop, the Doomben line, the Airport line, the Shorncliffe line and the lines to Petrie and Kippa-Ring, with the city and suburbs around it at real size.
 
 **Play it:** open the GitHub Pages link for this repository in Chrome or Edge on a PC with a decent graphics card.
 
@@ -39,6 +39,7 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 - Crowds and traffic that follow the time and day: packed trains and full platforms in the weekday peaks, busy footpaths at lunch, a very busy Friday night in Fortitude Valley, and empty streets at 3 am. Pick the day and jump to a time from the panel.
 - The Shorncliffe line: Northgate, Virginia, Bindha, Banyo, Nudgee, Boondall, North Boondall, Deagon, Sandgate and Shorncliffe, with their suburbs, roads, level crossings, station car parks, Sandgate Town Hall, the Entertainment Centre and Shorncliffe Pier. The houses and trees of these suburbs load when you come near.
 - The line north to Petrie: Sunshine, Geebung, Zillmere, Carseldine, Bald Hills, Strathpine, Bray Park, Lawnton and Petrie, with the Caboolture and Kippa-Ring trains, their suburbs and roads, the bridges over the South Pine and North Pine Rivers, the Arnott's biscuit factory, the Bald Hills radio mast and Strathpine Centre.
+- The Kippa-Ring line and the Redcliffe peninsula: Kallangur, Murrumba Downs, Mango Hill, Mango Hill East, Rothwell and Kippa-Ring, with Deception Bay, Scarborough, Redcliffe, Margate, Woody Point, Clontarf and Brighton. Redcliffe Jetty, Woody Point Jetty, Suttons Beach, Settlement Cove Lagoon, Bee Gees Way, the Gayundah wreck, the Hornibrook Bridge gateways, the Dolphins' stadium, the airfield and Scarborough marina, with boats on Moreton Bay, Bramble Bay and Deception Bay.
 - Go to a place (L): jump to any train, station, suburb, park or popular place, or sit inside 41 kinds of cars, trucks, buses, emergency vehicles and motorbikes, each with a dashboard that works.
 - Hire scooters in the inner city. Walk up to one and press Enter, or pick one from the menu, and ride it anywhere.
 - Ducks on the lakes, lagoons and creeks.

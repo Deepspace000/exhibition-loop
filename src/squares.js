@@ -8,7 +8,7 @@ export const sqBox = key => { const [i, j] = key.split(',').map(Number); return 
 export const SQ = { only: null, later: null };
 // The squares along the lines to Shorncliffe and Petrie, north of Nundah. They are not built at the start: their houses and trees are made when the view comes near, and taken out again when it goes away.
 // Their ground, roads and railway are always there.
-export const laterSquare = key => { const [i, j] = key.split(',').map(Number); return j <= -10 && i <= 8; };
+export const laterSquare = key => { const [i, j] = key.split(',').map(Number); return j <= -10 && i <= 13; };
 export const mine = (x, z) => !SQ.only || SQ.only === sqKey(x, z);
 
 // The builders that can make one square alone, and the late steps that change a square's meshes after they are made (station roofs, room for trains).

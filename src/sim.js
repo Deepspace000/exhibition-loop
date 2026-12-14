@@ -21,13 +21,17 @@ const SERVICES = {
   SH_DN: { headway: 900, offset: 150, label: 'Shorncliffe', dests: [['T4 Shorncliffe', 'A', ['NGR', 'IMU']]], turns: 'SH_UP' },
   SH_UP: { headway: 900, offset: 1e12, label: 'Shorncliffe', dests: [['T4 Cleveland', '8', ['NGR', 'IMU']], ['T5 Varsity Lakes', 'G', ['NGR']]] },
   // north of Northgate there are three tracks. Express trains to the city use the middle one in the morning (MX); in the afternoon the stopping trains use it north of Geebung (KM) and the expresses pass them
-  KR_DN: { headway: 1800, offset: 700, label: 'Kippa-Ring', dests: [['T2 Kippa-Ring', 'Y', ['NGR', 'IMU']]] },
-  KR_UP: { headway: 1800, offset: 1000, label: 'Kippa-Ring', dests: [['T2 Springfield Central', 'K', ['NGR', 'IMU']]] },
-  KM_DN: { headway: 1800, offset: 1e12, label: 'Kippa-Ring, middle track', dests: [['T2 Kippa-Ring', 'Y', ['NGR', 'IMU']]] },
+  KR_DN: { headway: 1800, offset: 700, label: 'Kippa-Ring', dests: [['T2 Kippa-Ring', 'Y', ['NGR', 'IMU']]], turns: 'KR_UP' },
+  KR_UP: { headway: 1800, offset: 1e12, label: 'Kippa-Ring', dests: [['T2 Springfield Central', 'K', ['NGR', 'IMU']]] },
+  KM_DN: { headway: 1800, offset: 1e12, label: 'Kippa-Ring, middle track', dests: [['T2 Kippa-Ring', 'Y', ['NGR', 'IMU']]], turns: 'KR_UP' },
+  // the same trains by platform 1 of Kippa-Ring. meets: a train coming in there runs against the ones leaving platform 2 for the last 450 m
+  KS_DN: { headway: 1800, offset: 1600, label: 'Kippa-Ring', dests: [['T2 Kippa-Ring', 'Y', ['NGR', 'IMU']]], turns: 'KS_UP', meets: 'KR_UP' },
+  KN_DN: { headway: 1800, offset: 1e12, label: 'Kippa-Ring, middle track', dests: [['T2 Kippa-Ring', 'Y', ['NGR', 'IMU']]], turns: 'KS_UP', meets: 'KR_UP' },
+  KS_UP: { headway: 1800, offset: 1e12, label: 'Kippa-Ring', dests: [['T2 Springfield Central', 'K', ['NGR', 'IMU']]] },
   MX_UP: { headway: 1800, offset: 1e12, label: 'Express, middle track', dests: [['T1 Ipswich', '5', ['NGR', 'IMU']]] },
   LOOP: { headway: 420, offset: 0, max: 2, label: 'Exhibition loop', dests: [['EX Exhibition', 'N', ['NGR', 'IMU']]] },
 };
-const DWELL = { RS: 45, C: 45, FV: 30, BH: 30, EX: 40, SBE: 35, SBK: 35, AL: 28, WO: 28, EJ: 35, CF: 25, HD: 25, AS: 25, DO: 150, TO: 28, NU: 28, IN: 35, DM: 240, NG: 30, NGS: 60, VI: 26, SU: 25, GE: 26, ZI: 28, CD: 28, BLH: 26, ST: 30, BR: 26, LA: 26, PE: 40, BD: 25, BY: 28, ND: 25, BL: 28, NB: 25, DG: 25, SG: 35, SC: 240 };
+const DWELL = { RS: 45, C: 45, FV: 30, BH: 30, EX: 40, SBE: 35, SBK: 35, AL: 28, WO: 28, EJ: 35, CF: 25, HD: 25, AS: 25, DO: 150, TO: 28, NU: 28, IN: 35, DM: 240, NG: 30, NGS: 60, VI: 26, SU: 25, GE: 26, ZI: 28, CD: 28, BLH: 26, ST: 30, BR: 26, LA: 26, PE: 40, KA: 28, MU: 28, MH: 28, ME: 28, RO: 28, KI: 240, BD: 25, BY: 28, ND: 25, BL: 28, NB: 25, DG: 25, SG: 35, SC: 240 };
 const ASPECT = ['R', 'Y', 'YY', 'G'];
 
 export async function initSim(APP) {
@@ -87,14 +91,13 @@ export async function initSim(APP) {
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of G.get((cx + i) + ',' + (cz + j)) || []) {
         if (b.R === a.R || Math.abs(a.y - b.y) > 3.6 || Math.hypot(a.x - b.x, a.z - b.z) > FOUL) continue;
         if (a.z > 2138 && Math.hypot(a.x - b.x, a.z - b.z) > 2.9 && sideBySide(a, b)) continue;      // the close tracks beside Grey Street
-        if (alongside(a, b)) continue;
-        const A = near(a.R, a.d), B = near(b.R, b.d); if (A.some(x => B.includes(x))) continue;
+        const A = near(a.R, a.d), B = near(b.R, b.d); if (A.some(x => B.includes(x)) || alongside(a, b)) continue;
         for (const x of A) { let f = foul.get(x); if (!f) foul.set(x, f = new Set()); for (const y of B) f.add(y); }
       } }
   }
   const via = new Map(); for (const R of Object.values(sim.routes)) for (const id of R.nid) { let v = via.get(id); if (!v) via.set(id, v = new Set()); v.add(R.id); }
   // single track worked in both directions: from where a line and its return line first share a point, to where they part
-  for (const R of Object.values(sim.routes)) { const B = sim.routes[R.svc?.turns]; if (!B) continue; const a = new Map(B.nid.map((n, k) => [n, k])); R.back = B; B.isBack = true; R.singles = []; B.singles = []; for (let i = 0; i < R.N; i++) { if (!a.has(R.nid[i])) continue; let j = i; while (j + 1 < R.N && a.has(R.nid[j + 1])) j++; const p = a.get(R.nid[i]), q = a.get(R.nid[j]); if (R.D[j] - R.D[i] > 100) { const key = R.id + R.singles.length; R.singles.push({ key, a: R.D[i], b: j === R.N - 1 ? R.L : R.D[j] }); B.singles.push({ key, a: Math.min(B.D[p], B.D[q]), b: Math.max(B.D[p], B.D[q]) }); } i = j; } }
+  for (const R of Object.values(sim.routes)) { if (!sim.routes[R.svc?.turns]) continue; R.back = sim.routes[R.svc.turns]; R.back.isBack = true; R.singles = []; for (const B of [R.back, sim.routes[R.svc.meets]]) { if (!B) continue; const a = new Map(B.nid.map((n, k) => [n, k])); B.singles ||= []; for (let i = 0; i < R.N; i++) { if (!a.has(R.nid[i])) continue; let j = i; while (j + 1 < R.N && a.has(R.nid[j + 1])) j++; const p = a.get(R.nid[i]), q = a.get(R.nid[j]); if (R.D[j] - R.D[i] > 100) { const key = B.id + Math.min(p, q) + '-' + Math.max(p, q); R.singles.push({ key, a: R.D[i], b: j === R.N - 1 ? R.L : R.D[j] }); if (!B.singles.some(s => s.key === key)) B.singles.push({ key, a: Math.min(B.D[p], B.D[q]), b: Math.max(B.D[p], B.D[q]) }); } i = j; } } }
   const alone = (R, a, b) => (R.singles || []).filter(s => b > s.a && a < s.b);      // the pieces of single track between two places
   const junction = (R, j) => {      // does the block after signal j meet another line?
     const n = R.sg.length, k = R.loop ? mod(j, n) : j, c = R.jn ||= []; if (c[k] !== undefined) return c[k];
@@ -372,7 +375,7 @@ export async function initSim(APP) {
     el.style.left = ((v3.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - v3.y) / 2 * innerHeight) + 'px';
     el.style.pointerEvents = onclick ? 'auto' : 'none'; el.style.cursor = onclick ? 'pointer' : ''; el.onclick = onclick || null;
   }
-  const stations = [['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1'], ['South Brisbane', 'SBE2'], ['South Bank', 'SBK2'], ['Albion', 'AL2'], ['Wooloowin', 'WO2'], ['Eagle Junction', 'EJ2'], ['Clayfield', 'CF1'], ['Hendra', 'HD1'], ['Ascot', 'AS1'], ['Doomben', 'DO1'], ['Toombul', 'TO2'], ['Nundah', 'NU2'], ['International Airport', 'IN2'], ['Domestic Airport', 'DM2'], ['Northgate', 'NG2'], ['Virginia', 'VI3'], ['Sunshine', 'SU3'], ['Geebung', 'GE3'], ['Zillmere', 'ZI3'], ['Carseldine', 'CD3'], ['Bald Hills', 'BLH3'], ['Strathpine', 'ST3'], ['Bray Park', 'BR3'], ['Lawnton', 'LA3'], ['Petrie', 'PE2'], ['Bindha', 'BD2'], ['Banyo', 'BY2'], ['Nudgee', 'ND2'], ['Boondall', 'BL2'], ['North Boondall', 'NB2'], ['Deagon', 'DG2'], ['Sandgate', 'SG1'], ['Shorncliffe', 'SC1']].map(([n, k]) => {
+  const stations = [['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1'], ['South Brisbane', 'SBE2'], ['South Bank', 'SBK2'], ['Albion', 'AL2'], ['Wooloowin', 'WO2'], ['Eagle Junction', 'EJ2'], ['Clayfield', 'CF1'], ['Hendra', 'HD1'], ['Ascot', 'AS1'], ['Doomben', 'DO1'], ['Toombul', 'TO2'], ['Nundah', 'NU2'], ['International Airport', 'IN2'], ['Domestic Airport', 'DM2'], ['Northgate', 'NG2'], ['Virginia', 'VI3'], ['Sunshine', 'SU3'], ['Geebung', 'GE3'], ['Zillmere', 'ZI3'], ['Carseldine', 'CD3'], ['Bald Hills', 'BLH3'], ['Strathpine', 'ST3'], ['Bray Park', 'BR3'], ['Lawnton', 'LA3'], ['Petrie', 'PE2'], ['Kallangur', 'KA2'], ['Murrumba Downs', 'MU2'], ['Mango Hill', 'MH2'], ['Mango Hill East', 'ME2'], ['Rothwell', 'RO2'], ['Kippa-Ring', 'KI2'], ['Bindha', 'BD2'], ['Banyo', 'BY2'], ['Nudgee', 'ND2'], ['Boondall', 'BL2'], ['North Boondall', 'NB2'], ['Deagon', 'DG2'], ['Sandgate', 'SG1'], ['Shorncliffe', 'SC1']].map(([n, k]) => {
     for (const R of Object.values(sim.routes)) { const s = R.stops.find(s => s.st + s.plat === k); if (s) { const p = R.pos(s.d - 70, new THREE.Vector3()); return { n, p }; } }
   }).filter(Boolean);
   sim.stations = stations;

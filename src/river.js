@@ -30,10 +30,11 @@ export function buildRiver(scene, renderer, keep = () => false) {
     sh.vertexShader = 'varying vec4 vRefl; varying vec3 vWp; uniform mat4 uReflMat;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xyz; vRefl = uReflMat * wp4;');
     sh.fragmentShader = 'varying vec4 vRefl; varying vec3 vWp; uniform sampler2D uRefl, uRip; uniform float uT, uChop, uReflK, uRain, uNt; vec3 wRip;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        { vec2 p = vWp.xz; float far = smoothstep(150.0, 2600.0, length(vViewPosition));
+        { vec2 p = vWp.xz; float dv = length(vViewPosition), far = smoothstep(150.0, 2600.0, dv), f2 = smoothstep(500.0, 2600.0, dv), f3 = smoothstep(900.0, 5200.0, dv);
           vec3 a = texture2D(uRip, p * 0.021 + uT * vec2(0.011, 0.004)).rgb - 0.5, b = texture2D(uRip, p * 0.0063 - uT * vec2(0.003, 0.0055)).rgb - 0.5, c = texture2D(uRip, p * 0.083 + uT * vec2(-0.021, 0.016)).rgb - 0.5;
           vec3 d = texture2D(uRip, p * 0.31 + uT * vec2(0.05, -0.04)).rgb - 0.5;
-          wRip = (a * 1.0 + b * 1.3 + c * 0.55 * (1.0 - far) + d * (0.25 + 1.6 * uRain) * (1.0 - far)) * uChop;
+          vec3 e = texture2D(uRip, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.00137 + uT * 0.0006).rgb - 0.5;      // far away the small waves melt together, so the pattern does not show its repeats; broad calm and ruffled stretches stay
+          wRip = (a * (1.0 - 0.94 * f2) + b * 1.3 * (1.0 - 0.8 * f3) + e * 0.45 * f2 + c * 0.55 * (1.0 - far) + d * (0.25 + 1.6 * uRain) * (1.0 - far)) * uChop;
           diffuseColor.rgb *= 0.86 + 0.5 * wRip.z;                                   // darker troughs, lighter crests
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.25, 0.31), 0.35 + 0.3 * b.z); if (vWp.y > 2.0) diffuseColor.rgb = vec3(0.035, 0.075, 0.06);      // ponds and lakes are dark green
             // lighter and darker patches of blue

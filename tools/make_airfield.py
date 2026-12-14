@@ -6,7 +6,7 @@ from shapely.ops import unary_union, polygonize, linemerge
 from shapely.prepared import prep
 HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, '..', 'data')
 X = lambda c: ((c['lon'] - 153.027) * 98782.386, -(c['lat'] + 27.455) * 110750.0); r1 = lambda v: round(float(v), 1); r2 = lambda v: round(float(v), 2)
-L = json.load(open(os.path.join(D, 'lines', 'airport.json'), encoding='utf8')); M = L['meta']; PG = Polygon(M['poly']); pn = prep(PG); C = M['cell']
+L = json.load(open(os.path.join(D, 'linesrc', 'airport.json'), encoding='utf8')); M = L['meta']; PG = Polygon(M['poly']); pn = prep(PG); C = M['cell']
 A = json.load(open(os.path.join(D, 'air', 'aero.json'), encoding='utf8')); A = A['elements'] if isinstance(A, dict) else A
 G = collections.defaultdict(list)
 for e in A: G[e.get('tags', {}).get('aeroway')].append(e)

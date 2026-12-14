@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 
 const EDGE = 1.6, REACH = 5.6, STEP = 5;
+const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 export function fitPlatforms(S) {
   const routes = Array.isArray(S.routes) ? S.routes : Object.values(S.routes), curved = new Map(routes.map(r => {        // the line as the trains run it: a smooth curve through the mapped points
     const o = []; r.nid.forEach((id, i) => { if (!id.includes('_')) o.push(i); }); const c = new THREE.CatmullRomCurve3(o.map(i => new THREE.Vector3(...r.pts[i])), false, 'centripetal'), v = new THREE.Vector3(), P = [];
@@ -30,7 +31,8 @@ export function fitPlatforms(S) {
       if (N && N.d < REACH) {
         const k = Math.round(sAt(q[0], q[1]) / STEP), M = own.length ? near(q[0], q[1], own) : N; if (M && M.d < 12) (bins[k] ||= []).push(M.y + 1);
         const par = (u, v) => { const dx = v[0] - u[0], dz = v[1] - u[1], l = Math.hypot(dx, dz); return l > 0.05 && Math.abs(dx * N.ux + dz * N.uz) / l > 0.9; };
-        if (N.d > 0.4 && (N.d < EDGE || par(a, q) || par(q, b)) && Math.abs(N.d - EDGE) > 0.04) { r = [N.x + (q[0] - N.x) / N.d * EDGE, N.z + (q[1] - N.z) / N.d * EDGE]; moved++; }
+        const back = N.d > EDGE + 0.8 && inPoly(p, q[0] + (N.x - q[0]) / N.d * 0.5, q[1] + (N.z - q[1]) / N.d * 0.5);      // the far edge of a narrow platform stays where it is
+        if (!back && N.d > 0.4 && (N.d < EDGE || par(a, q) || par(q, b)) && Math.abs(N.d - EDGE) > 0.04) { r = [N.x + (q[0] - N.x) / N.d * EDGE, N.z + (q[1] - N.z) / N.d * EDGE]; moved++; }
       }
       const L = out.at(-1); if (!L || Math.hypot(L[0] - r[0], L[1] - r[1]) > 0.3) out.push(r);
     }

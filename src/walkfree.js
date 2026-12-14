@@ -9,10 +9,10 @@ export function buildWalk(APP) {
   const { world, sim } = APP, S = world.S, EYE = 1.64, STEP = 1.25, v = new THREE.Vector3(), q = new THREE.Vector3();
   const W = { x: 0, y: 0, z: 0, vx: 0, vz: 0, fall: 0, bob: 0, on: false, under: false, line: null };
   // ---- buildings, platforms and tunnel floors in a coarse grid
-  const C = 30, cell = new Map(), put = (kind, p, o) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const e of p) { x0 = Math.min(x0, e[0]); x1 = Math.max(x1, e[0]); z0 = Math.min(z0, e[1]); z1 = Math.max(z1, e[1]); } for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = i * 100003 + j; let c = cell.get(k); if (!c) cell.set(k, c = { b: [], p: [], r: [] }); c[kind].push(o); } };
+  const C = 30, cell = new Map(), put = (kind, p, o) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const e of p) { x0 = Math.min(x0, e[0]); x1 = Math.max(x1, e[0]); z0 = Math.min(z0, e[1]); z1 = Math.max(z1, e[1]); } for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = i * 100003 + j; let c = cell.get(k); if (!c) cell.set(k, c = { b: [], p: [], r: [], d: [] }); c[kind].push(o); } };
   const at = (x, z) => cell.get(Math.floor(x / C) * 100003 + Math.floor(z / C));
   for (const b of S.buildings) { if (/^(roof|shelter|carport)$/.test(b.c) || b.over || b.p.length < 3) continue; const base = Math.min(...b.p.map(e => hAt(e[0], e[1]))); put('b', b.p, { p: b.p, lo: base + (b.mh || -3), hi: base + b.h }); }
-  for (const pl of S.platforms) put('p', pl.p, pl);
+  for (const pl of S.platforms) put('p', pl.p, pl); for (const d of S.decks || []) put('d', d.p, d);
   for (const r of S.rails) if (r.kind !== 'surface') for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1]; put('r', [[a.x - 4, a.z - 4], [a.x + 4, a.z + 4], [b.x - 4, b.z - 4], [b.x + 4, b.z + 4]], { a, b, w: r.kind === 'tunnel' ? 3.6 : 2.3 }); }
   const top = (pl, x, z) => pl.y + 1 + (pl.hf ? pl.hf(x, z) : 0);
   const wall = (x, y, z) => { for (const b of at(x, z)?.b || []) if (y + 1.7 > b.lo && y < b.hi - 0.5 && inside(b.p, x, z)) return true; return false; };
@@ -20,7 +20,7 @@ export function buildWalk(APP) {
   function floor(x, z, y) {
     let best = null; const t = h => { if (h !== null && h <= y + STEP && (best === null || h > best)) best = h; }, g = hAt(x, z), c = at(x, z);
     if (g > 0.6) t(g + 0.2); t(deckAt(x, z, y - 0.6)); let h = y; for (let k = 0; k < 3 && best === null; k++) { h -= 3; t(deckAt(x, z, h)); }
-    if (c) { for (const pl of c.p) if (inside(pl.p, x, z)) t(top(pl, x, z)); for (const r of c.r) { const dx = r.b.x - r.a.x, dz = r.b.z - r.a.z, l = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - r.a.x) * dx + (z - r.a.z) * dz) / l)); if (Math.hypot(r.a.x + dx * u - x, r.a.z + dz * u - z) < r.w) t(r.a.y + (r.b.y - r.a.y) * u - 0.1); } }
+    if (c) { for (const d of c.d) if (inside(d.p, x, z)) t(d.y); for (const pl of c.p) if (inside(pl.p, x, z)) t(top(pl, x, z)); for (const r of c.r) { const dx = r.b.x - r.a.x, dz = r.b.z - r.a.z, l = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - r.a.x) * dx + (z - r.a.z) * dz) / l)); if (Math.hypot(r.a.x + dx * u - x, r.a.z + dz * u - z) < r.w) t(r.a.y + (r.b.y - r.a.y) * u - 0.1); } }
     return best;
   }
   // ---- trains are solid, apart from their open doors

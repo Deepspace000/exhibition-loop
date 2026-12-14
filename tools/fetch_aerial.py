@@ -13,8 +13,8 @@ PY = round(PX * KX / KZ)      # the service keeps a degree as wide as it is high
 
 def sections():
     yield 'scene', json.load(open('data/scene.json', encoding='utf8'))['buildings']
-    for f in sorted(os.listdir('data/lines')):
-        if f.endswith('.json'): yield f[:-5], json.load(open('data/lines/' + f, encoding='utf8'))['buildings']
+    for f in sorted(os.listdir('data/linesrc')):
+        if f.endswith('.json'): yield f[:-5], json.load(open('data/linesrc/' + f, encoding='utf8'))['buildings']
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); want = set()

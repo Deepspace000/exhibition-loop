@@ -1,5 +1,6 @@
 # Run inside make_line.py: parks, buildings, roads, bridges and shops of the new section.
 # ================================================================ areas, trees
+num_ = lambda v: float(re.match(r'[\d.]+', str(v)).group()) if re.match(r'[\d.]+', str(v)) else 0
 KEEP = {('leisure', 'park'): 'park', ('landuse', 'grass'): 'grass', ('leisure', 'garden'): 'park', ('leisure', 'pitch'): 'pitch', ('natural', 'wood'): 'wood', ('natural', 'scrub'): 'scrub', ('natural', 'water'): 'water',
         ('leisure', 'swimming_pool'): 'pool', ('landuse', 'railway'): 'railway', ('landuse', 'construction'): 'construction', ('landuse', 'brownfield'): 'construction', ('landuse', 'greenfield'): 'grass', ('landuse', 'flowerbed'): 'grass',
         ('leisure', 'dog_park'): 'park', ('leisure', 'common'): 'park', ('natural', 'wetland'): 'scrub', ('landuse', 'recreation_ground'): 'park', ('landuse', 'cemetery'): 'grass'}
@@ -54,7 +55,7 @@ if CFG.get('SEA'):      # the bay: the coast line has the water on its right han
             for a, b in zip(l.coords, l.coords[1:]):
                 d_ = math.dist(a, b)
                 if d_ > 2: m_ = Point((a[0] + b[0]) / 2 - (b[1] - a[1]) / d_, (a[1] + b[1]) / 2 + (b[0] - a[0]) / d_); votes += d_ if f_.contains(m_) else 0; m_ = Point((a[0] + b[0]) / 2 + (b[1] - a[1]) / d_, (a[1] + b[1]) / 2 - (b[0] - a[0]) / d_); votes -= d_ if f_.contains(m_) else 0
-        if votes > 0 and f_.area > 500: A.append(dict(k='water', n='Bramble Bay', sea=1, p=[[r1(a), r1(b)] for a, b in f_.exterior.coords])); print('sea', round(f_.area / 1e6, 2), 'square km')
+        if votes > 0 and f_.area > 500: A.append(dict(k='water', n=CFG.get('SEANAME', 'Bramble Bay'), sea=1, p=[[r1(a), r1(b)] for a, b in f_.exterior.coords])); print('sea', round(f_.area / 1e6, 2), 'square km')
 if os.path.exists(os.path.join(SRC, 'parking.json')):      # open car parks, and the bays beside the street
     for e in load('parking'):
         if e.get('tags', {}).get('parking') in ('multi-storey', 'underground'): continue
@@ -63,6 +64,16 @@ if os.path.exists(os.path.join(SRC, 'parking.json')):      # open car parks, and
             if q is None or q.is_empty or not pn.contains(q.centroid) or q.area < 60: continue
             for o in geoms(q.simplify(.3)):
                 if o.geom_type == 'Polygon' and o.area > 60: A.append(dict(k='parking', n=e['tags'].get('name', ''), p=[[r1(a), r1(b)] for a, b in o.exterior.coords]))
+SHORE = dict(pier=[], rock=[], groyne=[], beach=[], mud=[], wreck=[], air=[]); PIERS = []
+if CFG.get('SHORE') and os.path.exists(os.path.join(SRC, 'extra.json')):      # jetties, marina arms, stone walls, beaches and the airfield, drawn by src/peninsula.js
+    for e in load('extra'):
+        t = e.get('tags', {}); k = {'pier': 'pier', 'breakwater': 'rock', 'groyne': 'groyne'}.get(t.get('man_made')) or ('beach' if t.get('natural') in ('beach', 'sand') else 'mud' if t.get('natural') == 'mud' or t.get('wetland') == 'tidalflat' else 'wreck' if t.get('historic') == 'wreck' else 'air' if t.get('aeroway') in ('runway', 'taxiway') else None)
+        for p in rings(e) if k else []:
+            if len(p) < 2 or not pn.contains(LineString(p).centroid): continue
+            c_ = len(p) > 3 and math.dist(p[0], p[-1]) < .5; SHORE[k].append(dict(n=t.get('name', ''), c=1 if c_ else 0, p=[[r1(a), r1(b)] for a, b in (p[:-1] if c_ else p)], **({'w': num_(t.get('width'))} if t.get('width') else {}), **({'fl': 1} if t.get('floating') == 'yes' else {})))
+            if k == 'pier': PIERS.append((Polygon(p) if c_ else LineString(p)).buffer(1.2))
+    print('shore', {k: len(v) for k, v in SHORE.items()})
+PIERS = prep(unary_union(PIERS)) if PIERS else None; out['shore'] = SHORE
 out['areas'] = A; out['trees'] = T; out['pois'] = POI; out['tracks'] = TRACKS
 print('areas', dict(collections.Counter(a['k'] for a in A)), 'trees', len(T), 'tracks', [(t['n'], t['a'], t['s'], t['sport'], len(t['i'])) for t in TRACKS]); ZONE = {k: prep(unary_union(v)) for k, v in ZONE.items()}
 
@@ -126,6 +137,7 @@ for e in load('roads'):
     if hw in FOOT and t.get('footway') in ('sidewalk', 'crossing') and not t.get('bridge'): continue      # the kerbs draw their own footpaths
     for seg in geoms(LineString([gx(q) for q in e['geometry']]).intersection(PG).difference(RWY)):
         if seg.geom_type != 'LineString' or seg.length < 3: continue
+        if PIERS and hw in FOOT and PIERS.contains(seg.interpolate(.5, normalized=True)) and PIERS.contains(seg.interpolate(.8, normalized=True)): continue      # the way along a jetty: the jetty itself is built
         w = WID[hw]
         if t.get('lanes', '').isdigit() and hw not in FOOT: w = max(w, int(t['lanes']) * 3.3 + 1)
         r = dict(k=hw, w=w, p=[[r1(a), r1(b)] for a, b in seg.coords])
@@ -180,7 +192,7 @@ for i, r in enumerate(R):      # road bridges: level with the ground at both end
     for j in ch: R[j]['p'] = dense(R[j]['p'])
     allp = [q for n, j in enumerate(ch) for q in R[j]['p'][(1 if n else 0):]]; d = [0.]
     for a, b in zip(allp, allp[1:]): d.append(d[-1] + math.dist(a, b))
-    L = d[-1]; ya, yb = samp(H0, *allp[0]), samp(H0, *allp[-1]); line = LineString(allp); need = []
+    L = d[-1]; DH_ = CFG.get('DECKH', {}).get(R[ch[0]].get('n', '')) if L > 900 else None; ya, yb = samp(H0, *allp[0]), samp(H0, *allp[-1]); line = LineString(allp); need = []
     for q, _ in RS:
         for p in geoms(line.intersection(q)):
             if p.geom_type == 'Point': need.append((line.project(p), raily(p) + 5.7))
@@ -188,7 +200,8 @@ for i, r in enumerate(R):      # road bridges: level with the ground at both end
     sh = lambda s: max(0, math.sin(math.pi * min(1, max(0, s / L)))) ** .6
     near_ = lambda q: max(lid(q[0] + u * 2.5, q[1] + v * 2.5) for u in range(-2, 3) for v in range(-2, 3)); ya, yb = min(near_(allp[0]), ya + 3), min(near_(allp[-1]), yb + 3)
     bump = max([0] + [(yy - lin(s)) / max(.15, sh(s)) for s, yy in need]); top = min(bump, .022 * L); up_ = max([0] + [yy - lin(s) - top * sh(s) for s, yy in need]); ya += up_; yb += up_; bump = top      # a short bridge lies nearly flat and its approaches climb to it
-    ht = [lin(s) + bump * sh(s) for s in d]; yy = dict(zip(map(tuple, allp), ht)); RAMP[tuple(allp[0])] = ya; RAMP[tuple(allp[-1])] = yb
+    ht = [lin(s) + bump * sh(s) if not DH_ else max(min(ya, yb), min(DH_, ya + .028 * s, yb + .028 * (L - s))) for s in d]      # DECKH: a long bridge over the bay, level most of the way
+    yy = dict(zip(map(tuple, allp), ht)); RAMP[tuple(allp[0])] = ya; RAMP[tuple(allp[-1])] = yb
     for j in ch: R[j]['vy'] = [r2(yy[tuple(q)]) for q in R[j]['p']]
     DECKS.append((line, d, ht)); print('  bridge', r.get('n', r['k']), 'length', round(L), 'ends', r1(ya), r1(yb), 'hump', r1(bump), 'approaches', r1(up_), 'crosses', len(need))
 for r in R:

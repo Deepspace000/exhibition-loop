@@ -1,4 +1,4 @@
-"""Builds one new section of the model (one railway line and the suburbs along it) as its own file, data/lines/<name>.json, which the viewer joins to the rest at a seam.
+"""Builds one new section of the model (one railway line and the suburbs along it) as its own file, data/linesrc/<name>.json (then run tools/pack_lines.py), which the viewer joins to the rest at a seam.
 The finished city in data/scene.json is never changed.   python tools/make_line.py doomben
 Sources: OpenStreetMap, Overture buildings, Queensland laser survey (ground). tools/lines/<name>.py holds what is particular to each line."""
 import json, math, os, re, sys, base64, collections, heapq, numpy as np
@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, '..', 
 CFG = {}; exec(open(os.path.join(HERE, 'lines', NAME + '.py'), encoding='utf8').read(), CFG); SRC = os.path.join(D, CFG['FOLDER'])
 S = json.load(open(os.path.join(D, 'scene.json'), encoding='utf8')); M = S['meta']; CELL = CFG.get('CELL', 5); Q = round(CELL / 1.25); PREV = []
 for n_ in CFG.get('ON', []):      # the sections built before this one, joined the same way as src/lines.js does
-    L_ = json.load(open(os.path.join(D, 'lines', n_ + '.json'), encoding='utf8')); PREV.append(L_); assert L_['base'] == dict(roads=len(S['roads']), signals=len(S['signals']), buildings=len(S['buildings'])), 'rebuild ' + n_
+    L_ = json.load(open(os.path.join(D, 'linesrc', n_ + '.json'), encoding='utf8')); PREV.append(L_); assert L_['base'] == dict(roads=len(S['roads']), signals=len(S['signals']), buildings=len(S['buildings'])), 'rebuild ' + n_
     for r in S['rails']:
         for k_, q_ in zip(r['n'], r['p']):
             if str(k_) in L_['railY']: q_[1] = L_['railY'][str(k_)]
@@ -30,9 +30,9 @@ X0, Z0, X1, Z1 = CFG['GRID']; NX, NZ = round((X1 - X0) / CELL) + 1, round((Z1 - 
 geoms = lambda g: list(g.geoms) if hasattr(g, 'geoms') else [g]
 
 # ================================================================ ground
-LID = np.load(os.path.join(SRC, 'lidar.npy')).astype(float)
+LID = np.load(os.path.join(SRC, CFG.get('LIDAR', 'lidar.npy')), mmap_mode='r')
 if 'LID0' in CFG: i_, j_ = round((X0 - CFG['LID0'][0]) / 1.25), round((Z0 - CFG['LID0'][1]) / 1.25); LID = LID[max(0, j_):j_ + (NZ - 1) * Q + 1, max(0, i_):i_ + (NX - 1) * Q + 1]
-bad = np.isnan(LID)
+LID = np.array(LID, dtype=float); bad = np.isnan(LID)
 if bad.any():
     ii = distance_transform_edt(bad, return_distances=False, return_indices=True); LID = LID[ii[0], ii[1]]
 pad = np.pad(LID, 2, mode='edge'); acc = np.zeros((NZ, NX))
@@ -62,8 +62,10 @@ for e in RE:
     ways[e['id']] = dict(id=e['id'], n=e['nodes'], name=t.get('name', ''), kind='bridge' if t.get('bridge') else 'surface', layer=int(t.get('layer', 0) or 0), service=t.get('service', ''),
                          ms=int(t['maxspeed']) if str(t.get('maxspeed', '')).isdigit() else 0, elec=t.get('electrified') == 'contact_line')
 for w in CFG.get('SKIP', []): ways.pop(w, None)
+BARE = not ways and not CFG['STATIONS']      # a section without a railway: one track far away keeps the sums below going
+if BARE: XY[-1], XY[-2] = (1e7, 1e7), (1e7 + 50, 1e7); ways[-1] = dict(id=-1, n=[-1, -2], name='', kind='surface', layer=0, service='', ms=0, elec=False)
 OUTL = PG.buffer(-2)      # rails end 2 m inside the edge of the model
-for w in list(ways.values()):      # cut at the outer edge; keep what lies in this section or in the city
+for w in [] if BARE else list(ways.values()):      # cut at the outer edge; keep what lies in this section or in the city
     keep = [pn.contains(Point(XY[n])) or n in CY or core.contains(Point(XY[n])) for n in w['n']]
     if all(keep): continue
     a = keep.index(True); b = len(keep) - 1 - keep[::-1].index(True); ids = w['n'][a:b + 1]; full = w['n']
@@ -121,7 +123,7 @@ y = spsolve(coo_matrix((V + list(w_ + 1e-7), (I + list(range(N)), J + list(range
 print('rails', len(ways), 'points', N, 'rail above ground', np.percentile((y - g0)[~fixed], [0, 5, 50, 95, 100]).round(2), 'steepest %', round(max(abs(y[a] - y[b]) / l * 100 for a in adj for b, l in adj[a] if l > 8), 2))
 for n, q in CY.items(): Y.setdefault(n, q)
 out = dict(id=NAME, title=CFG['TITLE'], meta=dict(xmin=X0, xmax=X1, zmin=Z0, zmax=Z1, cell=CELL, nx=NX, nz=NZ, poly=[list(q) for q in POLY]))
-out['rails'] = [dict(w, p=[[r2(XY[n][0]), r2(Y[n]), r2(XY[n][1])] for n in w['n']]) for w in ways.values()]
+out['rails'] = [dict(w, p=[[r2(XY[n][0]), r2(Y[n]), r2(XY[n][1])] for n in w['n']]) for w in ways.values() if w['id'] != -1]
 out['railY'] = {str(n): r2(Y[n]) for n in loose}      # new heights for the ends of the city's tracks
 H = H0.copy(); bd = np.full(H.shape, 1e9); tg = np.zeros(H.shape)      # the ground follows the railway
 for w in allw:
@@ -194,7 +196,12 @@ exec(open(os.path.join(HERE, 'line_routes.py'), encoding='utf8').read())
 exec(open(os.path.join(HERE, 'line_town.py'), encoding='utf8').read())
 out['height'] = base64.b64encode(np.round(H * 10).astype('<i2').tobytes()).decode(); out['height0'] = base64.b64encode(np.round(H0 * 10).astype('<i2').tobytes()).decode()
 OLD = Polygon(M['outline']) if PREV else box(M['xmin'], M['zmin'], M['xmax'], M['edge']).union(Polygon([(M['tip'][0][0], M['edge'] - 60)] + [tuple(q) for q in M['tip']] + [(M['tip'][-1][0], M['edge'] - 60)]))
-u = OLD.buffer(.02, join_style=2).union(PG); u = max(geoms(u), key=lambda q: q.area); assert u.geom_type == 'Polygon' and not u.interiors; out['meta']['outline'] = [[round(a, 3), round(b, 3)] for a, b in u.exterior.coords[:-1]]; b = u.bounds
+u = OLD.buffer(.02, join_style=2).union(PG); u = max(geoms(u), key=lambda q: q.area); assert u.geom_type == 'Polygon'
+while u.interiors:      # country left out in the middle: a slit 5 cm wide joins it to the outside, so the edge stays one line
+    h_ = max(u.interiors, key=lambda q: Polygon(q).area)
+    if Polygon(h_).area < 400: u = Polygon(u.exterior, [q for q in u.interiors if q is not h_]); continue
+    from shapely.ops import nearest_points; a_, b_ = nearest_points(LineString(u.exterior.coords), LineString(h_.coords)); print('left out in the middle', round(Polygon(h_).area / 1e6, 2), 'square km, slit', round(a_.distance(b_)), 'm at', round(a_.x), round(a_.y)); d_ = a_.distance(b_) or 1; e_ = ((b_.x - a_.x) / d_ * 2, (b_.y - a_.y) / d_ * 2); u = u.difference(LineString([(a_.x - e_[0], a_.y - e_[1]), (b_.x + e_[0], b_.y + e_[1])]).buffer(.025, cap_style=2)); u = max(geoms(u), key=lambda q: q.area)
+out['meta']['outline'] = [[round(a, 3), round(b, 3)] for a, b in u.exterior.coords[:-1]]; b = u.bounds
 out['meta']['bounds'] = dict(xmin=b[0], zmin=b[1], xmax=b[2], zmax=b[3]); print('outline', len(out['meta']['outline']), 'points, bounds', [round(v) for v in b])
 out['base'] = dict(roads=len(S['roads']), signals=len(S['signals']), buildings=len(S['buildings']))
-F = os.path.join(D, 'lines', NAME + '.json'); json.dump(out, open(F, 'w', encoding='utf8'), separators=(',', ':'), ensure_ascii=False); print(F, os.path.getsize(F) // 1024, 'KB')
+F = os.path.join(D, 'linesrc', NAME + '.json'); json.dump(out, open(F, 'w', encoding='utf8'), separators=(',', ':'), ensure_ascii=False); print(F, os.path.getsize(F) // 1024, 'KB')
