@@ -43,6 +43,25 @@ for e in load('landuse'):
         q = Polygon(p).buffer(0).intersection(PG); q = q.difference(WET) if k == 'water' else q
         for o in geoms(q):
             if o.geom_type == 'Polygon' and o.area > 6: A.append(dict(k=k, n=t.get('name', ''), p=[[r1(a), r1(b)] for a, b in o.exterior.coords]))
+if CFG.get('SEA'):      # the bay: the coast line has the water on its right hand
+    from shapely.ops import polygonize, linemerge
+    cl_ = [LineString([gx(q) for q in e['geometry']]) for e in load('landuse') if e['type'] == 'way' and e.get('tags', {}).get('natural') == 'coastline' and len(e.get('geometry', [])) > 1]
+    for f_ in polygonize(unary_union([PG.exterior] + cl_)):
+        votes = 0
+        if not pn.contains(f_.representative_point()): continue
+        for l in cl_:
+            for a, b in zip(l.coords, l.coords[1:]):
+                d_ = math.dist(a, b)
+                if d_ > 2: m_ = Point((a[0] + b[0]) / 2 - (b[1] - a[1]) / d_, (a[1] + b[1]) / 2 + (b[0] - a[0]) / d_); votes += d_ if f_.contains(m_) else 0; m_ = Point((a[0] + b[0]) / 2 + (b[1] - a[1]) / d_, (a[1] + b[1]) / 2 - (b[0] - a[0]) / d_); votes -= d_ if f_.contains(m_) else 0
+        if votes > 0 and f_.area > 500: A.append(dict(k='water', n='Bramble Bay', sea=1, p=[[r1(a), r1(b)] for a, b in f_.exterior.coords])); print('sea', round(f_.area / 1e6, 2), 'square km')
+if os.path.exists(os.path.join(SRC, 'parking.json')):      # open car parks, and the bays beside the street
+    for e in load('parking'):
+        if e.get('tags', {}).get('parking') in ('multi-storey', 'underground'): continue
+        for p in rings(e):
+            q = Polygon(p).buffer(0) if len(p) > 3 else None
+            if q is None or q.is_empty or not pn.contains(q.centroid) or q.area < 60: continue
+            for o in geoms(q.simplify(.3)):
+                if o.geom_type == 'Polygon' and o.area > 60: A.append(dict(k='parking', n=e['tags'].get('name', ''), p=[[r1(a), r1(b)] for a, b in o.exterior.coords]))
 out['areas'] = A; out['trees'] = T; out['pois'] = POI; out['tracks'] = TRACKS
 print('areas', dict(collections.Counter(a['k'] for a in A)), 'trees', len(T), 'tracks', [(t['n'], t['a'], t['s'], t['sport'], len(t['i'])) for t in TRACKS]); ZONE = {k: prep(unary_union(v)) for k, v in ZONE.items()}
 

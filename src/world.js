@@ -13,6 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { prepTip } from './tip.js';
 import { prepArts } from './arts.js';
 import { prepMarks } from './localmarks.js';
+import { prepBay } from './bayside.js';
 import { prepSouth } from './southbris.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
 import { squareMaker, SQ, sqKey } from './squares.js';
@@ -71,7 +72,7 @@ export function roadLine(r, ri, pts) {
 }
 
 // ------------------------------------------------------------------ ground paint
-const AREA_COL = { park: '#4c7238', grass: '#587c3c', pitch: '#4f8a40', wood: '#3e6a34', scrub: '#58764a', water: '#6f6b60', pool: '#4fb2d4', railway: '#6b655d', turf: '#5d8a3c', dry: '#7c8149', construction: '#a8926f' };
+const AREA_COL = { park: '#4c7238', grass: '#587c3c', pitch: '#4f8a40', wood: '#3e6a34', scrub: '#58764a', water: '#6f6b60', pool: '#4fb2d4', railway: '#6b655d', turf: '#5d8a3c', dry: '#7c8149', construction: '#a8926f', sand: '#cbb98c', parking: '#5d5f62' };
 const HOMES = new Set(['', 'house', 'detached', 'residential', 'apartments', 'terrace', 'semidetached_house', 'bungalow', 'shed', 'garage', 'garages', 'school', 'church', 'stable', 'grandstand']);
 function paintGround(S, m) {
   const SZ = 4096, c = document.createElement('canvas'), fine = pick(1, 0.625, 0.5) * (m.poly ? pick(1, 0.72, 0.6) : 1), tall = m.edge ? 1.25 : 0.75; c.width = SZ * fine; c.height = SZ * fine * tall;
@@ -79,7 +80,7 @@ function paintGround(S, m) {
   const X = x => (x - m.xmin) * sx, Z = z => (z - m.zmin) * sz;
   if (!m.poly) { g.fillStyle = '#7d796f'; g.fillRect(0, 0, SZ, SZ); }
   const poly = p => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[1])) : g.moveTo(X(q[0]), Z(q[1]))); g.closePath(); };
-  const order = ['railway', 'construction', 'turf', 'dry', 'grass', 'park', 'scrub', 'wood', 'pitch', 'water', 'pool'], near = p => p.some(q => q[0] > m.xmin - 60 && q[0] < m.xmax + 60 && q[q.length - 1] > m.zmin - 60 && q[q.length - 1] < m.zmax + 60);
+  const order = ['railway', 'construction', 'turf', 'dry', 'grass', 'park', 'scrub', 'wood', 'pitch', 'sand', 'parking', 'water', 'pool'], near = p => p.some(q => q[0] > m.xmin - 60 && q[0] < m.xmax + 60 && q[q.length - 1] > m.zmin - 60 && q[q.length - 1] < m.zmax + 60);
   const hits = p => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; } return x1 > m.xmin && x0 < m.xmax && z1 > m.zmin && z0 < m.zmax; };
   for (const k of order) { g.fillStyle = AREA_COL[k]; for (const a of S.areas) if (a.k === k && hits(a.p)) { poly(a.p); g.fill(); } }
   if (m.poly) {      // suburbs: lawns everywhere, with paved ground around the shops and workshops
@@ -385,7 +386,7 @@ export async function buildWorld(scene) {
   { const T = TERMINALS.map(t => [(t[2] - 153.027) * 98782.386, -(t[1] + 27.455) * 110750]);      // the ferry terminals have their own pontoons and bridges: end the mapped walkways at the bank
     for (const r of S.roads) if (/footway|path|steps|pedestrian/.test(r.k) && r.p.some(q => T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 60))) { const wet = r.p.map(q => hAt(q[0], q[1]) < 0.45 && T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 75)); if (!wet.includes(true)) continue; let a = 0, b = r.p.length; while (a < b && wet[a]) a++; while (b > a && wet[b - 1]) b--; if (b - a < 2) { r.layer = -1; delete r.br; } else if (!r.br) { if (Array.isArray(r.vy) && r.vy.length === r.p.length) r.vy = r.vy.slice(a, b); if (!r.vy || Array.isArray(r.vy)) r.p = r.p.slice(a, b); } } }
 
-  prepMarks(S); levelStory(S); prepareCrossings(S); prepareStreets(S, st); planFronts(S); lowerWater(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
+  prepMarks(S); prepBay(S); levelStory(S); prepareCrossings(S); prepareStreets(S, st); planFronts(S); lowerWater(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
   const terrain = buildTerrain(scene, S); W.parts = W.more.map(g => buildTerrain(scene, S, g));
   buildWater(scene, S);
   buildRoads(scene, S); squareMaker(sc => buildRoads(sc, S));

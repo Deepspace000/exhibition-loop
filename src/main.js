@@ -260,7 +260,7 @@ async function boot() {
   try { const m = await import('./tip.js'), tp = APP.tip = m.buildTip(scene, world.S); hooks.tick.push(() => tp.update(env.night)); } catch (e) { console.error('southern tip not built', e); }
   await step('Boats and river', 0.94);
   const boats = APP.boats = buildBoats(scene, world.S, APP.tip); APP.life.people.place(byHand);
-  let harness = null; try { const m = await import('./localmarks.js'); harness = (APP.places = m.buildMarks(scene, world.S)).run; } catch (e) { console.error('places not loaded', e); }
+  let harness = null; try { const m = await import('./localmarks.js'); harness = (APP.places = m.buildMarks(scene, world.S)).run; (await import('./bayside.js')).buildBay(scene, world.S); } catch (e) { console.error('places not loaded', e); }
   try { const m = await import('./racecourse.js'); const rc = APP.racecourses = m.buildRacecourses(scene, world.S, harness); hooks.tick.push((sdt, dt) => rc.update(Math.min(sdt, dt * 4), camera, env.minutes / 60)); } catch (e) { console.error('racecourses not loaded', e); }
   if (world.S.airfield) try { const m = await import('./airport.js'), ap = APP.airport = m.buildAirport(scene, world.S.airfield); hooks.tick.push(() => ap.update(env.night, innerHeight * renderer.getPixelRatio()));
     const pm = await import('./planes.js'), pl = APP.planes = pm.buildPlanes(scene, await pm.loadPlanes(window.BTEL_V ? '?v=' + window.BTEL_V : ''), ap); let pc = 0; hooks.tick.push((sdt, dt) => { pl.hold(env.minutes, env.day ?? 3, controls, camera); pl.update(env.minutes, env.day ?? 3, env.night, camera, pc += Math.min(dt, 0.1)); }); } catch (e) { console.error('airport not built', e); }

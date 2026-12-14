@@ -15,6 +15,8 @@ const MIX = {      // how common each kind is
 };
 MIX.race = MIX.hendra;
 MIX.nundah = { cottage: 24, interwar: 26, queens: 12, brick: 20, modern: 18 }; MIX.kalinga = { queens: 26, interwar: 40, cottage: 10, brick: 14, modern: 10 };
+MIX.northgate = { interwar: 26, cottage: 14, queens: 10, brick: 32, modern: 18 }; MIX.virginia = { interwar: 28, cottage: 14, queens: 8, brick: 36, modern: 14 }; MIX.banyo = { interwar: 32, cottage: 16, queens: 6, brick: 30, modern: 16 }; MIX.nudgee = { interwar: 14, cottage: 8, queens: 10, brick: 42, modern: 26 }; MIX.boondall = { interwar: 6, cottage: 4, queens: 5, brick: 58, modern: 27 };
+MIX.deagon = { cottage: 24, interwar: 24, queens: 14, brick: 26, modern: 12 }; MIX.sandgate = { queens: 36, cottage: 22, interwar: 16, brick: 16, modern: 10 }; MIX.shorncliffe = { queens: 40, cottage: 16, interwar: 14, brick: 14, modern: 16 };
 const WHITE = [0xf4f2ea, 0xf1eee4, 0xeef0ee, 0xf6f3e6], SOFT = [0xe9e2cc, 0xdfe5e2, 0xcfd9d3, 0xe8dcc0, 0xd5dde2, 0xc9d3c4, 0xefe6c6, 0xb9c6cc], SILVER = [0xb9bdbf, 0xa9aeb1, 0xc6c9c8, 0x989da0], GREY = [0x868c90, 0x9fa4a7, 0x63696e, 0x92979a], RED = [0x8a3227, 0x99402f, 0x7a2c25, 0xa24a38];
 const CLAY = [0x94492f, 0x87402b, 0x9c563a, 0x7c3c2a], BRICKS = [0x9a4a36, 0x8a4634, 0xb98a62, 0xc8a878, 0xa8603f, 0x7d4438, 0xcdb48c], MAROON = [0x6e2a26, 0x7a3029, 0x4a5a48, 0x3f4f5e, 0x5a2a2a], NEWW = [0xf2f2ef, 0xdedcd6, 0x9b9d9c, 0x4b4f52, 0xcfc8ba, 0xe8e6e0];
 const HOME = new Set(['', 'house', 'detached', 'residential', 'apartments', 'terrace', 'semidetached_house', 'bungalow']);

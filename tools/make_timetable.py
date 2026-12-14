@@ -4,7 +4,7 @@ import csv, io, re, sys, json, zipfile, collections, datetime, urllib.request, o
 src = sys.argv[1] if len(sys.argv) > 1 else None
 if not src: src = io.BytesIO(urllib.request.urlopen(urllib.request.Request('https://gtfsrt.api.translink.com.au/GTFS/SEQ_GTFS.zip', headers={'User-Agent': 'map-research/1.0'}), timeout=300).read())
 z = zipfile.ZipFile(src); rd = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8-sig'))
-NAME = {'South Bank': 'SBK', 'South Brisbane': 'SBE', 'Roma Street': 'RS', 'Central': 'C', 'Fortitude Valley': 'FV', 'Bowen Hills': 'BH', 'Albion': 'AL', 'Wooloowin': 'WO', 'Eagle Junction': 'EJ', 'Clayfield': 'CF', 'Hendra': 'HD', 'Ascot': 'AS', 'Doomben': 'DO', 'Windsor': 'WI', 'Toombul': 'TO', 'Nundah': 'NU', 'International Airport': 'IN', 'Domestic Airport': 'DM'}
+NAME = {'South Bank': 'SBK', 'South Brisbane': 'SBE', 'Roma Street': 'RS', 'Central': 'C', 'Fortitude Valley': 'FV', 'Bowen Hills': 'BH', 'Albion': 'AL', 'Wooloowin': 'WO', 'Eagle Junction': 'EJ', 'Clayfield': 'CF', 'Hendra': 'HD', 'Ascot': 'AS', 'Doomben': 'DO', 'Windsor': 'WI', 'Toombul': 'TO', 'Nundah': 'NU', 'International Airport': 'IN', 'Domestic Airport': 'DM', 'Northgate': 'NG', 'Virginia': 'VI', 'Bindha': 'BD', 'Banyo': 'BY', 'Nudgee': 'ND', 'Boondall': 'BL', 'North Boondall': 'NB', 'Deagon': 'DG', 'Sandgate': 'SG', 'Shorncliffe': 'SC'}
 LINE = dict(CA=1, IP=1, NA=1, RW=1, GY=1, SP=2, RP=2, DB=3, SH=4, CL=4, BD=5, VL=5, FG=6, BN=6)
 feed = next(rd('feed_info.txt')); D = lambda s: datetime.date(int(s[:4]), int(s[4:6]), int(s[6:])); d0, d1 = D(feed['feed_start_date']), D(feed['feed_end_date']); nd = (d1 - d0).days + 1
 routes = {r['route_id']: r['route_short_name'] for r in rd('routes.txt') if r['route_type'] == '2'}; trips = {t['trip_id']: t for t in rd('trips.txt') if t['route_id'] in routes}
@@ -21,19 +21,24 @@ for r in w:
 out = {}; skipped = collections.Counter()
 for t, L in st.items():
     L.sort(); P = [x[2] for x in L]; plat = {x[2]: x[3] for x in L}; code = routes[trips[t]['route_id']]
-    if 'C' not in P and 'DO' not in P and 'DM' not in P: skipped['not here'] += 1; continue
-    O = ['SBK', 'SBE', 'RS', 'C', 'FV', 'BH', 'WI', 'AL', 'WO', 'EJ', 'CF', 'HD', 'AS', 'DO', 'TO', 'NU', 'IN', 'DM']; n = [O.index(p) for p in P if p in O]
+    if 'C' not in P and 'DO' not in P and 'DM' not in P and 'SC' not in P: skipped['not here'] += 1; continue
+    O = ['SBK', 'SBE', 'RS', 'C', 'FV', 'BH', 'WI', 'AL', 'WO', 'EJ', 'CF', 'HD', 'AS', 'DO', 'TO', 'NU', 'IN', 'DM', 'NG', 'VI', 'BD', 'BY', 'ND', 'BL', 'NB', 'DG', 'SG', 'SC']; n = [O.index(p) for p in P if p in O]
     if len(n) < 2: skipped['one stop'] += 1; continue
     down = n[-1] > n[0]; side = 'SBE' in P or 'SBK' in P
     if 'DM' in P or 'IN' in P: R = 'AIR_DN' if down else 'AIR_UP'
+    elif 'SC' in P: R = 'SH_DN' if down else 'SH_UP'
     elif 'C' not in P: R = 'DB_DN' if down else 'DB_UP'
     elif 'DO' in P: R = 'DB_DN' if down else 'DB_UP'
     elif 'WI' in P: R = 'FG_DN' if down else 'FG_UP'
-    elif side or plat['C'] not in '56' : R = 'SUB_DN' if down else 'SUB_UP'
+    elif (P[-1] if down else P[0]) == 'NG': R = 'SUB_DN' if down else 'SUB_UP'      # ends at Northgate: on into the siding and back
+    elif side and max(n) <= O.index('BH'): R = 'FG_DN' if down else 'FG_UP'      # ends at Bowen Hills: leaves the map by the nearest way
     else: R = 'MAIN_DN' if down else 'MAIN_UP'
     to = re.sub(r' station.*', '', trips[t]['trip_headsign']).replace('Domestic Airport', 'Brisbane Airport').replace('International Airport', 'Brisbane Airport'); no = LINE.get(code[2:]) or LINE.get(code[:2]) or 1
     if to == 'Bowen Hills' and down is False: to = 'Roma Street'
-    k = (R, no, to, code[2:], tuple((p, m) for _, m, p, _ in L if p in O and p != 'WI')); out.setdefault(k, set()).update(days.get(trips[t]['service_id'], ()))
+    run = [(p, m) for _, m, p, _ in L if p in O and p != 'WI']
+    if R == 'SUB_DN': run.append(('NGS', run[-1][1] + 4))
+    if R == 'SUB_UP': run.insert(0, ('NGS', run[0][1] - 4))
+    k = (R, no, to, code[2:], tuple(run)); out.setdefault(k, set()).update(days.get(trips[t]['service_id'], ()))
 sets, dest, T = {}, {}, []
 for (R, no, to, c, L), s in sorted(out.items(), key=lambda q: (q[0][0], q[0][4][0][1])):
     if not s: continue

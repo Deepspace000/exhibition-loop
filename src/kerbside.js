@@ -63,7 +63,7 @@ export function buildKerbside(scene, S) {
     }
     return false;
   };
-  let ri = -1, parked = 0, metres = 0;
+  let ri = -1, parked = 0, metres = 0; const stn = (S.railnodes || []).filter(n => n.r === 'station');
   for (const rd of S.roads) {
     ri++; const style = kerbOf(rd, S); if (!style) continue; { const e = rd.p[rd.p.length - 1]; r = rng(seedAt(rd.p[0][0] + e[0] * 0.37, rd.p[0][1] + e[1] * 0.37, 10)); }      // each street draws from its own seed
     const K = KERB[style], B = bufs[style] || (bufs[style] = { p: [], uv: [], idx: [] }), pts = resample(rd.p, 4), n = pts.length, hw = rd.w / 2, lift = 0.12 + (ri % 9) * 0.006;
@@ -98,6 +98,24 @@ export function buildKerbside(scene, S) {
       }
     }
   }
+  // car parks: bays on both sides of each aisle, white lines between them, and cars in most of them
+  const lots = S.areas.filter(a => a.k === 'parking'), LP = [], LI = [], inP = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+  const aisles = lots.length ? S.roads.map((o, i) => [o, i]).filter(([o]) => o.k === 'service' && !o.br && !o.layer) : [];
+  for (const a of lots) {
+    r = rng(seedAt(a.p[0][0], a.p[0][1], 17)); const st = stn.some(q => Math.hypot(q.x - a.p[0][0], q.z - a.p[0][1]) < 260), occ = (st ? 0.78 : 0.45) * pick(1, 0.8, 0.5), xs = a.p.map(q => q[0]), zs = a.p.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), took = [];
+    const line = (x, z, ux, uz) => { const o = LP.length / 3, nx = -uz * 0.05, nz = ux * 0.05; for (const [l, w] of [[-2.4, -1], [-2.4, 1], [2.4, 1], [2.4, -1]]) { const px = x + ux * l + nx * w, pz = z + uz * l + nz * w; LP.push(px, hAt(px, pz) + 0.06, pz); } LI.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+    const bay = (x, z, ux, uz, self, pad) => {      // u: into the bay
+      if (![[0, 0], [2.1, 1], [2.1, -1], [-2.1, 1], [-2.1, -1]].every(([l, w]) => inP(a.p, x + ux * l - uz * w, z + uz * l + ux * w)) || inBld(x, z) || inBld(x + ux * 2, z + uz * 2) || onOther(x, z, self, pad) || onOther(x + ux * 2.2, z + uz * 2.2, self, 0.5)) return false;
+      for (const t of took) if (Math.abs(t[0] - x) < 5 && Math.abs(t[1] - z) < 5 && (Math.hypot(t[0] - x, t[1] - z) < 2.3 || Math.abs(t[2] * ux + t[3] * uz) < 0.9 && Math.hypot(t[0] - x, t[1] - z) < 3.9 || Math.abs((t[0] - x) * -uz + (t[1] - z) * ux) < 2 && Math.hypot(t[0] - x, t[1] - z) < 4.9)) return false;
+      took.push([x, z, ux, uz]); for (const w of [-1.3, 1.3]) line(x - uz * w, z + ux * w, ux, uz); if (r() > occ) return true;
+      const f = r() < 0.7 ? 1 : -1, md = fleet.ok ? modelForKerb(r()) : null, type = md ? md.type : PICK[(r() * PICK.length) | 0], hl = (md ? md.len : VT[type].len) / 2, ya = hAt(x + ux * hl * f, z + uz * hl * f), yb = hAt(x - ux * hl * f, z - uz * hl * f);
+      cars[type].push({ x, y: (ya + yb) / 2 + 0.05, z, yaw: Math.atan2(ux * f, uz * f) + (r() - 0.5) * 0.05, pitch: -Math.atan2(ya - yb, hl * 2), md, hex: md ? paintOf(md, r()) : null }); parked++; return true;
+    };
+    for (const [o, oi] of aisles) { if (!o.p.some(q => q[0] > x0 - 40 && q[0] < x1 + 40 && q[1] > z0 - 40 && q[1] < z1 + 40)) continue;
+      for (let i = 0; i < o.p.length - 1; i++) { const A = o.p[i], B = o.p[i + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 3) continue; const tx = (B[0] - A[0]) / L, tz = (B[1] - A[1]) / L; for (let d = 1.6; d < L - 1; d += 2.62) for (const s of [-1, 1]) bay(A[0] + tx * d - tz * s * 5.7, A[1] + tz * d + tx * s * 5.7, -tz * s, tx * s, oi, 2.2); } }
+    if (!took.length) for (let i = 0; i < a.p.length - 1; i++) { const A = a.p[i], B = a.p[i + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 6) continue; const tx = (B[0] - A[0]) / L, tz = (B[1] - A[1]) / L, s = inP(a.p, (A[0] + B[0]) / 2 - tz, (A[1] + B[1]) / 2 + tx) ? 1 : -1; for (let d = 1.6; d < L - 1; d += 2.62) bay(A[0] + tx * d - tz * s * 2.7, A[1] + tz * d + tx * s * 2.7, tz * s, -tx * s, -1, 1); }
+  }
+  if (LP.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(LP, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(LP.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(LI); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xdfe0dc, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.name = 'parking bays'; m.receiveShadow = true; m.userData.cuttable = true; scene.add(m); }
   const mats = [];
   Object.keys(bufs).forEach((style, k) => {
     const B = bufs[style], geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2)); geo.setIndex(B.idx); geo.computeVertexNormals();

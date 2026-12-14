@@ -12,6 +12,7 @@ const SITES = [
   { name: 'Zillman Road, Hendra', at: [3592.9, -3541.2], pub: true, node: [3592.5, -3541] },      // node: where two pieces of the same road meet beside the rails
   { name: 'Nudgee Road, northbound', at: [4431.1, -2650.3], pub: true, node: [4431.3, -2651.6] },
   { name: 'Nudgee Road, southbound', at: [4423.6, -2651.1], pub: true },
+  { name: 'Northgate Road, Northgate', at: [4004, -7318], pub: true }, { name: 'St Vincents Road, Banyo', at: [4940.5, -8829.8], pub: true }, { name: 'Adams Street, Deagon', at: [3556, -14040.7], pub: true }, { name: 'Kennerley Street, Sandgate', at: [4094.3, -14715.3], pub: true }, { name: 'Palm Avenue, Shorncliffe', at: [4965.4, -14267.7], pub: true },
 ];
 const PUBLIC = /^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living)/, nk = q => Math.round(q[0] * 2) + ',' + Math.round(q[1] * 2);
 

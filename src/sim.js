@@ -8,8 +8,8 @@ const TRAIN_GAP = 0.35, STOP_SHORT = 8, LOOKAHEAD = 1100, TAIL_MARGIN = 25, FOUL
 // Trains from the Merivale Bridge take the suburban pair (platforms 1 and 2 at Bowen Hills), trains from Milton the main pair (3 and 4). Trains carry the names of the places each way really leads to.
 // The Doomben line is a single track from Eagle Junction: one train at a time, and it turns back at Doomben.
 const SERVICES = {
-  SUB_DN: { headway: 450, offset: 20, label: 'Down Suburban', dests: [['T4 Shorncliffe', 'A', ['NGR', 'IMU']]] },
-  SUB_UP: { headway: 450, offset: 200, label: 'Up Suburban', dests: [['T4 Cleveland', '8', ['NGR', 'IMU']], ['T5 Varsity Lakes', 'G', ['NGR']], ['T6 Beenleigh', '7', ['IMU', 'NGR']]] },
+  SUB_DN: { headway: 900, offset: 20, label: 'Down Suburban', dests: [['T4 Northgate', 'C', ['NGR', 'IMU']]], turns: 'SUB_UP' },
+  SUB_UP: { headway: 450, offset: 1e12, label: 'Up Suburban', dests: [['T4 Cleveland', '8', ['NGR', 'IMU']], ['T5 Varsity Lakes', 'G', ['NGR']], ['T6 Beenleigh', '7', ['IMU', 'NGR']]] },
   MAIN_DN: { headway: 360, offset: 110, label: 'Down Main', dests: [['T1 Caboolture', '1', ['NGR', 'IMU']], ['T2 Kippa-Ring', 'Y', ['NGR']], ['T1 Nambour', 'L', ['IMU']]] },
   MAIN_UP: { headway: 360, offset: 290, label: 'Up Main', dests: [['T1 Ipswich', '5', ['NGR', 'IMU']], ['T2 Springfield Central', 'K', ['NGR']], ['T1 Rosewood', '6', ['IMU']]] },
   FG_DN: { headway: 900, offset: 500, label: 'Ferny Grove Down', dests: [['T6 Ferny Grove', 'E', ['IMU']]] },
@@ -18,9 +18,11 @@ const SERVICES = {
   DB_UP: { headway: 1800, offset: 1e12, label: 'Doomben', dests: [['T3 Boggo Road', '9', ['IMU']]] },
   AIR_DN: { headway: 1800, offset: 300, label: 'Airport', dests: [['T5 Brisbane Airport', 'P', ['NGR', 'IMU']]], turns: 'AIR_UP' },
   AIR_UP: { headway: 1800, offset: 1e12, label: 'Airport', dests: [['T5 Varsity Lakes', 'G', ['NGR']]] },
+  SH_DN: { headway: 900, offset: 150, label: 'Shorncliffe', dests: [['T4 Shorncliffe', 'A', ['NGR', 'IMU']]], turns: 'SH_UP' },
+  SH_UP: { headway: 900, offset: 1e12, label: 'Shorncliffe', dests: [['T4 Cleveland', '8', ['NGR', 'IMU']], ['T5 Varsity Lakes', 'G', ['NGR']]] },
   LOOP: { headway: 420, offset: 0, max: 2, label: 'Exhibition loop', dests: [['EX Exhibition', 'N', ['NGR', 'IMU']]] },
 };
-const DWELL = { RS: 45, C: 45, FV: 30, BH: 30, EX: 40, SBE: 35, SBK: 35, AL: 28, WO: 28, EJ: 35, CF: 25, HD: 25, AS: 25, DO: 150, TO: 28, NU: 28, IN: 35, DM: 240 };
+const DWELL = { RS: 45, C: 45, FV: 30, BH: 30, EX: 40, SBE: 35, SBK: 35, AL: 28, WO: 28, EJ: 35, CF: 25, HD: 25, AS: 25, DO: 150, TO: 28, NU: 28, IN: 35, DM: 240, NG: 30, NGS: 240, VI: 26, BD: 25, BY: 28, ND: 25, BL: 28, NB: 25, DG: 25, SG: 35, SC: 240 };
 const ASPECT = ['R', 'Y', 'YY', 'G'];
 
 export async function initSim(APP) {
@@ -152,7 +154,7 @@ export async function initSim(APP) {
   const rnd = rng(20261212), pick = a => a[(rnd() * a.length) | 0];
   let serial = 0;
   // how a train to this place is signed, numbered and made up
-  const LETTER = { Shorncliffe: 'A', 'Brisbane Airport': 'P', Cleveland: '8', 'Varsity Lakes': 'G', Beenleigh: '7', Caboolture: '1', 'Kippa-Ring': 'Y', Nambour: 'L', Ipswich: '5', 'Springfield Central': 'K', Rosewood: '6', 'Ferny Grove': 'E', Doomben: 'B' };
+  const LETTER = { Shorncliffe: 'A', Northgate: 'C', 'Brisbane Airport': 'P', Cleveland: '8', 'Varsity Lakes': 'G', Beenleigh: '7', Caboolture: '1', 'Kippa-Ring': 'Y', Nambour: 'L', Ipswich: '5', 'Springfield Central': 'K', Rosewood: '6', 'Ferny Grove': 'E', Doomben: 'B' };
   const destOf = name => [name, LETTER[name.slice(3)] || '9', name[1] === '2' || name[1] === '5' ? ['NGR'] : name[1] === '3' || name[1] === '6' ? ['IMU'] : ['NGR', 'IMU']];
   // which stops a timetabled train calls at, and when it leaves them (in simulation seconds)
   function book(T, trip) { T.trip = trip; T.sch = T.R.stops.map(s => trip.stops[s.st] == null ? null : trip.stops[s.st] - sim.off); hop(T); }
@@ -215,7 +217,7 @@ export async function initSim(APP) {
     return false;
   };
   const stay = T => { const d = DWELL[T.R.stop(T.si).st] || 30, late = T.sch?.[T.si] != null ? sim.t + d - T.sch[T.si] : 0; return late > 20 ? Math.max(20, d - late * 0.3) : d; };      // a late train stops for less time
-  const PAD = 25, HOLD = 240, spawnAt = (R, trip) => { const i = R.stops.findIndex(s => trip.stops[s.st] != null); if (i < 0) return null; const here = /^(SUB|DB|AIR)_DN$/.test(R.id) && R.stops[i].st === 'RS', t = trip.stops[R.stops[i].st] - sim.off; return { trip, i, here, t: here ? t - 100 : t - (DWELL[R.stops[i].st] || 30) - PAD - R.runTo(R.stopD(i)) }; };      // here: starts from the platform at Roma Street
+  const PAD = 25, HOLD = 240, spawnAt = (R, trip) => { const i = R.stops.findIndex(s => trip.stops[s.st] != null); if (i < 0) return null; const here = /^(SUB|DB|AIR|SH)_DN$/.test(R.id) && R.stops[i].st === 'RS', t = trip.stops[R.stops[i].st] - sim.off; return { trip, i, here, t: here ? t - 100 : t - (DWELL[R.stops[i].st] || 30) - PAD - R.runTo(R.stopD(i)) }; };      // here: starts from the platform at Roma Street
   function queueUp() { const all = sim.table(); sim.queue = {}; for (const R of Object.values(sim.routes)) if (R.svc && !R.loop) sim.queue[R.id] = (all[R.id] || []).filter(q => q.t > sim.t + sim.off - 7200 && q.t < sim.t + sim.off + 90000).map(q => spawnAt(R, q)).filter(q => q && q.t >= sim.t - 1).sort((a, b) => a.t - b.t); }
   function bringIn() {
     for (const R of Object.values(sim.routes)) { const Q = sim.queue[R.id]; if (!Q) continue; if (R.isBack) { startBack(R, Q); continue; }
@@ -355,7 +357,7 @@ export async function initSim(APP) {
     el.style.left = ((v3.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - v3.y) / 2 * innerHeight) + 'px';
     el.style.pointerEvents = onclick ? 'auto' : 'none'; el.style.cursor = onclick ? 'pointer' : ''; el.onclick = onclick || null;
   }
-  const stations = [['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1'], ['South Brisbane', 'SBE2'], ['South Bank', 'SBK2'], ['Albion', 'AL2'], ['Wooloowin', 'WO2'], ['Eagle Junction', 'EJ2'], ['Clayfield', 'CF1'], ['Hendra', 'HD1'], ['Ascot', 'AS1'], ['Doomben', 'DO1'], ['Toombul', 'TO2'], ['Nundah', 'NU2'], ['International Airport', 'IN2'], ['Domestic Airport', 'DM2']].map(([n, k]) => {
+  const stations = [['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1'], ['South Brisbane', 'SBE2'], ['South Bank', 'SBK2'], ['Albion', 'AL2'], ['Wooloowin', 'WO2'], ['Eagle Junction', 'EJ2'], ['Clayfield', 'CF1'], ['Hendra', 'HD1'], ['Ascot', 'AS1'], ['Doomben', 'DO1'], ['Toombul', 'TO2'], ['Nundah', 'NU2'], ['International Airport', 'IN2'], ['Domestic Airport', 'DM2'], ['Northgate', 'NG2'], ['Virginia', 'VI3'], ['Bindha', 'BD2'], ['Banyo', 'BY2'], ['Nudgee', 'ND2'], ['Boondall', 'BL2'], ['North Boondall', 'NB2'], ['Deagon', 'DG2'], ['Sandgate', 'SG1'], ['Shorncliffe', 'SC1']].map(([n, k]) => {
     for (const R of Object.values(sim.routes)) { const s = R.stops.find(s => s.st + s.plat === k); if (s) { const p = R.pos(s.d - 70, new THREE.Vector3()); return { n, p }; } }
   }).filter(Boolean);
   sim.stations = stations;

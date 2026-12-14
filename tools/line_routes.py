@@ -44,7 +44,21 @@ def chain(ws, start):      # the points of a list of tracks, starting at a point
         else: k = n.index(e); n = n[k:] if w not in CFG.get('BACK', ()) else n[:k + 1][::-1]
         ids += n[1:]
     return ids
-def piece(ids, rid, up, refs, like):      # a stretch of route with stops and signals
+def trim(ids, q):      # only the first stretch of a siding is used: hold = (name, code, metres of the last track kept, where the front of the train stops, from the start of the route piece for up trains, from the points for down trains)
+    if not q.get('hold'): return ids
+    w = (q.get('after') or q.get('before'))[-1]; w = set(ways[w]['n']); k = next(i for i, n in enumerate(ids) if n in w and ids[i + 1] in w); keep = q['hold'][2]; s = 0
+    for i in range(k, len(ids) - 1):
+        l = math.dist(XY[ids[i]], XY[ids[i + 1]])
+        if s + l >= keep - .05:
+            a, b = ids[i], ids[i + 1]; f = min(1, (keep - s) / l); nid = b if b >= 8800000000000 and b < 8900000000000 else 8800000000000 + a % 1000000000 * 10 + 1
+            if nid not in XY:
+                XY[nid] = (XY[a][0] + (XY[b][0] - XY[a][0]) * f, XY[a][1] + (XY[b][1] - XY[a][1]) * f); Y[nid] = Y[a] + (Y[b] - Y[a]) * f; W_ = G[a][b]; m = W_['n']; j = min(m.index(a), m.index(b)); m.insert(j + 1, nid); G[a][nid] = G[nid][a] = G[nid][b] = G[b][nid] = W_
+                for v in out['rails']:
+                    if v['id'] == W_['id']: v['n'] = m; v['p'] = [[r2(XY[n][0]), r2(Y[n]), r2(XY[n][1])] for n in m]
+            return ids[:i + 1] + [nid]
+        s += l
+    return ids
+def piece(ids, rid, up, refs, like, hold=None):      # a stretch of route with stops and signals
     nid, pts, ms = [str(ids[0])], [[r2(XY[ids[0]][0]), r2(Y[ids[0]]), r2(XY[ids[0]][1])]], []
     for a, b in zip(ids, ids[1:]):
         w = G[a][b]; l = math.dist(XY[a], XY[b]); m = max(1, math.ceil(l / 20)); lo, hi = min(a, b), max(a, b)
@@ -57,6 +71,7 @@ def piece(ids, rid, up, refs, like):      # a stretch of route with stops and si
         p = [q for q in PL[st, ref] if line.distance(Point(q)) < 13]; s = [line.project(Point(q)) for q in p]; s0, s1 = min(s), max(s); x = min(max((s0 + s1) / 2 + LEN_ / 2, s0 + LEN_ + 1), s1 - 2) if s1 - s0 > LEN_ + 3 else (s0 + s1 + LEN_) / 2
         stops.append(dict(st=CODE[st], name=st, plat=ref, d0=r1(s0), d1=r1(s1), d=r1(min(x, L - 1)))); h = at(x)
         if (st, ref, up) not in STX: STX[st, ref, up] = 1; MRK.append(dict(x=r2(h[0][0]), y=r2(h[0][1]), z=r2(h[0][2]), hx=round(h[1][0], 3), hz=round(h[1][1], 3), t='6'))
+    if hold: n_, c_, keep_, at_ = hold; x = at_ if up else L - keep_ + at_; stops.append(dict(st=c_, name=n_, plat='', d0=r1(max(0, x - LEN_)), d1=r1(x), d=r1(x), hid=1))      # a siding where a train waits and turns back: no platform
     stops.sort(key=lambda q: q['d']); want = []      # signals: [distance, controlled, name]
     last = max([s[0] for s in like['sigs']] + [0]) if like else 0
     for q in stops:
@@ -89,8 +104,8 @@ for rid, q in CFG['ROUTES'].items():
     base = RT[q.get('copy', rid)] if q.get('copy', rid) in RT else None; up = bool(q.get('before')) or q.get('up', False)
     if q.get('copy'): base = copy.deepcopy(BASE0[q['copy']])
     elif 'BASE0' not in globals(): BASE0 = {k: copy.deepcopy(v) for k, v in RT.items()}
-    if q.get('after'): ids_ = chain(q['after'], int(base['nid'][-1])); r = join(base, piece(ids_, rid, False, q['stops'], base), base)
-    else: ids_ = chain(q['before'], int(base['nid'][0]))[::-1]; r = join(piece(ids_, rid, True, q['stops'], None), base, base)
+    if q.get('after'): ids_ = trim(chain(q['after'], int(base['nid'][-1])), q); r = join(base, piece(ids_, rid, False, q['stops'], base, q.get('hold')), base)
+    else: ids_ = trim(chain(q['before'], int(base['nid'][0])), q)[::-1]; r = join(piece(ids_, rid, True, q['stops'], None, q.get('hold')), base, base)
     r = dict(r, id=rid); r.update(q.get('set', {})); RT[rid] = r
 for r in RT.values():      # nothing may turn back on itself, and every stop comes after the one before
     a = [math.degrees(math.acos(max(-1, min(1, ((q[0] - p[0]) * (s[0] - q[0]) + (q[2] - p[2]) * (s[2] - q[2])) / ((math.hypot(q[0] - p[0], q[2] - p[2]) * math.hypot(s[0] - q[0], s[2] - q[2])) or 1))))) for p, q, s in zip(r['pts'], r['pts'][1:], r['pts'][2:])]
