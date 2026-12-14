@@ -1,5 +1,5 @@
 {
- "version": "0.26.0",
+ "version": "0.27.0",
  "shell": 1,
  "files": {
   "data/airfield.json": {
@@ -119,8 +119,8 @@
    "sha256": "329a45413df2212d88d9005ea56bfcb5315dd5614b54c52516ca15941cf39afd"
   },
   "data/far/redcliffe.webp": {
-   "size": 24580,
-   "sha256": "f0bdc9ac4cdec67367f03350e7a918cf7bff2b944b0112bcd968ceb6d9f3ab39"
+   "size": 24876,
+   "sha256": "2b6f4514d6808255c99616c1af824b02c559dca92c731a046929ba516b704165"
   },
   "data/far/rothwell-night.webp": {
    "size": 6762,
@@ -161,6 +161,10 @@
   "data/gardens.bin": {
    "size": 8843354,
    "sha256": "3660c1b270556ddf34441635c92a20bb70b0cfc1a24662fe462fa267b57cac91"
+  },
+  "data/harbour.bin": {
+   "size": 3663992,
+   "sha256": "850a67645feecdcad752ce229ca61866c19a4804e5553026fe83bf7c7726f51f"
   },
   "data/lines/airport.json": {
    "size": 1691966,
@@ -267,8 +271,8 @@
    "sha256": "09e51e5a776b014160efaff23a4fe7dda4610b2d288468e52cd60a0ad95f1415"
   },
   "index.html": {
-   "size": 8871,
-   "sha256": "6e6dca7ee22503389055a6266dce921032e3cd663438c3e1e0d5c593a80474fc"
+   "size": 8971,
+   "sha256": "defacf5e4cc8123dd147abf6e444e8549a140440ee72bfb5711043c695244e35"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -866,6 +870,14 @@
    "size": 2478,
    "sha256": "e9ad073589d190ca18772af6d4ea5eb5e0cda06176605846741a2b542cf25f26"
   },
+  "src/harbour.js": {
+   "size": 6709,
+   "sha256": "b75a89852d0fca379e688c6a96790c1ea0125ec77b9cdf5dd4d75830264317dd"
+  },
+  "src/harbourmap.js": {
+   "size": 48272,
+   "sha256": "5f7405768cfe26c467d596bfd5a6acff3c2ee7124b23bc8f6ce982a52d02e30e"
+  },
   "src/hire.js": {
    "size": 17392,
    "sha256": "0f2b70e2a82d5a1330a958717638bc9833a604a47cc8d2ef400d6291e106b4c7"
@@ -919,8 +931,8 @@
    "sha256": "329adf482abdf5de456c8a38936735eeeeb6c4bc2c6ba745a9239d947968d71c"
   },
   "src/main.js": {
-   "size": 42953,
-   "sha256": "5fd2091aab15be080c08bd595c03a080447627fcde4a59cfba18bdb326d6a60d"
+   "size": 43121,
+   "sha256": "22dd25e4981ec5a573c4d34421174a915499ba727066801f49a4535350c11d06"
   },
   "src/mall.js": {
    "size": 18498,
@@ -951,8 +963,8 @@
    "sha256": "d06c773898c889b500a2fc3d2e5a0f3bca11348b309b182875437f02bef7f245"
   },
   "src/peninsula.js": {
-   "size": 57434,
-   "sha256": "4a60b0218062be42121adca17ffe148253421a933292f79b9793984a1fa32376"
+   "size": 57249,
+   "sha256": "2875e746fc51769daf23a3faabebc49100a87df534a24ec9aa827fdab777262f"
   },
   "src/people.js": {
    "size": 20445,
@@ -1015,8 +1027,8 @@
    "sha256": "c08531b7b35127d38ab6ff04ea122d7b118fb4cba117828021226182e93f0b01"
   },
   "src/shell.js": {
-   "size": 24051,
-   "sha256": "cdd3bfe00ac62ed0417f46a15f0fb61c51cf9eb7417c85d14c881180b6e116c6"
+   "size": 24072,
+   "sha256": "030f66392733d57bb7455f91e2f6684c3f53c8763a6a4005240af7c969ff0c8d"
   },
   "src/shoppaint.js": {
    "size": 12337,
@@ -1055,8 +1067,8 @@
    "sha256": "5e0dafc8f2a5379a34b639ac1c127f5a8670d73244e099430db41a0e86720551"
   },
   "src/terminals.js": {
-   "size": 9672,
-   "sha256": "63ea3f45c0fabe9fa4f6b24dd45f2f6eb208e18249ac0e25ac2b62fa0ba27b2e"
+   "size": 9803,
+   "sha256": "c774d75a0d526ed296c9c9e4557d4ff00cdef7d22ca1e333311d0014c93d8fd1"
   },
   "src/tiles.js": {
    "size": 4406,
@@ -1123,8 +1135,8 @@
    "sha256": "6042b7cb13e4de3de044e8177adb057b29295435a3e0986a4bdcc8edd50024d7"
   },
   "src/world.js": {
-   "size": 45865,
-   "sha256": "92ac649d76b9f852bd262a722b2d45133c9aafbd701b9a5892addedffba6ccb6"
+   "size": 46312,
+   "sha256": "3c4ddfce42a4d090190c54881b916f5b01768b49e1855b1304a357d66bc97e12"
   },
   "style.css": {
    "size": 28204,
