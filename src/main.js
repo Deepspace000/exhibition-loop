@@ -27,7 +27,7 @@ import { buildGreen } from './green.js';
 import { buildBoats } from './boats.js';
 import { ferryMats } from './ferries.js';
 import { loadPeople, extra as byHand } from './people.js';
-import { buildBarriers } from './barriers.js'; import { buildIslands } from './islands.js';
+import { buildBarriers } from './barriers.js'; import { buildIslands } from './islands.js'; import { loadRegion, buildRegion, region, landAt } from './region.js';
 import { buildGores } from './gores.js';
 import { buildRoadTunnels } from './roadtunnels.js';
 import { buildFronts } from './streetfronts.js';
@@ -57,11 +57,11 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xbfd3e6, 0.00007);
-const camera = new THREE.PerspectiveCamera(32, 1, 2, 60000);
+const camera = new THREE.PerspectiveCamera(32, 1, 2, 180000);
 camera.position.set(-1150, 420, 1900);
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(-560, 20, 1150); controls.enableDamping = true; controls.dampingFactor = 0.08;
-controls.maxPolarAngle = Math.PI * 0.485; controls.minDistance = 12; controls.maxDistance = 7000;
+controls.maxPolarAngle = Math.PI * 0.485; controls.minDistance = 12; controls.maxDistance = 90000;
 controls.zoomToCursor = true; controls.screenSpacePanning = false;
 
 // ---------------------------------------------------------------- sky and light
@@ -335,12 +335,13 @@ async function boot() {
     if (held.size && !document.hasFocus()) held.clear();      // the page lost the keyboard while a key was down: its release never arrives, so let go of it here
     let x = 0, y = 0; if (!document.body.classList.contains('menu-open')) for (const k of held) { x += WAY[k][0]; y += WAY[k][1]; }
     want.set(0, 0, 0);
-    if (x || y) { APP.follow = null; if (APP.planes) APP.planes.chase = null; camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0); fwd.normalize(); const sp = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.65, 20, 700) * (fast ? 2.5 : 1) / Math.hypot(x, y); want.set(fwd.x * y - fwd.z * x, 0, fwd.z * y + fwd.x * x).multiplyScalar(sp); }
+    if (x || y) { APP.follow = null; if (APP.planes) APP.planes.chase = null; camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0); fwd.normalize(); const sp = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.65, 20, 14000) * (fast ? 2.5 : 1) / Math.hypot(x, y); want.set(fwd.x * y - fwd.z * x, 0, fwd.z * y + fwd.x * x).multiplyScalar(sp); }
     vel.lerp(want, 1 - Math.exp(-dt * 9)); if (vel.lengthSq() < 0.01) return;
-    const m = world.S.meta.bounds, nx = THREE.MathUtils.clamp(controls.target.x + vel.x * dt, m.xmin, m.xmax) - controls.target.x, nz = THREE.MathUtils.clamp(controls.target.z + vel.z * dt, m.zmin, m.zmax) - controls.target.z;
+    const b = world.S.meta.bounds, m = region.box ? { xmin: region.box[0], zmin: region.box[1], xmax: region.box[2], zmax: region.box[3] } : b, nx = THREE.MathUtils.clamp(controls.target.x + vel.x * dt, m.xmin, m.xmax) - controls.target.x, nz = THREE.MathUtils.clamp(controls.target.z + vel.z * dt, m.zmin, m.zmax) - controls.target.z;
     controls.target.x += nx; controls.target.z += nz; camera.position.x += nx; camera.position.z += nz;
   };
   try { buildSeaside(scene, world.S, APP); hooks.tick.push((sdt, dt) => updateSeaside(APP, camera, dt)); } catch (e) { console.error('beaches not built', e); }
+  try { await loadRegion('?v=' + (window.BTEL_V || '')); APP.region = buildRegion(scene, world.S, APP); } catch (e) { console.error('region map not loaded', e); }
   hooks.tick.push(() => APP.life.people.folk.end());      // after everybody has been placed
   let last = performance.now();
   const frame = now => {
@@ -348,11 +349,11 @@ async function boot() {
     { const nm = env.minutes + dt * env.rate / 60; if (nm >= 1440 && env.day != null) env.day = (env.day + 1) % 7; env.minutes = nm % 1440; }      // past midnight: the next weekday
     for (const f of hooks.tick) f(dt * Math.min(env.rate, 60), dt);
     const lock = APP.camLock; if (!lock) { slide(dt); controls.update(); }
-    const ty = hAt(controls.target.x, controls.target.z) + 1.5; if (!APP.follow && !APP.planes?.chase) controls.target.y += (ty - controls.target.y) * 0.1;
-    const gy = hAt(camera.position.x, camera.position.z) + 3; if (!lock && camera.position.y < gy) camera.position.y = gy;
-    const nearWant = THREE.MathUtils.clamp(Math.min(camera.position.y - gy + 3, camera.position.distanceTo(controls.target) * 0.25) * 0.2, 0.4, 40);
+    const ty = landAt(controls.target.x, controls.target.z) + 1.5; if (!APP.follow && !APP.planes?.chase) controls.target.y += (ty - controls.target.y) * 0.1;
+    const gy = landAt(camera.position.x, camera.position.z) + 3; if (!lock && camera.position.y < gy) camera.position.y = gy;
+    const nearWant = THREE.MathUtils.clamp(Math.min(camera.position.y - gy + 3, camera.position.distanceTo(controls.target) * 0.25) * 0.2, 0.4, 400);
     if (!lock && Math.abs(nearWant - camera.near) > camera.near * 0.15) { camera.near = nearWant; camera.updateProjectionMatrix(); }
-    updateSun(); if (APP.tunnelDark > 0.01) { const k = 1 - 0.62 * APP.tunnelDark * (1 - 0.7 * env.night); sun.intensity *= 1 - APP.tunnelDark; hemi.intensity *= k; scene.environmentIntensity *= k; } updateShadow(); tiles.update(camera); hudClock();
+    updateSun(); if (APP.tunnelDark > 0.01) { const k = 1 - 0.62 * APP.tunnelDark * (1 - 0.7 * env.night); sun.intensity *= 1 - APP.tunnelDark; hemi.intensity *= k; scene.environmentIntensity *= k; } scene.fog.density *= Math.min(1, 6500 / Math.max(6500, camera.position.y + camera.position.distanceTo(controls.target) * 0.6)); region.update?.(env.night); updateShadow(); tiles.update(camera); hudClock();
     const dist = camera.position.distanceTo(controls.target);
     tilt.uniforms.strength.value += ((env.tilt && !lock ? pick(15, 10, 8) * innerHeight * renderer.getPixelRatio() / 1080 : 0) - tilt.uniforms.strength.value) * 0.15;
     tilt.uniforms.sat.value = env.tilt && !lock ? 1.22 : 1.06;
