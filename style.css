@@ -217,3 +217,4 @@ select { -webkit-appearance: none; appearance: none; }
 #buttons .pl-open { border-color: #f2c200; color: #f2c200; } #buttons .pl-open.on { color: #111; }
 #ridebar { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 11; display: flex; gap: 8px; align-items: center; } #ridebar[hidden], body.menu-open #ridebar { display: none; } #ridebar span { background: rgba(12,16,22,.8); border-radius: 5px; padding: 7px 12px; font-size: 13px; color: #f2c200; }
 #ridebar button { background: rgba(12,16,22,.8); color: #dfe4ea; border: 1px solid #3a4656; border-radius: 5px; padding: 6px 12px; font-size: 13px; cursor: pointer; } .touch #ridebar button { min-height: 40px; }
+body.riding #views { display: none; }

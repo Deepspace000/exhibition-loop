@@ -1,6 +1,6 @@
 # Brisbane Trains: Exhibition Loop
 
-A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane, Roma Street, Central, Fortitude Valley, Bowen Hills, the Exhibition loop, the Doomben line and the Airport line, with the city and suburbs around it at real size.
+A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane, Roma Street, Central, Fortitude Valley, Bowen Hills, the Exhibition loop, the Doomben line, the Airport line and the Shorncliffe line, with the city and suburbs around it at real size.
 
 **Play it:** open the GitHub Pages link for this repository in Chrome or Edge on a PC with a decent graphics card.
 
@@ -37,6 +37,10 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 - The raised railway beside Grey Street, with South Brisbane and South Bank stations, the 1891 station building, and the Convention and Exhibition Centre.
 - Double click (or double tap) anywhere on the map to go there.
 - Crowds and traffic that follow the time and day: packed trains and full platforms in the weekday peaks, busy footpaths at lunch, a very busy Friday night in Fortitude Valley, and empty streets at 3 am. Pick the day and jump to a time from the panel.
+- The Shorncliffe line: Northgate, Virginia, Bindha, Banyo, Nudgee, Boondall, North Boondall, Deagon, Sandgate and Shorncliffe, with their suburbs, roads, level crossings, station car parks, Sandgate Town Hall, the Entertainment Centre and Shorncliffe Pier. The houses and trees of these suburbs load when you come near.
+- Go to a place (L): jump to any train, station, suburb, park or popular place, or sit inside 41 kinds of cars, trucks, buses, emergency vehicles and motorbikes, each with a dashboard that works.
+- Hire scooters in the inner city. Walk up to one and press Enter, or pick one from the menu, and ride it anywhere.
+- Ducks on the lakes, lagoons and creeks.
 - Walk inside any train, get off at a station, walk the platforms and the streets, and get on another train. Cars stop for you.
 - Level crossings with flashing lights and boom gates: Zillman Road at Hendra, Nudgee Road near Doomben, one on the Exhibition line at Mayne and two on sidings, where a works locomotive crosses. Cars wait at the stop line.
 - Works on an iPad in Safari (iPadOS 16.4 or newer) with a lighter picture that loads by itself. One finger turns the view, two fingers move the map and zoom, and a round stick on the screen walks. Share, then Add to Home Screen, opens it full screen.
@@ -48,7 +52,8 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 | Key | Action |
 | --- | --- |
 | Left drag / right drag / middle drag / wheel | Turn around a place / look around from where you are / move the map / zoom |
-| L | Follow a loop train and stay on it |
+| L | Go to a place |
+| Enter | Walking: ride the scooter beside you. Riding: get off |
 | W A S D or arrows | Move the map (Shift is faster). In the "Walk inside" view: walk through the train, and get off when the doors are open at a station. In the "Walk freely" view: walk anywhere, and into any open train door to get on (Shift runs) |
 | E | In "Walk freely": go between the street and the nearest platform |
 | G / R / N | Signal IDs / run numbers / station names |
