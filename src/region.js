@@ -7,7 +7,15 @@ const FS = 50, SEA = 0.12; let J = null, G = null;      // FS: the finer step be
 const ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const wide = (x, z) => { if (!G) return 0; const u = Math.max(0, Math.min(G.nx - 1.001, (x - G.x0) / G.c)), v = Math.max(0, Math.min(G.nz - 1.001, (z - G.z0) / G.c)), i = u | 0, j = v | 0, a = u - i, b = v - j, H = G.H, o = j * G.nx + i; return ((H[o] * (1 - a) + H[o + 1] * a) * (1 - b) + (H[o + G.nx] * (1 - a) + H[o + G.nx + 1] * a) * b) / 10; };
 // the height of the ground anywhere, also outside the built part
-export const landAt = (x, z) => !G || inMap(x, z) ? hAt(x, z) : Math.max(SEA, wide(x, z));
+export const landAt = (x, z) => !G || inMap(x, z) ? hAt(x, z) : Math.max(SEA, F ? surf(x, z) : wide(x, z));
+// the height of the drawn ground itself: its triangles, coarse ones far out and small ones beside the built part
+let F = null; export const fineAt = (x, z) => !!F && F.near.has(Math.floor((z - G.z0) / G.c) * G.nx + Math.floor((x - G.x0) / G.c));
+export function surf(x, z) {
+  const i = Math.max(0, Math.min(G.nx - 2, Math.floor((x - G.x0) / G.c))), j = Math.max(0, Math.min(G.nz - 2, Math.floor((z - G.z0) / G.c))), k = j * G.nx + i; let a, b, p, s, t, o;
+  if (F && F.near.has(k)) { const u = (x - F.X0) / FS, v = (z - F.Z0) / FS, A = Math.floor(u), B = Math.floor(v); a = u - A; b = v - B; p = F.h(A, B); s = F.h(A + 1, B); t = F.h(A, B + 1); o = F.h(A + 1, B + 1); }
+  else { a = (x - G.x0) / G.c - i; b = (z - G.z0) / G.c - j; const H = G.H; p = H[k] / 10; s = H[k + 1] / 10; t = H[k + G.nx] / 10; o = H[k + G.nx + 1] / 10; }
+  return a + b <= 1 ? p + (s - p) * a + (t - p) * b : o + (t - o) * (1 - a) + (s - o) * (1 - b);
+}
 export const region = { get box() { return J?.box; }, get data() { return J; }, names: true };
 export async function loadRegion(v = '') {
   const [j, h, map] = await Promise.all([fetch('data/region.json' + v).then(r => r.json()), fetch('data/region.hgt' + v).then(r => r.arrayBuffer()), new THREE.TextureLoader().loadAsync('data/region.webp' + v)]);
@@ -21,16 +29,17 @@ function ground(S) {
   const dist = new Map(); for (let n = 0; n < q.length; n++) { const k = q[n], d = D[k]; if (d > 400) continue; const i = k % nx, j = (k - i) / nx; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + u, c = j + v; if (a < 0 || c < 0 || a >= nx || c >= nz) continue; const m = at(a, c); if (D[m] > d + FS) { D[m] = d + FS; E[m] = E[k]; q.push(m); } } } void dist;
   const P = [], UV = [], I = [], w = (G.nx - 1) * G.c, h = (G.nz - 1) * G.c, push = (x, y, z) => { P.push(x, y, z); UV.push((x - G.x0) / w, (z - G.z0) / h); return P.length / 3 - 1; }, coarse = new Map(), fine = new Map();
   const cn = (i, j) => { const k = j * G.nx + i; let n = coarse.get(k); if (n === undefined) coarse.set(k, n = push(G.x0 + i * G.c, G.H[k] / 10, G.z0 + j * G.c)); return n; };
-  const fn = (i, j) => { const k = at(i, j); let n = fine.get(k); if (n === undefined) { const x = X0 + i * FS, z = Z0 + j * FS, d = D[k], r = wide(x, z); fine.set(k, n = push(x, d === 0 ? Math.min(E[k] || 1e9, hAt(x, z)) - 1.5 : d > 320 ? r : E[k] < 0.5 && r < 2 ? r : THREE.MathUtils.lerp(Math.max(E[k], SEA) - 0.2, r, ss(0, 300, d)), z)); } return n; };
+  const fh = (i, j) => { const k = at(i, j), x = X0 + i * FS, z = Z0 + j * FS, d = D[k], r = wide(x, z); return d === 0 ? Math.min(E[k] || 1e9, hAt(x, z)) - 1.5 : d > 320 ? r : E[k] < 0.5 && r < 2 ? r : THREE.MathUtils.lerp(Math.max(E[k], SEA) - 0.2, r, ss(0, 300, d)); }, fn = (i, j) => { const k = at(i, j); let n = fine.get(k); if (n === undefined) fine.set(k, n = push(X0 + i * FS, fh(i, j), Z0 + j * FS)); return n; };
+  F = { X0, Z0, h: fh, near: new Set() };
   const R = G.c / FS; for (let j = 0; j < G.nz - 1; j++) for (let i = 0; i < G.nx - 1; i++) {
     const a = Math.round((G.x0 + i * G.c - X0) / FS), c = Math.round((G.z0 + j * G.c - Z0) / FS); let near = false; if (a >= 0 && c >= 0 && a + R < nx && c + R < nz) for (let v = 0; v <= R && !near; v++) for (let u = 0; u <= R; u++) if (D[at(a + u, c + v)] <= 320) { near = true; break; }
     if (!near) { const p = cn(i, j), s = cn(i + 1, j), t = cn(i, j + 1), o = cn(i + 1, j + 1); I.push(p, t, s, s, t, o); continue; }
-    for (let v = 0; v < R; v++) for (let u = 0; u < R; u++) { const A = a + u, B = c + v, z = (x, y) => D[at(x, y)] === 0 && !(E[at(x, y)]); if (z(A, B) && z(A + 1, B) && z(A, B + 1) && z(A + 1, B + 1)) continue; const p = fn(A, B), s = fn(A + 1, B), t = fn(A, B + 1), o = fn(A + 1, B + 1); I.push(p, t, s, s, t, o); }
+    F.near.add(j * G.nx + i); for (let v = 0; v < R; v++) for (let u = 0; u < R; u++) { const A = a + u, B = c + v, z = (x, y) => D[at(x, y)] === 0 && !(E[at(x, y)]); if (z(A, B) && z(A + 1, B) && z(A, B + 1) && z(A + 1, B + 1)) continue; const p = fn(A, B), s = fn(A + 1, B), t = fn(A, B + 1), o = fn(A + 1, B + 1); I.push(p, t, s, s, t, o); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(new THREE.Uint32BufferAttribute(I, 1)); g.computeVertexNormals(); return g;
 }
 // ---- strips that keep the same width on the screen. Over the built part they show only from high up.
-const uni = { uHigh: { value: 0 }, uNight: { value: 0 } };
+export const uni = { uHigh: { value: 0 }, uNight: { value: 0 } };
 function strip(list, k, lo, hi, up, order) {
   const P = [], N = [], C = [], I = [], col = new THREE.Color();
   for (const [pts, hex] of list) {
@@ -59,12 +68,13 @@ export function buildRegion(scene, S, APP) {
     const cam = APP.camera, k = Math.min(2, devicePixelRatio || 1); if (W !== innerWidth || H !== innerHeight) { W = innerWidth; H = innerHeight; cv.width = W * k; cv.height = H * k; } c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H); if (!on) return;
     const p = cam.position, hi = p.y - landAt(p.x, p.z), f = H / 2 / Math.tan(cam.fov * Math.PI / 360), boxes = [], free = (x0, y0, x1, y1) => { for (const b of boxes) if (x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]) return false; boxes.push([x0, y0, x1, y1]); return true; }; let n = 0; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (const q of A) {
-      if (q.inn && hi < (q.t === 'stn' ? 900 : 450)) continue; const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), px = q.r * f / d; if (px < (q.t === 'stn' ? 7 : 15) || d > 160000) continue; v.set(q.x, q.y, q.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const x = (v.x + 1) * W / 2, y = (1 - v.y) * H / 2;
+      if (q.inn && hi < (q.t === 'stn' ? 900 : 450)) continue; const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), px = q.r * f / d; if (px < (q.t === 'stn' ? 7 : 15) || d > 160000 || hi < 700 && d > 7000 + hi * 30) continue; v.set(q.x, q.y, q.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue; const x = (v.x + 1) * W / 2, y = (1 - v.y) * H / 2;
       if (q.t === 'stn') { const r = Math.max(2.6, Math.min(5.5, px * 0.2)); c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = '#fff'; c.fill(); c.lineWidth = r * 0.55; c.strokeStyle = q.hex; c.stroke(); if (px < 17) continue; c.font = '600 11px system-ui, sans-serif'; const w = c.measureText(q.n).width; if (!free(x + 5, y - 7, x + 13 + w, y + 7)) continue; c.textAlign = 'left'; c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.85)'; c.strokeText(q.n, x + 9, y); c.fillStyle = '#16212b'; c.fillText(q.n, x + 9, y); c.textAlign = 'center'; }
       else { const sea = q.t === 'sea' || q.t === 'bay', sz = q.t === 'sea' ? Math.min(30, 14 + px / 60) : Math.max(10.5, Math.min(sea ? 18 : 17, 8 + px * 0.06)); c.font = `${sea ? 'italic 500' : '600'} ${sz.toFixed(1)}px system-ui, sans-serif`; const w = c.measureText(q.n).width / 2 + 3; if (!free(x - w, y - sz * 0.65, x + w, y + sz * 0.65)) continue; c.lineWidth = 3.4; c.strokeStyle = sea ? 'rgba(20,60,86,.55)' : 'rgba(18,28,22,.72)'; c.strokeText(q.n, x, y); c.fillStyle = sea ? '#cfe6f2' : '#fff'; c.fillText(q.n, x, y); }
       if (++n > 170) break;
     }
+    region.roadNames?.(c, cam, hi, W, H, free);
   };
-  region.update = night => { const cam = APP.camera, p = cam.position, hi = p.y - landAt(p.x, p.z); uni.uHigh.value = ss(2200, 4200, hi); uni.uNight.value = night; const mode = APP.views?.mode, show = region.names && (!mode || mode === 'orbit') && !APP.ride?.now && !document.body.classList.contains('menu-open'); wait--; if (show === on && wait > 0 && last.equals(cam.matrixWorld)) return; on = show; wait = 40; last.copy(cam.matrixWorld); draw(); };
+  region.update = night => { const cam = APP.camera, p = cam.position, hi = p.y - landAt(p.x, p.z); uni.uHigh.value = ss(2200, 4200, hi); uni.uNight.value = night; edge.material.opacity = 0.28 + 0.52 * ss(700, 2600, hi); const mode = APP.views?.mode, show = region.names && (!mode || mode === 'orbit') && !APP.ride?.now && !document.body.classList.contains('menu-open'); wait--; if (show === on && wait > 0 && last.equals(cam.matrixWorld)) return; on = show; wait = 40; last.copy(cam.matrixWorld); draw(); };
   return region;
 }
