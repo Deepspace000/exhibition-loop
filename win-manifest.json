@@ -1,5 +1,5 @@
 {
- "version": "0.24.1",
+ "version": "0.24.2",
  "shell": 1,
  "files": {
   "data/airfield.json": {
@@ -64,7 +64,7 @@
   },
   "index.html": {
    "size": 8618,
-   "sha256": "373b909c9940918f7016aa59c4308849ef3c75a37cfa95fbe2465afe771d6492"
+   "sha256": "6334f40081df0fdddd81f781ec08b3f61d8bfb8e81122aae7c9cf66483ac4595"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -575,12 +575,12 @@
    "sha256": "c11ff106520b45e7bbef873b4aca4c94c50edae206ecfa4710441cd17b42e270"
   },
   "src/bridges.js": {
-   "size": 36855,
-   "sha256": "5a416fd24ec688c22b7a2ff3790b8076b8cca837f6703ecdd35150dcb6829819"
+   "size": 36868,
+   "sha256": "0e3cec1b0fea557389c2462d19ba90d1e7d382ab7746cea2c98b2c258082ec34"
   },
   "src/buildings.js": {
-   "size": 52533,
-   "sha256": "cafbdad7ac9d40524254cb6b9edf0971c2379fe509450e84d4e71d7def2b1827"
+   "size": 52545,
+   "sha256": "adb781e6d764d2a7834868fa8b87ae5237cfccd99a97287345b5c2561a463740"
   },
   "src/buses.js": {
    "size": 23845,
@@ -651,8 +651,8 @@
    "sha256": "16d002ee5b14403e49be64384d9f2776190122b266494f817e46670e27f55c88"
   },
   "src/green.js": {
-   "size": 40812,
-   "sha256": "ec7ebb3bd859c4c81cfdac2a0d152f856e31c1d4463ac8f043144a9e2e1d4811"
+   "size": 40824,
+   "sha256": "6983d461024441b1c8a57da5279ef65bafdcf334fe0ad7ee76e791059722a6f4"
   },
   "src/groundpack.js": {
    "size": 2286,
@@ -671,8 +671,8 @@
    "sha256": "3e7476134bbfe79ac2208eaa5388ef7d5aca171977a9f0270495f2adcfe81d32"
   },
   "src/kerbside.js": {
-   "size": 19446,
-   "sha256": "dab5d02241b06ea714526fc267b607186f30ec209ed576844bba1c61e2f17514"
+   "size": 19541,
+   "sha256": "1bcb1c155cd191b60ecac935dcab81c648e03afcc05523d9391cd26d345445ec"
   },
   "src/lampcolour.js": {
    "size": 1192,
@@ -707,8 +707,8 @@
    "sha256": "329adf482abdf5de456c8a38936735eeeeb6c4bc2c6ba745a9239d947968d71c"
   },
   "src/main.js": {
-   "size": 41954,
-   "sha256": "329fefcbafe49b3c1ee1439fdbeb3b876e697ccaac42b4f6a9a540f5141a0826"
+   "size": 42019,
+   "sha256": "b95aca332014085caa7d9ca0ecf8051788e29093624535de8dba728fdeedc6e2"
   },
   "src/mall.js": {
    "size": 18498,
@@ -743,8 +743,8 @@
    "sha256": "d56bde001c1de56b354ac0f70d9efccef715f08f8fe871b773a1e69741c45c20"
   },
   "src/places.js": {
-   "size": 9136,
-   "sha256": "c0c87fb8f952afa35e7d6664e482a563cdbb429e5af4b1bee6c588ff22e5c582"
+   "size": 9174,
+   "sha256": "5928a2d19ae6e9a8ae4e7d567235f88ce533889487adc122e5ef5cdffdcf037c"
   },
   "src/planes.js": {
    "size": 16095,
@@ -755,20 +755,20 @@
    "sha256": "1eab39c7251cccbeb5fe66ccdab6cba88814dd97ae39011446b1c1d3302296ab"
   },
   "src/powerlines.js": {
-   "size": 8937,
-   "sha256": "2cb25f1863b690d6fe0c8c19c5143bd64aae9e71ea5808d856ffcf2a5bdfbefa"
+   "size": 8951,
+   "sha256": "e072d63abb9ee6aa56ec10f63c94acb3d52be827c23d96ea43c61d78f3e24943"
   },
   "src/racecourse.js": {
    "size": 7863,
    "sha256": "e8d0fb399e119d56c6793349e7611a1119bf218eb30e852703120a5620411bdd"
   },
   "src/railclear.js": {
-   "size": 4296,
-   "sha256": "27aa7eac71cb4b526689e1149081fa31df8ad383f0d7f1b67a5f02751ff53d45"
+   "size": 4746,
+   "sha256": "3d8b92b4a597f07acf5b2ce4f3d1f67b15c6aa5e6aa065cfcc91544c0e546362"
   },
   "src/ride.js": {
-   "size": 7850,
-   "sha256": "6e83e14c91a8963c781d2c7f2be4a60ac5e13ba053d2c6e4262242f705afb414"
+   "size": 7927,
+   "sha256": "dc038d5d5029f383537b0581c88c2c8e66b2b941c19da64e9854fd92ee6512bc"
   },
   "src/river.js": {
    "size": 11900,
@@ -819,8 +819,8 @@
    "sha256": "6de8bd784d5036eb96fb64bd3784fa50505af2a3156ed671d397a49cba6ec282"
   },
   "src/stations.js": {
-   "size": 78107,
-   "sha256": "1d371f562f1d6c08fe5cf11da224c7d1cf9ed134b60fb15e977f877782b2a37d"
+   "size": 78228,
+   "sha256": "199b97ad39bb63d5b83a54471999ea8046cd4fe22a20981e87b9399ffc01bfb7"
   },
   "src/stepaside.js": {
    "size": 7125,
@@ -855,8 +855,8 @@
    "sha256": "cf684db7b28c839ea8829b4af354e98015192cf0ffdc30a7ff2de0ae9e2ceacd"
   },
   "src/track.js": {
-   "size": 10476,
-   "sha256": "13a145624ebd808105589c01d8dc9d64d091303aaa023a396c13cd3c7452bb92"
+   "size": 10502,
+   "sha256": "0792fe8af9355bc61b67ae2e4a8003e9c8f883c628b1edfdee631b6be50c9cbb"
   },
   "src/traininfo.js": {
    "size": 11412,
