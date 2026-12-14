@@ -22,7 +22,7 @@ export function buildSigns(scene, S, railPts) {
   const nearestRail = (x, z) => { let b = null, bd = 1e9; for (const p of railPts) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < bd) { bd = d; b = p; } } return b; };
   const seen = new Set();
   S.buildings.forEach(b => {
-    if (!b.n || b.p.length < 3 || seen.has(b.n)) return; seen.add(b.n);
+    if (!b.n || b.p.length < 3 || seen.has(b.n) || /^Building \d+$/.test(b.n)) return; seen.add(b.n);
     let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length;
     const rp = nearestRail(cx, cz); let best = null;
     for (let i = 0; i < b.p.length; i++) {

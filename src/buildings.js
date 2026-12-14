@@ -5,6 +5,7 @@ import { hAt, rng, resample } from './world.js';
 import { suburbHouse, suburbSpecial } from './suburbs.js';
 import { placeLandmarks, buildLandmarks } from './landmarks.js';
 import { SQ, sqKey, sqBox } from './squares.js';
+import { isKelvinTower, kelvinTower } from './kelvintowers.js';
 
 let MATS = null;      // the two building materials, made once and shared by every square
 
@@ -52,6 +53,19 @@ const KGV = {
   'Skyview': ['#f3f3f0', '#c9d0d2', '#eceeee'], 'Horizons': ['#f1f0ec', '#c4cbcd', '#eceeee'], 'Vista': ['#eeece5', '#b8bfc2', '#eceeee'], 'Binary Apartments': ['#ecebe6', '#7d8487', '#e2e4e4'], 'Edenview Apartments': ['#efeee9', '#b9c2c4', '#eceeee'],
   'Queensland Academy for Creative Industries': ['#b4453a', '#e2ded6', '#a33a33'], 'The Works': ['#a7abac', '#5c6265', '#c9cccc'], 'The Hub': ['#b7b9b7', '#62686b', '#c9cccc'],
 };
+// Two buildings that share a wall line (a tower above a shopping centre, or a part mapped twice) would flicker where both walls are drawn in one plane.
+// For the higher building: where the lower one covers the whole of that wall, start above it; where it covers only a part, stand 12 cm further out. Returns 'building|x,z|x,z' -> { up } or { out }.
+const wallKey = (i, a, q) => `${i}|${a[0]},${a[1]}|${q[0]},${q[1]}`;
+function sharedWalls(S) {
+  if (S._shared) return S._shared; const fix = S._shared = new Map(), G = new Map(), E = [], C = 8;
+  S.buildings.forEach((b, i) => { let p = b.p; if (p.length < 3) return; if (p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p = p.slice(0, -1); let A = 0; for (let k = 0; k < p.length; k++) { const q = p[(k + 1) % p.length]; A += p[k][0] * q[1] - q[0] * p[k][1]; } if (A < 0) p = p.slice().reverse();
+    for (let k = 0; k < p.length; k++) { const a = p[k], q = p[(k + 1) % p.length], L = Math.hypot(q[0] - a[0], q[1] - a[1]); if (L < 1) continue; const e = { i, a, q, L, tx: (q[0] - a[0]) / L, tz: (q[1] - a[1]) / L }; E.push(e); let last = ''; for (let s = 0; s <= L; s += 4) { const key = Math.floor((a[0] + e.tx * s) / C) + ',' + Math.floor((a[1] + e.tz * s) / C); if (key === last) continue; last = key; let g = G.get(key); if (!g) G.set(key, g = []); g.push(e); } } });
+  const top = b => b.p.reduce((s, q) => s + hAt(q[0], q[1]), 0) / b.p.length + b.h;
+  for (const e of E) { const b = S.buildings[e.i], mx = (e.a[0] + e.q[0]) / 2, mz = (e.a[1] + e.q[1]) / 2, ci = Math.floor(mx / C), cj = Math.floor(mz / C); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const g of G.get((ci + i) + ',' + (cj + j)) || []) {
+    if (g.i === e.i || e.tx * g.tx + e.tz * g.tz < 0.999 || Math.abs((mz - g.a[1]) * g.tx - (mx - g.a[0]) * g.tz) > 0.12) continue; const o = S.buildings[g.i]; if (o.h > b.h || o.h === b.h && g.i > e.i) continue;
+    const f = q => (q[0] - g.a[0]) * g.tx + (q[1] - g.a[1]) * g.tz, s0 = f(e.a), s1 = f(e.q); if (s1 < 0.3 || s0 > g.L - 0.3) continue; fix.set(wallKey(e.i, e.a, e.q), s0 > -0.4 && s1 < g.L + 0.4 ? { up: top(o) } : { out: 0.12 }); } }
+  return fix;
+}
 export function buildBuildings(scene, S) {
   const sets = { main: new Buf(SQ.only ? 16 : 1 << 22), over: new Buf(SQ.only ? 16 : 1 << 22) }, col = new THREE.Color();      // the hand-built landmarks: always loaded
   const sq = new Map(), setOf = (x, z, over) => { const k = sqKey(x, z) + (over ? '|over' : '|main'); let B = sq.get(k); if (!B) sq.set(k, B = new Buf(1 << 16)); return B; };      // everything else: one set per map square
@@ -78,9 +92,10 @@ export function buildBuildings(scene, S) {
     if (top) poly(c.map(q => [q[0], y1, q[1]]), hex, st);
   };
   let accent = null;                          // second wall colour on about a third of the faces
-  const walls = (p, y0, y1, hex, st, cellW) => {
+  let cur = -1; const shared = sharedWalls(S), walls = (p, yLow, y1, hex, st, cellW) => {
     for (let i = 0; i < p.length; i++) {
-      const a = p[i], q = p[(i + 1) % p.length], L = Math.hypot(q[0] - a[0], q[1] - a[1]); if (L < 0.05) continue;
+      let a = p[i], q = p[(i + 1) % p.length], y0 = yLow; const L = Math.hypot(q[0] - a[0], q[1] - a[1]); if (L < 0.05) continue;
+      const fx = shared.get(wallKey(cur, a, q)); if (fx) { if (fx.up) { y0 = Math.max(y0, fx.up); if (y0 >= y1 - 0.05) continue; } else { const nx = (q[1] - a[1]) / L * fx.out, nz = (a[0] - q[0]) / L * fx.out; a = [a[0] + nx, a[1] + nz]; q = [q[0] + nx, q[1] + nz]; } }
       let s = st, u0 = i * (st === 1 ? 112 : 96), u1 = u0 + Math.max(1, Math.round(L / cellW)) * cellW;
       if (L < cellW * 0.55) { if (st === 1) { s = 7; u1 = u0 + L; } else { u0 += cellW * 0.03; u1 = u0; } }
       poly([[a[0], y0, a[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [a[0], y1, a[1]]], accent != null && st === 3 && L > 3 && i % 5 === 2 ? accent : hex, s, [[u0, y0 - base], [u1, y0 - base], [u1, y1 - base], [u0, y1 - base]]);
@@ -121,7 +136,7 @@ export function buildBuildings(scene, S) {
   const lines = new Map(), BX = SQ.only ? sqBox(SQ.only) : null; for (const q of S.rails) if (q.kind !== 'tunnel') for (let i = 1; i < q.p.length; i++) { const a = q.p[i - 1], e = q.p[i]; if (BX && (Math.max(a[0], e[0]) < BX.x0 - 500 || Math.min(a[0], e[0]) > BX.x1 + 500 || Math.max(a[2], e[2]) < BX.z0 - 500 || Math.min(a[2], e[2]) > BX.z1 + 500)) continue; const n = Math.ceil(Math.hypot(e[0] - a[0], e[2] - a[2]) / 4); for (let k = 0; k <= n; k++) { const f = k / n, x = a[0] + (e[0] - a[0]) * f, z = a[2] + (e[2] - a[2]) * f, g = Math.floor(x / 20) + ',' + Math.floor(z / 20); let l = lines.get(g); if (!l) lines.set(g, l = []); l.push([x, a[1] + (e[1] - a[1]) * f, z, q.kind]); } }
   const railIn = p => { const X = p.map(q => q[0]), Z = p.map(q => q[1]); let r = null; for (let i = Math.floor(Math.min(...X) / 20); i <= Math.floor(Math.max(...X) / 20); i++) for (let j = Math.floor(Math.min(...Z) / 20); j <= Math.floor(Math.max(...Z) / 20); j++) for (const q of lines.get(i + ',' + j) || []) if (inPoly(p, q[0], q[2])) r = !r ? [q[1], q[1], q[3]] : [Math.min(r[0], q[1]), Math.max(r[1], q[1]), q[3]]; return r; };
   for (let bi = 0; bi < S.buildings.length; bi++) {
-    const b = S.buildings[bi]; let p = b.p; if (p.length < 3 || b.lm || SQ.only && SQ.only !== sqKey(p[0][0], p[0][1])) continue; if (b._o) [b.c, b.wc, b.bm, b.rs] = b._o; else b._o = [b.c, b.wc, b.bm, b.rs];      // some steps below rewrite these: start every build from the map's own values
+    const b = S.buildings[bi]; cur = bi; let p = b.p; if (p.length < 3 || b.lm || SQ.only && SQ.only !== sqKey(p[0][0], p[0][1])) continue; if (b._o) [b.c, b.wc, b.bm, b.rs] = b._o; else b._o = [b.c, b.wc, b.bm, b.rs];      // some steps below rewrite these: start every build from the map's own values
     const ra = c => b.ra || c;      // the roof colour read from the aerial photo, where there is one
     if (p.length > 3 && p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p = p.slice(0, -1);
     let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; }
@@ -150,6 +165,7 @@ export function buildBuildings(scene, S) {
       continue;
     }
 
+    if (isKelvinTower(b.n) && kelvinTower(b, p, KIT)) continue;
     if (b.sub && suburbSpecial(b, p, area, cx, cz, o, KIT)) continue;
     if (b.sub && b.sub !== 'airport' && suburbHouse(b, p, area, cx, cz, o, KIT)) { nHouse++; continue; }
     if (small) {           // ------------------------------------------------ houses
