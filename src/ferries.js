@@ -72,8 +72,8 @@ export function ferryModels() {
 
 // The lines, in the order the ferries call. Upstream and downstream ends of the CityCat line are the ends of the river on the map.
 export const LINES = [
-  { kinds: ['cat1', 'cat2', 'cat1', 'cat2', 'cat1', 'cat2', 'cat1'], stops: ['*up', 'North Quay', 'South Bank', 'QUT Gardens Point', 'Riverside', 'Howard Smith Wharves', '*down'], v: 10 },
-  { kinds: ['kitty'], stops: ['Holman Street', 'Riverside'], v: 6 }, { kinds: ['kitty'], stops: ['Dockside', '*down'], v: 6 }, { kinds: ['kitty'], stops: ['Maritime Museum', 'QUT Gardens Point'], v: 6 },
+  { kinds: ['cat1', 'cat2', 'cat1', 'cat2', 'cat1', 'cat2', 'cat1'], stops: ['*up', 'North Quay', 'South Bank', 'QUT Gardens Point', 'Riverside', 'Howard Smith Wharves', '*down'], v: 8.3 },
+  { kinds: ['kitty'], stops: ['Holman Street', 'Riverside'], v: 4.2 }, { kinds: ['kitty'], stops: ['Dockside', '*down'], v: 4.2 }, { kinds: ['kitty'], stops: ['Maritime Museum', 'QUT Gardens Point'], v: 4.2 },
 ];
 // grid = { nx, nz, dist, cell, x0, z0 }: cells from the bank. docks = name -> { x, z, hx, hz } (hx, hz = along the pontoon)
 export function buildLines(grid, docks) {
@@ -114,7 +114,7 @@ export function buildTerminals(scene, docks, hAt, isLand) {
     for (const q of Q) { q.applyMatrix4(M); P.push(q); }
     // the bridge to the bank: the shortest way to dry land
     let e = null; for (let r = 4; r < 90 && !e; r += 2) for (let k = -10; k <= 10; k++) { const b = Math.atan2(-d.out[0], -d.out[1]) + k * 0.12, x = cx + Math.sin(b) * r, z = cz + Math.cos(b) * r; if (isLand(x, z)) { e = [x + Math.sin(b) * 2, z + Math.cos(b) * 2]; break; } }
-    if (e) { const s = [cx - d.out[0] * 2.4, 1.25, cz - d.out[1] * 2.4], y = Math.max(1.4, hAt(e[0], e[1])) + 0.1, l = Math.hypot(e[0] - s[0], e[1] - s[2]), tx = (e[0] - s[0]) / l, tz = (e[1] - s[2]) / l, m = Math.max(2, Math.round(l / 2.4)), at = (f, o, h) => [s[0] + tx * l * f - tz * o, s[1] + (y - s[1]) * f + h, s[2] + tz * l * f + tx * o]; 
+    if (e) { const s = [cx - d.out[0] * 2.4, 1.25, cz - d.out[1] * 2.4], y = Math.max(1.4, hAt(e[0], e[1])) + 0.1, l = Math.hypot(e[0] - s[0], e[1] - s[2]), tx = (e[0] - s[0]) / l, tz = (e[1] - s[2]) / l, m = Math.max(2, Math.round(l / 2.4)), at = (f, o, h) => [s[0] + tx * l * f - tz * o, s[1] + (y - s[1]) * f + h, s[2] + tz * l * f + tx * o]; d.br = { s, e: [e[0], y, e[1]] }; 
       P.push(tint(strip(at(0, -1.2, 0), at(1, -1.2, 0), at(1, 1.2, 0), at(0, 1.2, 0)), 0xb9bcb8), tint(strip(at(0, -1.2, -0.25), at(1, -1.2, -0.25), at(1, 1.2, -0.25), at(0, 1.2, -0.25)), GR));
       for (const o of [-1.2, 1.2]) { P.push(rod(at(0, o, 0), at(1, o, 0), 0.1, WH), rod(at(0, o, 2.3), at(1, o, 2.3), 0.07, WH), rod(at(0, o, 1.05), at(1, o, 1.05), 0.04, WH)); for (let i = 0; i <= m; i++) { P.push(rod(at(i / m, o, 0), at(i / m, o, 2.3), 0.05, WH)); if (i < m) P.push(rod(at(i / m, o, i % 2 ? 2.3 : 0), at((i + 1) / m, o, i % 2 ? 0 : 2.3), 0.04, WH)); } }
       for (let f = 14 / l; f < 0.95; f += 14 / l) { const q = at(f, 0, 0); P.push(rod([q[0], -4, q[2]], [q[0], q[1] - 0.2, q[2]], 0.3, 0x6c7377)); } }

@@ -32,6 +32,7 @@ import { buildPower } from './powerlines.js';
 import { buildRoadMarks } from './roadpaint.js';
 import { buildKerbside } from './kerbside.js';
 import { loadFleet, fleetNight } from './vehicles.js';
+import { loadRiver, riverNight } from './riverboats.js';
 import { buildBridges } from './bridges.js';
 import { loader, initShell, peekClock } from './shell.js';
 import { buildParkland } from './parkland.js';
@@ -244,7 +245,7 @@ async function boot() {
   let mall = null; try { mall = await import('./mall.js'); mall.mallTrees(world.S); } catch (e) { console.error('mall not loaded', e); }
   const green = APP.green = buildGreen(scene, world.S);
   await step('Traffic and people', 0.86);
-  await loadPeople(); APP.fleet = await loadFleet();
+  await loadPeople(); APP.fleet = await loadFleet(); await loadRiver();
   const xing = APP.crossings = buildCrossings(scene, world.S, APP);
   uberPlaces([-100, 1450, 950], [7600, -5400, 2300]);      // ride-share cars keep mostly to the city centre and the airport
   APP.life = { signs: buildSigns(scene, world.S, railPts), traffic: buildTraffic(scene, world.S, pick(4600, 2800, 1500), APP.roadsigns = buildRoadSigns(scene, world.S, green), xing), people: buildPeople(scene, world.S, stationOf, green) };
@@ -350,7 +351,7 @@ async function boot() {
     tilt.uniforms.band.value = THREE.MathUtils.clamp(0.07 + dist / 9000, 0.07, 0.3);
     bloom.strength = 0.22 + 0.34 * env.night; bloom.radius = 0.45 + 0.3 * env.night; bloom.threshold = 1.05 - 0.1 * env.night;
     platformLamps.mat.color.setRGB(5 * env.night, 4.4 * env.night, 3.2 * env.night);
-    lifeMats.head.color.setRGB(6 * env.night + 0.9, 5.6 * env.night + 0.9, 4.6 * env.night + 0.85); lifeMats.tail.color.setRGB(4 * env.night + 0.5, 0.02, 0.02); fleetNight(env.night); ferryMats.glass.emissiveIntensity = 0.7 * env.night; ferryMats.label?.color.setScalar(0.85 - 0.6 * env.night); if (lifeMats.bus) lifeMats.bus.emissiveIntensity = 0.85 * env.night;
+    lifeMats.head.color.setRGB(6 * env.night + 0.9, 5.6 * env.night + 0.9, 4.6 * env.night + 0.85); lifeMats.tail.color.setRGB(4 * env.night + 0.5, 0.02, 0.02); fleetNight(env.night); riverNight(env.night); ferryMats.glass.emissiveIntensity = 0.7 * env.night; ferryMats.label?.color.setScalar(0.85 - 0.6 * env.night); if (lifeMats.bus) lifeMats.bus.emissiveIntensity = 0.85 * env.night;
     for (const m of signMats) m.emissiveIntensity = 0.55 * env.night;
     for (const g of nightGlow) g[0].emissiveIntensity = g[1] * env.night;
     streetLamps.mat.color.setScalar(6 * env.night); lampLight.lampOn.value = env.night > 0.15 ? 5 * env.night : 0;

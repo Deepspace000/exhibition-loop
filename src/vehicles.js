@@ -65,10 +65,10 @@ export function swapPatch(mat, swap) {      // adds only the near/far rule to a 
   const key = 'swap|' + (mat.customProgramCacheKey ? mat.customProgramCacheKey() : ''); mat.customProgramCacheKey = () => key; mat.userData.uSwap = uSwap; return mat;
 }
 export const swapDepth = swap => swapPatch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), swap);      // the same rule for the shadows
-export function fleetMaterial(swap = 0, lights = true) {      // lights: false for parked cars, whose lamps stay off
+export function fleetMaterial(swap = 0, lights = true) {      // lights: false for parked cars, whose lamps stay off; { head } gives the lamp corners another light (boat cabins)
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.5, metalness: 0, clearcoat: 0.9, clearcoatRoughness: 0.12 }), uSwap = { value: swap };
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uHead: lights ? fleetU.uHead : { value: new THREE.Color(0, 0, 0) }, uTail: lights ? fleetU.uTail : { value: new THREE.Color(0, 0, 0) }, uEye: fleetU.uEye, uSwap });
+    Object.assign(sh.uniforms, { uHead: lights === true ? fleetU.uHead : lights?.head || { value: new THREE.Color(0, 0, 0) }, uTail: lights === true ? fleetU.uTail : { value: new THREE.Color(0, 0, 0) }, uEye: fleetU.uEye, uSwap });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aS; varying vec4 vS; uniform float uSwap; uniform vec3 uEye;')
       .replace('#include <color_vertex>', '#include <color_vertex>\n vS = aS; if (aS.w < 0.125 || aS.w > 0.375) vColor.rgb = color.rgb;')
       .replace('#include <project_vertex>', '#include <project_vertex>' + SWAP);

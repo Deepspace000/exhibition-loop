@@ -1,9 +1,10 @@
-// River traffic: CityCat ferries calling at their terminals, cross-river ferries, powerboats, yachts under way and at moorings.
+// River traffic: CityCat ferries calling at their terminals, cross-river ferries, powerboats, yachts under way and at moorings,
+// paddlers and rowing crews by day. The boat models come from riverboats.js. Passengers walk on and off at the terminals.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { W, rng, hAt } from './world.js';
-import { makeLook, POSE } from './people.js';
-import { RIDERS, ferryModels, ferryMats, buildLines, buildTerminals } from './ferries.js';
+import { makeLook, makeStaff, POSE } from './people.js';
+import { buildLines, buildTerminals } from './ferries.js';
+import { river, riverMesh, riverDark } from './riverboats.js';
 
 const WATER_Y = 0.25, CELL = 8;
 // terminals inside the modelled area (lat, lon)
@@ -13,50 +14,6 @@ export const TERMINALS = [      // Brisbane City Council open data
   ['QUT Gardens Point', -27.47835, 153.02646], ['Maritime Museum', -27.47983, 153.02487],
 ];
 const MARINAS = [[-27.4725, 153.0385, 18], [-27.4680, 153.0312, 5], [-27.4634, 153.0372, 6]];   // Dockside marina, Riverside pontoons, Howard Smith Wharves berths
-
-const prep = (g, hex) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); const c = new THREE.Color(hex), a = new Float32Array(n.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } n.setAttribute('color', new THREE.BufferAttribute(a, 3)); n.computeVertexNormals(); return n; };
-const box = (cx, cy, cz, sx, sy, sz, hex) => { const g = new THREE.BoxGeometry(sx, sy, sz); g.translate(cx, cy, cz); return prep(g, hex); };
-function hull(outline, y0, y1, hex, cx = 0) {       // outline [[x, forward], ...] seen from above
-  const sh = new THREE.Shape(); outline.forEach((q, i) => i ? sh.lineTo(q[0], -q[1]) : sh.moveTo(q[0], -q[1]));
-  const g = new THREE.ExtrudeGeometry(sh, { depth: y1 - y0, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(cx, y0, 0); return prep(g, hex);
-}
-const boatShape = (w, L, bow = 0.3) => [[-w / 2, -L / 2], [w / 2, -L / 2], [w / 2, L / 2 - L * bow], [w * 0.2, L / 2 - L * bow * 0.35], [0, L / 2], [-w * 0.2, L / 2 - L * bow * 0.35], [-w / 2, L / 2 - L * bow]];
-const tri = (pts, hex) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); return prep(g, hex); };
-
-function crossRiver() {         // small cross-river ferry
-  const WH = 0xf4f5f6, RD = 0x0b4f9e, GL = 0x10161c, parts = [];
-  for (const s of [-1, 1]) parts.push(hull(boatShape(1.5, 12, 0.25), -0.4, 1.0, WH, s * 1.6), hull(boatShape(1.54, 11.8, 0.25), 0.4, 0.65, RD, s * 1.6));
-  parts.push(box(0, 1.1, -0.2, 4.7, 0.24, 9.6, WH), box(0, 2.1, -0.6, 4.2, 1.8, 6, WH), box(0, 2.25, -0.6, 4.24, 0.85, 5.6, GL), box(0, 3.06, -0.6, 4.5, 0.12, 6.6, 0xf2b90f));
-  return mergeGeometries(parts);
-}
-function powerboat(big) {
-  const WH = 0xf6f6f4, GL = 0x10161c, L = big ? 12.5 : 7, Bm = big ? 3.9 : 2.5, parts = [hull(boatShape(Bm, L, 0.42), -0.3, big ? 1.5 : 0.95, WH), hull(boatShape(Bm + 0.04, L - 0.2, 0.42), 0.25, 0.42, big ? 0x1d2f4f : 0xb3261e)];
-  if (big) parts.push(box(0, 2.2, -0.9, Bm - 0.7, 1.4, L * 0.45, WH), box(0, 2.3, -0.9, Bm - 0.66, 0.7, L * 0.42, GL), box(0, 3.0, -1.6, Bm - 0.5, 0.12, L * 0.42, WH), box(0, 3.5, -1.4, 1.8, 0.8, 1.6, WH), box(0, 3.6, -1.3, 1.84, 0.4, 1.5, GL));
-  else parts.push(box(0, 1.25, 0.5, Bm - 0.5, 0.6, 0.12, GL), box(0, 1.0, -0.8, Bm - 0.6, 0.12, 1.4, 0x2b3a4a), box(0, 1.15, -L / 2 + 0.25, 0.5, 0.7, 0.45, 0x1c1c1e));
-  return mergeGeometries(parts);
-}
-function cruiseBoat(red) {       // river cruise boat: two decks of windows, open top deck under a canopy
-  const WH = 0xf1f2f0, GL = 0x182028, C = red ? 0xb3231d : 0x24487c, L = red ? 24 : 34, B = red ? 7 : 8.6, parts = [hull(boatShape(B, L, 0.24), -0.5, 1.7, WH), hull(boatShape(B + 0.05, L - 0.2, 0.24), 0.7, 1.15, C)];
-  const deck = (y, l, w, z) => { parts.push(box(0, y + 1.15, z, w, 2.3, l, WH), box(0, y + 2.36, z, w + 0.5, 0.14, l + 0.8, red ? C : WH)); const n = Math.round(l / 1.9); for (let i = 0; i < n; i++) for (const s of [-1, 1]) parts.push(box(s * (w / 2 + 0.01), y + 1.35, z - l / 2 + (i + 0.5) * l / n, 0.05, 1.05, l / n - 0.45, GL)); parts.push(box(0, y + 1.35, z + l / 2 + 0.01, w - 1, 1.05, 0.05, GL)); };
-  deck(1.7, L * 0.68, B - 0.9, -L * 0.07); deck(4.15, L * 0.54, B - 1.7, -L * 0.1); const t = 6.6;
-  for (const s of [-1, 1]) { parts.push(box(s * (B / 2 - 1), t + 0.95, -L * 0.14, 0.05, 0.07, L * 0.44, 0xaab0b4)); for (let i = 0; i < 5; i++) parts.push(box(s * (B / 2 - 1.1), t + 1.1, -L * 0.14 + (i - 2) * L * 0.1, 0.09, 2.2, 0.09, 0xd9dcde)); }
-  parts.push(box(0, t + 2.2, -L * 0.14, B - 1.9, 0.12, L * 0.42, red ? C : 0xdfe6ea), box(0, t + 0.8, L * 0.12, 2.8, 1.7, 2.4, WH), box(0, t + 1, L * 0.12, 2.86, 0.8, 2.3, GL)); return mergeGeometries(parts);
-}
-function tourBoat() {            // little river tour boat: white cabin with square windows, red canopy, round fenders at the stern
-  const WH = 0xf4f3ee, GL = 0x1c252d, parts = [hull(boatShape(4.2, 15, 0.3), -0.35, 1.2, WH), hull(boatShape(4.25, 14.8, 0.3), 0.05, 0.4, 0x1f6f86), box(0, 2.15, -0.6, 3.6, 1.9, 10, WH), box(0, 3.2, -0.6, 4.1, 0.14, 11, WH)];
-  for (const s of [-1, 1]) { for (let i = 0; i < 7; i++) parts.push(box(s * 1.81, 2.35, -4.7 + i * 1.37, 0.05, 1, 1, GL)); for (let i = 0; i < 4; i++) parts.push(box(s * 1.8, 4.2, -4.6 + i * 2.6, 0.07, 1.9, 0.07, 0xd9dcde)); parts.push(box(s * 1.9, 3.95, -0.8, 0.05, 0.07, 9.6, 0xaab0b4)); }
-  for (let i = 0; i < 4; i++) { const g = new THREE.SphereGeometry(0.42, 8, 6); g.translate(-1.5 + i, 0.7, -7.7); parts.push(prep(g, 0xf6f6f2)); } parts.push(box(0, 5.2, -0.8, 4, 0.14, 9.4, 0xa8243a)); return mergeGeometries(parts);
-}
-function yacht(sails) {
-  const WH = 0xf6f6f4, parts = [hull(boatShape(3.5, 11.5, 0.5), -0.3, 1.05, WH), hull(boatShape(3.54, 11.3, 0.5), 0.2, 0.36, 0x1d2f4f), box(0, 1.35, 0.3, 2.0, 0.6, 4.2, WH), box(0, 1.4, 0.3, 2.04, 0.25, 3.6, 0x10161c)];
-  const mast = new THREE.CylinderGeometry(0.07, 0.09, 14.5, 6); mast.translate(0, 8.3, 1.2); parts.push(prep(mast, 0xc9ccce));
-  const boom = new THREE.CylinderGeometry(0.06, 0.06, 4.6, 5); boom.rotateX(Math.PI / 2); boom.translate(0, 2.5, -1.1); parts.push(prep(boom, 0xc9ccce));
-  if (sails) {
-    parts.push(tri([[0.02, 2.6, 1.1], [0.02, 2.6, -3.3], [0.02, 15.2, 1.1], [-0.02, 2.6, 1.1], [-0.02, 15.2, 1.1], [-0.02, 2.6, -3.3]], 0xf2f1ea));
-    parts.push(tri([[0.02, 1.4, 5.6], [0.02, 1.6, 1.5], [0.02, 13.2, 1.25], [-0.02, 1.4, 5.6], [-0.02, 13.2, 1.25], [-0.02, 1.6, 1.5]], 0xe9e7df));
-  } else parts.push(box(0, 2.66, -1.1, 0.22, 0.24, 4.3, 0x2f5f9e));      // sail cover
-  return mergeGeometries(parts);
-}
 
 export function buildBoats(scene, S, tip) {
   const m = W.meta, r = rng(8088), nx = Math.ceil((m.xmax - m.xmin) / CELL), nz = Math.ceil((m.zmax - m.zmin) / CELL);
@@ -76,13 +33,21 @@ export function buildBoats(scene, S, tip) {
   const stops = TERMINALS.map(t => { const p = ll(t[1], t[2]), q = nearestCell(p[0], p[1], 2, 4); return q ? { n: t[0], x: q[0], z: q[1] } : null; }).filter(Boolean);
   const flow = (x, z) => { const gx = clr(x + CELL, z) - clr(x - CELL, z), gz = clr(x, z + CELL) - clr(x, z - CELL); return Math.atan2(-gz, gx) + (Math.hypot(gx, gz) < 0.01 ? r() * 6.28 : 0); };   // heading along the bank
 
+  // m = the models of a kind (see riverboats.js), n = how many roam the river, v = speed in m/s, clr = cells kept from the bank, day = out by day only
   const KIND = {
-    cat1: { n: 0, v: 10, wake: 1 }, cat2: { n: 0, v: 10, wake: 1 }, kitty: { n: 0, v: 6, wake: 0.55 }, power: { geo: powerboat(false), n: 8, v: 8, clr: 2, wake: 0.55 }, cruiser: { geo: powerboat(true), n: 4, v: 5.5, clr: 2.5, wake: 0.7 },
-    sail: { geo: yacht(true), n: 5, v: 2.6, clr: 2.5, wake: 0.3 }, yachtM: { geo: yacht(false), n: 0, v: 0 }, powerM: { geo: powerboat(false), n: 0, v: 0 }, cruiserM: { geo: powerboat(true), n: 0, v: 0 },
-    tour: { geo: tourBoat(), n: 2, v: 3.6, clr: 2.5, wake: 0.6 }, cruise: { geo: cruiseBoat(false), n: 1, v: 3.4, clr: 4, wake: 1.1 }, cruiseM: { geo: cruiseBoat(false), n: 0, v: 0 }, partyM: { geo: cruiseBoat(true), n: 0, v: 0 }, crossM: { geo: crossRiver(), n: 0, v: 0 }, tourM: { geo: tourBoat(), n: 0, v: 0 },
+    cat1: { m: ['citycat_g1', 'citycat_g2', 'citycat_g3'], n: 0, v: 8.3, wake: 1 }, cat2: { m: ['citycat_g4'], n: 0, v: 8.3, wake: 1 }, kitty: { m: ['kittycat'], n: 0, v: 4.2, wake: 0.5 },
+    power: { m: ['tinny', 'canopy', 'fish', 'sport', 'rib'], n: 10, v: 5.25, clr: 2, wake: 0.4 }, cruiser: { m: ['motor_yacht', 'sports_cruiser'], n: 4, v: 5, clr: 2.5, wake: 0.7 },
+    sail: { m: ['sailing'], n: 3, v: 3.2, clr: 2.5, wake: 0.3 }, tour: { m: ['sightseeing'], n: 2, v: 3.6, clr: 2.5, wake: 0.7 }, paddle: { m: ['paddle_steamer'], n: 1, v: 3, clr: 4, wake: 1.1 },
+    hire: { m: ['hire'], n: 3, v: 2.1, clr: 1.8, wake: 0.25 }, house: { m: ['houseboat'], n: 1, v: 1.5, clr: 2.5, wake: 0.3 }, jet: { m: ['jetski'], n: 2, v: 7, clr: 2, wake: 0.3 },
+    paddler: { m: ['kayak1', 'kayak1', 'kayak2', 'sup1'], n: 12, v: 1.3, clr: 1.3, wake: 0.08, day: true }, rower: { m: ['shell1', 'shell4', 'shell8'], n: 8, v: 3.6, clr: 2.5, wake: 0.15, day: true },
+    moor: { n: 0, v: 0 },
   };
+  if (!river.ok) { console.warn('no river boats: the models are missing'); return { update() {}, riders() {}, count: 0 }; }
+  const pk = a => a[(r() * a.length) | 0], MD = river.models;
+  const PAL = { white: [0xf4f5f3, 0xf4f5f3, 0xe9ebe8, 0xdfe6ee, 0x1b2c4a, 0x24303a], bright: [0xd8281e, 0xf08a12, 0xf2c81a, 0x8fce2a, 0x1f8fd6, 0x15a39a, 0xe0559a, 0xf4f5f3], shell: [0xf2c81a, 0xf4f5f3, 0xb3231d, 0x1b3f8f, 0x0f5c3a, 0x6b1f2e], small: [0xf4f5f3, 0xb3261e, 0x1d4f8f, 0x1f6f66, 0xe8a41c, 0x8f979c], house: [0x2f7d62, 0x8a6a45, 0x3d5f8a, 0xe9e4d6], tug: [0xc23a1e] };
+  const palOf = m => /yacht|cruiser|sailing/.test(m) ? 'white' : /kayak|sup|jetski/.test(m) ? 'bright' : /shell/.test(m) ? 'shell' : /house/.test(m) ? 'house' : /tug/.test(m) ? 'tug' : 'small';
   // ferries: each stop is beside its pontoon, on the river side
-  const FM = ferryModels(), docks = {}; for (const k in FM) KIND[k].geo = FM[k].body;
+  const docks = {};
   for (const t of TERMINALS) {
     const p = ll(t[1], t[2]); let b = null, bd = 45; for (const q of S.piers || []) { const c = [0, 1].map(i => (Math.min(...q.p.map(a => a[i])) + Math.max(...q.p.map(a => a[i]))) / 2), d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < bd && !/Marina/.test(q.n || '')) { bd = d; b = { c, p: q.p }; } }
     let c = b ? b.c : p; { const q = nearestCell(c[0], c[1], 2.4, 99); if (q && clr(c[0], c[1]) < 2.4) c = [q[0], q[1]]; } const w = nearestCell(c[0], c[1], 5, 99); if (!w || t[0] === 'Dockside' && !b) continue; let a = flow(w[0], w[1]); const e = nearestCell(c[0], c[1], 1.5, 4); if (e) a = flow(e[0], e[1]);
@@ -92,22 +57,22 @@ export function buildBoats(scene, S, tip) {
   buildTerminals(scene, docks, hAt, (x, z) => clr(x, z) < 0.5 && hAt(x, z) > 0.8);
   const lines = buildLines({ nx, nz, dist, cell: CELL, x0: m.xmin, z0: m.zmin }, docks);
   const boats = [], deep = cells.filter(q => q[2] >= 4);
-  for (const k in KIND) for (let i = 0; i < KIND[k].n; i++) { const q = deep[(r() * deep.length) | 0]; boats.push({ K: KIND[k], k, x: q[0], z: q[1], hd: flow(q[0], q[1]) + (r() < 0.5 ? Math.PI : 0), v: KIND[k].v * (0.85 + r() * 0.3), tx: null, tz: null, dock: 0, cool: 20 + r() * 60, ph: r() * 6.28 }); }
-  for (const Ln of lines) Ln.kinds.forEach((k, i) => boats.push({ K: KIND[k], k, line: Ln, d: Ln.L * (i + 0.4) / Ln.kinds.length, dir: i % 2 ? -1 : 1, x: 0, z: 0, hd: null, v: Ln.v, sp: 0, dock: 0, ph: r() * 6.28 }));
+  for (const k in KIND) for (let i = 0; i < KIND[k].n; i++) { const q = deep[(r() * deep.length) | 0]; boats.push({ K: KIND[k], k, m: pk(KIND[k].m), x: q[0], z: q[1], hd: flow(q[0], q[1]) + (r() < 0.5 ? Math.PI : 0), v: KIND[k].v * (0.85 + r() * 0.3), tx: null, tz: null, dock: 0, cool: 20 + r() * 60, ph: r() * 6.28 }); }
+  for (const Ln of lines) Ln.kinds.forEach((k, i) => boats.push({ K: KIND[k], k, m: KIND[k].m[i % KIND[k].m.length], crew: makeStaff(r, 'crew'), line: Ln, d: Ln.L * (i + 0.4) / Ln.kinds.length, dir: i % 2 ? -1 : 1, x: 0, z: 0, hd: null, v: Ln.v, sp: 0, dock: 0, ph: r() * 6.28 }));
   // moorings
-  const moor = (x, z, kind) => Object.values(docks).some(d => Math.hypot(d.x - x, d.z - z) < 40) || boats.push({ K: KIND[kind], k: kind, x, z, hd: flow(x, z) + (r() < 0.5 ? Math.PI : 0) + (r() - 0.5) * 0.25, v: 0, moored: true, ph: r() * 6.28 });
-  for (const M of MARINAS) { const p = ll(M[0], M[1]); for (let i = 0, t = 0; i < M[2] && t < 400; t++) { const x = p[0] + (r() - 0.5) * 150, z = p[1] + (r() - 0.5) * 150, d = clr(x, z); if (d >= 1.2 && d <= 4.5 && !boats.some(b => b.moored && Math.hypot(b.x - x, b.z - z) < 13)) { moor(x, z, r() < 0.7 ? 'yachtM' : r() < 0.5 ? 'powerM' : 'cruiserM'); i++; } } }
+  const moor = (x, z, kind) => Object.values(docks).some(d => Math.hypot(d.x - x, d.z - z) < 40) || boats.push({ K: KIND.moor, k: 'moor', m: kind, x, z, hd: flow(x, z) + (r() < 0.5 ? Math.PI : 0) + (r() - 0.5) * 0.25, v: 0, moored: true, ph: r() * 6.28 });
+  for (const M of MARINAS) { const p = ll(M[0], M[1]); for (let i = 0, t = 0; i < M[2] && t < 400; t++) { const x = p[0] + (r() - 0.5) * 150, z = p[1] + (r() - 0.5) * 150, d = clr(x, z); if (d >= 1.2 && d <= 4.5 && !boats.some(b => b.moored && Math.hypot(b.x - x, b.z - z) < 13)) { moor(x, z, r() < 0.7 ? 'moored_yacht' : r() < 0.5 ? pk(['fish', 'tinny-', 'canopy-', 'sport-', 'rib-', 'hire-']) : pk(['motor_yacht', 'sports_cruiser'])); i++; } } }
   if (tip?.decks) {      // boats tied up beside and under the Riverside Expressway, along the bank
-    const row = ['cruiseM', 'crossM', 'tourM', 'partyM', 'crossM', 'cruiserM', 'cruiseM', 'tourM', 'crossM', 'partyM', 'cruiserM', 'crossM'], L = { cruiseM: 17, partyM: 12, crossM: 6, tourM: 8, cruiserM: 6.5 }; let n = 0, last = [1e9, 0, 0];
+    const row = ['paddle_steamer', 'kittycat', 'sightseeing', 'motor_yacht', 'houseboat', 'sports_cruiser', 'sightseeing', 'kittycat', 'motor_yacht', 'pilot', 'sports_cruiser', 'houseboat'], L = {}; for (const k of row) L[k] = MD[k].len / 2; let n = 0, last = [1e9, 0, 0];
     const bank = cells.filter(q => q[2] >= 1.8 && q[2] <= 3.6 && q[0] > -740 && q[0] < -150 && q[1] > 1640 && q[1] < 2345 && tip.decks(q[0], q[1], 16)).sort((a, b) => a[1] - b[1]);
-    for (const q of bank) { const k = row[n % row.length]; if (Math.hypot(q[0] - last[0], q[1] - last[1]) < L[k] + last[2] + 8) continue; const h = flow(q[0], q[1]); let ok = true; for (let t = -L[k]; t <= L[k]; t += 3) { const x = q[0] + Math.sin(h) * t, z = q[1] + Math.cos(h) * t, d = tip.decks(x, z, 4); if (clr(x, z) < 1 || (S.piers || []).some(p => Math.hypot(p.p[0][0] - x, p.p[0][1] - z) < 14) || tip.columns.some(c => Math.hypot(c[0] - x, c[1] - z) < 5.8) || d && d[2] < (k[0] === 'c' && k !== 'crossM' ? 10.5 : 8)) { ok = false; break; } } if (!ok) continue; moor(q[0], q[1], k); last = [q[0], q[1], L[k]]; n++; } console.log('boats under the expressway', n);
+    for (const q of bank) { const k = row[n % row.length]; if (Math.hypot(q[0] - last[0], q[1] - last[1]) < L[k] + last[2] + 8) continue; const h = flow(q[0], q[1]); let ok = true; for (let t = -L[k]; t <= L[k]; t += 3) { const x = q[0] + Math.sin(h) * t, z = q[1] + Math.cos(h) * t, d = tip.decks(x, z, 4); if (clr(x, z) < 1 || (S.piers || []).some(p => Math.hypot(p.p[0][0] - x, p.p[0][1] - z) < 14) || tip.columns.some(c => Math.hypot(c[0] - x, c[1] - z) < 5.8) || d && d[2] < MD[k].h + 1.5) { ok = false; break; } } if (!ok) continue; moor(q[0], q[1], k); last = [q[0], q[1], L[k]]; n++; } console.log('boats under the expressway', n);
   }
   const edge = cells.filter(q => q[2] >= 1.3 && q[2] <= 2.6);
-  for (let i = 0, t = 0; i < 26 && t < 600; t++) { const q = edge[(r() * edge.length) | 0]; if (!boats.some(b => b.moored && Math.hypot(b.x - q[0], b.z - q[1]) < 30) && !stops.some(s => Math.hypot(s.x - q[0], s.z - q[1]) < 90)) { moor(q[0], q[1], r() < 0.6 ? 'yachtM' : r() < 0.6 ? 'powerM' : 'cruiserM'); i++; } }
+  for (let i = 0, t = 0; i < 26 && t < 600; t++) { const q = edge[(r() * edge.length) | 0]; if (!boats.some(b => b.moored && Math.hypot(b.x - q[0], b.z - q[1]) < 30) && !stops.some(s => Math.hypot(s.x - q[0], s.z - q[1]) < 90)) { moor(q[0], q[1], r() < 0.6 ? 'moored_yacht' : r() < 0.6 ? pk(['fish', 'tinny-', 'canopy-', 'sport-', 'rib-', 'hire-']) : pk(['motor_yacht', 'sports_cruiser', 'houseboat'])); i++; } }
 
-  const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.1, clearcoat: 0.7, clearcoatRoughness: 0.2, side: THREE.DoubleSide });
-  const per = {}; boats.forEach(b => { b.i = per[b.k] = (per[b.k] || 0) + 1; b.i--; });
-  const mesh = {}; for (const k in per) { const im = new THREE.InstancedMesh(KIND[k].geo, mat, per[k]); im.castShadow = true; im.frustumCulled = false; scene.add(im); mesh[k] = im; if (FM[k]) for (const [g, mt] of [[FM[k].glass, ferryMats.glass], [FM[k].label, ferryMats.label]]) { const q = new THREE.InstancedMesh(g, mt, per[k]); q.instanceMatrix = im.instanceMatrix; q.frustumCulled = false; scene.add(q); } }
+  const per = {}; boats.forEach(b => { b.mk = b.m + (b.moored ? '|m' : ''); b.i = per[b.mk] = (per[b.mk] || 0) + 1; b.i--; });      // moored boats are their own meshes: their cabins stay dark
+  const mesh = {}; for (const k in per) mesh[k] = riverMesh(scene, MD[k.split('|')[0]], per[k], !k.includes('|'));
+  { const C = new THREE.Color(); for (const b of boats) mesh[b.mk].setColorAt(b.i, C.setHex(pk(PAL[palOf(b.m)]))); }
   const movers = boats.filter(b => !b.moored); { const c = {}, t = {}; for (const b of movers) t[b.k] = (t[b.k] || 0) + 1; for (const b of movers) { c[b.k] = (c[b.k] || 0) + 1; b.rank = (c[b.k] - 0.5) / t[b.k]; } } let part = 1;
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.5, -1, 0, -1, 1, 0, -1, 0, 0, 0.5, -0.45, 0, -0.75, 0.45, 0, -0.75], 3));
   const wake = new THREE.InstancedMesh(wg, new THREE.MeshBasicMaterial({ color: 0xdfeaf0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }), movers.length); wake.frustumCulled = false; scene.add(wake);
@@ -127,7 +92,7 @@ export function buildBoats(scene, S, tip) {
     for (const q of Ln.stops) { const a = (q.d - b.d) * b.dir; close = Math.min(close, Math.abs(a) + (q.s.end ? 60 : 0)); if (a > -0.5 && a < nd && q !== b.last) { nd = a; nextS = q; } if (q.s.busy === b && Math.abs(a) > 48) q.s.busy = null; }
     if (b.dock > 0) { b.dock -= dt; want = 0; b.sp = 0; if (b.dock <= 0 && b.turn) { b.dir = -b.dir; b.turn = false; } }
     else if (!nextS) { b.dir = -b.dir; b.last = null; }
-    else { const s = nextS.s; let stop = nd; if (!s.end && s.busy && s.busy !== b) stop = nd - 62; else if (!s.end && nd < 75) s.busy = b; want = Math.min(want, Math.sqrt(2 * AC * Math.max(0, stop)) * 0.9 + (stop > 0.3 ? 0.25 : 0)); if (nd < 0.5) { b.last = nextS; b.dock = s.end ? 1 : 28 + r() * 14; b.turn = nextS === Ln.stops[b.dir > 0 ? Ln.stops.length - 1 : 0]; if (!b.turn) b.turn = false; } }
+    else { const s = nextS.s; let stop = nd; if (!s.end && s.busy && s.busy !== b) stop = nd - 62; else if (!s.end && nd < 75) s.busy = b; want = Math.min(want, Math.sqrt(2 * AC * Math.max(0, stop)) * 0.9 + (stop > 0.3 ? 0.25 : 0)); if (nd < 0.5) { b.last = nextS; b.dock = s.end ? 1 : 28 + r() * 14; b.turn = nextS === Ln.stops[b.dir > 0 ? Ln.stops.length - 1 : 0]; if (!s.end) arrive(b, s); if (!b.turn) b.turn = false; } }
     let i = Math.min(P.length - 2, Math.max(0, b.si | 0)); while (i < P.length - 2 && D[i + 1] < b.d) i++; while (i > 0 && D[i] > b.d) i--; b.si = i; const f = Math.min(1, Math.max(0, (b.d - D[i]) / (D[i + 1] - D[i] || 1))), p = P[i], q = P[i + 1];
     let tx = (q.x - p.x) * b.dir, tz = (q.z - p.z) * b.dir; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f, th = Math.atan2(tx, tz); if (b.hd === null) b.hd = th;
     const room = Math.max(0, Math.min(1, (clr(x, z) - 4) / 3)) * Math.max(0, Math.min(1, (close - 30) / 60)), off = 13 * room; b.off = b.off === undefined ? off : b.off + Math.max(-1.2 * dt, Math.min(1.2 * dt, off - b.off)); b.x = x - tz * b.off; b.z = z + tx * b.off;
@@ -135,6 +100,7 @@ export function buildBoats(scene, S, tip) {
     b.sp += Math.max(-0.9 * dt, Math.min(AC * dt, want - b.sp)); b.d = Math.max(0, Math.min(Ln.L, b.d + Math.min(b.sp * dt, nd + 0.1) * b.dir)); return b.sp;
   }
   function update(dt, t) {
+    const dark = riverDark() > 0.5; walk(dt);
     movers.forEach((b, wi) => {
       let sp = b.v;
       if (b.line) sp = sail(b, dt); else if (b.dock > 0) { b.dock -= dt; sp = 0; if (b.dock <= 0) { b.cool = 90; b.tx = null; } }
@@ -149,18 +115,53 @@ export function buildBoats(scene, S, tip) {
         b.x += Math.sin(b.hd) * sp * dt; b.z += Math.cos(b.hd) * sp * dt;
       }
       b.sp = sp;
-      const s = sp > 0.4 && b.rank <= part ? b.K.wake * (0.5 + sp / b.K.v) : 0.0001; P.set(b.x - Math.sin(b.hd) * 9 * b.K.wake, WATER_Y + 0.06, b.z - Math.cos(b.hd) * 9 * b.K.wake);
+      const s = sp > 0.4 && b.rank <= part && !(dark && b.K.day) ? b.K.wake * (0.5 + sp / b.K.v) : 0.0001; P.set(b.x - Math.sin(b.hd) * 9 * b.K.wake, WATER_Y + 0.06, b.z - Math.cos(b.hd) * 9 * b.K.wake);
       Q.setFromEuler(E.set(0, b.hd, 0)); M.compose(P, Q, Sc.set(3.4 * s, 1, 20 * s)); wake.setMatrixAt(wi, M);
     });
     for (const b of boats) {
       E.set(Math.sin(t * 0.9 + b.ph) * 0.012, b.hd, Math.sin(t * 0.7 + b.ph * 2) * (b.k === 'sail' ? 0.07 : 0.02), 'YXZ'); Q.setFromEuler(E);
-      M.compose(P.set(b.x, WATER_Y + Math.sin(t * 1.1 + b.ph) * 0.05, b.z), Q, Sc.setScalar(b.rank > part ? 0.0001 : 1)); mesh[b.k].setMatrixAt(b.i, M);
+      M.compose(P.set(b.x, WATER_Y + Math.sin(t * 1.1 + b.ph) * 0.05, b.z), Q, Sc.setScalar(b.rank > part || dark && b.K.day ? 0.0001 : 1)); mesh[b.mk].setMatrixAt(b.i, M);
     }
     for (const k in mesh) mesh[k].instanceMatrix.needsUpdate = true; wake.instanceMatrix.needsUpdate = true;
   }
-  // the passengers on the open decks of the ferries
+  // the passengers on the open decks of the ferries: [x, deck, z, the way they face, stands]. Seats are where the model's benches are.
   const FOLK = Array.from({ length: 90 }, () => makeLook(r, 'park')), L = new THREE.Matrix4(), RT = new THREE.Matrix4(), SC = new THREE.Matrix4();
-  const riders = (folk, camera) => { let bi = 0; for (const b of boats) { const R = RIDERS[b.k]; if (!R) continue; bi++; if (b.rank > part || Math.hypot(b.x - camera.position.x, b.z - camera.position.z) > 500) continue; mesh[b.k].getMatrixAt(b.i, M); R.forEach((p, i) => { const q = FOLK[(i * 7 + bi * 13) % 90]; L.copy(M).multiply(RT.makeRotationY(p[3] ? i * 2.1 : 0).setPosition(p[0], p[1], p[2])).multiply(SC.makeScale(q.h, q.h, q.h)); folk.addM(q, L, p[3] ? POSE.stand : POSE.sit, 0, Math.sin(i * 5 + bi) * 0.6); }); } };
+  const CAT = { y: 1.03, gx: 3.1, gz: 9.8, cz: 7.4, stand: [[1.2, 1.03, 10.4], [-1.4, 1.03, 9.3], [0.3, 1.03, 11.3], [0, 1.03, -9.8], [-0.5, 1.03, -12]] };
+  const FERRY = { citycat_g1: CAT, citycat_g2: CAT, citycat_g3: CAT, citycat_g4: { ...CAT, stand: [[1.3, 1.03, 10.6], [-1.5, 1.03, 9.6], [0.2, 1.03, 11.6], [0, 3.62, -2.9], [-0.2, 3.62, -5.4], [1.2, 3.6, -5.6]] }, kittycat: { y: 1, gx: 1.9, gz: -5.1, cz: -3.4, stand: [[0.8, 1, -5.3], [-0.9, 1, -5.5]] } };
+  for (const k in FERRY) FERRY[k] = { ...FERRY[k], R: [...MD[k].people.map(p => [p[0], p[1] - 0.05, p[2], p[4], false]), ...FERRY[k].stand.map(p => [...p, 0, true])] };
+  // people getting on and off. Each walker follows a path of points; before its start time it waits at the first point (hide: not drawn until then).
+  const walkers = [], WSP = 1.3, far = (x, z, c) => Math.hypot(x - c.position.x, z - c.position.z) > 500;
+  const go = (look, P, wait, hide, then) => { const D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2])); walkers.push({ look, P, D, d: -wait * WSP, hide, then, ph: r() * 6 }); };
+  function arrive(b, s) {      // a ferry has stopped at pontoon s: some get off and walk up the bridge, those waiting get on
+    const F = FERRY[b.m]; if (!F || !s.br) return; const sx = Math.cos(b.hd), sz = -Math.sin(b.hd), fx = Math.sin(b.hd), fz = Math.cos(b.hd), side = sx * s.out[0] + sz * s.out[1] < 0 ? 1 : -1, y = WATER_Y + F.y, loc = (x, z) => [b.x + sx * x + fx * z, y, b.z + sz * x + fz * z];
+    const g = loc(side * F.gx, F.gz), mid = loc(0, F.gz), cab = loc(0, F.cz), cx = s.x - s.out[0] * 6.7, cz = s.z - s.out[1] * 6.7, t = (g[0] - cx) * s.out[0] + (g[2] - cz) * s.out[1] - 2.2, pg = [g[0] - s.out[0] * t, 1.25, g[2] - s.out[1] * t];
+    s.ferry = b; b.at = { crew: [pg[0] + fx * 1.3, 1.25, pg[2] + fz * 1.3], yaw: Math.atan2(-fx, -fz) };
+    for (let i = 0, n = 2 + (r() * 4 | 0); i < n; i++) go(pk(FOLK), [cab, mid, g, pg, s.br.s, s.br.e], 1.5 + i * 1.5, true);
+    (s.wait || []).forEach((w, i) => go(w.look, [w.at, pg, g, mid, cab], 8 + i * 1.4, false)); s.wait = [];
+  }
+  const piers = Object.values(docks).filter(d => d.br); for (const s of piers) { s.wait = []; s.coming = 0; s.next = r() * 15; }
+  function walk(dt) {
+    for (const s of piers) {
+      if (s.ferry && s.ferry.dock <= 0) { s.ferry.at = null; s.ferry = null; }
+      if ((s.next -= dt) > 0) continue; s.next = 10 + r() * 22; if (s.wait.length + s.coming >= 6) continue;      // somebody new comes down the bridge and waits on the pontoon
+      const a = (r() - 0.5) * 14, o = 0.5 + r() * 1.3 - 6.7, at = [s.x + s.out[0] * o + s.hx * a, 1.25, s.z + s.out[1] * o + s.hz * a], look = pk(FOLK); s.coming++; go(look, [s.br.e, s.br.s, at], 0, false, () => { s.coming--; s.wait.push({ look, at }); });
+    }
+    for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i]; w.d += WSP * dt; if (w.d >= w.D[w.D.length - 1]) { w.then?.(); walkers.splice(i, 1); } }
+  }
+  const put = (folk, q, x, y, z, yaw, pose, ph = 0) => { L.makeRotationY(yaw).setPosition(x, y, z).multiply(SC.makeScale(q.h, q.h, q.h)); folk.addM(q, L, pose, ph, 0); };
+  const riders = (folk, camera) => {
+    let bi = 0; for (const b of boats) {
+      const F = FERRY[b.m]; if (!F || b.moored) continue; bi++; if (b.rank > part || far(b.x, b.z, camera)) continue; mesh[b.mk].getMatrixAt(b.i, M);
+      F.R.forEach((p, i) => { if ((i * 7 + bi * 3) % 10 < 3) return; const q = FOLK[(i * 7 + bi * 13) % 90]; L.copy(M).multiply(RT.makeRotationY(p[4] ? i * 2.1 + bi : p[3]).setPosition(p[0], p[1], p[2])).multiply(SC.makeScale(q.h, q.h, q.h)); folk.addM(q, L, p[4] ? POSE.stand : POSE.sit, 0, Math.sin(i * 5 + bi) * 0.6); });
+      // the deckhand: by the gate on the fore deck, and on the pontoon beside the gate while people get on and off
+      const q = b.crew; if (b.at) put(folk, q, ...b.at.crew, b.at.yaw, POSE.stand); else { L.copy(M).multiply(RT.makeRotationY(0).setPosition(-(F.gx - 0.8), F.y, F.gz + (F.gz > 0 ? 0.9 : 0.4))).multiply(SC.makeScale(q.h, q.h, q.h)); folk.addM(q, L, POSE.stand, 0, 0); }
+    }
+    for (const s of piers) { if (far(s.x, s.z, camera)) continue; const yaw = Math.atan2(s.out[0], s.out[1]); for (const w of s.wait) put(folk, w.look, ...w.at, yaw, POSE.stand); }
+    for (const w of walkers) {
+      const P = w.P, D = w.D; if (far(P[0][0], P[0][2], camera)) continue; if (w.d < 0) { if (!w.hide) put(folk, w.look, ...P[0], Math.atan2(P[1][0] - P[0][0], P[1][2] - P[0][2]), POSE.stand); continue; }
+      let i = 0; while (i < D.length - 2 && D[i + 1] < w.d) i++; const f = (w.d - D[i]) / (D[i + 1] - D[i] || 1), a = P[i], c = P[i + 1]; put(folk, w.look, a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f, a[2] + (c[2] - a[2]) * f, Math.atan2(c[0] - a[0], c[2] - a[2]), POSE.walk, w.ph);
+    }
+  };
   update(0, 0);
-  return { update, riders, count: boats.length, stops: Object.keys(docks), boats, lines, docks, setLevel(f) { part = f; } };
+  return { update, riders, walkers, count: boats.length, stops: Object.keys(docks), boats, lines, docks, setLevel(f) { part = f; } };
 }
