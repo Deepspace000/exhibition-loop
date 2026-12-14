@@ -63,6 +63,9 @@ export function buildKerbside(scene, S) {
     }
     return false;
   };
+  // rails level with the street: nobody parks on a level crossing
+  const RG = new Map(), rk = (x, z) => Math.floor(x / 8) * 100003 + Math.floor(z / 8); for (const w of S.rails) for (let i = 0; i < w.p.length - 1; i++) { const a = w.p[i], b = w.p[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 3)); for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[2] + (b[2] - a[2]) * k / n, q = rk(x, z); let l = RG.get(q); if (!l) RG.set(q, l = []); l.push(x, a[1] + (b[1] - a[1]) * k / n, z); } }
+  const onRails = (x, y, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = RG.get(rk(x + i * 8, z + j * 8)); if (l) for (let k = 0; k < l.length; k += 3) if (Math.hypot(l[k] - x, l[k + 2] - z) < 6.5 && Math.abs(l[k + 1] - y) < 2.5) return true; } return false; };
   let ri = -1, parked = 0, metres = 0; const stn = (S.railnodes || []).filter(n => n.r === 'station');
   for (const rd of S.roads) {
     ri++; const style = kerbOf(rd, S); if (!style) continue; { const e = rd.p[rd.p.length - 1]; r = rng(seedAt(rd.p[0][0] + e[0] * 0.37, rd.p[0][1] + e[1] * 0.37, 10)); }      // each street draws from its own seed
@@ -94,6 +97,7 @@ export function buildKerbside(scene, S) {
         if (inBld(x, z) || onOther(x, z, ri, 1.4)) continue;
         const fwd = (s < 0 || rd.ow) ? 1 : -1, ub = style === 'cityP' && r() < 0.1, md = !fleet.ok ? null : ub && fleet.models.rideshare || modelForKerb(r()), type = md ? md.type : ub ? 'uber' : PICK[(r() * PICK.length) | 0], hl = (md ? md.len : VT[type].len) / 2;
         const ya = hAt(x + tx * hl * fwd, z + tz * hl * fwd), yb = hAt(x - tx * hl * fwd, z - tz * hl * fwd);
+        if (onRails(x, (ya + yb) / 2, z)) { if (md) paintOf(md, r()); r(); continue; }
         cars[type].push({ x, y: (ya + yb) / 2 + lift + 0.02, z, yaw: Math.atan2(tx * fwd, tz * fwd) + (r() - 0.5) * 0.04, pitch: -Math.atan2(ya - yb, hl * 2), md, hex: md ? paintOf(md, r()) : null }); parked++;
       }
     }

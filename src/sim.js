@@ -20,9 +20,14 @@ const SERVICES = {
   AIR_UP: { headway: 1800, offset: 1e12, label: 'Airport', dests: [['T5 Varsity Lakes', 'G', ['NGR']]] },
   SH_DN: { headway: 900, offset: 150, label: 'Shorncliffe', dests: [['T4 Shorncliffe', 'A', ['NGR', 'IMU']]], turns: 'SH_UP' },
   SH_UP: { headway: 900, offset: 1e12, label: 'Shorncliffe', dests: [['T4 Cleveland', '8', ['NGR', 'IMU']], ['T5 Varsity Lakes', 'G', ['NGR']]] },
+  // north of Northgate there are three tracks. Express trains to the city use the middle one in the morning (MX); in the afternoon the stopping trains use it north of Geebung (KM) and the expresses pass them
+  KR_DN: { headway: 1800, offset: 700, label: 'Kippa-Ring', dests: [['T2 Kippa-Ring', 'Y', ['NGR', 'IMU']]] },
+  KR_UP: { headway: 1800, offset: 1000, label: 'Kippa-Ring', dests: [['T2 Springfield Central', 'K', ['NGR', 'IMU']]] },
+  KM_DN: { headway: 1800, offset: 1e12, label: 'Kippa-Ring, middle track', dests: [['T2 Kippa-Ring', 'Y', ['NGR', 'IMU']]] },
+  MX_UP: { headway: 1800, offset: 1e12, label: 'Express, middle track', dests: [['T1 Ipswich', '5', ['NGR', 'IMU']]] },
   LOOP: { headway: 420, offset: 0, max: 2, label: 'Exhibition loop', dests: [['EX Exhibition', 'N', ['NGR', 'IMU']]] },
 };
-const DWELL = { RS: 45, C: 45, FV: 30, BH: 30, EX: 40, SBE: 35, SBK: 35, AL: 28, WO: 28, EJ: 35, CF: 25, HD: 25, AS: 25, DO: 150, TO: 28, NU: 28, IN: 35, DM: 240, NG: 30, NGS: 60, VI: 26, BD: 25, BY: 28, ND: 25, BL: 28, NB: 25, DG: 25, SG: 35, SC: 240 };
+const DWELL = { RS: 45, C: 45, FV: 30, BH: 30, EX: 40, SBE: 35, SBK: 35, AL: 28, WO: 28, EJ: 35, CF: 25, HD: 25, AS: 25, DO: 150, TO: 28, NU: 28, IN: 35, DM: 240, NG: 30, NGS: 60, VI: 26, SU: 25, GE: 26, ZI: 28, CD: 28, BLH: 26, ST: 30, BR: 26, LA: 26, PE: 40, BD: 25, BY: 28, ND: 25, BL: 28, NB: 25, DG: 25, SG: 35, SC: 240 };
 const ASPECT = ['R', 'Y', 'YY', 'G'];
 
 export async function initSim(APP) {
@@ -260,6 +265,7 @@ export async function initSim(APP) {
       if (!(T.wait > 75) || T.state !== 'run' || (T.wait - 75) % 240 > 180 || sim.held.has(T.R.sigS(T.A))) continue;
       const R = T.R, a = R.sigD(T.A); if (a === Infinity || a - T.d > 60) continue; let b = R.sigD(T.A + 1); if (b !== Infinity && junction(R, T.A)) b = R.sigD(T.A + 2);
       const ids = R.range(a - 1, b === Infinity ? R.L + 50 : b - 1), free = new Set([T]); for (const id of ids) for (const q of sim.blockers(id, T)) free.add(q);
+      if ([...free].some(q => q !== T && (q.state === 'dwell' && q.dwell > 15 || q.wait > 20))) continue;      // its way is shut by a train that is standing: others may use the junction meanwhile
       for (const id of ids) booked.set(id, free);
       break;                                          // one booking at a time
     }
@@ -273,10 +279,11 @@ export async function initSim(APP) {
       for (let guard = 0; guard < 4 && T.A < T.sj + 4; guard++) {
         if (sim.held.has(R.sigS(T.A))) break;            // held at red from the signal panel
         const sd = R.sigD(T.A); if (sd === Infinity || sd - T.d > LOOKAHEAD) break;
-        const st = R.stopD(T.si);
-        if (st < sd && !(T.state === 'dwell' && T.dwell < 12)) break;            // starter stays at stop until nearly ready to depart
+        const off = T.state === 'dwell' && T.dwell < 12 && R.stopD(T.si) < sd; let ns = T.si; if (off) { ns++; if (T.sch) while (ns < R.stops.length && T.sch[ns] == null) ns++; }      // about to leave: the next stop counts, so the signal past that one stays at stop
+        const st = R.stopD(ns);
+        if (st < sd) break;            // starter stays at stop until nearly ready to depart
         const nxt = R.sigD(T.A + 1), blk = R.range(sd - 1, nxt === Infinity ? R.L + 50 : nxt - 1);
-        if (R.back && T.si === R.stops.length - 1 && st < sd) break;      // the end of the line: the train goes back from here
+        if (R.back && T.si === R.stops.length - 1 && R.stopD(T.si) < sd) break;      // the end of the line: the train goes back from here
         const far = nxt !== Infinity && st > nxt && junction(R, T.A) ? R.sigD(T.A + 2) : nxt, one = alone(R, sd, far === Infinity ? R.L : far); if (one.some(s => { if (T.tok?.has(s.key)) return false; const on = R.singles.find(q => q.a > s.b); return sim.trains.some(q => q !== T && (q.tok?.has(s.key) || on && q.R === R && q.d > s.b && q.d - q.len < on.a + 400)); })) break;      // also wait while the passing place beyond is still full
         if (blk.some(id => taken(id, T) || isBooked(id, T)) || T.sch && T.wait < 100 && giveWay(T, blk)) break;
         for (const s of one) (T.tok ||= new Set()).add(s.key);      // has the single track to itself
@@ -365,7 +372,7 @@ export async function initSim(APP) {
     el.style.left = ((v3.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - v3.y) / 2 * innerHeight) + 'px';
     el.style.pointerEvents = onclick ? 'auto' : 'none'; el.style.cursor = onclick ? 'pointer' : ''; el.onclick = onclick || null;
   }
-  const stations = [['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1'], ['South Brisbane', 'SBE2'], ['South Bank', 'SBK2'], ['Albion', 'AL2'], ['Wooloowin', 'WO2'], ['Eagle Junction', 'EJ2'], ['Clayfield', 'CF1'], ['Hendra', 'HD1'], ['Ascot', 'AS1'], ['Doomben', 'DO1'], ['Toombul', 'TO2'], ['Nundah', 'NU2'], ['International Airport', 'IN2'], ['Domestic Airport', 'DM2'], ['Northgate', 'NG2'], ['Virginia', 'VI3'], ['Bindha', 'BD2'], ['Banyo', 'BY2'], ['Nudgee', 'ND2'], ['Boondall', 'BL2'], ['North Boondall', 'NB2'], ['Deagon', 'DG2'], ['Sandgate', 'SG1'], ['Shorncliffe', 'SC1']].map(([n, k]) => {
+  const stations = [['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1'], ['South Brisbane', 'SBE2'], ['South Bank', 'SBK2'], ['Albion', 'AL2'], ['Wooloowin', 'WO2'], ['Eagle Junction', 'EJ2'], ['Clayfield', 'CF1'], ['Hendra', 'HD1'], ['Ascot', 'AS1'], ['Doomben', 'DO1'], ['Toombul', 'TO2'], ['Nundah', 'NU2'], ['International Airport', 'IN2'], ['Domestic Airport', 'DM2'], ['Northgate', 'NG2'], ['Virginia', 'VI3'], ['Sunshine', 'SU3'], ['Geebung', 'GE3'], ['Zillmere', 'ZI3'], ['Carseldine', 'CD3'], ['Bald Hills', 'BLH3'], ['Strathpine', 'ST3'], ['Bray Park', 'BR3'], ['Lawnton', 'LA3'], ['Petrie', 'PE2'], ['Bindha', 'BD2'], ['Banyo', 'BY2'], ['Nudgee', 'ND2'], ['Boondall', 'BL2'], ['North Boondall', 'NB2'], ['Deagon', 'DG2'], ['Sandgate', 'SG1'], ['Shorncliffe', 'SC1']].map(([n, k]) => {
     for (const R of Object.values(sim.routes)) { const s = R.stops.find(s => s.st + s.plat === k); if (s) { const p = R.pos(s.d - 70, new THREE.Vector3()); return { n, p }; } }
   }).filter(Boolean);
   sim.stations = stations;

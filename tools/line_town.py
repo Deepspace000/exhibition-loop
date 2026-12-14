@@ -20,7 +20,7 @@ def rings(e, roles=('outer', '')):
         o.append(cur)
     return o
 WET = unary_union([Polygon(a['p']).buffer(0) for a in S['areas'] if a['k'] == 'water']).buffer(.3)      # water the city already has
-A = []; T = []; POI = []; ZONE = {'retail': [], 'industrial': [], 'commercial': []}; TRACKS = []
+NEARTRACK = unary_union([LineString([XY[n] for n in w['n']]) for w in allw if len(w['n']) > 1]).buffer(CFG.get('BALLAST', 0)); A = []; T = []; POI = []; ZONE = {'retail': [], 'industrial': [], 'commercial': []}; TRACKS = []
 for e in load('landuse'):
     t = e.get('tags', {})
     if e['type'] == 'node':
@@ -41,6 +41,7 @@ for e in load('landuse'):
     for p in rings(e):
         if len(p) < 4: continue
         q = Polygon(p).buffer(0).intersection(PG); q = q.difference(WET) if k == 'water' else q
+        if k == 'railway' and CFG.get('BALLAST'): q = q.intersection(NEARTRACK).simplify(.4)      # station forecourts are mapped as railway land: stones only near the tracks, grass on the rest
         for o in geoms(q):
             if o.geom_type == 'Polygon' and o.area > 6: A.append(dict(k=k, n=t.get('name', ''), p=[[r1(a), r1(b)] for a, b in o.exterior.coords]))
 if CFG.get('SEA'):      # the bay: the coast line has the water on its right hand

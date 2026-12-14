@@ -16,6 +16,7 @@ def tiles(nx,ny):
     for i in range(nx):
         for j in range(ny):
             yield (S+(N-S)*i/nx, W+(E-W)*j/ny, S+(N-S)*(i+1)/nx, W+(E-W)*(j+1)/ny)
+TL = [int(q) for q in os.environ.get('TILES', '2,2').split(',')]
 def fetch(name, tmpl, nx=1, ny=1):
     els = {}
     for (s,w,n,e) in tiles(nx,ny):
@@ -28,6 +29,6 @@ def fetch(name, tmpl, nx=1, ny=1):
     print("WROTE", name, len(els))
 R = '["railway"]["railway"!="tram"]'
 fetch('rail', f'(way{R}(BBOX);node{R}(BBOX);way["public_transport"="platform"](BBOX);node["public_transport"~"platform|station|stop_position"](BBOX);relation["public_transport"="stop_area"](BBOX););out body geom;')
-fetch('buildings', '(way["building"](BBOX);relation["building"](BBOX);way["building:part"](BBOX););out body geom;', 2, 2)
-fetch('roads', 'way["highway"](BBOX);out body geom;', 2, 2)
-fetch('landuse', '''(way["landuse"](BBOX);relation["landuse"](BBOX);way["leisure"](BBOX);relation["leisure"](BBOX);node["leisure"](BBOX);way["natural"](BBOX);relation["natural"](BBOX);node["natural"="tree"]["natural"!=""](BBOX);way["waterway"](BBOX);relation["waterway"](BBOX);way["water"](BBOX););out body geom;''', 2, 2)
+fetch('buildings', '(way["building"](BBOX);relation["building"](BBOX);way["building:part"](BBOX););out body geom;', *TL)
+fetch('roads', 'way["highway"](BBOX);out body geom;', *TL)
+fetch('landuse', '''(way["landuse"](BBOX);relation["landuse"](BBOX);way["leisure"](BBOX);relation["leisure"](BBOX);node["leisure"](BBOX);way["natural"](BBOX);relation["natural"](BBOX);node["natural"="tree"]["natural"!=""](BBOX);way["waterway"](BBOX);relation["waterway"](BBOX);way["water"](BBOX););out body geom;''', *TL)

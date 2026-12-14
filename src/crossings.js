@@ -13,6 +13,7 @@ const SITES = [
   { name: 'Nudgee Road, northbound', at: [4431.1, -2650.3], pub: true, node: [4431.3, -2651.6] },
   { name: 'Nudgee Road, southbound', at: [4423.6, -2651.1], pub: true },
   { name: 'Northgate Road, Northgate', at: [4004, -7318], pub: true }, { name: 'St Vincents Road, Banyo', at: [4940.5, -8829.8], pub: true }, { name: 'Adams Street, Deagon', at: [3556, -14040.7], pub: true }, { name: 'Kennerley Street, Sandgate', at: [4094.3, -14715.3], pub: true }, { name: 'Palm Avenue, Shorncliffe', at: [4965.4, -14267.7], pub: true },
+  { name: 'Bilsen Road, Sunshine', at: [2799, -8861], pub: true }, { name: 'South Pine Road, Strathpine, westbound', at: [-3662, -15784], pub: true }, { name: 'South Pine Road, Strathpine, eastbound', at: [-3666, -15794], pub: true }, { name: 'Todds Road, Lawnton, eastbound', at: [-4521, -19054], pub: true }, { name: 'Todds Road, Lawnton, westbound', at: [-4524, -19062], pub: true },
 ];
 const PUBLIC = /^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living)/, nk = q => Math.round(q[0] * 2) + ',' + Math.round(q[1] * 2);
 

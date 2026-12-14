@@ -58,7 +58,7 @@ def trim(ids, q):      # only the first stretch of a siding is used: hold = (nam
             return ids[:i + 1] + [nid]
         s += l
     return ids
-def piece(ids, rid, up, refs, like, hold=None):      # a stretch of route with stops and signals
+def piece(ids, rid, up, refs, like, hold=None, ext=()):      # a stretch of route with stops and signals
     nid, pts, ms = [str(ids[0])], [[r2(XY[ids[0]][0]), r2(Y[ids[0]]), r2(XY[ids[0]][1])]], []
     for a, b in zip(ids, ids[1:]):
         w = G[a][b]; l = math.dist(XY[a], XY[b]); m = max(1, math.ceil(l / 20)); lo, hi = min(a, b), max(a, b)
@@ -66,10 +66,11 @@ def piece(ids, rid, up, refs, like, hold=None):      # a stretch of route with s
             f = k / m; nid.append(f'{lo}_{hi}_{k if a == lo else m - k}' if k < m else str(b)); pts.append([r2(XY[a][0] + (XY[b][0] - XY[a][0]) * f), r2(Y[a] + (Y[b] - Y[a]) * f), r2(XY[a][1] + (XY[b][1] - XY[a][1]) * f)]); ms.append(w['ms'] or 40)
     d = dist(pts); L = d[-1]; stops = []
     def at(x): k = min(len(d) - 2, max(0, int(np.searchsorted(d, x)) - 1)); l = d[k + 1] - d[k] or 1; f = (x - d[k]) / l; a, b = pts[k], pts[k + 1]; return [a[c] + (b[c] - a[c]) * f for c in range(3)], ((b[0] - a[0]) / l, (b[2] - a[2]) / l)
-    line = LineString([(q[0], q[2]) for q in pts])
+    x_ = [(q[0], q[2]) for q in ext]; x0_ = sum(math.dist(a, b) for a, b in zip(x_, x_[1:])) if x_ and not up else 0      # ext: the older track beyond the seam, for a platform that lies across it
+    line = LineString((x_ if not up else []) + [(q[0], q[2]) for q in pts][1 if x_ and not up else 0:] + (x_[1:] if up else []))
     for st, ref in refs:
-        p = [q for q in PL[st, ref] if line.distance(Point(q)) < 13]; s = [line.project(Point(q)) for q in p]; s0, s1 = min(s), max(s); x = min(max((s0 + s1) / 2 + LEN_ / 2, s0 + LEN_ + 1), s1 - 2) if s1 - s0 > LEN_ + 3 else (s0 + s1 + LEN_) / 2
-        stops.append(dict(st=CODE[st], name=st, plat=ref, d0=r1(s0), d1=r1(s1), d=r1(min(x, L - 1)))); h = at(x)
+        p = [q for q in PL[st, ref] if line.distance(Point(q)) < 13]; s = [line.project(Point(q)) - x0_ for q in p]; s0, s1 = min(s), max(s); x = min(max((s0 + s1) / 2 + LEN_ / 2, s0 + LEN_ + 1), s1 - 2) if s1 - s0 > LEN_ + 3 else (s0 + s1 + LEN_) / 2
+        stops.append(dict(st=CODE[st], name=st, plat=ref, d0=r1(s0), d1=r1(s1), d=r1(x if x_ and (s0 < 0 or s1 > L) else min(x, L - 1)))); h = at(x)
         if (st, ref, up) not in STX: STX[st, ref, up] = 1; MRK.append(dict(x=r2(h[0][0]), y=r2(h[0][1]), z=r2(h[0][2]), hx=round(h[1][0], 3), hz=round(h[1][1], 3), t='6'))
     if hold: n_, c_, keep_, at_ = hold; x = at_ if up else L - keep_ + at_; stops.append(dict(st=c_, name=n_, plat='', d0=r1(max(0, x - LEN_)), d1=r1(x), d=r1(x), hid=1))      # a siding where a train waits and turns back: no platform
     stops.sort(key=lambda q: q['d']); want = []      # signals: [distance, controlled, name]
@@ -86,6 +87,10 @@ def piece(ids, rid, up, refs, like, hold=None):      # a stretch of route with s
         n = math.ceil((b - a) / 470)
         want += [[a + (b - a) * j / n, 0] for j in range(1, n)]
     sg = []
+    for w in want:      # never on the road of a level crossing: the signal stands in front of it, or past the road when it belongs to a platform just before
+        for X, Z, R in CFG.get('CROSSINGS', []):
+            i = min(range(len(d)), key=lambda k: math.hypot(pts[k][0] - X, pts[k][2] - Z)); off = math.hypot(pts[i][0] - X, pts[i][2] - Z)
+            if off < 25 and abs(w[0] - d[i]) < R: w[0] = d[i] + R if any(0 <= w[0] - q['d'] < 40 for q in stops) else d[i] - R
     for x, c in sorted(want):
         k = min(range(1, len(d) - 1), key=lambda k: abs(d[k] - x) + (99 if c and any(0 < q['d'] + 3 - d[k] < 30 for q in stops) else 0)); key = (nid[k - 1], nid[k])
         if any(s[0] == k for s in sg): continue
@@ -104,8 +109,8 @@ for rid, q in CFG['ROUTES'].items():
     base = RT[q.get('copy', rid)] if q.get('copy', rid) in RT else None; up = bool(q.get('before')) or q.get('up', False)
     if q.get('copy'): base = copy.deepcopy(BASE0[q['copy']])
     elif 'BASE0' not in globals(): BASE0 = {k: copy.deepcopy(v) for k, v in RT.items()}
-    if q.get('after'): ids_ = trim(chain(q['after'], int(base['nid'][-1])), q); r = join(base, piece(ids_, rid, False, q['stops'], base, q.get('hold')), base)
-    else: ids_ = trim(chain(q['before'], int(base['nid'][0])), q)[::-1]; r = join(piece(ids_, rid, True, q['stops'], None, q.get('hold')), base, base)
+    if q.get('after'): ids_ = trim(chain(q['after'], int(base['nid'][-1])), q); r = join(base, piece(ids_, rid, False, q['stops'], base, q.get('hold'), base['pts'][-16:]), base)
+    else: ids_ = trim(chain(q['before'], int(base['nid'][0])), q)[::-1]; r = join(piece(ids_, rid, True, q['stops'], None, q.get('hold'), base['pts'][:16]), base, base)
     r = dict(r, id=rid); r.update(q.get('set', {})); RT[rid] = r
 for r in RT.values():      # nothing may turn back on itself, and every stop comes after the one before
     a = [math.degrees(math.acos(max(-1, min(1, ((q[0] - p[0]) * (s[0] - q[0]) + (q[2] - p[2]) * (s[2] - q[2])) / ((math.hypot(q[0] - p[0], q[2] - p[2]) * math.hypot(s[0] - q[0], s[2] - q[2])) or 1))))) for p, q, s in zip(r['pts'], r['pts'][1:], r['pts'][2:])]

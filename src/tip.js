@@ -31,15 +31,15 @@ const WHITE = 0xd6dad5, SAGE = 0xa8beb0, SAGE2 = 0x8ea597, CONC = 0xcac6ba, STEE
 
 // a stone bank along the whole river, over the steep edge of the ground
 function riverBank(S, K, fine) {
-  const O = [-7, -4.5, -2.5, 0, 2.2, 4.4], r = rng(9), STONE = [0x8a8578, 0x868174, 0x8e897c, 0x838073];
+  const O = [-7, -4.5, -2.5, 0, 2.2, 4.4], r = rng(9), STONE = [0x8a8578, 0x868174, 0x8e897c, 0x838073], MUD = [0x5f6238, 0x66663c, 0x5a5c36, 0x6b643f];      // mud: the Pine Rivers run through paddocks and mangroves
   for (const a of S.areas) if (a.k === 'water' && /River/.test(a.n || '')) {
-    const P = []; let L0 = 0; for (let i = 0; i < a.p.length - 1; i++) { const p = a.p[i], q = a.p[i + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = L > 250 ? 0 : Math.max(1, Math.round(L / (fine ? 4 : 8))); if (!n) { P.push(null); continue; } for (let k = 0; k < n; k++) P.push([mix(p[0], q[0], k / n), mix(p[1], q[1], k / n)]); L0 += L; }
+    const BANK = /Pine River/.test(a.n) ? MUD : STONE, P = []; let L0 = 0; for (let i = 0; i < a.p.length - 1; i++) { const p = a.p[i], q = a.p[i + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = L > 250 ? 0 : Math.max(1, Math.round(L / (fine ? 4 : 8))); if (!n) { P.push(null); continue; } for (let k = 0; k < n; k++) P.push([mix(p[0], q[0], k / n), mix(p[1], q[1], k / n)]); L0 += L; }
     const N = P.length, s = (() => { let A = 0; for (let i = 0; i < a.p.length - 1; i++) A += a.p[i][0] * a.p[i + 1][1] - a.p[i + 1][0] * a.p[i][1]; return A > 0 ? 1 : -1; })(), rows = P.map((p, i) => {
       if (!p) return null; const u = P[(i + N - 2) % N] || p, v = P[(i + 2) % N] || p, L = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, nx = (v[1] - u[1]) / L * s, nz = -(v[0] - u[0]) / L * s; if (!inMap(p[0] + nx * 5, p[1] + nz * 5, 3) || !inMap(p[0] - nx * 5, p[1] - nz * 5, 3)) return null;
       return { p, nx, nz, H: hAt(p[0] + nx * 5.5, p[1] + nz * 5.5) };
     });
     const R = rows.map((q, i) => { if (!q) return null; let h = 0, n = 0; for (let k = -2; k <= 2; k++) { const e = rows[(i + k + N) % N]; if (e) { h += e.H; n++; } } const H = Math.min(q.H, h / n + 0.4); return O.map(o => { const x = q.p[0] + q.nx * o, z = q.p[1] + q.nz * o; return [x, Math.max(o < -1 ? -0.9 + (o + 7) * 0.2 : mix(0.1, H, clamp(o / 4.4, 0, 1)), hAt(x, z) + 0.1), z]; }); });
-    for (let i = 0; i < N; i++) { const A = R[i], B = R[(i + 1) % N]; if (!A || !B || Math.hypot(A[3][0] - B[3][0], A[3][2] - B[3][2]) > 12) continue; for (let k = 0; k < O.length - 1; k++) K.quad(A[k], A[k + 1], B[k + 1], B[k], STONE[r() * 4 | 0]); }
+    for (let i = 0; i < N; i++) { const A = R[i], B = R[(i + 1) % N]; if (!A || !B || Math.hypot(A[3][0] - B[3][0], A[3][2] - B[3][2]) > 12) continue; for (let k = 0; k < O.length - 1; k++) K.quad(A[k], A[k + 1], B[k + 1], B[k], BANK[r() * 4 | 0]); }
   }
 }
 

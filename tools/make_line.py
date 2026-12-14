@@ -165,12 +165,12 @@ for e in RE:
     if e['type'] != 'way' or t.get('railway') != 'platform' or 'geometry' not in e or e['id'] in CFG.get('NOPLAT', ()): continue
     p = [gx(q) for q in e['geometry']]; cx, cz = np.mean(p, 0)
     if not pn.contains(Point(cx, cz)): continue
-    st = min(CFG['STATIONS'], key=lambda s: min(math.hypot(q['x'] - cx, q['z'] - cz) for q in out['railnodes'] if q['r'] == 'station' and q['name'] == s)); ref = t.get('ref', '')
+    st = min(CFG['STATIONS'], key=lambda s: min(math.hypot(q['x'] - cx, q['z'] - cz) for q in out['railnodes'] if q['r'] == 'station' and q['name'] == s)); ref = CFG.get('REF', {}).get(e['id'], t.get('ref', ''))
     out['platforms'].append(dict(ref=ref, name=f'{st} station, platform {ref}', layer=0, y=r2(np.median([y[rt.query(q)[1]] for q in p])), p=[[r2(a), r2(b)] for a, b in p])); PL[st, ref] = p
 for st, (ra, ta), (rb, tb), p0, p1 in CFG.get('ISLANDS', []):      # island platforms drawn from the tracks on both sides
     side = []
     for tn in (ta, tb):
-        ls = [LineString([XY[n] for n in w['n']]) for w in ways.values() if w['name'] == tn and len(w['n']) > 1]; m_ = max(2, round(math.dist(p0, p1) / 8)); row = []
+        ls = [LineString([XY[n] for n in w['n']]) for w in ways.values() if (w['id'] % 9000000000000 in tn if isinstance(tn, tuple) else w['name'] == tn) and len(w['n']) > 1]; m_ = max(2, round(math.dist(p0, p1) / 8)); row = []
         for k in range(m_ + 1):
             q = Point(p0[0] + (p1[0] - p0[0]) * k / m_, p0[1] + (p1[1] - p0[1]) * k / m_); l = min(ls, key=lambda l: l.distance(q)); c = l.interpolate(l.project(q)); row.append((c.x, c.y))
         side.append(row)
@@ -179,6 +179,13 @@ for st, (ra, ta), (rb, tb), p0, p1 in CFG.get('ISLANDS', []):      # island plat
         for a, b in zip(me, he): g_ = math.dist(a, b); near.append((a[0] + (b[0] - a[0]) * 1.62 / g_, a[1] + (b[1] - a[1]) * 1.62 / g_)); mid.append(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
         p = near + mid[::-1] + near[:1]; out['platforms'].append(dict(ref=ref, name=f'{st} station, platform {ref}', layer=0, y=r2(np.median([y[rt.query(q)[1]] for q in me])), p=[[r2(a), r2(b)] for a, b in p])); PL[st, ref] = p
     print('island', st, ra, rb, 'width', round(math.dist(side[0][3], side[1][3]) - 3.24, 1))
+for st, ref, tn, p0, p1, wide, (hx_, hz_) in CFG.get('SIDES', []):      # side platforms: beside a track, `wide` metres across, on the side towards the point given
+    ls = [LineString([XY[n] for n in w['n']]) for w in ways.values() if w['id'] % 9000000000000 in tn and len(w['n']) > 1]; m_ = max(2, round(math.dist(p0, p1) / 8)); near, far = [], []
+    for k in range(m_ + 1):
+        q = Point(p0[0] + (p1[0] - p0[0]) * k / m_, p0[1] + (p1[1] - p0[1]) * k / m_); l = min(ls, key=lambda l: l.distance(q)); c = l.interpolate(l.project(q)); e_ = l.interpolate(min(l.length, l.project(q) + 1)); b_ = l.interpolate(max(0, l.project(q) - 1)); dx, dz = e_.x - b_.x, e_.y - b_.y; g_ = math.hypot(dx, dz); nx_, nz_ = -dz / g_, dx / g_
+        if nx_ * (hx_ - c.x) + nz_ * (hz_ - c.y) < 0: nx_, nz_ = -nx_, -nz_
+        near.append((c.x + nx_ * 1.62, c.y + nz_ * 1.62)); far.append((c.x + nx_ * (1.62 + wide), c.y + nz_ * (1.62 + wide)))
+    p = near + far[::-1] + near[:1]; out['platforms'].append(dict(ref=ref, name=f'{st} station, platform {ref}', layer=0, y=r2(np.median([y[rt.query(q)[1]] for q in near])), p=[[r2(a), r2(b)] for a, b in p])); PL[st, ref] = p
 print('platforms', [q['name'].replace(' station, platform', '') for q in out['platforms']])
 G = collections.defaultdict(dict)
 for w in list(ways.values()) + S['rails']:
