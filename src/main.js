@@ -279,13 +279,13 @@ async function boot() {
   const own = k => APP.traf?.mode === 'own' ? APP.traf[k] : null; APP.trafNow = k => k === 'boats' ? 1 : level(k === 'people' ? 'city' : k === 'bus' ? 'bus' : 'road', env.minutes, env.day ?? 3);
   const crowd = APP.crowd = now => { const d = env.day ?? 3, jump = now === true || crowdMin == null || d !== crowdDay && Math.abs(env.minutes - crowdMin) < 1400 || Math.abs(env.minutes - crowdMin) > 25 && Math.abs(env.minutes - crowdMin) < 1415; if (!jump && ++crowdT % 6) return; crowdMin = env.minutes; crowdDay = d;
     APP.life.traffic.setLevel(own('road') ?? level('road', env.minutes, d), camera.position, jump, own('bus') ?? level('bus', env.minutes, d)); APP.life.people.setLevels(k => own('people') ?? level(k, env.minutes, d)); boats.setLevel?.(own('boats') ?? 1); if (jump) APP.service?.repack?.(); };
-  let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt, camera); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); APP.kerb.update(camera); boats.riders(APP.life.people.folk, camera); boats.update(sdt, lifeT); });
+  let lifeT = 0, lifeN = 0; hooks.tick.push((sdt) => { lifeT += sdt; const hu = APP.highUp?.level || 0; if (hu > 1 && !APP.ride?.now) return; if (hu) { APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.update(sdt, camera); boats.update(sdt, lifeT); if (++lifeN % 15 === 0) APP.kerb.update(camera); return; } APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt, camera); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); APP.kerb.update(camera); boats.riders(APP.life.people.folk, camera); boats.update(sdt, lifeT); });
   await step('Cutaway view', 0.96);
   try { const m = await import('./tunnels.js'); APP.tunnels = m.buildTunnels(scene, world.S); } catch (e) { console.error('tunnels not built', e); }
   APP.roadTunnels = buildRoadTunnels(scene, world.S); APP.gores = buildGores(scene, world.S); APP.islands = buildIslands(scene, world.S); APP.barriers = buildBarriers(scene, world.S);
   buildCutaway(scene, world.S);
   pack(scene, THREE.BufferAttribute);
-  await gnd.now(); hooks.tick.push(() => gnd.update());
+  await gnd.now(); let gn = 0; hooks.tick.push(() => { if (!(APP.highUp?.level > 1) || ++gn % 20 === 0) gnd.update(); });
   await groundPacked();
   APP.squares = { build: k => buildSquare(scene, k), remove: k => removeSquare(scene, k), list: () => squaresOf(scene) };
   const tiles = APP.tiles = tileWorld(scene, green.LOW); tiles.detail = pick(1, 0.55, 0.35); squareFixer(m => { if (m.isInstancedMesh) tiles.add(m); }); squareGone(k => tiles.drop(k)); squareMaker(sc => buildGreen(sc, world.S));
@@ -316,7 +316,7 @@ async function boot() {
   try { const m = await import('./photo.js'); APP.photo = m.buildPhoto(APP, resize); } catch (e) { console.error('photo button not loaded', e); }
   try { const m = await import('./audio.js'); APP.audio = m.buildAudio(APP); } catch (e) { console.error('sound not loaded', e); }
   try { const m = await import('./trainspace.js'); APP.trainSpace = m.clearTrainSpace(scene, APP.sim); } catch (e) { console.error('train space not checked', e); }
-  if (SQ.later) { const lz = APP.lazy = lazySquares(scene, camera, controls, world.S, pick(4200, 2600, 1500)); hooks.tick.push(() => lz.update()); }
+  if (SQ.later) { const lz = APP.lazy = lazySquares(scene, camera, controls, world.S, pick(4200, 2600, 1500)); let ln = 0; hooks.tick.push(() => { if (!(APP.highUp?.level > 1) || ++ln % 40 === 0) lz.update(); }); }
   { const r = +new URLSearchParams(location.search).get('squares'); if (r > 0) { const mg = APP.squares.manager = manageSquares(scene, camera, controls, r); hooks.tick.push(() => mg.update()); } }      // trial: see manageSquares
   try { const m = await import('./windows.js'); m.buildWindows(APP); } catch (e) { console.error('windows not loaded', e); }
   if (TOUCH) {      // no keyboard: leave the key letters out of the buttons, and say how to use fingers
@@ -342,6 +342,8 @@ async function boot() {
   };
   try { buildSeaside(scene, world.S, APP); hooks.tick.push((sdt, dt) => updateSeaside(APP, camera, dt)); } catch (e) { console.error('beaches not built', e); }
   try { await loadRegion('?v=' + (window.BTEL_V || '')); APP.region = buildRegion(scene, world.S, APP); } catch (e) { console.error('region map not loaded', e); }
+  try { (await import('./highup.js')).buildHighUp(APP); } catch (e) { console.error('high view not set up', e); }
+  try { const m = await import('./dock.js'); m.buildDock(APP); APP.ride.onview.push(() => APP.views.sync()); } catch (e) { console.error('main panel not built', e); }
   hooks.tick.push(() => APP.life.people.folk.end());      // after everybody has been placed
   let last = performance.now();
   const frame = now => {
@@ -349,7 +351,7 @@ async function boot() {
     { const nm = env.minutes + dt * env.rate / 60; if (nm >= 1440 && env.day != null) env.day = (env.day + 1) % 7; env.minutes = nm % 1440; }      // past midnight: the next weekday
     for (const f of hooks.tick) f(dt * Math.min(env.rate, 60), dt);
     const lock = APP.camLock; if (!lock) { slide(dt); controls.update(); }
-    const ty = landAt(controls.target.x, controls.target.z) + 1.5; if (!APP.follow && !APP.planes?.chase) controls.target.y += (ty - controls.target.y) * 0.1;
+    const ty = landAt(controls.target.x, controls.target.z) + 1.5; if (!APP.follow && !APP.planes?.chase && !APP.ride?.now) controls.target.y += (ty - controls.target.y) * 0.1;
     const gy = landAt(camera.position.x, camera.position.z) + 3; if (!lock && camera.position.y < gy) camera.position.y = gy;
     const nearWant = THREE.MathUtils.clamp(Math.min(camera.position.y - gy + 3, camera.position.distanceTo(controls.target) * 0.25) * 0.2, 0.4, 400);
     if (!lock && Math.abs(nearWant - camera.near) > camera.near * 0.15) { camera.near = nearWant; camera.updateProjectionMatrix(); }

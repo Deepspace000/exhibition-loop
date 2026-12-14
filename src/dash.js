@@ -31,8 +31,8 @@ const TYPE = {
   bus: { wr: 0.25, tilt: 1.02, cowl: 1.05, trim: 0xa9adb0, dash: 0x2a2d31, seat: 0x1f4f8f, line: 0xf5b81c, gauge: 'dial', screen: [0.2, 0.13], fwd: 1.42, big: true, bus: true },
   metro: { wr: 0.24, tilt: 0.95, cowl: 1.15, trim: 0xc9cdd0, dash: 0x22262b, seat: 0x1d6a73, line: 0x3bb8b0, gauge: 'lcd', screen: [0.24, 0.15], fwd: 1.5, big: true, bus: true },
 };
-const mat = (c, r = 0.8, m = 0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.09, ...o });
-function tools(g) {
+export const mat = (c, r = 0.8, m = 0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.09, ...o });
+export function tools(g) {
   const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.frustumCulled = false; g.add(o); return o; };
   const rb = (m, w, h, d, x, y, z, r = 0.02, rx = 0, ry = 0, rz = 0) => add(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m, x, y, z, rx, ry, rz);
   const V = THREE.Vector3, bar = (m, a, b, w, h = w) => { const A = new V(...a), B = new V(...b), o = add(new THREE.BoxGeometry(w, h, A.distanceTo(B)), m); o.position.copy(A).add(B).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new V(0, 0, 1), B.sub(A).normalize()); return o; };

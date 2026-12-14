@@ -34,7 +34,7 @@ export function buildPlanes(scene, J, airport) {
   // ---------------------------------------------------------------- lights on the planes
   const ML = 900, lp = new Float32Array(ML * 3), lc = new Float32Array(ML * 3), lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(lp, 3).setUsage(THREE.DynamicDrawUsage)); lg.setAttribute('color', new THREE.BufferAttribute(lc, 3).setUsage(THREE.DynamicDrawUsage));
   const lm = airport.lightMat.clone(); lm.uniforms = { uN: { value: 1 }, uPx: airport.lightMat.uniforms.uPx }; lm.vertexShader = lm.vertexShader.replace('0.9 * uPx', '1.6 * uPx'); const pts = new THREE.Points(lg, lm); pts.frustumCulled = false; G.add(pts);
-  const q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), M = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Vector3(), w = new THREE.Vector3(), out = { group: G, now: [], days };
+  const q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), M = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Vector3(), w = new THREE.Vector3(), out = { group: G, now: [], days, model: (type, col) => look(type, col).full.clone(true), tour: null };
   // the state of one plane at a moment, or null when it is somewhere else in the world
   const state = out.state = (p, u) => {
     for (const k of p.park) if (u >= k[0] && u < k[1]) { if (k[6] === undefined) k[6] = hAt(k[3], k[4]) + 0.1; return { p, park: k, x: k[3], y: k[6], z: k[4], h: k[5], pitch: 0, bank: 0, gear: 1, flap: 0, spoiler: 0, v: 0, Y: 0, on: k[1] - u < 240 && k[1] < 86390, door: Math.min(ss(u, k[0] + 60, k[0] + 120), 1 - ss(u, k[1] - 110, k[1] - 50)), m: null }; }
@@ -57,13 +57,18 @@ export function buildPlanes(scene, J, airport) {
     was.set(s.x, s.y + 4, s.z); controls.target.copy(was); cam.position.set(s.x - Math.sin(s.h) * len + Math.cos(s.h) * len * 0.75, s.y + len * 0.32, s.z - Math.cos(s.h) * len - Math.sin(s.h) * len * 0.75);
     return `${NAME[p.type]} ${m.w === 'a' ? 'landing on' : 'leaving from'} runway ${m.rw || ''}, ${left < 90 ? `${Math.round(left)} seconds` : `${Math.round(left / 60)} minutes`} to go`;
   };
+  // the next landing or take-off of one kind of plane, for sitting in the cockpit: { p, m, left } or { next: seconds until one starts }
+  out.name = t => NAME[t]; out.find = (type, minutes, day, not) => {
+    const [D, u] = when(minutes, day); let b = null, n = null; for (const p of D.list) if (p.type === type) for (const m of p.moves) { const ev = m.w === 'a' ? m.touch : m.w === 'd' ? m.lift : 0; if (!ev || m === not) continue; if (u >= m.t0 && u < ev + 5 && state(p, u)) { if (!b || ev - u < b.left) b = { p, m, left: ev - u }; } else if (m.t0 > u && (n === null || m.t0 - u < n)) n = m.t0 - u; } return b || { next: n };
+  };
   out.hold = (minutes, day, controls, cam) => { const c = out.chase; if (!c) return; const [, u] = when(minutes, day), s = state(c.p, u); if (!s || s.Y > 2600 && s.m?.w === 'd' || s.park && s.d > 0 && u > c.m.t1 + 40 || Math.hypot(s.x - was.x, s.z - was.z) > 4000) { out.chase = null; return; } step.set(s.x, s.y + 4, s.z).sub(was); was.add(step); controls.target.add(step); cam.position.add(step); const g = hAt(cam.position.x, cam.position.z) + 1.6; if (cam.position.y < g) cam.position.y = g; };
   // how loud the engines are, for the sound
-  out.power = (s, u) => { const m = s.m; if (!m) return s.on ? 0.05 : 0; if (m.w === 'a') return u < m.touch ? 0.42 : 0.16 + 0.7 * ss(u, m.touch + 2, m.touch + 5) * (1 - ss(u, m.touch + 14, m.touch + 22)); if (m.w === 'd') return m.push > 0 && u < m.push ? 0.03 : 0.16 + 0.84 * ss(u, m.lift - 40, m.lift - 34) * (1 - 0.35 * ss(s.Y, 400, 1500)); return 0.16; };
+  out.power = (s, u) => { const m = s.m; if (s.tour) return 0.45; if (!m) return s.on ? 0.05 : 0; if (m.w === 'a') return u < m.touch ? 0.42 : 0.16 + 0.7 * ss(u, m.touch + 2, m.touch + 5) * (1 - ss(u, m.touch + 14, m.touch + 22)); if (m.w === 'd') return m.push > 0 && u < m.push ? 0.03 : 0.16 + 0.84 * ss(u, m.lift - 40, m.lift - 34) * (1 - 0.35 * ss(s.Y, 400, 1500)); return 0.16; };
   let lastDay = null;
   out.update = (minutes, day, night, cam, clock) => {
     const [D, u] = when(minutes, day), now = out.now; now.length = 0; if (D !== lastDay) { lastDay = D; for (const b of airport.bridges.list) if (b.stand >= 0) airport.bridges.dock(b.stand, null, 0, 0); }
     for (const p of D.list) { const s = state(p, u); if (s) { s.d = Math.hypot(s.x - cam.position.x, s.y - cam.position.y, s.z - cam.position.z); now.push(s); } }
+    if (out.tour) { const s = out.tour; s.d = Math.hypot(s.x - cam.position.x, s.y - cam.position.y, s.z - cam.position.z); now.push(s); }      // the flight around the region that a visitor sits in
     for (const L of looks.values()) { L.used = 0; for (const k in L.sets) for (const m of L.sets[k]) m.count = 0; }
     now.sort((a, b) => a.d - b.d); let nl = 0, near = 0; const light = (L, n, r, g, b) => { const o = L.mark[n]; if (!o || nl >= ML) return; w.copy(o).applyMatrix4(M); w.toArray(lp, nl * 3); lc[nl * 3] = r; lc[nl * 3 + 1] = g; lc[nl * 3 + 2] = b; nl++; };
     const docked = new Set();

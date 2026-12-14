@@ -1,7 +1,7 @@
-// "Go to a place": every train on the map, the stations, vehicles to sit in, a scooter to ride, the suburbs, and the places people go to.
+// The suburbs and the places people go to, and the flight of the camera to them. The menus are in dock.js.
 import * as THREE from 'three';
-import { hAt, inMap } from './world.js';
-import { SEATS } from './dash.js';
+import { inMap } from './world.js';
+import { landAt } from './region.js';
 
 const at = (lat, lon) => [(lon - 153.027) * 98782.386, -(lat + 27.455) * 110750];
 export const SUBURBS = [['Albion', -27.432, 153.0435], ['Ascot', -27.43, 153.0625], ['Bald Hills', -27.325, 153.0123], ['Banyo', -27.374, 153.0765], ['Boondall', -27.347, 153.0605], ['Bowen Hills', -27.4445, 153.0345], ['Bracken Ridge', -27.3259, 153.0305], ['Bray Park', -27.297, 152.9814], ['Brisbane Airport', -27.396, 153.109], ['Brisbane City', -27.4685, 153.0255], ['Carseldine', -27.3457, 153.0219], ['Clayfield', -27.419, 153.0555], ['Deagon', -27.327, 153.0605], ['Fitzgibbon', -27.3385, 153.0316], ['Fortitude Valley', -27.4565, 153.0345], ['Geebung', -27.3724, 153.0467], ['Hamilton', -27.437, 153.0655], ['Herston', -27.4465, 153.0185], ['Kelvin Grove', -27.449, 153.0135], ['Lawnton', -27.2843, 152.9799], ['Milton', -27.4685, 153.0095], ['New Farm', -27.466, 153.0455], ['Newstead', -27.4495, 153.0435], ['Northgate', -27.3945, 153.069], ['Nudgee', -27.3685, 153.0815], ['Nundah', -27.401, 153.0595], ['Paddington', -27.462, 153.0085], ['Petrie', -27.2676, 152.9789], ['Petrie Terrace', -27.463, 153.0145], ['Red Hill', -27.453, 153.0095], ['Sandgate', -27.321, 153.0675], ['Shorncliffe', -27.326, 153.081], ['Spring Hill', -27.4605, 153.0245], ['Strathpine', -27.3083, 152.9901], ['Virginia', -27.381, 153.0615], ['Wooloowin', -27.4205, 153.0425], ['Zillmere', -27.3584, 153.0391]].map(([n, a, b]) => [n, ...at(a, b)]).concat([['Brighton', 3350, -17400], ['Clontarf', 5900, -22000], ['Deception Bay', -100, -28300], ['Kallangur', -3300, -22300], ['Kippa-Ring', 5600, -25250], ['Mango Hill', 300, -23300], ['Margate', 7900, -22900], ['Murrumba Downs', -1300, -21900], ['Newport', 6300, -27300], ['North Lakes', -1000, -23900], ['Redcliffe', 8500, -25150], ['Rothwell', 2500, -25900], ['Scarborough', 8200, -27800], ['Woody Point', 7500, -21500], ['Eagle Farm', 4950, -2900], ['Hendra', 3900, -4250], ['Kalinga', 2750, -4700], ['Kangaroo Point', 800, 1400], ['South Brisbane', -760, 2080], ['Teneriffe', 1780, 300], ['Wilston', -1150, -1650], ['Windsor', 350, -1900]]).sort((a, b) => a[0].localeCompare(b[0]));
@@ -13,38 +13,13 @@ export const POPULAR = [
   ['Redcliffe Jetty', 8830, -25325, 190, 120], ['Bee Gees Way', 8660, -25180, 70, 100], ['Settlement Cove Lagoon', 8885, -24860, 170, 130], ['Suttons Beach', 8700, -24330, 260, 130], ['Woody Point Jetty', 7515, -21130, 190, 60], ['Wreck of the Gayundah', 7915, -21380, 80, 150], ['Hornibrook Bridge gateway, Clontarf', 5105, -21240, 90, 40], ['Hornibrook Bridge gateway, Brighton', 3603, -19038, 90, 200], ['Bridges to Redcliffe', 4440, -20120, 900, 60], ['Scarborough Boat Harbour', 7930, -28870, 300, 160], ['Newport Marina', 6660, -27120, 280, 150], ['Dolphins stadium', 6935, -26150, 240, 150], ['Redcliffe Airfield', 4110, -27620, 480, 30], ['Peninsula Fair', 6060, -25420, 260, 30], ['Westfield North Lakes', -1050, -23680, 420, 30], ['Pelican Rest, Deception Bay', 91, -28659, 130, 60], ['Kippa-Ring train yard', 4780, -25345, 200, 30]];
 
 export function buildPlaces(APP) {
-  const { controls, camera, sim, world } = APP, S = world.S, X = APP.ride;
+  const { controls, camera, world } = APP, S = world.S, X = APP.ride;
   // places whose middle is in the map's own data take their position from there
   const mid = n => { let b = null, ba = 0; for (const a of S.areas) if (a.n === n) { let s = 0; for (let i = 0, j = a.p.length - 1; i < a.p.length; j = i++) s += a.p[j][0] * a.p[i][1] - a.p[i][0] * a.p[j][1]; s = Math.abs(s); if (s > ba) { ba = s; const X0 = a.p.map(q => q[0]), Z0 = a.p.map(q => q[1]); b = [(Math.min(...X0) + Math.max(...X0)) / 2, (Math.min(...Z0) + Math.max(...Z0)) / 2]; } } return b; };
   for (const p of POPULAR) { const m = p[0] === 'Doomben Racecourse' ? mid(p[0]) : null; if (m) { p[1] = m[0]; p[2] = m[1]; } }
   const subs = SUBURBS.filter(q => inMap(q[1], q[2], 10)), pops = POPULAR.filter(q => inMap(q[1], q[2], 0)).sort((a, b) => a[0].localeCompare(b[0]));
   if (X) X.placeName = (x, z) => { let b = 'Brisbane', bd = 1e12; for (const q of subs) { const d = (q[1] - x) ** 2 + (q[2] - z) ** 2; if (d < bd) { bd = d; b = q[0]; } } return b; };
-  const fly = (x, z, dist = 260, dir = 20, y = null) => { X?.stop(true); APP.views?.set('orbit'); APP.follow = null; if (APP.planes) APP.planes.chase = null; const h = y ?? hAt(x, z) + 2, a = dir * Math.PI / 180, dx = Math.sin(a), dz = -Math.cos(a); controls.target.set(x, h, z); camera.position.set(x - dx * dist * 0.82, h + dist * 0.57, z - dz * dist * 0.82); controls.update(); };
+  const fly = (x, z, dist = 260, dir = 20, y = null) => { X?.stop(true); APP.views?.set('orbit'); APP.follow = null; if (APP.planes) APP.planes.chase = null; const h = y ?? landAt(x, z) + 2, a = dir * Math.PI / 180, dx = Math.sin(a), dz = -Math.cos(a); controls.target.set(x, h, z); camera.position.set(x - dx * dist * 0.82, h + dist * 0.57, z - dz * dist * 0.82); controls.update(); };
   const P = { fly, subs, pops }; APP.places = P;
-  // ---- the panel
-  const box = document.createElement('div'); box.id = 'places'; box.hidden = true; box.innerHTML = '<div class="ti-head"><b>Go to a place</b><button data-x title="Close">Close</button></div><div class="pl-body"></div>'; document.body.appendChild(box); const body = box.lastChild;
-  const btn = document.createElement('button'); btn.textContent = 'Go to a place [L]'; btn.className = 'pl-open'; document.getElementById('buttons').appendChild(btn);
-  const act = new Map(); let id = 0; const row = (t, sub, f) => { const k = String(++id); act.set(k, f); return `<button class="pl-row" data-k="${k}"><span>${t}</span>${sub ? `<small>${sub}</small>` : ''}</button>`; };
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), sec = (k, t, h) => `<details data-s="${k}"><summary>${t}</summary><div class="pl-list">${h}</div></details>`;
-  const follow = T => { if (!sim.trains.includes(T)) return; X?.stop(true); if (APP.planes) APP.planes.chase = null; APP.follow = T; APP.views?.set('orbit'); };
-  let trainKeys = []; const trains = () => {
-    for (const k of trainKeys) act.delete(k); const id0 = id, G = new Map(); for (const T of sim.trains) { if (T.gone) continue; const n = T.R.loop ? 'Exhibition loop' : T.R.svc.label; (G.get(n) || G.set(n, []).get(n)).push(T); }
-    const h = [...G].sort((a, b) => a[0].localeCompare(b[0])).map(([n, L]) => `<h5>${esc(n)}</h5>` + L.sort((a, b) => b.d - a.d).map(T => { const s = T.R.stop(T.si); return row(esc((T.R.loop ? '' : 'To ') + T.dest.replace(/^T\d+ /, '')), esc((T.run ? T.run + ', ' : '') + (s ? (T.state === 'dwell' ? 'at ' : 'next stop ') + s.name : 'leaving the map')), () => follow(T)); }).join('')).join(''); trainKeys = []; for (let i = id0 + 1; i <= id; i++) trainKeys.push(String(i)); return h;
-  };
-  const stops = [...sim.stations].sort((a, b) => a.n.localeCompare(b.n));
-  body.innerHTML = sec('t', 'Trains', '') + sec('s', 'Train stations', stops.map(q => row(esc(q.n), '', () => fly(q.p.x, q.p.z, 170, 30, q.p.y + 2))).join(''))
-    + sec('v', 'Cars, trucks and buses', SEATS.map(([n, L]) => `<h5>${n}</h5>` + L.map(q => row(q[1], 'sit inside', () => X?.sit(q[0]))).join('')).join(''))
-    + sec('h', 'Hire scooter', row('Ride a hire scooter', 'you steer', () => APP.hire?.ride()))
-    + sec('p', 'Parks and popular places', pops.map(q => row(esc(q[0]), '', () => fly(q[1], q[2], q[3], q[4]))).join(''))
-    + sec('u', 'Suburbs', subs.map(q => row(esc(q[0]), '', () => fly(q[1], q[2], 420, 20))).join(''));
-  const T = body.querySelector('[data-s=t] .pl-list'), dT = body.querySelector('[data-s=t]'); let last = 0; const fresh = () => { last = performance.now(); T.innerHTML = trains(); };
-  dT.addEventListener('toggle', () => { if (dT.open) fresh(); });
-  body.addEventListener('toggle', e => { if (e.target.open) for (const d of body.children) if (d !== e.target) d.open = false; }, true);
-  box.addEventListener('click', e => { if (e.target.closest('[data-x]')) return show(false); const b = e.target.closest('[data-k]'); if (!b) return; b.blur(); for (const q of body.querySelectorAll('.on')) q.classList.remove('on'); b.classList.add('on'); act.get(b.dataset.k)?.(); if (innerWidth < 760 || innerWidth < 1400 && APP.ride?.now) show(false); });
-  box.addEventListener('keydown', e => e.stopPropagation());
-  const show = v => { box.hidden = !v; btn.classList.toggle('on', v); if (v) { const r = document.getElementById('hud').getBoundingClientRect(); box.style.left = r.width && r.left < 40 ? Math.min(innerWidth - 300, r.right + 8) + 'px' : '12px'; if (dT.open) fresh(); } }; P.show = show;
-  btn.onclick = () => { btn.blur(); show(box.hidden); };
-  addEventListener('keydown', e => { if (e.key.toLowerCase() === 'l' && !e.repeat && !e.ctrlKey && !e.metaKey && !document.body.classList.contains('menu-open') && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) btn.onclick(); });
-  APP.hooks.tick.push(() => { if (!box.hidden && dT.open && performance.now() - last > 3000 && !box.matches(':hover')) fresh(); });
   return P;
 }

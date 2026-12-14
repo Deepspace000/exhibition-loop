@@ -43,7 +43,7 @@ export function buildWalk(APP) {
   };
   let last = null; const go = (x, y, z) => { W.x = x; W.z = z; W.y = floor(x, z, y + 0.3) ?? y; W.vx = W.vz = W.fall = 0; W.on = true; last = null; };
   W.start = (x, z) => { const p = platform(x, z), s = street(x, z), k = p && p.d < 12 && (!s || p.d < s.d) ? p : s || p; go(k.x, k.y, k.z); return k; };
-  W.place = go;
+  W.place = go; W.street = street;
   W.onPlatform = () => (at(W.x, W.z)?.p || []).some(pl => inside(pl.p, W.x, W.z) && Math.abs(top(pl, W.x, W.z) - W.y) < 0.6);
   // E: from a platform or a tunnel up to the street, from the street to the nearest platform
   W.swap = () => { if (W.under || W.onPlatform()) { const s = street(W.x, W.z); if (s) go(s.x, s.y, s.z); return 'street'; } const p = platform(W.x, W.z); if (p) go(p.x, p.y, p.z); return p?.pl.name || 'platform'; };

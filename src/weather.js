@@ -53,7 +53,7 @@ export function buildWeather(scene, camera) {
         }
         if (al < 0.004) discard;
         col = col / al + uFlash * vec3(0.8, 0.85, 1.0) * (0.4 + 0.6 * texture2D(uN, vW.xz * 0.0003 + uT).g);
-        float fade = 1.0 - smoothstep(16000.0, 40000.0, length(vW.xz - uCam.xz)) * (1.0 - smoothstep(5000.0, 12000.0, uCam.y));      // from high up the map is clear of clouds
+        float fade = (1.0 - smoothstep(16000.0, 40000.0, length(vW.xz - uCam.xz))) * (1.0 - smoothstep(5000.0, 12000.0, uCam.y));      // from high up the map is clear of clouds
         gl_FragColor = vec4(col, al * fade * 0.97);
       }`,
   }));

@@ -156,6 +156,7 @@ export function buildViews(APP) {
   const W = buildWalk(APP); V.walker = W; V.cutWas = null; const dirv = new V3();
   const bar2 = document.createElement('div'); bar2.id = 'walkbar'; bar2.hidden = true; document.body.appendChild(bar2);
   const eb = document.createElement('button'); eb.textContent = 'Street or platform [E]'; eb.title = 'On a platform: go to the nearest street. On a street: go to the nearest platform'; bar2.appendChild(eb);
+  { const q = document.createElement('button'); q.textContent = 'Stop walking'; q.title = 'Back to the free camera'; q.onclick = () => { q.blur(); set('orbit'); }; bar2.appendChild(q); }
   eb.onclick = () => { eb.blur(); if (V.mode !== 'free') return; const p = W.swap(); st.cut = true; APP.shell?.toast(p === 'street' ? 'You are on the nearest street.' : 'You are on the nearest platform: ' + p.replace(/ station/, '') + '.', 4000); };
   const stick = V.stick = TOUCH ? buildStick() : null;
   addEventListener('keydown', e => { if (V.mode === 'free' && e.key.toLowerCase() === 'e' && !e.repeat && !document.body.classList.contains('menu-open')) eb.onclick(); });
@@ -208,13 +209,14 @@ export function buildViews(APP) {
   }
   // ---- buttons
   const el = document.createElement('div'); el.id = 'views'; document.body.appendChild(el); new ResizeObserver(() => document.documentElement.style.setProperty('--vb', el.offsetHeight + 44 + 'px')).observe(el);      // the signal panel sits above this bar
-  const btns = VIEWS.map(([id, name], i) => { const o = document.createElement('button'); o.textContent = name; o.title = i && i <= 10 ? `Key ${i % 10}` : i ? 'Key V steps through the views' : 'Back to the free camera'; o.onclick = () => { set(id); o.blur(); }; el.appendChild(o); return o; });
+  const btns = VIEWS.filter(v => v[0] !== 'free').map(([id, name], i) => { const o = document.createElement('button'); o.textContent = name; o.title = i && i <= 10 ? `Key ${i % 10}` : i ? 'Key V steps through the views' : 'Back to the free camera'; o.onclick = () => { set(id); o.blur(); }; el.appendChild(o); return o; });
   const pb = document.createElement('button'); pb.textContent = 'Signal panel [P]'; pb.className = 'sp-open'; pb.onclick = () => { APP.panel?.toggle(); pb.blur(); }; APP.panel?.onshow.push(v => pb.classList.toggle('on', v)); el.prepend(pb);
   const cl = document.createElement('span'); cl.textContent = 'Camera:'; pb.after(cl);
   const hint = document.createElement('span'); hint.textContent = 'V: next view'; el.appendChild(hint);
-  function sync() { btns.forEach((o, i) => o.classList.toggle('on', VIEWS[i][0] === V.mode)); }
-  const vb = document.createElement('button'); vb.textContent = 'Follow: next view [V]'; vb.onclick = () => set(VIEWS[(VIEWS.findIndex(v => v[0] === V.mode) + 1) % VIEWS.length][0]); document.getElementById('buttons').appendChild(vb);
-  addEventListener('keydown', e => { if (e.repeat || document.body.classList.contains('menu-open') || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if (e.key.toLowerCase() === 'v') vb.onclick(); else if (/^[0-9]$/.test(e.key)) set(VIEWS[e.key === '0' ? 10 : +e.key][0]); });
+  const rides = document.createElement('div'); rides.className = 'vw-ride'; el.append(rides);      // the views of the car or plane someone sits in take the place of the train's
+  function sync() { const X = APP.ride, L = X?.now?.views; el.classList.toggle('ride', !!L); document.body.classList.toggle('roam', V.mode === 'free'); if (L && rides._l !== L) { rides._l = L; rides.innerHTML = ''; for (const [id, n] of L) { const o = document.createElement('button'); o.textContent = n; o.dataset.v = id; o.onclick = () => { X.setView(id); o.blur(); }; rides.append(o); } } if (L) for (const o of rides.children) o.classList.toggle('on', o.dataset.v === X.mode); btns.forEach((o, i) => o.classList.toggle('on', VIEWS[i][0] === V.mode)); } V.sync = sync;
+  const vb = document.createElement('button'); vb.textContent = 'Follow: next view [V]'; vb.onclick = () => { if (APP.ride?.now) { APP.ride.nextView(); return; } const L = VIEWS.filter(v => v[0] !== 'free'); set(L[(L.findIndex(v => v[0] === V.mode) + 1) % L.length][0]); }; document.getElementById('buttons').appendChild(vb);
+  addEventListener('keydown', e => { if (e.repeat || document.body.classList.contains('menu-open') || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if (e.key.toLowerCase() === 'v') vb.onclick(); else if (/^[0-9]$/.test(e.key) && APP.ride?.now) { const q = APP.ride.now.views?.[e.key === '0' ? 10 : +e.key]; if (q) APP.ride.setView(q[0]); } else if (/^[0-9]$/.test(e.key)) set(VIEWS[e.key === '0' ? 10 : +e.key][0]); });
   hooks.tick.push((a1, b1) => { update(a1, b1);  }); sync(); return V;
 }
 

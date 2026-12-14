@@ -380,7 +380,7 @@ export async function initSim(APP) {
   }).filter(Boolean);
   sim.stations = stations;
   function drawLabels() {
-    used = 0;
+    used = 0; if (camera.position.y > 7000) { for (const e of pool) e.style.display = 'none'; return; }      // from very high up the map of the whole region has its own names
     if (sim.show.stn) for (const s of stations) label('stn', s.n, s.p.x, s.p.y + 22, s.p.z);
     if (sim.show.sig) for (let i = 0; i < S.signals.length; i++) { const sg = S.signals[i]; if (camera.position.distanceToSquared(v3.set(sg.lx, sg.ly, sg.lz)) < 700 * 700) label('sig', sg.name + (sg.real ? '' : '*'), sg.lx, sg.ly + 1.3, sg.lz); }
     if (sim.show.trn) for (const T of sim.trains) { const c = T.model.cars[0].obj; if (c.visible) label('trn', `${T.run} ${T.dest}`, c.position.x, c.position.y + 6.5, c.position.z, () => { APP.follow = T; APP.trainInfo?.show(T); }); }

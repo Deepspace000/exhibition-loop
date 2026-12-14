@@ -52,7 +52,7 @@ export function initShell(APP) {
   const inElectron = /Electron/i.test(navigator.userAgent);
 
   // ---- toggles (the HUD buttons)
-  const toggleButtons = () => [...$('buttons').children].filter(b => b.tagName === 'BUTTON' && !/^(Reset|Follow|Weather)/.test(b.textContent));
+  const toggleButtons = () => [...$('buttons').querySelectorAll('button')].filter(b => /^(Cutaway|Tilt-shift|Signal IDs|Run numbers|Station names|Trains on the map|Train info|Bottom readout|Names on the map|Sound)/.test(b.textContent));
   const readToggles = () => Object.fromEntries(toggleButtons().map(b => [b.textContent, b.classList.contains('on')]));
   const writeToggles = t => { for (const b of toggleButtons()) if (t && b.textContent in t && b.classList.contains('on') !== !!t[b.textContent]) b.click(); };
 

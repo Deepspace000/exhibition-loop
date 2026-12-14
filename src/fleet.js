@@ -505,6 +505,7 @@ function make(id,opt={}){
  return root;
 }
 export const ids=Object.keys(types);
+export const body=id=>{const[L,span,H,R,V,C,main]=types[id][0];return{L,span,H,R,V,C,nose:main,jumbo:id==='A388'}};      // sizes for the flight deck
 export const buildFor=(id,opt)=>make(id,opt);
 
 

@@ -241,10 +241,16 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
   }
   // the vehicle somebody sits in: the nearest one of that kind (other than the last one), or one that was waiting to come onto the road
   let mine = null; const isKind = (v, id) => id.startsWith('bus:') ? v.bus === id.slice(4) : v.md?.name === id;
-  function seat(id, at, not) {
+  let outside = false;      // the vehicle someone sits in is only drawn while it is looked at from outside
+  // puts a vehicle on the street nearest to a place
+  function bring(v, x, z) {
+    let b = null, bd = 900 ** 2; for (const R of roads) if (!R.loop && R.L > 30 && fits(v, R) && Math.abs(R.pts[0][0] - x) < 900 + R.L && Math.abs(R.pts[0][1] - z) < 900 + R.L) for (let i = 1; i < R.pts.length - 1; i++) { const p = R.pts[i], d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < bd) { bd = d; b = [R, i]; } }
+    if (!b) return false; const [R, i] = b; v.rd = R; v.d = Math.max(Math.min(12, R.L / 2), Math.min(R.L - 12, R.D[i])); v.dir = R.ow ? 1 : v.d < R.L / 2 ? 1 : -1; v.lane = lane(R, v.dir); v.s = 0; v.stopT = 0; v.commit = v.due = v.past = null; v.dwell = 0; v.y = undefined; v.i = 0; for (const o of veh) if (o !== v && o.rd === R && Math.abs(o.d - v.d) < 18) respawn(o); return true;
+  }
+  function seat(id, at, not, near) {
     let b = null, bd = 1e18; for (const v of veh) if (v !== not && isKind(v, id)) { const d = (v.x - at.x) ** 2 + (v.z - at.z) ** 2 + (v.s < 1 ? 250 ** 2 : 0); if (d < bd) { bd = d; b = v; } }
     if (!b) for (const sp of [spare, spareB]) { const i = sp.findIndex(v => isKind(v, id)); if (i >= 0) { b = sp.splice(i, 1)[0]; respawn(b); veh.push(b); n = veh.length; ord = Array.from({ length: n }, (_, k) => k); break; } }
-    if (!b && not && isKind(not, id)) b = not; mine = b; if (b) b.pose = null; return b;
+    if (!b && not && isKind(not, id)) b = not; mine = b; if (b) { b.pose = null; if (near && !bring(b, at.x, at.z)) b.far = true; else b.far = false; } return b;
   }
   const stats = { maxStop: 0, respawns: 0 };
   const respawn = (v) => { stats.respawns++; v.due = v.past = null; v.dwell = 0; for (let t = 0; t < 12; t++) { const rd = pickFor(v); v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : (r() < 0.5 ? 1 : -1); v.lane = lane(rd, v.dir); if (clear(v)) break; } v.s = 0; v.stopT = 0; v.commit = null; };
@@ -316,7 +322,7 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
       const ax = v.len * 0.3, off = v.lane * v.dir, d0 = Math.max(0, at - ax), d1 = Math.min(rd.L, at + ax), h0 = surf(rd, d0, off), h1 = surf(rd, d1, off), hl = surf(rd, at, off + v.dir * 0.8), hr = surf(rd, at, off - v.dir * 0.8);      // wheels: rear, front, and either side
       const y = (h0 + h1) / 2, dy = (h1 - h0) / Math.max(0.5, d1 - d0) * v.dir, ro = Math.max(-0.2, Math.min(0.2, (hl - hr) / 1.6));
       v.y = y;
-      const q = 1 / Math.sqrt(1 + dy * dy), fx = tx * q, fy = dy * q, fz = tz * q; if (v === mine) { const o = v.pose ||= {}; o.x = v.x; o.y = y; o.z = v.z; o.fx = fx; o.fy = fy; o.fz = fz; o.ro = ro; continue; } if (v.bus) { buses.place(v, v.x, y, v.z, fx, fy, fz, ro, frame); continue; } const nearV = v.G1 && cp && (v.x - cp.x) ** 2 + (y - cp.y) ** 2 + (v.z - cp.z) ** 2 < ND2, G = nearV ? v.G1 : v.G0, fs = nearV ? 1 : v.fs, g = G.n++, o = g * 16, e = G.m.array, u = G.c.array; u[g * 3] = v.cr; u[g * 3 + 1] = v.cg; u[g * 3 + 2] = v.cb;      // keep left; forward = (fx, fy, fz)
+      const q = 1 / Math.sqrt(1 + dy * dy), fx = tx * q, fy = dy * q, fz = tz * q; if (v === mine) { const o = v.pose ||= {}; o.x = v.x; o.y = y; o.z = v.z; o.fx = fx; o.fy = fy; o.fz = fz; o.ro = ro; if (!outside) continue; } if (v.bus) { buses.place(v, v.x, y, v.z, fx, fy, fz, ro, frame); continue; } const nearV = v.G1 && cp && (v.x - cp.x) ** 2 + (y - cp.y) ** 2 + (v.z - cp.z) ** 2 < ND2, G = nearV ? v.G1 : v.G0, fs = nearV ? 1 : v.fs, g = G.n++, o = g * 16, e = G.m.array, u = G.c.array; u[g * 3] = v.cr; u[g * 3 + 1] = v.cg; u[g * 3 + 2] = v.cb;      // keep left; forward = (fx, fy, fz)
       e[o] = tz; e[o + 1] = ro; e[o + 2] = -tx; e[o + 3] = 0; e[o + 4] = -fy * tx - ro * tz; e[o + 5] = fz * tz + fx * tx; e[o + 6] = -fy * tz + ro * tx; e[o + 7] = 0; e[o + 8] = fx * fs; e[o + 9] = fy * fs; e[o + 10] = fz * fs; e[o + 11] = 0; e[o + 12] = v.x; e[o + 13] = y; e[o + 14] = v.z; e[o + 15] = 1;
     }
     buses?.end(); for (const t in meshes) { const G = meshes[t]; for (const m of G.parts) { m.count = G.n; m.visible = G.n > 0; } for (const b of [G.m, G.c]) { b.clearUpdateRanges(); b.addUpdateRange(0, G.n * b.itemSize); b.needsUpdate = true; } }
@@ -325,7 +331,7 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     ahead += dt; if (ahead >= 0.045) { const k = Math.ceil(ahead / 0.4), h = ahead / k; for (let i = 0; i < k; i++) step(h); ahead = 0; }      // about 20 steps a second; in between, cars are drawn a little further along
     write(cam);
   }
-  update(0); return { update, setLevel, seat, unseat: () => { mine = null; }, drawn: () => Object.values(meshes).reduce((a, G) => a + G.n, 0), count: pool.length, veh, stats, walker: w => { foot = w; } };
+  update(0); return { update, setLevel, seat, unseat: () => { mine = null; outside = false; }, outside: v => { outside = v; }, drawn: () => Object.values(meshes).reduce((a, G) => a + G.n, 0), count: pool.length, veh, stats, walker: w => { foot = w; } };
 }
 
 // ---------------------------------------------------------------- people
