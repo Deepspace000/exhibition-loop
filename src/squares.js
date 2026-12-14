@@ -6,8 +6,8 @@ export const sqKey = (x, z) => Math.floor(x / SQSIZE) + ',' + Math.floor(z / SQS
 export const sqBox = key => { const [i, j] = key.split(',').map(Number); return { x0: i * SQSIZE, z0: j * SQSIZE, x1: (i + 1) * SQSIZE, z1: (j + 1) * SQSIZE }; };
 // While one square is being built again, SQ.only holds its key and the builders skip everything else.
 export const SQ = { only: null, later: null };
-// The squares along the lines to Shorncliffe and Petrie, north of Nundah. They are not built at the start: their houses and trees are made when the view comes near, and taken out again when it goes away.
-// Their ground, roads and railway are always there.
+// The squares along the lines to Shorncliffe and Petrie, north of Nundah. They are not built at the start: their roads, houses and trees are made when the view comes near, and taken out again when it goes away.
+// Their railway is always there; their ground is looked after by farground.js.
 export const laterSquare = key => { const [i, j] = key.split(',').map(Number); return j <= -10 && i <= 13; };
 export const mine = (x, z) => !SQ.only || SQ.only === sqKey(x, z);
 
@@ -27,13 +27,13 @@ export function removeSquare(scene, key) { let n = 0; for (const o of [...scene.
 export function buildSquare(scene, key, part = -1) { SQ.only = key; try { const before = new Set(scene.children); makers.forEach((f, i) => { if (part < 0 || part === i) f(scene); }); const made = scene.children.filter(o => !before.has(o)); for (const m of made) { m.userData.sq = key; fixSquareMesh(m); if (m.isMesh && !m.isInstancedMesh) { m.matrixAutoUpdate = false; m.updateMatrix(); slim(m.geometry); } } return made; } finally { SQ.only = null; } }
 export const squareParts = () => makers.length;
 export function lazySquares(scene, camera, controls, S, radius) {
-  const all = new Map(); for (const b of S.buildings) { const k = sqKey(b.p[0][0], b.p[0][1]); if (SQ.later?.(k) && !all.has(k)) { const q = sqBox(k); all.set(k, { on: false, x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2 }); } }
+  const all = new Map(); for (const q of [...S.buildings.map(b => b.p[0]), ...S.roads.map(r => r.p[r.p.length >> 1])]) { const k = sqKey(q[0], q[1]); if (SQ.later?.(k) && !all.has(k)) { const q = sqBox(k); all.set(k, { on: false, x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2 }); } }
   const st = { radius, total: all.size, loaded: 0, builds: 0, removes: 0, worst: 0, near: 0 }; let tick = 0, cur = null; const C = camera.position, T = controls.target;
   const dist = q => Math.min(Math.hypot(q.x - T.x, q.z - T.z), Math.hypot(q.x - C.x, q.z - C.z)) - SQSIZE * 0.71;
   const part = () => { const t = performance.now(); buildSquare(scene, cur.k, cur.part++); st.worst = Math.max(st.worst, performance.now() - t); if (cur.part >= makers.length) { st.builds++; st.loaded++; cur = null; } };
-  const pickNext = () => { let b = null, bd = st.radius + Math.max(0, C.y) * 1.5; for (const [k, q] of all) { if (q.on) continue; const d = dist(q); if (d < bd) { bd = d; b = k; } } if (b) { all.get(b).on = true; cur = { k: b, part: 1 }; } st.near = bd; return b; };      // part 0 is the roads, which stay
+  const pickNext = () => { let b = null, bd = st.radius + Math.max(0, C.y) * 1.5; for (const [k, q] of all) { if (q.on) continue; const d = dist(q); if (d < bd) { bd = d; b = k; } } if (b) { all.get(b).on = true; cur = { k: b, part: 0 }; } st.near = bd; return b; };
   st.update = () => {
-    if (!cur && (tick++ % 6 || !pickNext())) { if (tick % 60 === 1) for (const [k, q] of all) if (q.on && dist(q) > st.radius + Math.max(0, C.y) * 1.5 + 1200) { for (const o of [...scene.children]) if (o.userData.sq === k && o.userData.kind) { o.userData.sq = null; o.userData.keep = k; } removeSquare(scene, k); for (const o of scene.children) if (o.userData.keep === k) { o.userData.sq = k; delete o.userData.keep; } q.on = false; st.removes++; st.loaded--; break; } return; }
+    if (!cur && (tick++ % 6 || !pickNext())) { if (tick % 12 === 1) for (const [k, q] of all) if (q.on && dist(q) > st.radius + Math.max(0, C.y) * 1.5 + 1200) { removeSquare(scene, k); q.on = false; st.removes++; st.loaded--; break; } return; }
     const t = performance.now(); do { part(); if (!cur && !pickNext()) break; } while (st.near < 700 && performance.now() - t < 60);      // right beside the view: hurry
   };
   st.busy = () => !!cur && st.near < 900; return st;

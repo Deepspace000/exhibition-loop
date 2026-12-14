@@ -2,7 +2,7 @@
 // (colour = light, alpha = height of the ground there); every lit material looks its own place up in it. One look-up for each pixel, however many lamps there are.
 // The map is cut into pages of 64 x 64 places and only pages with lamps are kept. The first rows of the picture say where each page is (red, green = column, row; blue = there is one).
 import * as THREE from 'three';
-import { pick } from './device.js';
+import { pick, KEEP } from './device.js';
 
 const U = { lampMap: { value: null }, lampBox: { value: new THREE.Vector4(0, 0, 1, 1) }, lampDim: { value: new THREE.Vector2(0, 0) }, lampOn: { value: 0 } }, Y0 = -8, Y1 = 92, PG = 64;
 export const lampLight = U;
@@ -35,5 +35,6 @@ export function buildLampLight(list, bounds) {
     const c = n % cols, r = n / cols | 0; n++; D.set([c, r, 255, 255], key * 4);
     for (let k = 0; k < Q * Q; k++) { const o = ((head + r * Q + (k / Q | 0)) * w + c * Q + k % Q) * 4; for (let q = 0; q < 3; q++) D[o + q] = Math.min(255, Math.sqrt(p.F[k * 3 + q]) * 255); D[o + 3] = p.near[k] < 1e8 ? Math.max(0, Math.min(255, Math.round((p.G[k] - Y0) / (Y1 - Y0) * 255))) : 0; }
   }
-  const t = new THREE.DataTexture(D, w, h); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.lampMap.value = t; U.lampBox.value.set(bounds.xmin, bounds.zmin, C, head); U.lampDim.value.set(nx, nz); return { w, h, lamps: list.length };
+  const t = new THREE.DataTexture(D, w, h); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; if (!KEEP) t.onUpdate = () => { t.image = { data: null, width: w, height: h }; t.onUpdate = null; };      // the graphics card has it: the page's copy (over 100 MB) goes
+  U.lampMap.value = t; U.lampBox.value.set(bounds.xmin, bounds.zmin, C, head); U.lampDim.value.set(nx, nz); return { w, h, lamps: list.length };
 }

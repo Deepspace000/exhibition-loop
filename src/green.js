@@ -70,7 +70,7 @@ function birdGeo() {
 
 let MASK = null, KIT = null;      // kept after the first build, for building one map square again: the blocked-ground mask, and the shared shapes and materials
 export function buildGreen(scene, S) {
-  let r = rng(2026); const seed = (x, z, k) => { r = rng(seedAt(x, z, k)); }, SZ = 2048, GS = grounds(), GR = GS.map(g => g.meta), D = MASK || new Uint8Array(SZ * SZ * GR.length), m = W.meta;
+  let r = rng(2026); const seed = (x, z, k) => { r = rng(seedAt(x, z, k)); }, SZ = 2048, GS = grounds(), GR = GS.map(g => g.meta), D = MASK || new Uint8Array(SZ * SZ / 2 * GR.length), look = o => D[o >> 1] >> ((o & 1) << 2) & 15, m = W.meta;
   const B = SQ.only ? sqBox(SQ.only) : null, far = (x0, z0, x1, z1, pad) => B && (x1 < B.x0 - pad || x0 > B.x1 + pad || z1 < B.z0 - pad || z0 > B.z1 + pad), farP = (p, pad) => { if (!B) return false; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } return far(x0, z0, x1, z1, pad); };      // when one square is built, things that cannot reach it are skipped
   // ---- mask: red = blocked (building, road, track, water), green = park
   if (!MASK) GR.forEach((m, mi) => {
@@ -88,11 +88,11 @@ export function buildGreen(scene, S) {
   g.strokeStyle = '#ff0000'; g.lineWidth = 15 * sx; for (const rl of S.rails) if (rl.kind !== 'tunnel') { g.beginPath(); rl.pts.forEach((q, i) => i ? g.lineTo(X(q.x), Z(q.z)) : g.moveTo(X(q.x), Z(q.z))); g.stroke(); }
   g.fillStyle = '#00ffff'; for (const a of openLawns(S)) { path(a.p); g.fill(); }      // open lawns and flower gardens: no trees
   g.fillStyle = '#ff0000'; for (const p of S.airfield?.bare || []) { path(p, true); g.fill(); } outside(m, g, X, Z);
-  { const d = g.getImageData(0, 0, SZ, SZ).data, o = D.subarray(mi * SZ * SZ, (mi + 1) * SZ * SZ); for (let i = 0; i < o.length; i++) o[i] = (d[i * 4] > 60 ? 1 : 0) | (d[i * 4 + 1] > 128 ? 2 : 0) | (d[i * 4 + 2] > 60 ? 4 : 0); c.width = c.height = 1; } }); MASK = D;      // one byte a spot: 1 = blocked, 2 = park, 4 = road
+  { const d = g.getImageData(0, 0, SZ, SZ).data, o = D.subarray(mi * SZ * SZ / 2, (mi + 1) * SZ * SZ / 2); for (let i = 0; i < SZ * SZ; i++) o[i >> 1] |= ((d[i * 4] > 60 ? 1 : 0) | (d[i * 4 + 1] > 128 ? 2 : 0) | (d[i * 4 + 2] > 60 ? 4 : 0)) << ((i & 1) << 2); c.width = c.height = 1; } }); MASK = D;      // half a byte a spot: 1 = blocked, 2 = park, 4 = road
   const at = (x, z) => { for (let k = 0; k < GR.length; k++) { const m = GR[k], o = GS[k].own; if (o && x >= m.xmin && z >= m.zmin && x < m.xmax && z < m.zmax && !o[((z - m.zmin) / m.cell | 0) * m.nx + ((x - m.xmin) / m.cell | 0)]) continue; const i = Math.floor((x - m.xmin) / (m.xmax - m.xmin) * SZ), j = Math.floor((z - m.zmin) / (m.zmax - m.zmin) * SZ); if (i >= 3 && j >= 3 && i < SZ - 3 && j < SZ - 3) return (k * SZ + j) * SZ + i; } return -1; };
-  const blocked = (x, z) => { if (Math.hypot(x + 314, z - 1518) < 24) return true; const o = at(x, z); return o < 0 || (D[o] & 5) > 0; };
-  const hard = (x, z) => { const o = at(x, z); return o < 0 || (D[o] & 1) > 0; };            // buildings, water, track: not just road
-  const inPark = (x, z) => { const o = at(x, z); return o >= 0 && (D[o] & 3) === 2; };
+  const blocked = (x, z) => { if (Math.hypot(x + 314, z - 1518) < 24) return true; const o = at(x, z); return o < 0 || (look(o) & 5) > 0; };
+  const hard = (x, z) => { const o = at(x, z); return o < 0 || (look(o) & 1) > 0; };            // buildings, water, track: not just road
+  const inPark = (x, z) => { const o = at(x, z); return o >= 0 && (look(o) & 3) === 2; };
 
   // ---- placement
   // the trees: broad-leaf, fig, gum, palm, poinciana, jacaranda, wattle, lemon-scented gum, kauri pine, bottle tree, flame tree, Moreton Bay fig

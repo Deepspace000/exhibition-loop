@@ -17,6 +17,7 @@ import { fitPlatforms, warpPlatforms } from './platfit.js';
 import { buildLampLight, lampLight } from './lamplight.js';
 import { buildCutaway, buildOverhead, dressPlatforms, buildStreetLights, streetLamps, cut, platformLamps } from './extras.js';
 import { nightGlow } from './world.js';
+import { buildFarGround } from './farground.js';
 import { buildSigns, buildTraffic, buildPeople, signMats, lifeMats, uberPlaces } from './life.js';
 import { buildRoadSigns } from './roadsigns.js';
 import { buildCrossings } from './crossings.js';
@@ -235,7 +236,7 @@ async function boot() {
     renderer.setRenderTarget(composer.renderTarget1); renderer.compileAsync(sc, camera).catch(() => {}); renderer.setRenderTarget(null);
   } catch (e) { console.warn('effects not prepared', e); }
   loader.progress('Map data', 0.02);
-  const world = await buildWorld(scene); APP.world = world;
+  const world = await buildWorld(scene); APP.world = world; const gnd = APP.ground = await buildFarGround(scene, world.S, camera, controls, window.BTEL_V ? '?v=' + window.BTEL_V : '');
   await step('Track', 0.64);
   fitPlatforms(world.S); buildTrack(scene, world.S);
   const stn = world.S.railnodes.filter(n => n.r === 'station' && n.name);
@@ -263,7 +264,7 @@ async function boot() {
   try { const m = await import('./tip.js'), tp = APP.tip = m.buildTip(scene, world.S); hooks.tick.push(() => tp.update(env.night)); } catch (e) { console.error('southern tip not built', e); }
   await step('Boats and river', 0.94);
   const boats = APP.boats = buildBoats(scene, world.S, APP.tip); APP.life.people.place(byHand);
-  let harness = null; try { const m = await import('./localmarks.js'); harness = (APP.places = m.buildMarks(scene, world.S)).run; (await import('./bayside.js')).buildBay(scene, world.S); (await import('./northside.js')).buildNorth(scene, world.S); (await import('./peninsula.js')).buildPeninsula(scene, world.S, APP); } catch (e) { console.error('places not loaded', e); }
+  let harness = null; try { const m = await import('./localmarks.js'); harness = (APP.places = m.buildMarks(scene, world.S)).run; (await import('./bayside.js')).buildBay(scene, world.S); (await import('./northside.js')).buildNorth(scene, world.S); (await import('./peninsula.js')).buildPeninsula(scene, world.S, APP); (await import('./hospital.js')).buildHospital(scene, world.S); } catch (e) { console.error('places not loaded', e); }
   try { const m = await import('./racecourse.js'); const rc = APP.racecourses = m.buildRacecourses(scene, world.S, harness); hooks.tick.push((sdt, dt) => rc.update(Math.min(sdt, dt * 4), camera, env.minutes / 60)); } catch (e) { console.error('racecourses not loaded', e); }
   if (world.S.airfield) try { const m = await import('./airport.js'), ap = APP.airport = m.buildAirport(scene, world.S.airfield); hooks.tick.push(() => ap.update(env.night, innerHeight * renderer.getPixelRatio()));
     const pm = await import('./planes.js'), pl = APP.planes = pm.buildPlanes(scene, await pm.loadPlanes(window.BTEL_V ? '?v=' + window.BTEL_V : ''), ap); let pc = 0; hooks.tick.push((sdt, dt) => { pl.hold(env.minutes, env.day ?? 3, controls, camera); pl.update(env.minutes, env.day ?? 3, env.night, camera, pc += Math.min(dt, 0.1)); }); } catch (e) { console.error('airport not built', e); }
@@ -271,7 +272,7 @@ async function boot() {
   const fx = APP.nightfx = buildNightFx(scene, world.S); hooks.tick.push((sdt, dt) => fx.update(dt, env.night));
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
   hooks.tick.push((sdt, dt) => river.update(dt, APP.weather ? APP.weather.state.wind : 0.2, APP.weather ? APP.weather.state.rain : 0, env.night));
-  APP.power = buildPower(scene, world.S, APP.roadsigns.poles); buildStreetLights(scene, world.S, APP.power.list); delete APP.power.list; APP.lamps = buildLampLight(streetLamps.list, world.S.meta.bounds);
+  APP.power = buildPower(scene, world.S, APP.roadsigns.poles); hooks.tick.push(() => APP.power.update(camera)); buildStreetLights(scene, world.S, APP.power.list); delete APP.power.list; APP.lamps = buildLampLight(streetLamps.list, world.S.meta.bounds);
   if (!KEEP) { const S = world.S; S.airfield = null; S._bg = S._sg = S.fronts = null; S.streets = {}; for (const b of S.buildings) if (b.front) b.front = 1; }      // the plan itself goes; that a wall has a shop front is still needed when a square is built again       // only needed while building
   // the number of cars and people follows the hour and the weekday
   let crowdMin = null, crowdDay = null, crowdT = 0;
@@ -284,6 +285,7 @@ async function boot() {
   APP.roadTunnels = buildRoadTunnels(scene, world.S); APP.gores = buildGores(scene, world.S); APP.barriers = buildBarriers(scene, world.S);
   buildCutaway(scene, world.S);
   pack(scene, THREE.BufferAttribute);
+  await gnd.now(); hooks.tick.push(() => gnd.update());
   await groundPacked();
   APP.squares = { build: k => buildSquare(scene, k), remove: k => removeSquare(scene, k), list: () => squaresOf(scene) };
   const tiles = APP.tiles = tileWorld(scene, green.LOW); tiles.detail = pick(1, 0.55, 0.35); squareFixer(m => { if (m.isInstancedMesh) tiles.add(m); }); squareGone(k => tiles.drop(k)); squareMaker(sc => buildGreen(sc, world.S));
