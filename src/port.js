@@ -1,6 +1,7 @@
 // Fisherman Islands, the Port of Brisbane: Astra's model (port/, copied by tools/make_port.py). Loaded when the camera comes near; its ground takes the place of the plain map there.
 import * as THREE from 'three';
 import { uni, region } from './region.js';
+import { LITE } from './device.js';
 
 export const PORT = [14100, -8650], R = 3400;      // its middle and how far it reaches
 export const portGap = (x, z) => Math.max(0, Math.hypot(x - PORT[0], z - PORT[1]) - R);
@@ -23,7 +24,7 @@ export function buildPort(APP) {
     P.state = 'loading'; APP.shell?.toast?.('Loading the Port of Brisbane');
     try {
       const base = new URL('port/', document.baseURI).href; J = await (await fetch(base + 'place.json?v=' + (window.BTEL_V || ''))).json(); const { loadPort } = await import('../port/Port.js');
-      port = await loadPort({ base, city: true, shadows: true, position: new THREE.Vector3(J.at[0], 0, J.at[1]) }); port.root.scale.set(J.scale[0], 1, J.scale[1]); light(port.root);
+      port = await loadPort({ base, city: true, shadows: LITE < 2, ribs: LITE < 2, traffic: LITE < 2, position: new THREE.Vector3(J.at[0], 0, J.at[1]) }); port.root.scale.set(J.scale[0], 1, J.scale[1]); light(port.root);
       const b = J.box, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.fillStyle = '#fff'; for (const poly of J.mask) { g.beginPath(); for (const r of poly) { r.forEach((p, i) => g[i ? 'lineTo' : 'moveTo']((p[0] - b[0]) / (b[2] - b[0]) * (N - 8) + 4, (p[1] - b[1]) / (b[3] - b[1]) * (N - 8) + 4)); g.closePath(); } g.fill('evenodd'); }
       const px = g.getImageData(0, 0, N, N).data; grid = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) grid[i] = px[i * 4]; const tx = new THREE.DataTexture(grid, N, N, THREE.RedFormat); tx.minFilter = tx.magFilter = THREE.LinearFilter; tx.needsUpdate = true;
       const kx = (N - 8) / N / (b[2] - b[0]), kz = (N - 8) / N / (b[3] - b[1]); uni.uPortM.value = tx; uni.uPort.value.set(b[0] - 4 / N / kx, b[1] - 4 / N / kz, kx, kz);

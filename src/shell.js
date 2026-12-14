@@ -4,7 +4,7 @@ const NAME = 'Brisbane Trains (Early Access)', STUDIO = 'Bickering Goat Studios'
 const KEY_SET = 'btel.settings', slotKey = n => 'btel.slot.' + n;
 const CATCHUP_CAP = 1800;          // at most 30 simulated minutes of train warm-up after being away
 const CATCHUP_STEP = 0.5;          // seconds per sim step (same as the start-up pre-run)
-import { LITE, pick, forgetLow } from './device.js';
+import { LITE, pick, forgetLow, IPAD } from './device.js';
 const most = n => Math.min(devicePixelRatio, n), QUALITY = LITE ? { high: () => most(1.6), medium: () => most(pick(0, 1.2, 0.85)), low: () => 0.75 } : { high: () => most(2), medium: () => 1, low: () => 0.75 };
 const $ = id => document.getElementById(id);
 const paint = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 60); });
@@ -45,9 +45,10 @@ function away(sec) { const m = Math.floor(sec / 60), hr = Math.floor(m / 60); re
 export function initShell(APP) {
   const { camera, controls, env, renderer } = APP;
   const DEF = { minutes: env.minutes, day: env.day, cam: camera.position.toArray(), target: controls.target.toArray() };
-  const S = Object.assign({ clockMode: 'manual', weatherMode: null, weather: null, quality: LITE ? 'medium' : 'high', offline: false, toggles: {} }, read(KEY_SET) || {});
+  const S = Object.assign({ clockMode: 'manual', weatherMode: null, weather: null, quality: IPAD ? 'low' : LITE ? 'medium' : 'high', offline: false, toggles: {} }, read(KEY_SET) || {});
   let running = false, isOpen = false, view = 'main', note = '', orbit = true, toastT = 0, syncT = 0;
   const saveSettings = () => write(KEY_SET, S);
+  if (IPAD && !S.ipad) { S.ipad = 1; S.quality = 'low'; forgetLow('low'); saveSettings(); }      // once on every iPad, also on one that was here before
   const menu = $('menu');
   const inElectron = /Electron/i.test(navigator.userAgent);
 
@@ -95,10 +96,10 @@ export function initShell(APP) {
     if (APP.follow && d.view) APP.views?.set(d.view);
     writeToggles(d.toggles); applyClock(); S.toggles = readToggles(); saveSettings();
   }
-  const FRESH = { clockMode: 'manual', weatherMode: null, weather: null, quality: LITE ? 'medium' : 'high', offline: false }, TOG = readToggles();
+  const FRESH = { clockMode: 'manual', weatherMode: null, weather: null, quality: IPAD ? 'low' : LITE ? 'medium' : 'high', offline: false }, TOG = readToggles();
   // everything back to how it was the first time the app was opened, except the saved sessions
   function resetAll() {
-    APP.views?.set('orbit'); APP.follow = null; APP.panel?.show(false); Object.assign(S, FRESH); if (APP.traf) { APP.traf.mode = 'day'; APP.crowd?.(true); } APP.control?.show(false); env.minutes = DEF.minutes; env.day = DEF.day; setRate(1);
+    APP.views?.set('orbit'); APP.follow = null; APP.panel?.show(false); Object.assign(S, FRESH); forgetLow(S.quality); if (APP.traf) { APP.traf.mode = 'day'; APP.crowd?.(true); } APP.control?.show(false); env.minutes = DEF.minutes; env.day = DEF.day; setRate(1);
     applyWeather(); applyQuality(); writeToggles(TOG); applyClock(); APP.sim?.reset(); camera.position.fromArray(DEF.cam); controls.target.fromArray(DEF.target); controls.update();
     S.toggles = readToggles(); saveSettings(); running = true; APP.windows?.reset(); api.close(); showToast('Everything has been reset.', 4000);
   }
@@ -111,7 +112,7 @@ export function initShell(APP) {
 
   const api = {
     settings: S, saveSettings, applyClock, toggleButtons, saveToggles() { S.toggles = readToggles(); saveSettings(); }, openSettings() { api.open(); view = 'settings'; render(); focusFirst(); },
-    setQuality(v) { S.quality = v; APP.autoScale = 1; forgetLow(); saveSettings(); applyQuality(); },
+    setQuality(v) { S.quality = v; APP.autoScale = 1; forgetLow(v); saveSettings(); applyQuality(); },
     openWeather() { api.open(); view = 'settings'; render(); syncWeather(); menu.querySelector('input[id^=wx-]')?.scrollIntoView({ block: 'center' }); },
     open() { isOpen = true; view = 'main'; note = ''; S.toggles = readToggles(); saveSettings(); render(); menu.hidden = false; document.body.classList.add('menu-open'); focusFirst(); },
     close() { running = true; isOpen = false; menu.hidden = true; document.body.classList.remove('menu-open'); saveSettings(); },
@@ -239,8 +240,8 @@ export function initShell(APP) {
     box.append(h('div', { class: 'mn-sec' }, 'Display'));
     const tb = h('div', { class: 'mn-choice' });
     for (const b of toggleButtons()) tb.append(h('button', { class: b.classList.contains('on') ? 'on' : '', onclick: () => { b.click(); S.toggles = readToggles(); saveSettings(); render(); focusFirst2(b.textContent); } }, b.textContent));
-    box.append(tb, h('div', { class: 'mn-note' }, 'Picture quality (lower is smoother on slow computers)'),
-      choice([['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], S.quality, v => { S.quality = v; APP.autoScale = 1; forgetLow(); saveSettings(); applyQuality(); }));
+    box.append(tb, h('div', { class: 'mn-note' }, IPAD ? 'Picture quality. An iPad starts on Low. If you choose Medium or High, the game also shows more detail the next time it loads, and it may stop if the iPad runs out of memory.' : 'Picture quality (lower is smoother on slow computers)'),
+      choice([['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], S.quality, v => { S.quality = v; APP.autoScale = 1; forgetLow(v); saveSettings(); applyQuality(); }));
     if (APP.photo) box.append(h('div', { class: 'mn-note' }, 'Photo size (the Photo button or C). The first two are for an itch.io game page, the last one is for its cover'), choice([['page', '1920 x 1080'], ['big', '3840 x 2160'], ['cover', '630 x 500']], S.photo || 'page', v => { S.photo = APP.photo.size = v; saveSettings(); }));
     box.append(h('div', { class: 'mn-list', style: 'margin-top:16px' }, back()));
     return box;

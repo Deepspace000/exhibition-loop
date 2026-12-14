@@ -3,14 +3,15 @@
 const q = new URLSearchParams(location.search), ua = navigator.userAgent, KEY = 'btel.loading', LOW = 'btel.lowmem';
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private window */ } };
 const TABLET = /iPad|iPhone|Android/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches);      // an iPad says it is a Mac
-const forced = +(q.get('touch') || 0);
+const forced = +(q.get('touch') || 0), FULL = 'btel.ipadmore';
+export const IPAD = !forced && (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));      // an iPad starts on the lowest picture size and detail; a higher picture quality picked in the settings is remembered
 export const TOUCH = forced > 0 || TABLET;
 // A note is left while the game loads and removed once it has run for a while. If it is still there, Safari closed the page for using too much memory.
 if (TABLET && !forced && Date.now() - +(get(KEY) || 0) < 180e3) put(LOW, '1');
-export const LITE = forced || (TABLET ? (get(LOW) ? 2 : 1) : 0);      // 0 computer, 1 tablet, 2 tablet with little memory
+export const LITE = forced || (TABLET ? (get(LOW) || (IPAD && !get(FULL)) ? 2 : 1) : 0);      // 0 computer, 1 tablet, 2 tablet with little memory
 if (TABLET && !forced) { put(KEY, String(Date.now())); addEventListener('pagehide', () => put(KEY, null)); }
 export const running = () => setTimeout(() => put(KEY, null), 20000);
-export const forgetLow = () => put(LOW, null);
+export const forgetLow = quality => { put(LOW, null); put(FULL, quality && quality !== 'low' ? '1' : null); };
 export const dropLow = () => put(LOW, '1');
 if (TOUCH) document.documentElement.classList.add('touch');
 
