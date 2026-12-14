@@ -5,6 +5,7 @@ import { hAt, rng, inMap, onCarriageway } from './world.js';
 import * as THREE from 'three';
 import { LITE } from './device.js';
 import { drawMark } from './localmarks.js';
+import { ROUGH, roughHouse } from './ratty.js';
 
 const MIX = {      // how common each kind is
   albion: { cottage: 48, queens: 14, interwar: 12, brick: 10, modern: 16 },
@@ -23,7 +24,7 @@ MIX.fitzgibbon = { interwar: 0, cottage: 2, queens: 2, brick: 26, modern: 70 }; 
 MIX.braypark = { interwar: 2, cottage: 4, queens: 4, brick: 70, modern: 20 }; MIX.lawnton = { interwar: 8, cottage: 12, queens: 8, brick: 54, modern: 18 }; MIX.petrie = { interwar: 8, cottage: 12, queens: 12, brick: 50, modern: 18 };
 // the Redcliffe line: Kallangur, Murrumba Downs, North Lakes, Mango Hill and Rothwell are brick homes of the last forty years; the peninsula has fibro and timber beach houses, brick homes of the 1960s and 70s and new rendered ones by the water
 MIX.kallangur = { cottage: 10, interwar: 2, queens: 5, brick: 63, modern: 20 }; MIX.murrumba = { cottage: 2, interwar: 0, queens: 4, brick: 60, modern: 34 }; MIX.northlakes = MIX.mangohill = { cottage: 0, interwar: 0, queens: 2, brick: 42, modern: 56 }; MIX.rothwell = { cottage: 4, interwar: 0, queens: 4, brick: 70, modern: 22 }; MIX.newport = { cottage: 0, interwar: 0, queens: 2, brick: 22, modern: 76 };
-MIX.kipparing = { cottage: 18, interwar: 6, queens: 8, brick: 54, modern: 14 }; MIX.scarborough = { cottage: 18, interwar: 10, queens: 12, brick: 36, modern: 24 }; MIX.redcliffe = { cottage: 24, interwar: 14, queens: 12, brick: 32, modern: 18 }; MIX.margate = { cottage: 26, interwar: 14, queens: 10, brick: 34, modern: 16 }; MIX.woodypoint = { cottage: 24, interwar: 14, queens: 12, brick: 32, modern: 18 }; MIX.clontarf = { cottage: 22, interwar: 8, queens: 8, brick: 48, modern: 14 };
+MIX.kipparing = { cottage: 6, interwar: 3, queens: 3, brick: 26, modern: 9, worn: 14, fibro: 14, eighties: 28 }; MIX.scarborough = { cottage: 12, interwar: 8, queens: 8, brick: 22, modern: 18, worn: 10, fibro: 8, eighties: 14 }; MIX.redcliffe = { cottage: 8, interwar: 6, queens: 3, brick: 13, modern: 6, worn: 26, fibro: 16, eighties: 26 }; MIX.margate = { cottage: 8, interwar: 6, queens: 3, brick: 14, modern: 7, worn: 23, fibro: 17, eighties: 26 }; MIX.woodypoint = { cottage: 10, interwar: 8, queens: 5, brick: 16, modern: 12, worn: 18, fibro: 13, eighties: 20 }; MIX.clontarf = { cottage: 6, interwar: 3, queens: 3, brick: 20, modern: 7, worn: 14, fibro: 20, eighties: 30 };
 MIX.deception = { cottage: 22, interwar: 2, queens: 8, brick: 50, modern: 18 }; MIX.brighton = { cottage: 24, interwar: 20, queens: 12, brick: 32, modern: 12 };
 const WHITE = [0xf4f2ea, 0xf1eee4, 0xeef0ee, 0xf6f3e6], SOFT = [0xe9e2cc, 0xdfe5e2, 0xcfd9d3, 0xe8dcc0, 0xd5dde2, 0xc9d3c4, 0xefe6c6, 0xb9c6cc], SILVER = [0xb9bdbf, 0xa9aeb1, 0xc6c9c8, 0x989da0], GREY = [0x868c90, 0x9fa4a7, 0x63696e, 0x92979a], RED = [0x8a3227, 0x99402f, 0x7a2c25, 0xa24a38];
 const CLAY = [0x94492f, 0x87402b, 0x9c563a, 0x7c3c2a], BRICKS = [0x9a4a36, 0x8a4634, 0xb98a62, 0xc8a878, 0xa8603f, 0x7d4438, 0xcdb48c], MAROON = [0x6e2a26, 0x7a3029, 0x4a5a48, 0x3f4f5e, 0x5a2a2a], NEWW = [0xf2f2ef, 0xdedcd6, 0x9b9d9c, 0x4b4f52, 0xcfc8ba, 0xe8e6e0];
@@ -119,6 +120,8 @@ export function suburbHouse(b, p, area, cx, cz, o, k) {
     for (const [a, c] of [[-w2, gate - 0.6], [gate + 0.6, W / 2 - 1.6]]) {
       if (c - a < 1) continue; const A = at(a, fd, 0), C = at(c, fd, 0); if (!inMap(A[0], A[2], 3) || !inMap(C[0], C[2], 3) || onCarriageway(k.S, A[0], A[2], 4.6) || onCarriageway(k.S, C[0], C[2], 4.6)) continue; const y0 = hAt(A[0], A[2]), y1 = hAt(C[0], C[2]), L = c - a;
       if (kind === 'picket') { quad(at(a, fd, y0 + 0.08), at(c, fd, y1 + 0.08), at(c, fd, y1 + 1), at(a, fd, y0 + 1), 0xf4f2ea, 10, q4(L, 1)); quad(at(a, fd + 0.03, y0 + 0.72), at(c, fd + 0.03, y1 + 0.72), at(c, fd + 0.03, y1 + 0.8), at(a, fd + 0.03, y0 + 0.8), 0xf4f2ea); if (rich) for (const s of [a, c]) post(s, fd, hAt(...[0, 2].map(i => at(s, fd, 0)[i])) - 0.3, (s === a ? y0 : y1) + 1.15, 0xf4f2ea, 0.07); }
+      else if (kind === 'wire') { quad(at(a, fd, y0 + 1.02), at(c, fd, y1 + 1.02), at(c, fd, y1 + 1.07), at(a, fd, y0 + 1.07), 0x9a9d9c); quad(at(a, fd, y0 + 0.5), at(c, fd, y1 + 0.5), at(c, fd, y1 + 0.52), at(a, fd, y0 + 0.52), 0x8a8d8c); const m = Math.max(1, Math.round(L / 2.6)); for (let i = 0; i <= m; i++) { const s = a + L * i / m, y = y0 + (y1 - y0) * i / m; post(s, fd, y - 0.3, y + 1.08, 0x8f9290, 0.028); } }
+      else if (kind === 'paling') quad(at(a, fd, Math.min(y0, y1) - 0.1), at(c, fd, Math.min(y0, y1) - 0.1), at(c, fd, y1 + 1.4), at(a, fd, y0 + 1.4), any([0x8a7d6a, 0x7c7266, 0x968874]), 8, q4(L, 1.4));
       else if (kind === 'hedge') { const g = any([0x3f6a2c, 0x4a7a34, 0x35602a]), h = 1 + r() * 0.7; for (const e of [[a, c]]) { const Y = Math.min(y0, y1) - 0.2; quad(at(a, fd + 0.35, Y), at(c, fd + 0.35, Y), at(c, fd + 0.35, y1 + h), at(a, fd + 0.35, y0 + h), g); quad(at(a, fd - 0.35, Y), at(c, fd - 0.35, Y), at(c, fd - 0.35, y1 + h), at(a, fd - 0.35, y0 + h), g); quad(at(a, fd - 0.35, y0 + h), at(c, fd - 0.35, y1 + h), at(c, fd + 0.35, y1 + h), at(a, fd + 0.35, y0 + h), g); for (const s of e) quad(at(s, fd - 0.35, Y), at(s, fd + 0.35, Y), at(s, fd + 0.35, (s === a ? y0 : y1) + h), at(s, fd - 0.35, (s === a ? y0 : y1) + h), g); } }
       else { const h = kind === 'wall' ? 1.75 : 0.75, hx = kind === 'brick' ? 0x9a4a36 : kind === 'stucco' ? 0xf1ece0 : any([0xe9e7e1, 0xbdbbb5, 0x6d7072]); block(a, c, fd - 0.1, fd + 0.1, Math.min(y0, y1) - 0.4, Math.max(y0, y1) + h, hx); }
     }
@@ -127,7 +130,7 @@ export function suburbHouse(b, p, area, cx, cz, o, k) {
   // ---- which kind
   const long = Math.max(W, D) / Math.min(W, D); let kind = '';
   if (b.c === 'apartments' || area > 250 && area < 900 && long > 1.55 && Math.min(W, D) > 8.5 && b.sub !== 'hendra' && b.sub !== 'race' && r() < 0.4 || area > 520 && r() < 0.5) kind = 'flats';
-  else if (area < 74) kind = 'shed'; else { let q = r() * Object.values(mix).reduce((a, c) => a + c, 0); for (const i in mix) if ((q -= mix[i]) < 0) { kind = i; break; } if (kind === 'mansion' && area < 190) kind = 'queens'; if (kind === 'cottage' && area > 230) kind = 'queens'; if (W < 6.5 && kind !== 'modern') kind = 'cottage'; }
+  else if (area < 74) kind = 'shed'; else { let q = r() * Object.values(mix).reduce((a, c) => a + c, 0); for (const i in mix) if ((q -= mix[i]) < 0) { kind = i; break; } if (kind === 'mansion' && area < 190) kind = 'queens'; if (kind === 'cottage' && area > 230) kind = 'queens'; if (kind === 'worn' && area > 210 || kind === 'fibro' && area > 190) kind = 'eighties'; if (W < 6.5 && kind !== 'modern') kind = ROUGH.has(kind) ? 'worn' : 'cottage'; }
   if (b.h < 4.2 && kind === 'duke') kind = 'brick'; styles[kind] = (styles[kind] || 0) + 1;
 
   if (LITE === 2 && !nearLine(k.S, cx, cz)) return true;      // a tablet that ran out of memory last time: leave these out
@@ -137,6 +140,7 @@ export function suburbHouse(b, p, area, cx, cz, o, k) {
     return true;
   }
   if (kind === 'shed') { variant(2, 2.6); const hx = any(SOFT), y = base + 2.5; k.setLook(30.5 + r() * 9, 3); k.walls(rect(-W / 2, W / 2, -D, 0), yb, y, hx, 0, 1e9); k.pitched(obb(-W / 2, W / 2, -D, 0), y, 0.8, 0.2, rf(GREY), 4, true, hx, 0); if (W > 3) quad(at(-1.4, 0.03, base), at(1.4, 0.03, base), at(1.4, 0.03, base + 2.1), at(-1.4, 0.03, base + 2.1), 0xd8d6cf, 9, q4(1, 2.1)); return true; }
+  if (ROUGH.has(kind)) { roughHouse(kind, { k, r, any, at, quad, q4, block, post, rect, obb, body, variant, rail, lean, steps, base, yb, W, D, half, fence, b, free }); return true; }
   if (kind === 'cottage') {
     const st = 0.4 + r() * 0.8, Hw = 2.9, yF = base + st, yT = yF + Hw, wall = any(r() < 0.6 ? SOFT : WHITE), trim = 0xf4f2ea, roof = rf(r() < 0.75 ? GREY : RED), v = Math.min(2, D * 0.22), wing = W > 7.5 && r() < 0.45, side = r() < 0.5 ? 1 : -1, ws = W * 0.46;
     variant(0, Hw, st); body(-W / 2, W / 2, -D, -v, yT, wall); hip(-W / 2, W / 2, -D, -v, yT, Math.min(3, half * 0.68), roof, 4);

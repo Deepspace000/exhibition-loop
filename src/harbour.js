@@ -5,6 +5,7 @@ import { hAt, W } from './world.js';
 import { material } from './terminals.js';
 import { streetLamps } from './extras.js';
 import { inPoly } from './tipkit.js';
+import { markHull, boatMaterial, hullOf, painted } from './boatkit.js';
 import { AT, YARD, PAVE, WET, FEET, FOLK, LAMPS } from './harbourmap.js';
 
 const SEA = 0.25, LAND = 2.1, UP = LAND - 2.05, NEAR = 2600, FAR = 4000, DETAIL = 330;      // the model's hard ground is at 2.05
@@ -31,7 +32,7 @@ function wakeMesh(n) { const c = document.createElement('canvas'); c.width = 64;
 function launch(R, L) {
   fleet = []; rocking = []; const loops = {}; for (const k in BAY) loops[k] = new THREE.CatmullRomCurve3([...INSIDE, ...BAY[k]].map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal');
   for (const [id, way, v, at] of UNDERWAY) { const p = L.find(q => q.id === id && !q.far); if (!p) continue; const c = loops[way], N = 700, P = c.getSpacedPoints(N), len = c.getLength() / N, T = [0]; for (let i = 1; i <= N; i++) { const x = P[i].x; T.push(T[i - 1] + len / (x > -345 ? Math.min(v, 2.4) : x > -440 ? Math.min(v, 3.2) : v)); }
-    p.me.geometry.computeBoundingBox(); const b = p.me.geometry.boundingBox, me = new THREE.Mesh(p.me.geometry, mat); me.name = 'under way ' + id; me.castShadow = me.receiveShadow = true; R.add(me); fleet.push({ me, P, T, v, at: at * T[N], len: b.max.z - b.min.z, beam: b.max.x - b.min.x, stern: b.min.z, sail: id === 'sailing', hd: null }); }
+    p.me.geometry.computeBoundingBox(); const b = p.me.geometry.boundingBox, me = new THREE.Mesh(painted(p.me.geometry, at * 31 + v), mat); me.name = 'under way ' + id; me.castShadow = me.receiveShadow = true; R.add(me); fleet.push({ me, P, T, v, at: at * T[N], len: b.max.z - b.min.z, beam: b.max.x - b.min.x, stern: b.min.z, sail: id === 'sailing', hd: null }); }
   if (wakes) { wakes.geometry.dispose(); wakes.dispose(); } wakes = wakeMesh(fleet.length); R.add(wakes); for (const p of L) if (!p.far && p.me.isInstancedMesh && AFLOAT.test(p.id)) { const a = Float32Array.from(p.me.instanceMatrix.array), on = []; for (let i = 0; i < p.me.count; i++) if (a[i * 16 + 13] < 1.5) on.push(i); rocking.push({ me: p.me, a, on }); }
 }
 let clock = 0;
@@ -56,7 +57,8 @@ async function load(scene) {
       const [v0, nv] = m.v, [i0, ni] = m.i, pos = new Float32Array(nv * 3), far = m.name.endsWith('~'), id = m.name.replace('~', ''), land = !/pontoon|finger|warps|power|buoy|pile|starboard|port$|granite/.test(id); for (let i = 0; i < nv * 3; i++) pos[i] = P[v0 * 3 + i] * m.u;
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(C.slice(v0 * 4, (v0 + nv) * 4), 4, true)); geo.setIndex(new THREE.BufferAttribute(nv < 65536 ? Uint16Array.from(I.subarray(i0, i0 + ni)) : I.slice(i0, i0 + ni), 1));
       let me; const mt = id === 'yard' ? floor : mat;
-      if (m.q) { const [a, k] = m.q; me = new THREE.InstancedMesh(geo, mt, k); for (let i = 0; i < k; i++) { const e = (a + i) * 10, x = Q[e] * AT[2], z = Q[e + 2] * AT[3], y = Q[e + 1]; t.set(x, /^palm/.test(id) ? hAt(AT[0] + x, AT[1] + z) - 0.1 : land && y > 1.5 ? y + UP : y + SEA, z); me.setMatrixAt(i, m4.compose(t, q4.set(Q[e + 3], Q[e + 4], Q[e + 5], Q[e + 6]), s.set(Q[e + 7], Q[e + 8], Q[e + 9]))); } me.computeBoundingSphere(); }
+      if (AFLOAT.test(id)) markHull(geo);
+      if (m.q) { const [a, k] = m.q, boat = AFLOAT.test(id); me = new THREE.InstancedMesh(geo, boat ? boatMaterial() : mt, k); if (boat) for (let i = 0; i < k; i++) me.setColorAt(i, hullOf(Q[(a + i) * 10] * 3.1 + Q[(a + i) * 10 + 2])); for (let i = 0; i < k; i++) { const e = (a + i) * 10, x = Q[e] * AT[2], z = Q[e + 2] * AT[3], y = Q[e + 1]; t.set(x, /^palm/.test(id) ? hAt(AT[0] + x, AT[1] + z) - 0.1 : land && y > 1.5 ? y + UP : y + SEA, z); me.setMatrixAt(i, m4.compose(t, q4.set(Q[e + 3], Q[e + 4], Q[e + 5], Q[e + 6]), s.set(Q[e + 7], Q[e + 8], Q[e + 9]))); } me.computeBoundingSphere(); }
       else { me = new THREE.Mesh(geo, mt); me.position.y = land ? UP : SEA; me.scale.set(AT[2], 1, AT[3]); }
       me.name = 'harbour ' + m.name; me.receiveShadow = true; me.castShadow = !m.s && !far && id !== 'yard'; me.visible = id === 'yard' || far; if (id === 'sailing') { me.visible = false; if (!far) L.push({ me, far: false, id, off: true }); continue; } R.add(me); L.push({ me, far, id });
     }
@@ -66,6 +68,6 @@ async function load(scene) {
 export function updateHarbour(scene, camera, dt = 0.016, night = 0) {
   if (!harbour.on || busy) return; const c = camera.position, d = Math.hypot(Math.max(0, Math.abs(c.x - AT[0]) - 240), c.y, Math.max(0, Math.abs(c.z - AT[1] - 20) - 180));
   if (!root) { if (d < NEAR) load(scene); return; }
-  if (d > FAR) { root.removeFromParent(); for (const p of parts) { p.me.geometry.dispose(); p.me.dispose?.(); } root = null; parts = []; fleet = []; rocking = []; return; }
+  if (d > FAR) { root.removeFromParent(); for (const p of parts) { p.me.geometry.dispose(); p.me.dispose?.(); } root = null; parts = []; for (const f of fleet) f.me.geometry.dispose(); fleet = []; rocking = []; return; }
   const k = d < DETAIL * (harbour.detail ? 1.12 : 1); sail(dt, k, night > 0.5); if (k !== harbour.detail) { harbour.detail = k; for (const p of parts) if (p.id !== 'yard' && !p.off) p.me.visible = p.far !== k; }
 }

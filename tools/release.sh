@@ -6,6 +6,6 @@ $G commit -q -m "$MSG
 
 Co-Authored-By: ${3:-Claude Fable 5.2} <noreply@anthropic.com>"; git push -q origin HEAD:main; git log --oneline | head -1
 npm run -s pack 2>&1 | tail -2
-for f in index.html style.css README.md app.webmanifest; do cp "$f" dist/itch-html5/; done; for d in src lib icons sounds; do cp -r "$d" dist/itch-html5/; done; mkdir -p dist/itch-html5/data; cp data/scene.json data/streets.json data/roofs.json data/people.bin data/fleet.bin data/river.bin data/terminals.bin data/gardens.bin data/harbour.bin data/cbd.bin data/faces.webp data/timetable.json data/airfield.json data/planes.json dist/itch-html5/data/; cp -r data/lines data/far dist/itch-html5/data/
+for f in index.html style.css README.md app.webmanifest; do cp "$f" dist/itch-html5/; done; for d in src lib icons sounds; do cp -r "$d" dist/itch-html5/; done; mkdir -p dist/itch-html5/data; cp data/scene.json data/streets.json data/roofs.json data/people.bin data/fleet.bin data/river.bin data/terminals.bin data/gardens.bin data/harbour.bin data/boats.bin data/cbd.bin data/faces.webp data/timetable.json data/airfield.json data/planes.json dist/itch-html5/data/; cp -r data/lines data/far dist/itch-html5/data/
 cd dist; ~/butler-dl/butler.exe push itch-html5 bickering-goat/brisbane-trains-the-exhibition-loop:html5 --userversion $V 2>&1 | tail -1
 ~/butler-dl/butler.exe push "Brisbane Trains - Exhibition Loop-win32-x64" bickering-goat/brisbane-trains-the-exhibition-loop:windows --userversion $V 2>&1 | tail -1

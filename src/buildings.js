@@ -125,7 +125,7 @@ export function buildBuildings(scene, S) {
     }
   };
 
-  let nHouse = 0, nVer = 0; const KIT = { S, poly, box, walls, pitched, nearRoad, setBase: y => { base = y; }, setLook: (s, h) => { seed = s; bh = h; } };
+  let nHouse = 0, nVer = 0; const KIT = { S, poly, box, walls, pitched, nearRoad, ground: hAt, setBase: y => { base = y; }, setLook: (s, h) => { seed = s; bh = h; } };
   if (!SQ.only) placeLandmarks(S);
   T = sets.main;
   if (!SQ.only) { const hexes = new Map(); let kind = 0;

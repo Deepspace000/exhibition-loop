@@ -1,4 +1,5 @@
 // Greenery: trees by species, shrubs, flower beds, birds, and where people gather in parks.
+import { onIsland } from './islands.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { openLawns } from './parkland.js';
@@ -148,7 +149,7 @@ export function buildGreen(scene, S) {
     const pts = resample(rd.p, 8), adel = rd.n === 'Adelaide Street', sp = adel ? 'fig' : pick(STREET), st = kerbOf(rd, S), off = rd.w / 2 + (st ? KERB[st].park + 0.25 + (st === 'city' || st === 'cityP' ? 0.75 : 0.65) : 2.6);
     for (let i = 1; i < pts.length - 1; i += 2) {
       const a = pts[i - 1], b = pts[i + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
-      for (const s of [-1, 1]) if (r() < (adel ? 0.8 : pr)) { const j = (r() - 0.5) * 5, x = pts[i][0] - tz * off * s + tx * j, z = pts[i][1] + tx * off * s + tz * j; if (!hard(x, z)) T[sp].push([x, z, st === 'city' || st === 'cityP' ? 0.7 : 0.85]); }
+      for (const s of [-1, 1]) if (r() < (adel ? 0.8 : pr)) { const j = (r() - 0.5) * 5, x = pts[i][0] - tz * off * s + tx * j, z = pts[i][1] + tx * off * s + tz * j; if (!hard(x, z) && !onIsland(x, z, 0.3)) T[sp].push([x, z, st === 'city' || st === 'cityP' ? 0.7 : 0.85]); }
     }
   }
   // gardens: Brisbane houses sit among trees, with a planted front yard facing the street
@@ -157,12 +158,14 @@ export function buildGreen(scene, S) {
     if (rd.layer < 0 || rd.br || rd.w <= 4 || !LEAFY[rd.k] || farP(rd.p, 140)) continue; const st = kerbOf(rd, S), edge = rd.w / 2 + (st ? KERB[st].w : 2.5);
     for (const q of resample(rd.p, 6)) { const k = Math.floor(q[0] / 30) + ',' + Math.floor(q[1] / 30); let a = rgrid.get(k); if (!a) rgrid.set(k, a = []); a.push([q[0], q[1], edge]); }
   }
+  const PLAIN = /^(kipparing|redcliffe|margate|woodypoint|clontarf)$/, POOR = { broad: 0.3, gum: 0.28, palm: 0.28, lemon: 0.06, fig: 0.04, poin: 0.02, jac: 0.02 };
   const YARD = { broad: 0.28, poin: 0.09, jac: 0.1, palm: 0.18, gum: 0.1, fig: 0.1, wattle: 0.08, flame: 0.04, lemon: 0.03 };
   for (const b of S.buildings) {
     if (b.h > 10.5 || b.c === 'roof' || b.c === 'industrial' || b.c === 'retail' || b.c === 'commercial' || polyArea(b.p) > 420) continue;
     let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length; if (far(cx, cz, cx, cz, 70)) continue; seed(cx, cz, 4);
-    for (let i = 0; i < 5; i++) { const t = r() * 6.283, q = 7.5 + r() * 9; put(cx + Math.cos(t) * q, cz + Math.sin(t) * q, pick(YARD), 0.7 + r() * 0.45); }
-    for (let i = 0; i < 6; i++) { const t = r() * 6.283, q = 6 + r() * 7; put(cx + Math.cos(t) * q, cz + Math.sin(t) * q, 'shrub', 0.8); }
+    const bare = PLAIN.test(b.sub || '');      // plain yards: mown weeds, a palm or a gum, hardly any garden
+    for (let i = 0; i < (bare ? 2 : 5); i++) { const t = r() * 6.283, q = 7.5 + r() * 9; put(cx + Math.cos(t) * q, cz + Math.sin(t) * q, pick(bare ? POOR : YARD), 0.7 + r() * 0.45); }
+    for (let i = 0; i < (bare ? 2 : 6); i++) { const t = r() * 6.283, q = 6 + r() * 7; put(cx + Math.cos(t) * q, cz + Math.sin(t) * q, 'shrub', 0.8); }
     let best = null, bd = 46; const gx = Math.floor(cx / 30), gz = Math.floor(cz / 30);
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const q of rgrid.get((gx + i) + ',' + (gz + j)) || []) { const d = Math.hypot(q[0] - cx, q[1] - cz); if (d < bd || (d === bd && best && q[2] > best[2])) { bd = d; best = q; } }      // where two streets meet, the wider one wins, whatever the order of the list
     if (!best) continue;
@@ -170,11 +173,11 @@ export function buildGreen(scene, S) {
     for (const q of b.p) { f = Math.max(f, (q[0] - cx) * dx + (q[1] - cz) * dz); hwid = Math.max(hwid, Math.abs((q[0] - cx) * px + (q[1] - cz) * pz)); }
     const bound = bd - best[2] - 0.4, depth = bound - f; if (depth < 1.5) continue;
     const at2 = (a, sd) => [cx + dx * a + px * sd, cz + dz * a + pz * sd], c1 = FLOWERS[r() * 8 | 0], c2 = FLOWERS[r() * 8 | 0];
-    for (let sd = -hwid + 0.5; sd < hwid - 0.3; sd += 1.25) if (r() < 0.72) { const q = at2(f + 0.75, sd); put(q[0], q[1], 'bed', 0.8 + r() * 0.4, r() < 0.65 ? c1 : c2); }      // beds against the front wall
-    if (depth > 2.6) for (let sd = -hwid - 1; sd < hwid + 1; sd += 1.5) if (r() < 0.5) { const q = at2(bound - 0.85, sd); put(q[0], q[1], r() < 0.6 ? 'bed' : 'shrub', 0.75, r() < 0.5 ? c2 : c1); }
-    for (let i = 0, n = depth > 5 ? 2 : 1; i < n; i++) if (r() < 0.8) { const q = at2(f + depth * (0.3 + r() * 0.45), (r() - 0.5) * 2 * (hwid + 1.5)); put(q[0], q[1], pick(YARD), 0.55 + r() * 0.3); }
+    for (let sd = -hwid + 0.5; sd < hwid - 0.3; sd += 1.25) if (r() < (bare ? 0.1 : 0.72)) { const q = at2(f + 0.75, sd); put(q[0], q[1], 'bed', 0.8 + r() * 0.4, r() < 0.65 ? c1 : c2); }      // beds against the front wall
+    if (depth > 2.6) for (let sd = -hwid - 1; sd < hwid + 1; sd += 1.5) if (r() < (bare ? 0.1 : 0.5)) { const q = at2(bound - 0.85, sd); put(q[0], q[1], r() < 0.6 ? 'bed' : 'shrub', 0.75, r() < 0.5 ? c2 : c1); }
+    for (let i = 0, n = depth > 5 ? 2 : 1; i < n; i++) if (r() < (bare ? 0.25 : 0.8)) { const q = at2(f + depth * (0.3 + r() * 0.45), (r() - 0.5) * 2 * (hwid + 1.5)); put(q[0], q[1], pick(bare ? POOR : YARD), 0.55 + r() * 0.3); }
     const kd = r();                                   // hedge or fence along the front boundary, with a gap for the gate and drive
-    if (kd < 0.66) { const len = Math.min(15, hwid * 2 + 2.5) - 3.2, sd = (r() < 0.5 ? -1 : 1) * 1.6, q = at2(bound, sd); if (len > 2 && !hard(q[0], q[1])) fronts.push([q[0], q[1], Math.atan2(px, pz), len, kd < 0.3 ? 0 : kd < 0.5 ? 1 : 2]); }
+    if (kd < (bare ? 0.1 : 0.66)) { const len = Math.min(15, hwid * 2 + 2.5) - 3.2, sd = (r() < 0.5 ? -1 : 1) * 1.6, q = at2(bound, sd); if (len > 2 && !hard(q[0], q[1])) fronts.push([q[0], q[1], Math.atan2(px, pz), len, kd < 0.3 ? 0 : kd < 0.5 ? 1 : 2]); }
   }
 
   for (const sp of [...TREES, 'shrub']) if (sp !== 'mbf') T[sp] = T[sp].filter(q => !T.mbf.some(f => Math.abs(f[0] - q[0]) < 11 && Math.abs(f[1] - q[1]) < 11 && Math.hypot(f[0] - q[0], f[1] - q[1]) < 10 * f[2] && (q[0] !== f[0] || q[1] !== f[1])));      // a big fig shades out what would grow under it

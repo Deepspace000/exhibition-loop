@@ -1,4 +1,5 @@
 // Kerbside: footpaths, kerbs, grass verges, parking strips and parked cars along the streets.
+import { onIsland } from './islands.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hAt, rng, seedAt, resample, nightGlow, kerbOf, KERB } from './world.js';
@@ -76,7 +77,7 @@ export function buildKerbside(scene, S) {
     const END = 13, Ltot = D[n - 1], inner = hw - 0.35, v0 = -0.35 / K.w;
     for (const s of [-1, 1]) {
       const blk = [], np = [];                       // blk: this spot lies on another road; np: no parking here (near a junction, side street or driveway)
-      for (let i = 0; i < n; i++) { let hit = false; for (const off of [hw + 0.9, hw + K.w * 0.6, hw + K.w]) if (onOther(pts[i][0] - T[i][1] * off * s, pts[i][1] + T[i][0] * off * s, ri, 0.2)) { hit = true; break; } blk.push(hit); }
+      for (let i = 0; i < n; i++) { let hit = false; for (const off of [hw + 0.9, hw + K.w * 0.6, hw + K.w]) if (onOther(pts[i][0] - T[i][1] * off * s, pts[i][1] + T[i][0] * off * s, ri, 0.2)) { hit = true; break; } if (!hit && onIsland(pts[i][0] - T[i][1] * (hw + 0.6) * s, pts[i][1] + T[i][0] * (hw + 0.6) * s, 0.4)) hit = true; blk.push(hit); }
       for (let i = 0; i < n - 1; i++) { let near = !K.park || D[i] < END || D[i + 1] > Ltot - END; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 3) && !near; j++) near = blk[j]; np.push(near); }
       for (let i = 0; i < n - 1; i++) {            // one quad per step, so each can show bays or the no-parking line
         if (blk[i] || blk[i + 1]) continue;

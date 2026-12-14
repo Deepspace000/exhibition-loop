@@ -15,7 +15,7 @@ import { prepArts } from './arts.js';
 import { prepMarks } from './localmarks.js';
 import { prepBay } from './bayside.js';
 import { prepNorth } from './northside.js';
-import { prepPeninsula } from './peninsula.js'; import { prepHospital } from './hospital.js'; import { prepHarbour } from './harbour.js'; import { prepSeaside, groundSeaside } from './seaside.js'; import { prepCBD } from './cbd.js';
+import { prepPeninsula } from './peninsula.js'; import { prepIslands } from './islands.js'; import { WIDTHS } from './streetwidths.js'; import { prepHospital } from './hospital.js'; import { prepHarbour } from './harbour.js'; import { prepSeaside, groundSeaside } from './seaside.js'; import { prepCBD } from './cbd.js';
 import { prepTerminals } from './terminals.js';
 import { prepSouth } from './southbris.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
@@ -97,8 +97,7 @@ export function* paintSteps(S, m, raw) {
     for (const b of S.buildings) { if (!(++turn & B4)) yield; if (b.sub && !HOMES.has(b.c) && !off(b.p[0][0], b.p[0][1], 500)) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of b.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } g.beginPath(); g.ellipse(X((x0 + x1) / 2), Z((z0 + z1) / 2), ((x1 - x0) / 2 + 11) * sx, ((z1 - z0) / 2 + 11) * sz, 0, 0, 7); g.fill(); } }
   }
   // house yards: soft green under small buildings so suburbs do not read as bare concrete
-  g.fillStyle = 'rgba(88,124,60,.8)';
-  for (const b of S.buildings) { if (!(++turn & B4)) yield; if (!(b.h < 9 && (b.c === 'house' || b.c === 'detached' || b.c === 'residential' || b.c === '')) || off(b.p[0][0], b.p[0][1], 300)) continue;
+  for (const b of S.buildings) { if (!(++turn & B4)) yield; g.fillStyle = /^(kipparing|redcliffe|margate|woodypoint|clontarf)$/.test(b.sub || '') ? 'rgba(124,126,78,.75)' : 'rgba(88,124,60,.8)'; if (!(b.h < 9 && (b.c === 'house' || b.c === 'detached' || b.c === 'residential' || b.c === '')) || off(b.p[0][0], b.p[0][1], 300)) continue;
     let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length;
     g.beginPath(); g.arc(X(cx), Z(cz), 21 * sx, 0, 7); g.fill();
   }
@@ -281,6 +280,10 @@ export function kerbOf(r, S) {           // which kerbside layout a road gets, o
   if (r.kerb === undefined) { const q = r.p[r.p.length >> 1], dense = isDense(S, q[0], q[1]); r.kerb = dense ? (BIG.has(r.k) ? 'city' : 'cityP') : (BIG.has(r.k) ? 'subNP' : 'sub'); }
   return r.kerb;
 }
+// the streets of the Redcliffe peninsula get the width they have on the aerial photos
+function widen(S) {
+  S.lines.forEach((l, i) => { if (!/^(redcliffe|clontarf)$/.test(l.id)) return; const e = S.lines[i + 1]?.at.roads ?? S.roads.length; for (let j = l.at.roads; j < e; j++) { const r = S.roads[j]; if (r.ow) { if (r.k === 'residential' && r.n === 'Shields Street') { r.w = 6; r.kerb = 'subNP'; } continue; } const w = WIDTHS[r.n + '|' + r.k]; if (!w || r.br) continue; r.w = w; r.one = 1; if (r.k === 'secondary') r.kerb = 'sub'; } });
+}
 // Is (x, z) on a carriageway or its parking strip? Exact distance to every ground-level drivable road; pad widens the test. Used by everything that stands on a pole.
 let roadGrid = null;
 export function onCarriageway(S, x, z, pad = 0, skip = -1) {
@@ -404,7 +407,7 @@ export async function buildWorld(scene) {
   { const T = TERMINALS.map(t => [(t[2] - 153.027) * 98782.386, -(t[1] + 27.455) * 110750]);      // the ferry terminals have their own pontoons and bridges: end the mapped walkways at the bank
     for (const r of S.roads) if (/footway|path|steps|pedestrian/.test(r.k) && r.p.some(q => T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 60))) { const wet = r.p.map(q => hAt(q[0], q[1]) < 0.45 && T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 75)); if (!wet.includes(true)) continue; let a = 0, b = r.p.length; while (a < b && wet[a]) a++; while (b > a && wet[b - 1]) b--; if (b - a < 2) { r.layer = -1; delete r.br; } else if (!r.br) { if (Array.isArray(r.vy) && r.vy.length === r.p.length) r.vy = r.vy.slice(a, b); if (!r.vy || Array.isArray(r.vy)) r.p = r.p.slice(a, b); } } }
 
-  prepMarks(S); prepBay(S); prepNorth(S); prepPeninsula(S); prepHospital(S); prepHarbour(S); prepTerminals(S); prepCBD(S); levelStory(S); prepareCrossings(S); prepareStreets(S, st); planFronts(S); prepSeaside(S); lowerWater(S); groundSeaside(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
+  prepMarks(S); prepBay(S); prepNorth(S); prepPeninsula(S); prepHospital(S); prepHarbour(S); prepTerminals(S); prepCBD(S); levelStory(S); prepareCrossings(S); widen(S); prepareStreets(S, st); prepIslands(S); planFronts(S); prepSeaside(S); lowerWater(S); groundSeaside(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
   const terrain = buildTerrain(scene, S);      // the ground of the lines outside the city: farground.js
   buildWater(scene, S);
   buildRoads(scene, S); squareMaker(sc => buildRoads(sc, S));

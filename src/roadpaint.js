@@ -14,7 +14,7 @@ export function prepareStreets(S, D) {
     if (FOOT.has(r.k)) return; const t = D.lanes?.[ri], n = Math.max(1, Math.round((r.w - 0.6) / 3.3));
     if (t) r.ln = t; else if (r.k === 'residential' || r.k === 'service' || r.k === 'living_street' || r.k === 'unclassified') r.ln = [0, 0, 0]; else r.ln = r.ow || r.k === 'busway' ? [r.k === 'busway' && !r.ow ? 1 : r.ow ? Math.max(1, n) : 1, r.k === 'busway' && !r.ow ? 1 : 0, 0] : [Math.max(1, n >> 1), Math.max(1, n >> 1), 0];
     if (r.k === 'residential' && r.ln[0] + r.ln[1] < 3) r.ln = [0, 0, 0];
-    if (r.k === 'service') r.ln = [0, 0, 0];
+    if (r.k === 'service') r.ln = [0, 0, 0]; if (r.one && r.ln[0] + r.ln[1]) r.ln = [1, 1, 0];      // measured streets: one wide lane each way
     if (r.layer < 0) return; let s = 0;
     r.p.forEach((q, i) => { if (i) s += Math.hypot(q[0] - r.p[i - 1][0], q[1] - r.p[i - 1][1]); const k = key(q), a = r.p[Math.max(0, i - 1)], b = r.p[Math.min(r.p.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let l = nodes.get(k); if (!l) nodes.set(k, l = []); l.push({ ri, i, s, end: i === 0 || i === r.p.length - 1, tx: (b[0] - a[0]) / L, tz: (b[1] - a[1]) / L, x: q[0], z: q[1] }); });
   });

@@ -27,7 +27,7 @@ import { buildGreen } from './green.js';
 import { buildBoats } from './boats.js';
 import { ferryMats } from './ferries.js';
 import { loadPeople, extra as byHand } from './people.js';
-import { buildBarriers } from './barriers.js';
+import { buildBarriers } from './barriers.js'; import { buildIslands } from './islands.js';
 import { buildGores } from './gores.js';
 import { buildRoadTunnels } from './roadtunnels.js';
 import { buildFronts } from './streetfronts.js';
@@ -282,7 +282,7 @@ async function boot() {
   let lifeT = 0; hooks.tick.push((sdt) => { lifeT += sdt; APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt, camera); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); APP.kerb.update(camera); boats.riders(APP.life.people.folk, camera); boats.update(sdt, lifeT); });
   await step('Cutaway view', 0.96);
   try { const m = await import('./tunnels.js'); APP.tunnels = m.buildTunnels(scene, world.S); } catch (e) { console.error('tunnels not built', e); }
-  APP.roadTunnels = buildRoadTunnels(scene, world.S); APP.gores = buildGores(scene, world.S); APP.barriers = buildBarriers(scene, world.S);
+  APP.roadTunnels = buildRoadTunnels(scene, world.S); APP.gores = buildGores(scene, world.S); APP.islands = buildIslands(scene, world.S); APP.barriers = buildBarriers(scene, world.S);
   buildCutaway(scene, world.S);
   pack(scene, THREE.BufferAttribute);
   await gnd.now(); hooks.tick.push(() => gnd.update());
