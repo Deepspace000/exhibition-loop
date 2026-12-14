@@ -30,7 +30,7 @@ export function buildWalk(APP) {
     return null;
   }
   const doorOpen = (T, c, x, z) => { if (T.state !== 'dwell' || !T.doorSide || !((T.door || 0) > 0.55) || Math.sign(x) !== T.doorSide) return false; const D = APP.interiors.saloon(T.model.base, c.role).D, zi = z * (c.flip ? -1 : 1); return D.some(d => Math.abs(d - zi) < 0.85); };
-  W.doorOpen = doorOpen;
+  W.doorOpen = doorOpen; W.floor = floor; W.wall = wall; W.train = train;
   // ---- places to start from
   let streets = null, plats = null;
   const street = (x, z) => {

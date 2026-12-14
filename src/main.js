@@ -307,6 +307,7 @@ async function boot() {
   } catch (e) { console.error('platform slopes not applied', e); }
   try { const m = await import('./graffiti.js'); APP.graffiti = m.buildGraffiti(APP); } catch (e) { console.error('graffiti not painted', e); }
   try { const m = await import('./staff.js'); const st = APP.staff = m.buildStaff(APP); hooks.tick.push(st.update); } catch (e) { console.error('staff not loaded', e); }
+  try { const m = await import('./ride.js'), h = await import('./hire.js'), p = await import('./places.js'); m.buildRide(APP); const P = p.buildPlaces(APP); h.buildHire(APP, P.pops.map(q => [q[1], q[2]])); (await import('./ducks.js')).buildDucks(APP); } catch (e) { console.error('Go to a place not loaded', e); }
   try { const m = await import('./goto.js'); m.buildGoto(APP); } catch (e) { console.error('double click not loaded', e); }
   try { const m = await import('./photo.js'); APP.photo = m.buildPhoto(APP, resize); } catch (e) { console.error('photo button not loaded', e); }
   try { const m = await import('./audio.js'); APP.audio = m.buildAudio(APP); } catch (e) { console.error('sound not loaded', e); }

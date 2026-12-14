@@ -382,9 +382,7 @@ export async function initSim(APP) {
   mkBtn('Signal IDs', 'g', () => sim.show.sig, v => sim.show.sig = v);
   mkBtn('Run numbers', 'r', () => sim.show.trn, v => sim.show.trn = v);
   mkBtn('Stations', 'n', () => sim.show.stn, v => sim.show.stn = v);
-  const lb = document.createElement('button'); lb.textContent = 'Follow loop train [L]'; document.getElementById('buttons').appendChild(lb);
-  lb.onclick = () => { APP.follow = sim.trains.find(t => t.R.loop && t !== APP.follow) || sim.trains.find(t => t.R.loop) || null; };
-  addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'l') lb.onclick(); if (k === 'escape') APP.follow = null; });
+  addEventListener('keydown', e => { if (e.key === 'Escape') APP.follow = null; });
   const info = document.getElementById('info'), fpos = new THREE.Vector3(), fold = new THREE.Vector3(), fvec = new THREE.Vector3(); let fT = null, fk = 1;
   let acc = 0;
   hooks.tick.push((dtSim, dtReal) => {

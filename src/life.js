@@ -235,9 +235,16 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
   }
   function fill(veh, spare, bus, target, cam, jump) {
     let have = 0; for (const v of veh) if (!!v.bus === bus) have++; let left = jump ? 1e9 : 4, changed = false;
-    while (have > target && left-- > 0) { let i = -1; for (let t = 0; t < (jump ? 400 : 40); t++) { const j = (r() * veh.length) | 0; if (!!veh[j].bus !== bus) continue; if (jump || !cam || Math.hypot(veh[j].x - cam.x, veh[j].z - cam.z) > 350) { i = j; break; } } if (i < 0) break; const v = veh[i]; veh[i] = veh[veh.length - 1]; veh.pop(); have--; spare.push(v); changed = true; }
+    while (have > target && left-- > 0) { let i = -1; for (let t = 0; t < (jump ? 400 : 40); t++) { const j = (r() * veh.length) | 0; if (!!veh[j].bus !== bus || veh[j] === mine) continue; if (jump || !cam || Math.hypot(veh[j].x - cam.x, veh[j].z - cam.z) > 350) { i = j; break; } } if (i < 0) break; const v = veh[i]; veh[i] = veh[veh.length - 1]; veh.pop(); have--; spare.push(v); changed = true; }
     while (have < target && spare.length && left-- > 0) { const v = spare.splice((r() * spare.length) | 0, 1)[0]; let ok = false; for (let t = 0; t < 12 && !ok; t++) { const rd = pickFor(v); v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : r() < 0.5 ? 1 : -1; v.lane = lane(rd, v.dir); const p = rd.pts[Math.min(rd.pts.length - 1, Math.floor(v.d / 5))]; ok = clear(v) && (jump || !cam || Math.hypot(p[0] - cam.x, p[1] - cam.z) > 350); } if (!ok) { spare.push(v); continue; } v.s = v.rd.v * v.f * 0.6; v.stopT = 0; v.wait = 0; v.commit = v.due = v.past = null; v.dwell = 0; veh.push(v); have++; changed = true; }
     return changed;
+  }
+  // the vehicle somebody sits in: the nearest one of that kind (other than the last one), or one that was waiting to come onto the road
+  let mine = null; const isKind = (v, id) => id.startsWith('bus:') ? v.bus === id.slice(4) : v.md?.name === id;
+  function seat(id, at, not) {
+    let b = null, bd = 1e18; for (const v of veh) if (v !== not && isKind(v, id)) { const d = (v.x - at.x) ** 2 + (v.z - at.z) ** 2 + (v.s < 1 ? 250 ** 2 : 0); if (d < bd) { bd = d; b = v; } }
+    if (!b) for (const sp of [spare, spareB]) { const i = sp.findIndex(v => isKind(v, id)); if (i >= 0) { b = sp.splice(i, 1)[0]; respawn(b); veh.push(b); n = veh.length; ord = Array.from({ length: n }, (_, k) => k); break; } }
+    if (!b && not && isKind(not, id)) b = not; mine = b; if (b) b.pose = null; return b;
   }
   const stats = { maxStop: 0, respawns: 0 };
   const respawn = (v) => { stats.respawns++; v.due = v.past = null; v.dwell = 0; for (let t = 0; t < 12; t++) { const rd = pickFor(v); v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : (r() < 0.5 ? 1 : -1); v.lane = lane(rd, v.dir); if (clear(v)) break; } v.s = 0; v.stopT = 0; v.commit = null; };
@@ -297,19 +304,19 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     if (cam) { cam.updateMatrixWorld(); fr.setFromProjectionMatrix(fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); } for (const t in meshes) meshes[t].n = 0; const pl = fr.planes, cp = cam?.position; buses?.begin(); frame++;
     vi = 0; const quick = cam && (Math.abs(cam.matrixWorld.elements[8] - lz[0]) + Math.abs(cam.matrixWorld.elements[10] - lz[1]) > 0.03 || Math.abs(cp.x - lz[2]) + Math.abs(cp.z - lz[3]) > 40); if (cam) { lz[0] = cam.matrixWorld.elements[8]; lz[1] = cam.matrixWorld.elements[10]; lz[2] = cp.x; lz[3] = cp.z; }
     for (const v of veh) {
-      if (v.away && !quick && (++vi + frame) % 4) continue;      // far outside the picture: looked at every fourth time
+      if (v.away && v !== mine && !quick && (++vi + frame) % 4) continue;      // far outside the picture: looked at every fourth time
       const rd = v.rd, at = v.d + v.s * v.dir * ahead; const nD = rd.D.length; let lo = Math.min(nD - 2, Math.max(0, v.i | 0)); while (lo < nD - 2 && rd.D[lo + 1] <= at) lo++; while (lo > 0 && rd.D[lo] > at) lo--; v.i = lo; const hi = lo + 1;
       const a = rd.pts[lo], b = rd.pts[hi], f = (at - rd.D[lo]) / Math.max(1e-6, rd.D[hi] - rd.D[lo]);
       let tx = (b[0] - a[0]) * v.dir, tz = (b[1] - a[1]) * v.dir; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
       v.x = a[0] + (b[0] - a[0]) * f + tz * v.lane; v.z = a[1] + (b[1] - a[1]) * f - tx * v.lane; v.tx = tx; v.tz = tz;
-      if (cam) {      // out of the picture (with room for its shadow): nothing to draw
+      if (cam && v !== mine) {      // out of the picture (with room for its shadow): nothing to draw
         const y = v.y ?? rd.Y[lo]; let out = false; for (let q = 0; q < 4; q++) { const n = pl[q].normal; if (n.x * v.x + n.y * y + n.z * v.z + pl[q].constant < (v.bus ? -36 : -22)) { out = true; break; } }
         v.away = out && (Math.abs(v.x - cp.x) > 70 || Math.abs(v.z - cp.z) > 70); if (v.away) continue;
       }
       const ax = v.len * 0.3, off = v.lane * v.dir, d0 = Math.max(0, at - ax), d1 = Math.min(rd.L, at + ax), h0 = surf(rd, d0, off), h1 = surf(rd, d1, off), hl = surf(rd, at, off + v.dir * 0.8), hr = surf(rd, at, off - v.dir * 0.8);      // wheels: rear, front, and either side
       const y = (h0 + h1) / 2, dy = (h1 - h0) / Math.max(0.5, d1 - d0) * v.dir, ro = Math.max(-0.2, Math.min(0.2, (hl - hr) / 1.6));
       v.y = y;
-      const q = 1 / Math.sqrt(1 + dy * dy), fx = tx * q, fy = dy * q, fz = tz * q; if (v.bus) { buses.place(v, v.x, y, v.z, fx, fy, fz, ro, frame); continue; } const nearV = v.G1 && cp && (v.x - cp.x) ** 2 + (y - cp.y) ** 2 + (v.z - cp.z) ** 2 < ND2, G = nearV ? v.G1 : v.G0, fs = nearV ? 1 : v.fs, g = G.n++, o = g * 16, e = G.m.array, u = G.c.array; u[g * 3] = v.cr; u[g * 3 + 1] = v.cg; u[g * 3 + 2] = v.cb;      // keep left; forward = (fx, fy, fz)
+      const q = 1 / Math.sqrt(1 + dy * dy), fx = tx * q, fy = dy * q, fz = tz * q; if (v === mine) { const o = v.pose ||= {}; o.x = v.x; o.y = y; o.z = v.z; o.fx = fx; o.fy = fy; o.fz = fz; o.ro = ro; continue; } if (v.bus) { buses.place(v, v.x, y, v.z, fx, fy, fz, ro, frame); continue; } const nearV = v.G1 && cp && (v.x - cp.x) ** 2 + (y - cp.y) ** 2 + (v.z - cp.z) ** 2 < ND2, G = nearV ? v.G1 : v.G0, fs = nearV ? 1 : v.fs, g = G.n++, o = g * 16, e = G.m.array, u = G.c.array; u[g * 3] = v.cr; u[g * 3 + 1] = v.cg; u[g * 3 + 2] = v.cb;      // keep left; forward = (fx, fy, fz)
       e[o] = tz; e[o + 1] = ro; e[o + 2] = -tx; e[o + 3] = 0; e[o + 4] = -fy * tx - ro * tz; e[o + 5] = fz * tz + fx * tx; e[o + 6] = -fy * tz + ro * tx; e[o + 7] = 0; e[o + 8] = fx * fs; e[o + 9] = fy * fs; e[o + 10] = fz * fs; e[o + 11] = 0; e[o + 12] = v.x; e[o + 13] = y; e[o + 14] = v.z; e[o + 15] = 1;
     }
     buses?.end(); for (const t in meshes) { const G = meshes[t]; for (const m of G.parts) { m.count = G.n; m.visible = G.n > 0; } for (const b of [G.m, G.c]) { b.clearUpdateRanges(); b.addUpdateRange(0, G.n * b.itemSize); b.needsUpdate = true; } }
@@ -318,7 +325,7 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     ahead += dt; if (ahead >= 0.045) { const k = Math.ceil(ahead / 0.4), h = ahead / k; for (let i = 0; i < k; i++) step(h); ahead = 0; }      // about 20 steps a second; in between, cars are drawn a little further along
     write(cam);
   }
-  update(0); return { update, setLevel, drawn: () => Object.values(meshes).reduce((a, G) => a + G.n, 0), count: pool.length, veh, stats, walker: w => { foot = w; } };
+  update(0); return { update, setLevel, seat, unseat: () => { mine = null; }, drawn: () => Object.values(meshes).reduce((a, G) => a + G.n, 0), count: pool.length, veh, stats, walker: w => { foot = w; } };
 }
 
 // ---------------------------------------------------------------- people
