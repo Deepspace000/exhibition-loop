@@ -122,7 +122,16 @@ big = [(Polygon(b['p']).buffer(0), b['h']) for b in B]; tr = STRtree([q[0] for q
 for i, (q, h) in enumerate(big):
     for j in tr.query(q.centroid):
         if j != i and j not in hid and big[j][0].area > q.area * 1.15 and big[j][0].contains(q.centroid) and big[j][1] >= h - .3: hid.add(i); break
-B = [b for i, b in enumerate(B) if i not in hid]; out['buildings'] = B
+B = [b for i, b in enumerate(B) if i not in hid]
+if CFG.get('ASTRA'):      # suburbs whose buildings are a finished model: the outlines of the model stand in for the map's own, marked 'as' (nothing is drawn for them)
+    as_ = json.load(open(os.path.join(SRC, CFG['ASTRA']), encoding='utf8')); pm_ = prep(Polygon(as_['mask']).buffer(0)); B = [b for b in B if not pm_.contains(Polygon(b['p']).buffer(0).centroid)]
+    out['trees'] = [t for t in out['trees'] if not pm_.contains(Point(t[:2]))] + [t for t in as_['tree'] if pn.contains(Point(t[:2]))]; out['model'] = as_['mask']
+    for f_ in as_['foot']:
+        q = Polygon(f_['p']).buffer(0)
+        if q.is_empty or f_['c'] == 'train_station' or not pn.contains(q.centroid): continue
+        h = 6.5 if f_['home'] else f_['l'] * 3.1 + 1.5 if f_['l'] else {'apartments': 11, 'retail': 6, 'commercial': 9, 'school': 8, 'garage': 3, 'garages': 3, 'shed': 3, 'carport': 3, 'roof': 4, 'church': 12, 'hospital': 20}.get(f_['c'], 6)
+        B.append(dict(h=r1(h), s='o', c=f_['c'], p=f_['p'], sub='toowong', **{'as': 1}, **({'n': f_['n']} if f_['n'] else {})))
+out['buildings'] = B
 print('buildings', len(B), dict(collections.Counter(b.get('sub', '-') for b in B)), 'left out', dict(drop), 'hidden', len(hid))
 
 # ================================================================ roads
@@ -131,6 +140,7 @@ FOOT = {'footway', 'cycleway', 'path', 'steps', 'pedestrian'}; R = []; FB = []; 
 II = lambda v: int(v) if v and v.isdigit() else None
 RWY = Polygon()      # service roads stop at the edge of a runway
 if CFG.get('AERO') and os.path.exists('data/airfield.json'): RWY = unary_union([LineString([r_['a'], r_['b']]).buffer(r_['w'] / 2 + 8, cap_style=2) for r_ in json.load(open('data/airfield.json'))['runways']])
+COVER = unary_union([LineString([gx(q) for q in e['geometry']]) for e in load('rail') if e.get('type') == 'way' and 'geometry' in e and e.get('tags', {}).get('railway') == 'rail' and e['tags'].get('tunnel')]) if CFG.get('COVERED') else None
 for e in load('roads'):
     t = e.get('tags', {}); hw = t.get('highway')
     if hw not in WID or 'geometry' not in e or t.get('tunnel') or t.get('indoor') or t.get('area') == 'yes' or (t.get('layer') or '0').startswith('-'): continue
@@ -146,6 +156,9 @@ for e in load('roads'):
         m = re.match(r'\s*(\d+)', str(t.get('maxspeed', '')))
         if m and 5 <= int(m.group(1)) <= 110: r['ms'] = int(m.group(1))
         if t.get('bridge'): r['br'] = 1; r['layer'] = 1
+        elif COVER is not None and seg.intersects(COVER):      # a street over covered track is a bridge; paths and stairs down to such a station are left out
+            if hw in FOOT: continue
+            r['br'] = 1; r['layer'] = 1
         if r.get('br') and hw in FOOT: FB.append((r, t)); continue
         R.append(r); RTAG.append(t)
 onseam = (lambda q: abs(q[1] - M['zmin']) < 3 or abs(q[0] - M['xmax']) < 3 and M['zmin'] < q[1] < M['edge']) if not PREV else (lambda q, l_=prep(core.exterior.buffer(3)): l_.contains(Point(q)))

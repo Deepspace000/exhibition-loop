@@ -1,7 +1,7 @@
 // The railway lines added to the first model, each with its suburbs, in its own file data/lines/<name>.json (made by tools/make_line.py).
 // Everything is added at the end of the lists of data/scene.json, so the numbers the rest of the program uses for the older roads, buildings and signals stay the same.
-export const LINES = ['doomben', 'toombul', 'airport', 'banyo', 'sandgate', 'geebung', 'carseldine', 'strathpine', 'petrie', 'kallangur', 'mangohill', 'rothwell', 'redcliffe', 'clontarf', 'deception', 'hays', 'brighton', 'bramble'];
-export const LINE_SIZE = 54.0e6;
+export const LINES = ['doomben', 'toombul', 'airport', 'banyo', 'sandgate', 'geebung', 'carseldine', 'strathpine', 'petrie', 'kallangur', 'mangohill', 'rothwell', 'redcliffe', 'clontarf', 'deception', 'hays', 'brighton', 'bramble', 'milton', 'indro'];
+export const LINE_SIZE = 62.3e6;
 
 export async function fetchLines(v = '') {
   const air = LINES.includes('airport') ? fetch('data/airfield.json' + v).then(r => r.ok ? r.json() : null).catch(() => null) : null;
@@ -15,6 +15,7 @@ export function joinLines(S, streets, lines) {
     for (const k of ['rails', 'railnodes', 'platforms', 'buildings', 'roads', 'roadnodes', 'areas', 'trees', 'pois', 'signals', 'boards', 'stopmarks']) { at[k] = S[k].length; for (const q of L[k]) S[k].push(q); }
     if (L.routes) S.routes = L.routes; S.meta.outline = L.meta.outline; S.meta.bounds = L.meta.bounds;
     for (const k of ['lanes', 'turn', 'bus', 'power']) streets[k] = Object.assign(streets[k] || {}, L.streets[k]); for (const k of ['shops', 'signals']) streets[k] = (streets[k] || []).concat(L.streets[k]);
+    for (const b of L.buildings) if (b.as) b.lm = 1; if (L.model) { const P = L.model, xs = P.map(q => q[0]), zs = P.map(q => q[1]), B = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; S.modelled = (x, z) => { if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return false; let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }; }      // the suburbs that are a finished model (src/west.js): its houses, gardens and tree places are used, the game plants nothing of its own there
     S.lines.push({ id: L.id, title: L.title, meta: L.meta, height: L.height, h0: L.h0, at: { ...at }, tracks: L.tracks, footbridges: L.footbridges, shore: L.shore });
   }
 }

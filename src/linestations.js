@@ -5,6 +5,8 @@ import { hAt } from './world.js';
 const UP = [0, 1, 0];
 // one entry per thing. ref = platform, f = how far along it (0 to 1), side of the stairs: dir (+1 or -1 along the platform)
 export const LOOK = {       // colours for the standard platform shelters
+  'Taringa': { cov: 0.5, pillar: 0x5c6a72, beam: 0xe4e8ea, fas: 0xe9ecec, skin: 1 }, 'Indooroopilly': { cov: 0.75, pillar: 0x8b9297, beam: 0xdfe3e5, fas: 0xf6f8f8, skin: 1 },
+  'Milton': { cov: 0.5, pillar: 0x8b9297, beam: 0xe4e8ea, fas: 0xf6f8f8, skin: 1 }, 'Auchenflower': { cov: 0.45, pillar: 0x3f5560, beam: 0xe4e8ea, fas: 0xd3dcde, skin: 1 }, 'Toowong': { cov: 0.7, pillar: 0x8b9297, beam: 0xc6cdd2, fas: 0xf2f4f4, skin: 1 },
   'Albion': { cov: 0.3, pillar: 0x2f5f9e, beam: 0xdfe3e5, fas: 0xf2f4f4, skin: 1 },
   'Wooloowin': { cov: 0.36, pillar: 0x6b2226, beam: 0x6b2226, fas: 0x7a2a2c, skin: 0 },
   'Eagle Junction': { cov: 0.3, pillar: 0xe4e6e6, beam: 0x8b9297, fas: 0xf2f4f4, skin: 1 },
@@ -21,6 +23,12 @@ export const LOOK = {       // colours for the standard platform shelters
   'Kallangur': { cov: 0, pillar: 0x6f777d, beam: 0xd8402c, fas: 0xd3d9de, skin: 1 }, 'Murrumba Downs': { cov: 0, pillar: 0x6f777d, beam: 0xd8402c, fas: 0xd3d9de, skin: 1 }, 'Mango Hill': { cov: 0, pillar: 0x6f777d, beam: 0xd8402c, fas: 0xd3d9de, skin: 1 }, 'Mango Hill East': { cov: 0, pillar: 0x6f777d, beam: 0xd8402c, fas: 0xd3d9de, skin: 1 }, 'Rothwell': { cov: 0, pillar: 0x6f777d, beam: 0xd8402c, fas: 0xd3d9de, skin: 1 }, 'Kippa-Ring': { cov: 0, pillar: 0x6f777d, beam: 0xd8402c, fas: 0xd3d9de, skin: 1 },      // their roofs are in peninsula.js
 };
 const CREAM = 0xeee2c2, RUST = 0x8a3a26, PLAN = {
+  // the line west: Milton and Auchenflower have a glass footbridge with lifts across all four tracks; Toowong lies under the shopping centre
+  // Taringa: a footbridge at the Moggill Road end; Indooroopilly: the wide glass concourse bridge with lifts over all four tracks, built in 2008
+  'Taringa': [['bridge', '2', [-4452, 4212], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xe4e8ea, post: 0x5c6a72, lift: 0x5f6f7c, roof: 0xe9ecec }]],
+  'Indooroopilly': [['bridge', '2', [-5040, 5270], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xf6f8f8, post: 0x8b9297, lift: 0x4f6f86, roof: 0xf6f8f8 }], ['hall', '1', [-5020, 5262], { len: 16, dep: 4, h: 3.2, wall: 0xdfe3e5, base: 0x8b9297, roof: 0xf6f8f8, kind: 'flat', open: 1 }]],
+  'Milton': [['bridge', '2', [-2148, 1541], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xf2f4f4, post: 0x8b9297, lift: 0x5f6f7c, roof: 0xf2f4f4 }], ['hall', '1', [-2128, 1563], { len: 12, dep: 3, h: 2.9, wall: 0xd9dcdc, base: 0x8b9297, roof: 0xf2f4f4, kind: 'flat', open: 1 }]],
+  'Auchenflower': [['bridge', '2', [-2986, 2385], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xdfe6e8, post: 0x3f5560, lift: 0x2f5266, roof: 0xdfe6e8 }], ['hall', '1', [-2958, 2372], { len: 10, dep: 2.8, h: 2.8, wall: 0xd9dcdc, base: 0x3f5560, roof: 0xe4e8ea, kind: 'flat', open: 1 }]],
   'Albion': [['bridge', '1', 0.13, { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xf2f4f4, post: 0x2f5f9e, lift: 0x3a4146, roof: 0xf2f4f4 }], ['hall', '1', 0.42, { len: 9, dep: 3, h: 2.7, wall: 0xd9dcdc, base: 0x2f5f9e, roof: 0xf2f4f4, kind: 'flat' }]],
   'Wooloowin': [['bridge', '1', 0.1, { dir: 1, deck: 0x8d8a84, side: 'truss', frame: 0x6b2226, post: 0x6b2226, lift: 0x8a4a3a, roof: 0x6b2226 }], ['hall', '2', 0.3, { len: 11, dep: 3.2, h: 2.9, wall: 0x9a4a36, base: 0x7d3a2c, roof: 0x5a2a2a, kind: 'gable' }]],
   'Eagle Junction': [['hall', '2', 0.55, { len: 13, dep: 3.4, h: 3, wall: 0xd9c9a0, base: 0xb9a47a, roof: 0x8f959a, kind: 'flat' }], ['hall', '3', 0.55, { len: 11, dep: 3.4, h: 3, wall: 0xd9c9a0, base: 0xb9a47a, roof: 0x8f959a, kind: 'flat' }]],

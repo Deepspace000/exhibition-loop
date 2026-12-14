@@ -36,7 +36,7 @@ import { buildRoadMarks } from './roadpaint.js';
 import { buildKerbside } from './kerbside.js';
 import { loadFleet, fleetNight } from './vehicles.js';
 import { loadRiver, riverNight } from './riverboats.js';
-import { loadTerminals, buildBeds, updateTerminals } from './terminals.js'; import { buildHarbour, updateHarbour, harbour } from './harbour.js'; import { buildSeaside, updateSeaside } from './seaside.js'; import { buildCBD, updateCBD, cbd } from './cbd.js';
+import { loadTerminals, buildBeds, updateTerminals } from './terminals.js'; import { buildHarbour, updateHarbour, harbour } from './harbour.js'; import { buildSeaside, updateSeaside } from './seaside.js'; import { buildCBD, updateCBD, cbd } from './cbd.js'; import { buildWest, updateWest, west } from './west.js';
 import { buildBridges } from './bridges.js';
 import { loader, initShell, peekClock } from './shell.js';
 import { buildParkland } from './parkland.js';
@@ -261,6 +261,7 @@ async function boot() {
   APP.bridges = buildBridges(scene, world.S); hooks.tick.push(() => APP.bridges.update(env.night, env.minutes));
   try { const m = await import('./arts.js'), ar = APP.arts = m.buildArts(scene, world.S); hooks.tick.push((sdt, dt) => ar.update(dt, env.night)); } catch (e) { console.error('arts precinct not loaded', e); }
   try { const m = await import('./southbris.js'), sb = APP.south = m.buildSouth(scene, world.S); hooks.tick.push((sdt, dt) => sb.update(dt, env.night)); } catch (e) { console.error('South Brisbane not loaded', e); }
+  try { const m = await import('./riverwalk.js'), rw = APP.riverwalk = await m.buildRiverwalk(scene, camera); hooks.tick.push((sdt, dt) => rw.update(dt, env.night)); } catch (e) { console.error('riverwalk not built', e); }
   try { const m = await import('./tip.js'), tp = APP.tip = m.buildTip(scene, world.S); hooks.tick.push(() => tp.update(env.night)); } catch (e) { console.error('southern tip not built', e); }
   await step('Boats and river', 0.94);
   const boats = APP.boats = buildBoats(scene, world.S, APP.tip); APP.life.people.place(byHand);
@@ -268,7 +269,7 @@ async function boot() {
   try { const m = await import('./racecourse.js'); const rc = APP.racecourses = m.buildRacecourses(scene, world.S, harness); hooks.tick.push((sdt, dt) => rc.update(Math.min(sdt, dt * 4), camera, env.minutes / 60)); } catch (e) { console.error('racecourses not loaded', e); }
   if (world.S.airfield) try { const m = await import('./airport.js'), ap = APP.airport = m.buildAirport(scene, world.S.airfield); hooks.tick.push(() => ap.update(env.night, innerHeight * renderer.getPixelRatio()));
     const pm = await import('./planes.js'), pl = APP.planes = pm.buildPlanes(scene, await pm.loadPlanes(window.BTEL_V ? '?v=' + window.BTEL_V : ''), ap); let pc = 0; hooks.tick.push((sdt, dt) => { pl.hold(env.minutes, env.day ?? 3, controls, camera); pl.update(env.minutes, env.day ?? 3, env.night, camera, pc += Math.min(dt, 0.1)); }); } catch (e) { console.error('airport not built', e); }
-  const pk = APP.parkland = buildParkland(scene, world.S); buildBeds(scene); hooks.tick.push(() => updateTerminals(scene, camera, env.night)); buildHarbour(world.S); APP.harbour = harbour; buildCBD(world.S); APP.cbd = cbd; hooks.tick.push(() => updateCBD(scene, camera)); hooks.tick.push((sdt, dt) => updateHarbour(scene, camera, dt, env.night)); hooks.tick.push((sdt, dt) => pk.update(dt, env.night));
+  const pk = APP.parkland = buildParkland(scene, world.S); buildBeds(scene); hooks.tick.push(() => updateTerminals(scene, camera, env.night)); buildHarbour(world.S); APP.harbour = harbour; buildCBD(world.S); APP.cbd = cbd; hooks.tick.push(() => updateCBD(scene, camera)); buildWest(world.S); APP.west = west; hooks.tick.push(() => updateWest(scene, camera)); hooks.tick.push((sdt, dt) => updateHarbour(scene, camera, dt, env.night)); hooks.tick.push((sdt, dt) => pk.update(dt, env.night));
   const fx = APP.nightfx = buildNightFx(scene, world.S); hooks.tick.push((sdt, dt) => fx.update(dt, env.night));
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
   hooks.tick.push((sdt, dt) => river.update(dt, APP.weather ? APP.weather.state.wind : 0.2, APP.weather ? APP.weather.state.rain : 0, env.night));

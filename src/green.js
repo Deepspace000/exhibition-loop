@@ -3,6 +3,7 @@ import { onIsland } from './islands.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { openLawns } from './parkland.js';
+import { treeGeo, treeLow, treeMat } from './trees.js';
 import { BEDS } from './terminals.js';
 import { SQ, sqKey, sqBox } from './squares.js';
 import { W, grounds, outside, hAt, rng, seedAt, resample, kerbOf, KERB, onCarriageway } from './world.js';
@@ -10,7 +11,7 @@ import { W, grounds, outside, hAt, rng, seedAt, resample, kerbOf, KERB, onCarria
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 const polyArea = p => { let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(A) / 2; };
 
-function blob(seed, detail = 1, sy = 0.85) {
+function blob(seed, detail = 1, sy = 0.85, tint = 0.5) {
   const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, r = rng(seed), memo = new Map();
   for (let i = 0; i < p.count; i++) {   // same bump for coincident corners, so the blob stays closed
     const k = p.getX(i).toFixed(3) + p.getY(i).toFixed(3) + p.getZ(i).toFixed(3); let s = memo.get(k); if (!s) memo.set(k, s = 0.78 + r() * 0.44);
@@ -18,10 +19,65 @@ function blob(seed, detail = 1, sy = 0.85) {
   }
   g.deleteAttribute('uv'); const nm = g.attributes.normal, v = new THREE.Vector3();      // rounded normals, so a crown shades as one soft mass
   for (let i = 0; i < p.count; i++) { v.set(p.getX(i), p.getY(i) / sy, p.getZ(i)).normalize(); nm.setXYZ(i, v.x, v.y, v.z); }
+  const pt = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) pt[i * 2 + 1] = tint; g.setAttribute('aPT', new THREE.BufferAttribute(pt, 2));
   return g;
 }
 function cluster(seed, parts, fine = 1) {   // parts: [x, y, z, scale, sy]; the first lobe is the finest
-  return mergeGeometries(parts.map((q, i) => { const g = blob(seed + i * 17, i ? 0 : fine, q[4] || 0.85); g.scale(q[3], q[3], q[3]); g.translate(q[0], q[1], q[2]); return g; }));
+  return mergeGeometries(parts.map((q, i) => { const g = blob(seed + i * 17, i ? 0 : fine, q[4] || 0.85, 0.35 + ((seed * 31 + i * 57) % 10) / 33); g.scale(q[3], q[3], q[3]); g.translate(q[0], q[1], q[2]); return g; }));
+}
+// A limb: a bent, tapering tube of wood from the top of the trunk out into a clump of leaves.
+function limb(a, b, rad, r) {
+  const S = 5, N = 5, pos = [], nrm = [], pt = [], c = [a[0] + (b[0] - a[0]) * (0.2 + r() * 0.2) + (r() - 0.5) * 0.1, a[1] + (b[1] - a[1]) * 0.72, a[2] + (b[2] - a[2]) * (0.2 + r() * 0.2) + (r() - 0.5) * 0.1], ring = [];
+  const at = t => [0, 1, 2].map(k => (1 - t) * (1 - t) * a[k] + 2 * t * (1 - t) * c[k] + t * t * b[k]);
+  for (let k = 0; k <= N; k++) {
+    const t = k / N, P = at(t), P2 = at(Math.min(1, t + 0.02)), P1 = at(Math.max(0, t - 0.02)), T = new THREE.Vector3(P2[0] - P1[0], P2[1] - P1[1], P2[2] - P1[2]).normalize(), U = new THREE.Vector3(1, 0, 0).cross(T); if (U.lengthSq() < 0.01) U.set(0, 0, 1).cross(T); U.normalize(); const V = T.clone().cross(U), R = rad * (1 - 0.68 * t), row = [];
+    for (let i = 0; i < S; i++) { const an = i / S * 6.283, cx = Math.cos(an), sx = Math.sin(an), n = [U.x * cx + V.x * sx, U.y * cx + V.y * sx, U.z * cx + V.z * sx]; row.push([[P[0] + n[0] * R, P[1] + n[1] * R, P[2] + n[2] * R], n]); }
+    ring.push(row);
+  }
+  for (let k = 0; k < N; k++) for (let i = 0; i < S; i++) { const j = (i + 1) % S; for (const q of [ring[k][i], ring[k][j], ring[k + 1][i], ring[k][j], ring[k + 1][j], ring[k + 1][i]]) { pos.push(...q[0]); nrm.push(...q[1]); pt.push(1, 0); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('aPT', new THREE.Float32BufferAttribute(pt, 2)); return g;
+}
+// The crown of a tree seen close: every lobe is a full heart with smaller clumps of leaves standing out all round it, each a little different
+// in shade, and a limb runs to it from the top of the trunk (`base`, in the crown's own measure). The outline is the one the lobes give.
+function crown(seed, parts, base = -0.3, limbR = 0.07, sub = 4) {
+  const r = rng(seed * 13 + 5), gs = [];
+  parts.forEach((q, i) => {
+    const [x, y, z, s] = q, sy = q[4] || 0.85, core = blob(seed + i * 17, i ? 0 : 1, sy, 0.3 + r() * 0.3); core.scale(s * 0.8, s * 0.8, s * 0.8); core.translate(x, y, z); gs.push(core);
+    for (let k = 0; k < sub; k++) {
+      const a = (k + r()) / sub * 6.283, el = -0.3 + r() * 1.2, ce = Math.cos(el), ss = s * (0.36 + r() * 0.2), R = s * 0.72, g = blob(seed + i * 17 + k * 5 + 1, 0, sy, r());
+      g.scale(ss, ss, ss); g.translate(x + Math.cos(a) * ce * R, y + Math.sin(el) * R * sy, z + Math.sin(a) * ce * R); gs.push(g);
+    }
+    gs.push(limb([0, base, 0], [x * 0.92, y - s * sy * 0.25, z * 0.92], limbR * (i ? 0.6 : 0.8), r));
+  });
+  const g = mergeGeometries(gs), p = g.attributes.position, nm = g.attributes.normal, pt = g.attributes.aPT, v = new THREE.Vector3(), w = new THREE.Vector3();      // leaves shade partly as one mass, so the crown holds together
+  for (let i = 0; i < p.count; i++) if (pt.getX(i) < 0.5) { v.fromBufferAttribute(nm, i); w.fromBufferAttribute(p, i).normalize(); v.multiplyScalar(0.6).addScaledVector(w, 0.4).normalize(); nm.setXYZ(i, v.x, v.y, v.z); }
+  return g;
+}
+// A trunk: wider at the foot where the roots begin, tapering, and never quite straight.
+function trunkGeo() {
+  const R = [[0, 1.75, 0, 0], [0.025, 1.3, 0, 0], [0.09, 1.02, 0.12, 0.05], [0.28, 0.93, 0.5, 0.2], [0.52, 0.85, 0.45, -0.3], [0.78, 0.77, 0.12, -0.2], [1, 0.7, 0, 0]], S = 8, pos = [], nrm = [];
+  const P = (k, i) => { const a = i / S * 6.283; return [Math.cos(a) * R[k][1] + R[k][2], R[k][0], Math.sin(a) * R[k][1] + R[k][3], Math.cos(a), Math.sin(a)]; };
+  for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < S; i++) for (const q of [P(k, i), P(k + 1, i), P(k, i + 1), P(k, i + 1), P(k + 1, i), P(k + 1, i + 1)]) { pos.push(q[0], q[1], q[2]); nrm.push(q[3], 0.12, q[4]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); return g;
+}
+// Bark: rough dark trunks are furrowed up and down; smooth pale ones (gums) are blotched where the old bark has shed.
+function barkMat() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uLeaf = leafUni.uLeaf;
+    sh.vertexShader = 'varying vec4 vBk;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vBk = vec4(position, 0.0);
+      #ifdef USE_INSTANCING
+      vBk.w = (modelMatrix * instanceMatrix * vec4(position, 1.0)).y;
+      #endif`);
+    sh.fragmentShader = 'uniform sampler2D uLeaf; varying vec4 vBk;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float bu = atan(vBk.z, vBk.x) / 6.2832, b1 = texture2D(uLeaf, vec2(bu * 2.0, vBk.w * 0.1)).g, b2 = texture2D(uLeaf, vec2(bu + 0.3, vBk.w * 0.04)).g, b3 = texture2D(uLeaf, vec2(bu * 4.0, vBk.w * 0.22)).r;
+      float pale = smoothstep(0.16, 0.34, dot(diffuseColor.rgb, vec3(0.3333)));
+      vec3 rough = diffuseColor.rgb * (0.5 + 1.0 * b1) * (0.7 + 0.6 * b3), smooth_ = diffuseColor.rgb * (0.86 + 0.24 * b1);
+      smooth_ = mix(smooth_, smooth_ * vec3(0.66, 0.66, 0.72), smoothstep(0.34, 0.46, b2)); smooth_ = mix(smooth_, smooth_ * vec3(1.12, 1.0, 0.78), smoothstep(0.24, 0.14, b2));
+      diffuseColor.rgb = mix(rough, smooth_, pale) * (0.6 + 0.4 * smoothstep(0.0, 0.14, vBk.y));`);
+  };
+  return m;
 }
 function leafTexture() {          // red: single leaves (close up); green: overlapping bunches of foliage, light in the middle and dark at the rim
   const N = 512, mk = () => { const c = document.createElement('canvas'); c.width = c.height = N; return [c, c.getContext('2d', { willReadFrequently: true })]; }, r = rng(808), [c, g] = mk(), [c2, g2] = mk();
@@ -37,17 +93,26 @@ function leafTexture() {          // red: single leaves (close up); green: overl
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t;
 }
 const leafUni = { uLeaf: { value: null } };
-function leaf(cut = true) {       // foliage: bunched, leaf-dappled colour, lighter towards the top, ragged outline
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }), rag = { value: cut ? 1 : 0 };
+function leaf(cut = true, por = 0.4, bark = 0x4a3b2e) {       // foliage: clumps of leaves with gaps between, leaf-dappled colour, lighter towards the top, ragged outline; the limbs are wood
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, side: cut ? THREE.DoubleSide : THREE.FrontSide }), rag = { value: cut ? 1 : 0 }, uPor = { value: por }, uBark = { value: new THREE.Color(bark) };
   m.onBeforeCompile = sh => {
-    sh.uniforms.uLeaf = leafUni.uLeaf; sh.uniforms.uRag = rag;
-    sh.vertexShader = 'varying vec3 vLp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLp = position;');
-    sh.fragmentShader = 'uniform sampler2D uLeaf; uniform float uRag; varying vec3 vLp;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.uniforms.uLeaf = leafUni.uLeaf; sh.uniforms.uRag = rag; sh.uniforms.uPor = uPor; sh.uniforms.uBark = uBark;
+    sh.vertexShader = 'attribute vec2 aPT; varying vec3 vLp; varying vec2 vPT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLp = position; vPT = aPT;');
+    sh.fragmentShader = 'uniform sampler2D uLeaf; uniform float uRag, uPor; uniform vec3 uBark; varying vec3 vLp; varying vec2 vPT;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       vec3 lw = pow(abs(normalize(vLp)), vec3(4.0)); lw /= lw.x + lw.y + lw.z;      // blend three square-on views, so there are no seams or stretching
       vec2 lt = texture2D(uLeaf, vLp.zy * 1.5 + 0.13).rg * lw.x + texture2D(uLeaf, vLp.xz * 1.5 + 0.41).rg * lw.y + texture2D(uLeaf, vLp.xy * 1.5 + 0.77).rg * lw.z;
-      float fine = (texture2D(uLeaf, vLp.zy * 4.6).r * lw.x + texture2D(uLeaf, vLp.xz * 4.6).r * lw.y + texture2D(uLeaf, vLp.xy * 4.6).r * lw.z) * 0.65 + lt.r * 0.35, clump = lt.g;
-      diffuseColor.rgb *= (0.42 + 1.35 * clump) * (0.6 + 0.85 * fine) * (0.72 + 0.42 * smoothstep(-0.7, 0.8, vLp.y));`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      if (uRag > 0.5 && 1.0 - abs(dot(normal, normalize(vViewPosition))) > 0.34 + 0.35 * clump + 0.5 * fine) discard;`);
+      float fine = (texture2D(uLeaf, vLp.zy * 4.6).r * lw.x + texture2D(uLeaf, vLp.xz * 4.6).r * lw.y + texture2D(uLeaf, vLp.xy * 4.6).r * lw.z) * 0.65 + lt.r * 0.35, clump = lt.g, wood = step(0.5, vPT.x);
+      if (wood > 0.5) diffuseColor.rgb = uBark * (0.55 + 0.9 * texture2D(uLeaf, vec2(atan(vLp.z, vLp.x) * 0.6, vLp.y * 0.5)).g);
+      else {
+        diffuseColor.rgb *= (0.42 + 1.35 * clump) * (0.6 + 0.85 * fine) * (0.72 + 0.42 * smoothstep(-0.7, 0.8, vLp.y));
+        diffuseColor.rgb *= mix(vec3(0.8, 0.92, 0.98), vec3(1.26, 1.14, 0.84), vPT.y);          // each clump its own green: some older and darker, some fresh
+        if (!gl_FrontFacing) diffuseColor.rgb *= 0.5;                                        // the shaded inside of the crown, seen through the gaps
+      }`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (uRag > 0.5 && wood < 0.5) {
+        float rim = 1.0 - abs(dot(normal, normalize(vViewPosition))), nearK = 1.0 - smoothstep(160.0, 420.0, length(vViewPosition));
+        if (rim > 0.34 + 0.35 * clump + 0.5 * fine) discard;
+        if (clump * 0.7 + fine * 0.5 < uPor * nearK * (0.7 + 0.5 * rim)) discard;          // gaps between the sprays of leaves: sky, limbs and the far side show through
+      }`);
   };
   return m;
 }
@@ -99,10 +164,10 @@ export function buildGreen(scene, S) {
   // the trees: broad-leaf, fig, gum, palm, poinciana, jacaranda, wattle, lemon-scented gum, kauri pine, bottle tree, flame tree, Moreton Bay fig
   const TREES = ['broad', 'fig', 'gum', 'palm', 'poin', 'jac', 'wattle', 'lemon', 'kauri', 'bottle', 'flame', 'mbf'];
   const T = { broad: [], fig: [], gum: [], palm: [], poin: [], jac: [], wattle: [], lemon: [], kauri: [], bottle: [], flame: [], mbf: [], shrub: [], flower: [], bed: [] };
-  const put = (x, z, sp, k = 1, col) => { if (T[sp] && S.coast && /jac|poin|flame|wattle|lemon|gum|kauri|bottle/.test(sp) && S.coast(x, z)) { sp = ['palm', 'broad', 'fig'][(Math.abs(x * 7 + z * 3) | 0) % 3]; k *= 0.75; } if (!blocked(x, z)) T[sp].push([x, z, k, col]); };
+  let given = true; const put = (x, z, sp, k = 1, col) => { if (!given && S.modelled?.(x, z)) return; if (T[sp] && S.coast && /jac|poin|flame|wattle|lemon|gum|kauri|bottle/.test(sp) && S.coast(x, z)) { sp = ['palm', 'broad', 'fig'][(Math.abs(x * 7 + z * 3) | 0) % 3]; k *= 0.75; } if (!blocked(x, z)) T[sp].push([x, z, k, col]); };
   const pick = (w) => { let t = r(); for (const k in w) { t -= w[k]; if (t <= 0) return k; } return 'broad'; };
   const STREET = { broad: 0.36, poin: 0.12, jac: 0.14, palm: 0.12, gum: 0.08, fig: 0.1, flame: 0.03, lemon: 0.03, kauri: 0.02 }, PARK = { broad: 0.36, fig: 0.1, palm: 0.1, poin: 0.07, jac: 0.09, gum: 0.1, lemon: 0.08, wattle: 0.04, kauri: 0.03, flame: 0.03 }, BUSH = { gum: 0.4, broad: 0.33, lemon: 0.15, wattle: 0.12 }, GARDEN = { broad: 0.32, fig: 0.2, palm: 0.18, poin: 0.07, jac: 0.09, gum: 0.03, kauri: 0.06, bottle: 0.02, flame: 0.03 }, tipz = m.edge ?? 1e9;
-  for (const t of S.trees) { if (far(t[0], t[1], t[0], t[1], 0)) continue; seed(t[0], t[1], 1); put(t[0], t[1], t[2] || pick(STREET), t[3] || 1); } for (const t of S.wet || []) T[t[2]].push([t[0], t[1], t[3]]);
+  for (const t of S.trees) { if (far(t[0], t[1], t[0], t[1], 0)) continue; seed(t[0], t[1], 1); put(t[0], t[1], t[2] || pick(STREET), t[3] || 1); } given = false; for (const t of S.wet || []) T[t[2]].push([t[0], t[1], t[3]]);
   const scatter = (a, n, fn) => {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of a.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
     for (let i = 0, tries = 0; i < n && tries < n * 6; tries++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (inPoly(a.p, x, z)) { fn(x, z); i++; } }
@@ -145,7 +210,7 @@ export function buildGreen(scene, S) {
   // street trees: one species per street
   const LEAFY = { residential: 0.62, tertiary: 0.55, secondary: 0.5, primary: 0.42, unclassified: 0.5, living_street: 0.6, trunk: 0.25 };
   for (const rd of S.roads) {
-    const pr = LEAFY[rd.k]; if (!pr || rd.br || rd.layer < 0 || farP(rd.p, 30)) continue; { const e = rd.p[rd.p.length - 1]; seed(rd.p[0][0] + e[0] * 0.37, rd.p[0][1] + e[1] * 0.37, 3); }
+    const pr = LEAFY[rd.k]; if (!pr || rd.br || rd.layer < 0 || farP(rd.p, 30) || S.modelled?.(...rd.p[rd.p.length >> 1])) continue; { const e = rd.p[rd.p.length - 1]; seed(rd.p[0][0] + e[0] * 0.37, rd.p[0][1] + e[1] * 0.37, 3); }
     const pts = resample(rd.p, 8), adel = rd.n === 'Adelaide Street', sp = adel ? 'fig' : pick(STREET), st = kerbOf(rd, S), off = rd.w / 2 + (st ? KERB[st].park + 0.25 + (st === 'city' || st === 'cityP' ? 0.75 : 0.65) : 2.6);
     for (let i = 1; i < pts.length - 1; i += 2) {
       const a = pts[i - 1], b = pts[i + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
@@ -161,7 +226,7 @@ export function buildGreen(scene, S) {
   const PLAIN = /^(kipparing|redcliffe|margate|woodypoint|clontarf)$/, POOR = { broad: 0.3, gum: 0.28, palm: 0.28, lemon: 0.06, fig: 0.04, poin: 0.02, jac: 0.02 };
   const YARD = { broad: 0.28, poin: 0.09, jac: 0.1, palm: 0.18, gum: 0.1, fig: 0.1, wattle: 0.08, flame: 0.04, lemon: 0.03 };
   for (const b of S.buildings) {
-    if (b.h > 10.5 || b.c === 'roof' || b.c === 'industrial' || b.c === 'retail' || b.c === 'commercial' || polyArea(b.p) > 420) continue;
+    if (b.as || b.h > 10.5 || b.c === 'roof' || b.c === 'industrial' || b.c === 'retail' || b.c === 'commercial' || polyArea(b.p) > 420) continue;
     let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length; if (far(cx, cz, cx, cz, 70)) continue; seed(cx, cz, 4);
     const bare = PLAIN.test(b.sub || '');      // plain yards: mown weeds, a palm or a gum, hardly any garden
     for (let i = 0; i < (bare ? 2 : 5); i++) { const t = r() * 6.283, q = 7.5 + r() * 9; put(cx + Math.cos(t) * q, cz + Math.sin(t) * q, pick(bare ? POOR : YARD), 0.7 + r() * 0.45); }
@@ -186,17 +251,17 @@ export function buildGreen(scene, S) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), col = new THREE.Color(), col2 = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
   if (!KIT) leafUni.uLeaf.value = leafTexture();
   const mats = KIT?.mats || {}, GEO = KIT?.GEO || {
-    broad: cluster(11, [[0, 0, 0, 0.78], [0.52, -0.2, 0.26, 0.5], [-0.46, -0.05, 0.3, 0.54], [0.04, -0.28, -0.56, 0.5], [0.1, 0.45, 0.04, 0.5], [-0.3, 0.3, -0.3, 0.42]]), fig: cluster(21, [[0, 0, 0, 0.8], [0.55, -0.1, 0.2, 0.6], [-0.5, -0.05, 0.3, 0.62], [0.05, -0.1, -0.6, 0.6], [0, 0.35, 0, 0.55]]),
-    gum: cluster(31, [[0, 0.35, 0, 0.62, 1.1], [0.35, -0.25, 0.1, 0.5, 1], [-0.3, -0.4, -0.2, 0.45, 1]]), poin: cluster(41, [[0, 0, 0, 0.85, 0.36], [0.45, -0.06, 0.25, 0.55, 0.34], [-0.45, -0.05, -0.2, 0.58, 0.34]]),
+    broad: crown(11, [[0, 0, 0, 0.78], [0.52, -0.2, 0.26, 0.5], [-0.46, -0.05, 0.3, 0.54], [0.04, -0.28, -0.56, 0.5], [0.1, 0.45, 0.04, 0.5], [-0.3, 0.3, -0.3, 0.42]], -0.31, 0.07), fig: crown(21, [[0, 0, 0, 0.8], [0.55, -0.1, 0.2, 0.6], [-0.5, -0.05, 0.3, 0.62], [0.05, -0.1, -0.6, 0.6], [0, 0.35, 0, 0.55]], -0.24, 0.12),
+    gum: crown(31, [[0, 0.35, 0, 0.62, 1.1], [0.35, -0.25, 0.1, 0.5, 1], [-0.3, -0.4, -0.2, 0.45, 1]], -0.9, 0.07), poin: crown(41, [[0, 0, 0, 0.85, 0.36], [0.45, -0.06, 0.25, 0.55, 0.34], [-0.45, -0.05, -0.2, 0.58, 0.34]], -0.16, 0.05),
     palm: palmCrown(), shrub: cluster(51, [[0, 0, 0, 0.8, 0.75], [0.5, -0.1, 0.2, 0.5, 0.75], [-0.4, -0.1, -0.3, 0.55, 0.75]], 0), flower: blob(61, 0, 0.6),
     bed: cluster(71, [[0, 0, 0, 0.55, 0.7], [0.55, -0.05, 0.25, 0.42, 0.7], [-0.45, -0.05, -0.3, 0.45, 0.7]], 0),
-    jac: cluster(81, [[0, 0, 0, 0.7, 0.6], [0.5, 0.1, 0.2, 0.5, 0.55], [-0.5, 0.05, -0.15, 0.52, 0.55], [0.05, 0.12, -0.55, 0.46, 0.55], [-0.1, 0.3, 0.4, 0.42, 0.55]]),      // jacaranda: an open, rounded crown
-    wattle: cluster(91, [[0, 0, 0, 0.8, 0.8], [0.45, -0.15, 0.2, 0.5, 0.8], [-0.4, -0.1, -0.3, 0.52, 0.8]]),
-    lemon: cluster(101, [[0, 0.3, 0, 0.5, 0.8], [0.55, -0.2, 0.15, 0.4, 0.7], [-0.5, 0, -0.25, 0.42, 0.7], [0.1, -0.5, -0.5, 0.34, 0.7], [-0.2, 0.75, 0.3, 0.32, 0.7]]),      // lemon-scented gum: small clumps of leaves high on a bare pale trunk
-    kauri: cluster(111, [[0, 0, 0, 0.7, 1.25], [0.2, 0.6, 0.1, 0.5, 1.0], [-0.15, -0.55, -0.1, 0.6, 0.9]]),      // kauri pine: a dense upright crown
-    bottle: cluster(121, [[0, 0, 0, 0.8, 0.8], [0.45, -0.1, 0.2, 0.5, 0.8], [-0.4, -0.05, -0.3, 0.52, 0.8], [0, 0.3, 0, 0.45, 0.8]]),
-    flame: cluster(131, [[0, -0.25, 0, 0.8, 0.8], [0, 0.35, 0, 0.55, 0.9], [0, 0.85, 0, 0.3, 0.9]]),      // flame tree: a cone
-    mbf: cluster(141, [[0, 0.05, 0, 0.72, 0.75], [0.6, -0.12, 0.15, 0.5, 0.7], [-0.55, -0.1, 0.3, 0.52, 0.7], [0.1, -0.12, -0.62, 0.5, 0.7], [-0.35, -0.08, -0.45, 0.46, 0.7], [0.4, -0.1, 0.55, 0.44, 0.7], [0, 0.32, 0, 0.5, 0.7]]),      // Moreton Bay fig: a very wide dome
+    jac: crown(81, [[0, 0, 0, 0.7, 0.6], [0.5, 0.1, 0.2, 0.5, 0.55], [-0.5, 0.05, -0.15, 0.52, 0.55], [0.05, 0.12, -0.55, 0.46, 0.55], [-0.1, 0.3, 0.4, 0.42, 0.55]], -0.47, 0.06),      // jacaranda: an open, rounded crown
+    wattle: crown(91, [[0, 0, 0, 0.8, 0.8], [0.45, -0.15, 0.2, 0.5, 0.8], [-0.4, -0.1, -0.3, 0.52, 0.8]], -0.52, 0.06),
+    lemon: crown(101, [[0, 0.3, 0, 0.5, 0.8], [0.55, -0.2, 0.15, 0.4, 0.7], [-0.5, 0, -0.25, 0.42, 0.7], [0.1, -0.5, -0.5, 0.34, 0.7], [-0.2, 0.75, 0.3, 0.32, 0.7]], -0.9, 0.06),      // lemon-scented gum: small clumps of leaves high on a bare pale trunk
+    kauri: crown(111, [[0, 0, 0, 0.7, 1.25], [0.2, 0.6, 0.1, 0.5, 1.0], [-0.15, -0.55, -0.1, 0.6, 0.9]], -0.5, 0.09),      // kauri pine: a dense upright crown
+    bottle: crown(121, [[0, 0, 0, 0.8, 0.8], [0.45, -0.1, 0.2, 0.5, 0.8], [-0.4, -0.05, -0.3, 0.52, 0.8], [0, 0.3, 0, 0.45, 0.8]], -0.6, 0.07),
+    flame: crown(131, [[0, -0.25, 0, 0.8, 0.8], [0, 0.35, 0, 0.55, 0.9], [0, 0.85, 0, 0.3, 0.9]], -0.52, 0.07),      // flame tree: a cone
+    mbf: crown(141, [[0, 0.05, 0, 0.72, 0.75], [0.6, -0.12, 0.15, 0.5, 0.7], [-0.55, -0.1, 0.3, 0.52, 0.7], [0.1, -0.12, -0.62, 0.5, 0.7], [-0.35, -0.08, -0.45, 0.46, 0.7], [0.4, -0.1, 0.55, 0.44, 0.7], [0, 0.32, 0, 0.5, 0.7]], -0.48, 0.1),      // Moreton Bay fig: a very wide dome
   };
   const LOW = KIT?.LOW || {       // far away: two or three plain lobes
     'green-broad': cluster(12, [[0.05, 0.12, 0, 0.92], [0.45, -0.22, 0.2, 0.6], [-0.42, -0.15, -0.1, 0.66]], 0), 'green-fig': cluster(22, [[0, 0.1, 0, 0.95], [0.5, -0.1, 0.1, 0.68], [-0.45, -0.1, -0.1, 0.7]], 0), 'green-gum': cluster(32, [[0, 0.3, 0, 0.68, 1.1], [0.1, -0.35, 0, 0.62, 1]], 0),
@@ -205,19 +270,20 @@ export function buildGreen(scene, S) {
     'green-bottle': blob(122, 0, 0.8), 'green-flame': cluster(132, [[0, -0.2, 0, 0.82, 0.85], [0, 0.55, 0, 0.5, 0.95]], 0), 'green-mbf': cluster(142, [[0, 0.08, 0, 0.9, 0.75], [0.5, -0.1, 0.2, 0.6, 0.7], [-0.5, -0.1, -0.2, 0.62, 0.7]], 0),
   };
   const nTrunk = TREES.reduce((a, sp) => a + T[sp].length, 0);
-  const tg = KIT?.tg || new THREE.CylinderGeometry(0.72, 1, 1, 6); if (!KIT) tg.translate(0, 0.5, 0);
-  const trunk = new THREE.InstancedMesh(tg, mats.trunk || (mats.trunk = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 })), nTrunk); let ti = 0;
+  const tg = KIT?.tg || trunkGeo();
+  const trunk = new THREE.InstancedMesh(tg, mats.trunk || (mats.trunk = barkMat()), nTrunk); let ti = 0;
   // a bottle tree's swollen trunk, and the root fins that stand out from the foot of a Moreton Bay fig
   const bellyG = KIT?.bellyG || new THREE.SphereGeometry(1, 10, 8), rootG = KIT?.rootG || (() => { const pos = [], rr = rng(77); for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + rr() * 0.5, R = 0.6 + rr() * 0.4, cx = Math.cos(a), sz = Math.sin(a), px = -sz * 0.09, pz = cx * 0.09, A1 = [px, 1, pz], A2 = [-px, 1, -pz], B1 = [px, 0, pz], B2 = [-px, 0, -pz], C1 = [cx * R + px * 0.4, 0, sz * R + pz * 0.4], C2 = [cx * R - px * 0.4, 0, sz * R - pz * 0.4]; pos.push(...A1, ...C1, ...B1, ...A2, ...B2, ...C2, ...A1, ...A2, ...C2, ...A1, ...C2, ...C1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; })();
   const belly = new THREE.InstancedMesh(bellyG, mats.trunk, Math.max(1, T.bottle.length)), roots = new THREE.InstancedMesh(rootG, mats.trunk2 || (mats.trunk2 = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, side: THREE.DoubleSide })), Math.max(1, T.mbf.length)); let bi = 0, ri = 0;
-  const counts = {};
+  const TREEKIND = { broad: ['tuckeroo', 'tuckeroo', 'leopard', 'paperbark', 'sheoak', 'bloodwood', 'tuckeroo'], fig: ['fig'], gum: ['gum', 'gum', 'bloodwood'], poin: ['poin'], jac: ['jac'], wattle: ['wattle'], lemon: ['lemon'], kauri: ['hoop'], bottle: ['bottle'], flame: ['flame'], mbf: ['mbf'] };
+  const counts = {}, POR = { shrub: 0.25, gum: 0.5, lemon: 0.5, jac: 0.46, poin: 0.44, wattle: 0.42, fig: 0.34, mbf: 0.32, kauri: 0.36 }, BARKC = { gum: 0xb9b1a0, lemon: 0xe6ddd0, jac: 0x4a4038, wattle: 0x3b322a, kauri: 0x8d8477, bottle: 0x857c6f, flame: 0x5a5248, mbf: 0x6b6258 };
   const pad = { broad: 0.5, fig: 0.9, gum: 0.5, palm: 0.4, poin: 0.5, jac: 0.5, wattle: 0.3, lemon: 0.5, kauri: 0.6, bottle: 0.9, flame: 0.4, mbf: 1.6, shrub: 0.5, flower: 0.2, bed: 0.2 }; counts.offRoad = 0;
   for (const sp of Object.keys(T)) { const n = T[sp].length; T[sp] = T[sp].filter(q => !onCarriageway(S, q[0], q[1], pad[sp])); counts.offRoad += n - T[sp].length; }      // nothing grows in the road
   for (const sp of Object.keys(T)) {
     const list = T[sp]; counts[sp] = list.length; if (!list.length) continue;
-    let mat = mats[sp]; if (!mat) { mat = mats[sp] = sp === 'flower' || sp === 'bed' ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }) : leaf(sp !== 'palm'); if (sp === 'palm') mat.side = THREE.DoubleSide; }
-    const mesh = new THREE.InstancedMesh(GEO[sp], mat, list.length);
+    let mat = mats[sp]; if (!mat) { mat = mats[sp] = sp === 'flower' || sp === 'bed' ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }) : leaf(sp !== 'palm', POR[sp] || 0.4, BARKC[sp] || 0x4a3b2e); if (sp === 'palm') mat.side = THREE.DoubleSide; }
+    const TK = TREEKIND[sp], groups = {}, mesh = TK ? null : new THREE.InstancedMesh(GEO[sp], mat, list.length);
     list.forEach((t, i) => {
       const x = t[0], z = t[1], k = t[2], y = hAt(x, z); seed(x, z, 5); let h, w, th = 0, tr = 0.25, tc = 0x4a3b2e, cy, sy;
       if (sp === 'broad') { h = (7 + r() * 6) * k; w = (5.5 + r() * 3.5) * k; th = h * 0.5; cy = h * 0.66; sy = h * 0.52; col.setHSL(0.28 + r() * 0.07, 0.5 + r() * 0.2, 0.06 + r() * 0.05); }
@@ -238,9 +304,19 @@ export function buildGreen(scene, S) {
       else if (sp === 'bed') { h = 0.55; w = (1.5 + r() * 0.6) * k; cy = 0.2; sy = 0.42; col.setHex(t[3]); }
       else { h = 0.5; w = 0.7 + r() * 0.5; cy = 0.22; sy = 0.3; col.setHex(t[3]); }
       Q.setFromAxisAngle(UP, r() * 6.283);
+      if (TK) {      // a whole tree: trunk, limbs, twigs and clumps of leaves in one model, a few models of each kind
+        const pk = Math.abs(Math.round(x * 7.3 + z * 13.1)), kind = TK[pk % TK.length], key = 't:' + kind + ':' + ((pk >> 3) % 3); let G = GEO[key]; if (!G) { G = GEO[key] = treeGeo(kind, (pk >> 3) % 3 + 1); G.userData.low = treeLow(G); }
+        const bb = G.boundingBox, s1 = h * 1.08 / bb.max.y, s0 = Math.min(1.3 * s1, Math.max(0.8 * s1, w / Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z)));
+        M.compose(P.set(x, y - 0.12, z), Q, Sc.set(s0, s1, s0)); const gr = groups[key] || (groups[key] = { kind, G, m: [], c: [] }); gr.m.push(M.clone()); gr.c.push(col.clone()); return;
+      }
       M.compose(P.set(x, y + cy, z), Q, Sc.set(w / 2, sy, w / 2)); mesh.setMatrixAt(i, M); mesh.setColorAt(i, col);
       if (th) { M.compose(P.set(x, y - 0.3, z), Q, Sc.set(tr, th + 0.3, tr)); trunk.setMatrixAt(ti, M); trunk.setColorAt(ti++, col.setHex(tc)); }
     });
+    for (const gr of Object.values(groups)) {
+      const tm = mats['t:' + gr.kind] || (mats['t:' + gr.kind] = treeMat(gr.kind)), q = new THREE.InstancedMesh(gr.G, tm, gr.m.length); gr.m.forEach((mm, i) => { q.setMatrixAt(i, mm); q.setColorAt(i, gr.c[i]); });
+      q.castShadow = q.receiveShadow = true; q.customDepthMaterial = tm.userData.depth; q.userData.cuttable = true; q.userData.low = gr.G.userData.low; q.name = 'green-' + sp; scene.add(q);
+    }
+    if (TK) { T[sp] = []; continue; }
     mesh.castShadow = sp !== 'flower' && sp !== 'shrub' && sp !== 'bed'; mesh.receiveShadow = true; mesh.userData.cuttable = true; mesh.name = 'green-' + sp; scene.add(mesh); T[sp] = [];
   }
   trunk.count = ti; trunk.name = 'green-trunk'; trunk.castShadow = true; trunk.userData.cuttable = true; if (ti) scene.add(trunk);

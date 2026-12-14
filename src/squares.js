@@ -6,9 +6,9 @@ export const sqKey = (x, z) => Math.floor(x / SQSIZE) + ',' + Math.floor(z / SQS
 export const sqBox = key => { const [i, j] = key.split(',').map(Number); return { x0: i * SQSIZE, z0: j * SQSIZE, x1: (i + 1) * SQSIZE, z1: (j + 1) * SQSIZE }; };
 // While one square is being built again, SQ.only holds its key and the builders skip everything else.
 export const SQ = { only: null, later: null };
-// The squares along the lines to Shorncliffe and Petrie, north of Nundah. They are not built at the start: their roads, houses and trees are made when the view comes near, and taken out again when it goes away.
+// The squares along the lines to Shorncliffe and Petrie, north of Nundah, and those west of Milton. They are not built at the start: their roads, houses and trees are made when the view comes near, and taken out again when it goes away.
 // Their railway is always there; their ground is looked after by farground.js.
-export const laterSquare = key => { const [i, j] = key.split(',').map(Number); return j <= -10 && i <= 13; };
+export const laterSquare = key => { const [i, j] = key.split(',').map(Number); return j <= -10 && i <= 13 || i <= -4; };
 export const mine = (x, z) => !SQ.only || SQ.only === sqKey(x, z);
 
 // The builders that can make one square alone, and the late steps that change a square's meshes after they are made (station roofs, room for trains).

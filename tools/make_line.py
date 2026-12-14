@@ -106,6 +106,9 @@ for w in allw:      # viaducts keep a set height above the ground
         for n in w['n']:
             i = ix[n]
             if not fixed[i] and kind[i] == 'bridge': tgt[i] = g0[i] + CFG['LIFT'][w['id']]; w_[i] = .004
+for x_, z_, r_, y_ in CFG.get('PIN', []):      # track held at a set height near a point (the approach to a bridge, where the ground falls away to the water)
+    for i in range(N):
+        if not fixed[i] and math.dist(P[i], (x_, z_)) < r_: tgt[i] = y_; w_[i] = 1
 def term(a, b, w):
     for i, x in zip(a, b):
         for j, y_ in zip(a, b): I.append(i); J.append(j); V.append(w * x * y_)
@@ -199,7 +202,7 @@ OLD = Polygon(M['outline']) if PREV else box(M['xmin'], M['zmin'], M['xmax'], M[
 u = OLD.buffer(.02, join_style=2).union(PG); u = max(geoms(u), key=lambda q: q.area); assert u.geom_type == 'Polygon'
 while u.interiors:      # country left out in the middle: a slit 5 cm wide joins it to the outside, so the edge stays one line
     h_ = max(u.interiors, key=lambda q: Polygon(q).area)
-    if Polygon(h_).area < 400: u = Polygon(u.exterior, [q for q in u.interiors if q is not h_]); continue
+    if Polygon(h_).area < 400: u = Polygon(u.exterior, [q for q in u.interiors if Polygon(q).area >= 400]); continue
     from shapely.ops import nearest_points; a_, b_ = nearest_points(LineString(u.exterior.coords), LineString(h_.coords)); print('left out in the middle', round(Polygon(h_).area / 1e6, 2), 'square km, slit', round(a_.distance(b_)), 'm at', round(a_.x), round(a_.y)); d_ = a_.distance(b_) or 1; e_ = ((b_.x - a_.x) / d_ * 2, (b_.y - a_.y) / d_ * 2); u = u.difference(LineString([(a_.x - e_[0], a_.y - e_[1]), (b_.x + e_[0], b_.y + e_[1])]).buffer(.025, cap_style=2)); u = max(geoms(u), key=lambda q: q.area)
 out['meta']['outline'] = [[round(a, 3), round(b, 3)] for a, b in u.exterior.coords[:-1]]; b = u.bounds
 out['meta']['bounds'] = dict(xmin=b[0], zmin=b[1], xmax=b[2], zmax=b[3]); print('outline', len(out['meta']['outline']), 'points, bounds', [round(v) for v in b])

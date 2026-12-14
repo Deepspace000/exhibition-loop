@@ -2,14 +2,14 @@
   "name": "brisbane-trains-exhibition-loop",
   "productName": "Brisbane Trains - Exhibition Loop",
   "author": "Bickering Goat Studios",
-  "version": "0.30.1",
+  "version": "0.31.0",
   "description": "A living 3D diorama of Brisbane's inner-city railway, built from map data.",
   "main": "electron/main.js",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
     "manifest": "node tools/make_manifest.js",
-    "pack": "electron-packager . \"Brisbane Trains - Exhibition Loop\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=\"^/(dist|itch|art|tools|research|shots|\\.claude)\" --ignore=\"^/data/(overture_buildings|scene\\.base|buildings\\.json|roads\\.json|landuse\\.json|rail\\.json|dem|tip|doom|qld_|bcc_|osm_|streets/|aerial|air/|shorn|petrie|redcliffe|redb|linesrc|region/|walls_raw|graffiti_raw|loop_path|SUMMARY)\""
+    "pack": "electron-packager . \"Brisbane Trains - Exhibition Loop\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=\"^/(dist|itch|art|tools|research|shots|\\.claude)\" --ignore=\"^/data/(overture_buildings|scene\\.base|buildings\\.json|roads\\.json|landuse\\.json|rail\\.json|dem|tip|doom|qld_|bcc_|osm_|streets/|aerial|air/|shorn|petrie|redcliffe|redb|west/|indro/|linesrc|region/|walls_raw|graffiti_raw|loop_path|SUMMARY)\""
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
