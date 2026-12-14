@@ -38,7 +38,7 @@ export function buildPlaces(APP) {
   const T = body.querySelector('[data-s=t] .pl-list'), dT = body.querySelector('[data-s=t]'); let last = 0; const fresh = () => { last = performance.now(); T.innerHTML = trains(); };
   dT.addEventListener('toggle', () => { if (dT.open) fresh(); });
   body.addEventListener('toggle', e => { if (e.target.open) for (const d of body.children) if (d !== e.target) d.open = false; }, true);
-  box.addEventListener('click', e => { if (e.target.closest('[data-x]')) return show(false); const b = e.target.closest('[data-k]'); if (!b) return; b.blur(); for (const q of body.querySelectorAll('.on')) q.classList.remove('on'); b.classList.add('on'); act.get(b.dataset.k)?.(); if (innerWidth < 760) show(false); });
+  box.addEventListener('click', e => { if (e.target.closest('[data-x]')) return show(false); const b = e.target.closest('[data-k]'); if (!b) return; b.blur(); for (const q of body.querySelectorAll('.on')) q.classList.remove('on'); b.classList.add('on'); act.get(b.dataset.k)?.(); if (innerWidth < 760 || innerWidth < 1400 && APP.ride?.now) show(false); });
   box.addEventListener('keydown', e => e.stopPropagation());
   const show = v => { box.hidden = !v; btn.classList.toggle('on', v); if (v) { const r = document.getElementById('hud').getBoundingClientRect(); box.style.left = r.width && r.left < 40 ? Math.min(innerWidth - 300, r.right + 8) + 'px' : '12px'; if (dT.open) fresh(); } }; P.show = show;
   btn.onclick = () => { btn.blur(); show(box.hidden); };

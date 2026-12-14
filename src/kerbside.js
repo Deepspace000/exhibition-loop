@@ -116,9 +116,10 @@ export function buildKerbside(scene, S) {
     if (!took.length) for (let i = 0; i < a.p.length - 1; i++) { const A = a.p[i], B = a.p[i + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 6) continue; const tx = (B[0] - A[0]) / L, tz = (B[1] - A[1]) / L, s = inP(a.p, (A[0] + B[0]) / 2 - tz, (A[1] + B[1]) / 2 + tx) ? 1 : -1; for (let d = 1.6; d < L - 1; d += 2.62) bay(A[0] + tx * d - tz * s * 2.7, A[1] + tz * d + tx * s * 2.7, tz * s, -tx * s, -1, 1); }
   }
   if (LP.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(LP, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(LP.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(LI); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xdfe0dc, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.name = 'parking bays'; m.receiveShadow = true; m.userData.cuttable = true; scene.add(m); }
+  grid.clear(); segs.clear();      // only needed to find the places
   const mats = [];
   Object.keys(bufs).forEach((style, k) => {
-    const B = bufs[style], geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2)); geo.setIndex(B.idx); geo.computeVertexNormals();
+    const B = bufs[style]; bufs[style] = null; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2)); geo.setIndex(B.idx); geo.computeVertexNormals();
     const tex = kerbTexture(style, 31 + k), mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, emissive: new THREE.Color(1, 0.72, 0.42), emissiveMap: tex, emissiveIntensity: 0 });
     nightGlow.push([mat, 0.42]); mats.push(mat);
     const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.userData.cuttable = true; scene.add(mesh);

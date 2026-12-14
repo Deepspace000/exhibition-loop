@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { makeInside, seatOf, drop } from './dash.js';
 import { cut } from './extras.js';
+import { TOUCH } from './device.js';
 
 const DRIVE = /^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street|busway)(_link)?$/;
 // the streets within r metres of a place
@@ -17,7 +18,7 @@ export function buildRide(APP) {
   const X = APP.ride = { now: null, yaw: 0, pitch: 0, zoom: 1, placeName: () => 'Brisbane' }, QY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI), E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion(), v = new THREE.Vector3(); let cutWas = null;
   // ---- the bar of buttons
   const bar = document.createElement('div'); bar.id = 'ridebar'; bar.hidden = true; document.body.appendChild(bar);
-  X.buttons = L => { bar.innerHTML = ''; for (const [t, f, title] of L) { if (!f) { const s = document.createElement('span'); s.textContent = t; bar.appendChild(s); continue; } const b = document.createElement('button'); b.textContent = t; if (title) b.title = title; b.onclick = () => { b.blur(); f(); }; bar.appendChild(b); } };
+  X.buttons = L => { bar.innerHTML = ''; for (const [t, f, title] of L) { if (!f) { const s = document.createElement('span'); s.textContent = t; bar.appendChild(s); continue; } const b = document.createElement('button'); b.textContent = TOUCH ? t.replace(/ \[[^\]]+\]$/, '') : t; if (title) b.title = title; b.onclick = () => { b.blur(); f(); }; bar.appendChild(b); } };
   // ---- the mouse: drag looks around, the wheel zooms, a double click looks straight ahead again
   let drag = null; canvas.addEventListener('pointerdown', e => { if (X.now) { drag = [e.clientX, e.clientY]; canvas.setPointerCapture?.(e.pointerId); } });
   canvas.addEventListener('pointermove', e => { if (!drag || !X.now) return; X.yaw -= (e.clientX - drag[0]) * 0.003 * X.zoom; X.pitch = Math.max(-1.2, Math.min(1.1, X.pitch - (e.clientY - drag[1]) * 0.003 * X.zoom)); drag = [e.clientX, e.clientY]; });

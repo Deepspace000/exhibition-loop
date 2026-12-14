@@ -57,7 +57,7 @@ export class Bag {
   add(g) { this.g.push(g); }
   mesh(mat) {
     if (!this.g.length) return null;
-    const m = new THREE.Mesh(mergeGeometries(this.g, false), mat); m.castShadow = m.receiveShadow = true; return m;
+    const m = new THREE.Mesh(mergeGeometries(this.g, false), mat); this.g = []; m.castShadow = m.receiveShadow = true; return m;
   }
 }
 

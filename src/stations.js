@@ -64,7 +64,7 @@ export class Acc {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    g.setIndex(this.i); g.computeBoundingSphere(); return g;
+    g.setIndex(this.i); g.computeBoundingSphere(); this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; return g;      // the lists are copied into the mesh: let them go
   }
 }
 

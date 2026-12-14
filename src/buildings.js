@@ -462,5 +462,5 @@ export function buildBuildings(scene, S) {
     const mesh = new THREE.Mesh(geo, MATS[k]);
     mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'buildings-' + k; scene.add(mesh); if (key) mesh.userData.sq = key; else out[k] = mesh;
   }
-  return out;
+  RH.clear(); return out;
 }

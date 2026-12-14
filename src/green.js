@@ -236,7 +236,7 @@ export function buildGreen(scene, S) {
       M.compose(P.set(x, y + cy, z), Q, Sc.set(w / 2, sy, w / 2)); mesh.setMatrixAt(i, M); mesh.setColorAt(i, col);
       if (th) { M.compose(P.set(x, y - 0.3, z), Q, Sc.set(tr, th + 0.3, tr)); trunk.setMatrixAt(ti, M); trunk.setColorAt(ti++, col.setHex(tc)); }
     });
-    mesh.castShadow = sp !== 'flower' && sp !== 'shrub' && sp !== 'bed'; mesh.receiveShadow = true; mesh.userData.cuttable = true; mesh.name = 'green-' + sp; scene.add(mesh);
+    mesh.castShadow = sp !== 'flower' && sp !== 'shrub' && sp !== 'bed'; mesh.receiveShadow = true; mesh.userData.cuttable = true; mesh.name = 'green-' + sp; scene.add(mesh); T[sp] = [];
   }
   trunk.count = ti; trunk.name = 'green-trunk'; trunk.castShadow = true; trunk.userData.cuttable = true; if (ti) scene.add(trunk);
   belly.count = bi; belly.name = 'green-belly'; roots.count = ri; roots.name = 'green-roots'; for (const mm of [belly, roots]) { mm.castShadow = mm.receiveShadow = true; mm.userData.cuttable = true; if (mm.count) scene.add(mm); }

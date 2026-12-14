@@ -63,7 +63,7 @@ class Strip {
     g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 3));
     g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 6));
     g.setAttribute('color', new THREE.InterleavedBufferAttribute(ib, 3, 8));
-    g.setIndex(this.i); return new THREE.Mesh(g, mat);
+    g.setIndex(this.i); this.v = []; this.i = []; return new THREE.Mesh(g, mat);
   }
 }
 

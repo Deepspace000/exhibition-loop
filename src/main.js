@@ -21,6 +21,7 @@ import { buildSigns, buildTraffic, buildPeople, signMats, lifeMats, uberPlaces }
 import { buildRoadSigns } from './roadsigns.js';
 import { buildCrossings } from './crossings.js';
 import { LITE, KEEP, TOUCH, pack, pick, gpu, running, dropLow, release } from './device.js';
+import { dropPoleCheck } from './railclear.js';
 import { buildGreen } from './green.js';
 import { buildBoats } from './boats.js';
 import { ferryMats } from './ferries.js';
@@ -219,7 +220,7 @@ const step = async (label, frac) => {
 };
 // Builders went on changing meshes, materials and drawings after an early picture had sent them to the card. Before the first real picture everything already sent is sent again as it is now.
 function endLoad() {
-  release(); if (!peeks) return;
+  release(); dropPoleCheck(); if (!peeks) return;
   const mats = new Set(), again = a => { const q = a?.isInterleavedBufferAttribute ? a.data : a; if (q && q._gpu && q.array) { q._gpu = false; q.needsUpdate = true; } };
   scene.traverse(o => { const g = o.geometry; if (g) for (const a of [...Object.values(g.attributes), g.index]) again(a); again(o.instanceMatrix); again(o.instanceColor); for (const m of [].concat(o.material || [])) mats.add(m); });
   const live = t => { if (t && t.isTexture && t.image?.getContext && t.image.width > 1) t.needsUpdate = true; };

@@ -14,16 +14,21 @@ export function railClear(S) {
   return { onTrack };
 }
 // would a pole here (from y0 up to y1) stand in the way of trains?
+let poleGrid = null, poleOf = null;      // one list for everybody who asks; dropPoleCheck lets it go when the city is built (it is made again if needed)
+export const dropPoleCheck = () => { poleGrid = poleOf = null; };
+function poleList(S) {
+  if (poleGrid && poleOf === S) return poleGrid; const g = poleGrid = new Map(), C = 4; poleOf = S; const add = (x, y, z) => { const k = Math.floor(x / C) * 100003 + Math.floor(z / C); let L = g.get(k); if (!L) g.set(k, L = []); L.push(x, y, z); };
+  for (const rl of S.rails) { const P = rl.pts || rl.p.map(q => ({ x: q[0], y: q[1], z: q[2] })); for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z))); for (let j = 0; j <= n; j++) add(a.x + (b.x - a.x) * j / n, a.y + (b.y - a.y) * j / n, a.z + (b.z - a.z) * j / n); } }
+  return g;
+}
 export function poleCheck(S) {
-  const g = new Map(), C = 4; const add = p => { const k = Math.floor(p.x / C) * 100003 + Math.floor(p.z / C); let L = g.get(k); if (!L) g.set(k, L = []); L.push(p); };
-  for (const rl of S.rails) { const P = rl.pts || rl.p.map(q => ({ x: q[0], y: q[1], z: q[2] })); for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z))); for (let j = 0; j <= n; j++) add({ x: a.x + (b.x - a.x) * j / n, y: a.y + (b.y - a.y) * j / n, z: a.z + (b.z - a.z) * j / n }); } }
-  return (x, z, y0, y1) => { const i0 = Math.floor(x / C), j0 = Math.floor(z / C); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const q of g.get(i * 100003 + j) || []) if (Math.hypot(q.x - x, q.z - z) < 2.3 && y1 > q.y && y0 < q.y + 4.6) return true; return false; };
+  const C = 4; return (x, z, y0, y1) => { const g = poleList(S), i0 = Math.floor(x / C), j0 = Math.floor(z / C); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const L = g.get(i * 100003 + j); if (L) for (let q = 0; q < L.length; q += 3) if (Math.hypot(L[q] - x, L[q + 2] - z) < 2.3 && y1 > L[q + 1] && y0 < L[q + 1] + 4.6) return true; } return false; };
 }
 // a clear spot beside the track for something about `half` metres wide: the wanted distance out, or the nearest one that no train on any line touches
 export function besideTrack(S) {
-  const g = new Map(), C = 4, put = (x, y, z) => { const k = Math.floor(x / C) * 100003 + Math.floor(z / C); let L = g.get(k); if (!L) g.set(k, L = []); L.push([x, y, z]); };
+  const g = new Map(), C = 4, put = (x, y, z) => { const k = Math.floor(x / C) * 100003 + Math.floor(z / C); let L = g.get(k); if (!L) g.set(k, L = []); L.push(x, y, z); };
   for (const rl of S.rails) { const P = rl.pts; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], n = Math.max(1, Math.ceil(a.distanceTo(b) / 0.8)); for (let j = 0; j < n; j++) put(a.x + (b.x - a.x) * j / n, a.y + (b.y - a.y) * j / n, a.z + (b.z - a.z) * j / n); } }
-  const gap = (x, y, z) => { let b = 9; const i0 = Math.floor(x / C), j0 = Math.floor(z / C); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const q of g.get(i * 100003 + j) || []) if (Math.abs(q[1] - y) < 4.5) b = Math.min(b, Math.hypot(q[0] - x, q[2] - z)); return b; };
+  const gap = (x, y, z) => { let b = 9; const i0 = Math.floor(x / C), j0 = Math.floor(z / C); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const L = g.get(i * 100003 + j); if (L) for (let q = 0; q < L.length; q += 3) if (Math.abs(L[q + 1] - y) < 4.5) b = Math.min(b, Math.hypot(L[q] - x, L[q + 2] - z)); } return b; };
   // o: a point on the track with its heading hx, hz. Positive = left of the driver
   return (o, off, half, always) => {
     const want = 1.48 + half, ok = s => gap(o.x + o.hz * s, o.y, o.z - o.hx * s) >= want; let best = off, bg = -1;
