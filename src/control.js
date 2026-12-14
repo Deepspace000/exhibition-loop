@@ -24,12 +24,13 @@ export function buildControl(APP, DAYS) {
 
   const tabs = {
     weather: ['Weather', () => {
-      const W = APP.weather, live = () => W.mode === 'live', real = S.clockMode === 'real', st = note('');
+      const W = APP.weather, live = () => W.mode === 'live', real = S.clockMode === 'real', st = note(''), pic = h('div', { class: 'ct-wx' });
+      sync.push(() => { const t = W.big?.(112) || ''; if (pic._t !== t) { pic._t = t; pic.innerHTML = t; } });
       sync.push(() => { st.textContent = live() ? W.status || 'Live weather.' : 'Pick one below, or move the sliders.'; });
       const own = v => { S.weather = { ...W.state, ...v }; S.weatherMode = 'manual'; if (live()) W.setMode('manual'); W.set(S.weather); };
       const is = p => !live() && Object.keys(p).every(k => Math.abs(p[k] - W.state[k]) < 0.015);
       const day = h('select', { title: 'Day of the week', onchange: e => { APP.shell.manualClock(); env.day = +e.target.value; e.target.blur(); } }, ...DAYS.map((d, i) => h('option', { value: i, text: d }))); sync.push(() => { if (document.activeElement !== day) day.value = env.day ?? 3; });
-      return [head('Weather'), row(btn('Live Brisbane weather', live(), () => { S.weatherMode = 'live'; W.setMode('live'); save(); }), btn('Set it yourself', !live(), () => { own({}); save(); })), st,
+      return [pic, row(btn('Live Brisbane weather', live(), () => { S.weatherMode = 'live'; W.setMode('live'); save(); }), btn('Set it yourself', !live(), () => { own({}); save(); })), st,
         row(...PRESET.map(([n, p]) => btn(n, is(p), () => { own(p); save(); }))),
         ...[['cloud', 'Cloud'], ['rain', 'Rain'], ['storm', 'Storm'], ['fog', 'Fog'], ['wind', 'Wind']].map(([k, t]) => slide(t, 100, () => W.state[k] * 100, v => own({ [k]: v / 100 }), pc)),
         head('Time'), row(btn('Brisbane time now', real, () => { S.clockMode = 'real'; save(); APP.shell.applyClock(); }), btn('Set it yourself', !real, () => { APP.shell.manualClock(); }), day),

@@ -1,4 +1,5 @@
 // Weather: cloud cover, rain, storms (lightning), fog and wind. Set by hand, or follow the weather in Brisbane right now.
+import { weatherPicture } from './weatherpic.js';
 import * as THREE from 'three';
 import { LITE } from './device.js';
 
@@ -137,11 +138,20 @@ export function buildWeather(scene, camera) {
     finally { liveBusy = false; lastPick = ''; pick(); }
   };
   // the report on the main panel: conditions for the time shown, then the next hours
+  // the figures shown big: the temperature, what it is like, and the state the picture is drawn from. Set by hand: the month's usual temperature for the hour shown.
+  const sayState = s => s.storm > 0.05 ? 'Thunderstorm' : s.rain > 0.5 ? 'Heavy rain' : s.rain > 0.2 ? 'Rain' : s.rain > 0.02 ? 'Light rain' : s.fog > 0.15 ? 'Fog' : s.cloud > 0.8 ? 'Overcast' : s.cloud > 0.45 ? 'Mostly cloudy' : s.cloud > 0.15 ? 'Partly cloudy' : 'Clear';
+  W.now = () => {
+    const now = brisbaneNow(), min = dioMinutes == null ? now.getUTCHours() * 60 + now.getUTCMinutes() : dioMinutes, night = min < 310 || min >= 1115, d = W.details;
+    if (W.mode === 'live' && d) return { temp: d.temp, text: !night && d.text === 'Clear' ? 'Sunny' : d.text, night, s: target, d };
+    if (W.mode === 'live') return { temp: null, text: 'Fetching the weather in Brisbane', night, s: target, d: null };
+    const c = CLIMATE[now.getUTCMonth()], wet = manual.rain > 0.02 || manual.storm > 0.05; return { temp: (c[0] + c[1]) / 2 + (c[0] - c[1]) / 2 * Math.cos((min / 60 - 14) / 24 * 6.283) - (wet ? 2.5 : manual.cloud > 0.8 ? 1 : 0), text: !night && sayState(manual) === 'Clear' ? 'Sunny' : sayState(manual), night, s: manual, d: null };
+  };
+  W.big = size => { const n = W.now(), p = v => Math.round(v * 12) / 12, s = { cloud: p(n.s.cloud), rain: p(n.s.rain), storm: p(n.s.storm), fog: p(n.s.fog) }, t = n.temp == null ? '' : Math.round(n.temp), key = [JSON.stringify(s), t, n.text, n.night, size].join(); const B = W._big || (W._big = {}), o = B[size] || (B[size] = {}); if (o.k !== key) { o.k = key; o.v = `<div class="wx-big">${weatherPicture(s, n.night, size)}<div><span class="wx-t">${t === '' ? '–' : t + '°'}</span><span class="wx-c">${n.text}</span></div></div>`; } return o.v; };
   W.report = () => {
-    const d = W.details;
-    if (W.mode !== 'live' || !d) { const s = state, p = [s.storm > 0.05 ? 'Thunderstorm' : s.rain > 0.5 ? 'Heavy rain' : s.rain > 0.2 ? 'Rain' : s.rain > 0.02 ? 'Light rain' : s.fog > 0.15 ? 'Fog' : s.cloud > 0.8 ? 'Overcast' : s.cloud > 0.45 ? 'Mostly cloudy' : s.cloud > 0.15 ? 'Partly cloudy' : 'Clear']; return W.mode === 'live' ? '<b>Weather</b><br>Fetching the weather in Brisbane' : `<b>${p[0]}</b><br>Wind about ${Math.round(s.wind * 50)} km/h, cloud ${Math.round(s.cloud * 100)}%<br><i>Weather set by hand. Click to change.</i>`; }
+    const d = W.details, big = W.big(76);
+    if (W.mode !== 'live' || !d) return W.mode === 'live' ? big : big + `Wind about ${Math.round(manual.wind * 50)} km/h, cloud ${Math.round(manual.cloud * 100)}%<br><i>Weather set by hand. The temperature is the usual one for ${MONTHS[brisbaneNow().getUTCMonth()]}. Click to change.</i>`;
     let next = ''; if (data && d.kind !== 'typical') { const now = brisbaneNow(), base = dioMinutes == null ? now.getUTCHours() : Math.floor(dioMinutes / 60), i0 = data.hourly.time.indexOf(now.toISOString().slice(0, 11) + String(base % 24).padStart(2, '0') + ':00'); if (i0 >= 0) next = [3, 6, 9].map(k => i0 + k).filter(i => data.hourly.temperature_2m[i] != null).map(i => `<tr><td>${data.hourly.time[i].slice(11)}</td><td>${Math.round(data.hourly.temperature_2m[i])} °C</td><td>${WMO(data.hourly.weather_code[i])}</td></tr>`).join(''); }
-    return `<b>${Math.round(d.temp)} °C  ${d.text}</b><br>` + [d.feels != null && `Feels like ${Math.round(d.feels)} °C`, d.humidity != null && `humidity ${Math.round(d.humidity)}%`].filter(Boolean).join(', ') + `<br>Wind ${d.windDir} ${Math.round(d.wind)} km/h` + (d.gust != null ? `, gusts ${Math.round(d.gust)}` : '') + `<br>Rain ${d.rain.toFixed(1)} mm an hour` + (next ? `<table>${next}</table>` : '') + `<br><i>${d.label.replace(/:$/, '')}</i>`;
+    return big + [d.feels != null && `Feels like ${Math.round(d.feels)} °C`, d.humidity != null && `humidity ${Math.round(d.humidity)}%`].filter(Boolean).join(', ') + `<br>Wind ${d.windDir} ${Math.round(d.wind)} km/h` + (d.gust != null ? `, gusts ${Math.round(d.gust)}` : '') + `<br>Rain ${d.rain.toFixed(1)} mm an hour` + (next ? `<table>${next}</table>` : '') + `<br><i>${d.label.replace(/:$/, '')}</i>`;
   };
   W.setClock = (minutes, real) => { dioMinutes = minutes; dioReal = real; };
   W.setMode = m => { W.mode = m === 'live' ? 'live' : 'manual'; lastPick = ''; if (W.mode === 'live') { W.status = 'Fetching the weather in Brisbane…'; liveTimer = 0; pick(); fetchLive(); } else { W.status = 'Weather set by hand.'; W.details = null; W.short = ''; Object.assign(target, manual); Object.assign(state, manual); } };

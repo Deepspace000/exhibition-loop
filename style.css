@@ -77,6 +77,11 @@ body.menu-open #hud, body.menu-open #labels { visibility: hidden; }
 #wx b { font-size: 14px; font-weight: 600; } #wx i { font-style: normal; color: #9aa4af; font-size: 10.5px; } #wx br:has(+ i) { display: none; } #wx i { display: block; margin-top: 2px; }
 #wx table { margin-top: 3px; border-collapse: collapse; color: #cfd5dc; } #wx td { padding: 0 9px 0 0; }
 #wx:empty { display: none; }
+.wx-big { display: flex; align-items: center; gap: 12px; margin: 0 0 5px; } .wx-big > div { display: flex; flex-direction: column; min-width: 0; } .wx-t { font-size: 44px; line-height: 1; font-weight: 300; letter-spacing: -.03em; font-variant-numeric: tabular-nums; } .wx-c { font-size: 13.5px; line-height: 1.25; font-weight: 600; margin-top: 4px; }
+.ct-wx { background: linear-gradient(180deg, rgba(88,140,200,.28), rgba(88,140,200,.08)); border-radius: 8px; padding: 10px 16px; margin: 10px 0 8px; } .ct-wx .wx-big { margin: 0; gap: 20px; } .ct-wx .wx-t { font-size: 72px; } .ct-wx .wx-c { font-size: 17px; }
+.wp { flex: none; overflow: visible; } .wp-rays { animation: wp-spin 40s linear infinite; } .wp-drift { animation: wp-drift 7s ease-in-out infinite alternate; } .wp-drift2 { animation: wp-drift 10s ease-in-out infinite alternate-reverse; } .wp-drop { animation: wp-drop 1s linear infinite; } .wp-bolt { animation: wp-bolt 4.5s linear infinite; } .wp-tw { animation: wp-tw 3s ease-in-out infinite; }
+@keyframes wp-spin { to { transform: rotate(360deg); } } @keyframes wp-drift { from { transform: translateX(-2px); } to { transform: translateX(3px); } } @keyframes wp-drop { 0% { transform: translate(1px,-5px); opacity: 0; } 25% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(-3px,10px); opacity: 0; } } @keyframes wp-bolt { 0%, 8%, 14%, 100% { opacity: 1; } 10%, 12% { opacity: .25; } } @keyframes wp-tw { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .wp * { animation: none !important; } }
 
 #views { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 11; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: min(1000px, calc(100vw - 24px)); background: rgba(12,16,22,.72); border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 6px 8px; }
 #views[hidden] { display: none; }
