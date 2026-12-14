@@ -11,8 +11,8 @@ K = 9000000000000; BACK = {32025533}
 NGD = [1535697785, K + 1535697785, 1331578277, 423040223]; NGU = [1535697786, K + 1535697786, 32025533]
 ROUTES = {
     # trains that end at Northgate run on into the siding beyond the station and come back to the other platform
-    'SUB_DN': dict(after=NGD + [207260721, 32025533, 37898496], stops=[('Northgate', '2')], hold=('Northgate siding', 'NGS', 215, 190)),
-    'SUB_UP': dict(before=NGU + [37898496], stops=[('Northgate', '1')], hold=('Northgate siding', 'NGS', 215, 171)),
+    'SUB_DN': dict(after=NGD + [207260721, 32025533, 37898496], stops=[('Northgate', '2')], hold=('Northgate siding', 'NGS',285,260)),
+    'SUB_UP': dict(before=NGU + [37898496], stops=[('Northgate', '1')], hold=('Northgate siding', 'NGS',285,171)),
     'SH_DN': dict(copy='SUB_DN', after=NGD + [1331578275, 1331558348, 1331558346, 1331558344, 36984558, 36984561], stops=[('Northgate', '2'), ('Bindha', '2'), ('Banyo', '2'), ('Nudgee', '2')], set=dict(line='Shorncliffe')),
     'SH_UP': dict(copy='SUB_UP', before=NGU + [1331578274, 1331578273, 1331558347, 1331558345, 1331558343, 23182498, 13582042], stops=[('Northgate', '1'), ('Bindha', '1'), ('Banyo', '1'), ('Nudgee', '1')], set=dict(line='Shorncliffe')),
     'MAIN_DN': dict(after=[K + 1552294317, 1552294318, 423040221, 1535697780, 1258857527, 187778164, 24417929], stops=[('Northgate', '4'), ('Virginia', '3')]),

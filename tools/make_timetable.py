@@ -30,14 +30,15 @@ for t, L in st.items():
     elif 'C' not in P: R = 'DB_DN' if down else 'DB_UP'
     elif 'DO' in P: R = 'DB_DN' if down else 'DB_UP'
     elif 'WI' in P: R = 'FG_DN' if down else 'FG_UP'
-    elif (P[-1] if down else P[0]) == 'NG': R = 'SUB_DN' if down else 'SUB_UP'      # ends at Northgate: on into the siding and back
-    elif side and max(n) <= O.index('BH'): R = 'FG_DN' if down else 'FG_UP'      # ends at Bowen Hills: leaves the map by the nearest way
+    elif (P[-1] == 'NG' and 'Northgate' in trips[t]['trip_headsign'] if down else P[0] == 'NG' and L[0][0] <= 1): R = 'SUB_DN' if down else 'SUB_UP'      # ends at Northgate: on into the siding and back
+    elif side and max(n) <= O.index('BH'): R = 'SUB_DN' if down else 'SUB_UP'      # ends or starts at Bowen Hills: runs empty to and from the siding at Northgate
     else: R = 'MAIN_DN' if down else 'MAIN_UP'
     to = re.sub(r' station.*', '', trips[t]['trip_headsign']).replace('Domestic Airport', 'Brisbane Airport').replace('International Airport', 'Brisbane Airport'); no = LINE.get(code[2:]) or LINE.get(code[:2]) or 1
     if to == 'Bowen Hills' and down is False: to = 'Roma Street'
     run = [(p, m) for _, m, p, _ in L if p in O and p != 'WI']
-    if R == 'SUB_DN': run.append(('NGS', run[-1][1] + 4))
-    if R == 'SUB_UP': run.insert(0, ('NGS', run[0][1] - 4))
+    far = 4 if 'NG' in P else 16
+    if R == 'SUB_DN': run.append(('NGS', run[-1][1] + far))
+    if R == 'SUB_UP': run.insert(0, ('NGS', run[0][1] - far))
     k = (R, no, to, code[2:], tuple(run)); out.setdefault(k, set()).update(days.get(trips[t]['service_id'], ()))
 sets, dest, T = {}, {}, []
 for (R, no, to, c, L), s in sorted(out.items(), key=lambda q: (q[0][0], q[0][4][0][1])):
