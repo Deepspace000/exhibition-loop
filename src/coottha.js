@@ -2,7 +2,8 @@
 // plain map there. Astra's own trees leave broad openings; the forest between them is planted here with the game's detailed trees (trees.js):
 // full models close by, lighter ones further off, and a 20-triangle shape for the far slopes.
 import * as THREE from 'three';
-import { uni, region } from './region.js';
+import { region } from './region.js';
+import { setMask } from './placemask.js';
 import { LITE } from './device.js';
 import { treeGeo, treeLow, treeMat } from './trees.js';
 
@@ -26,12 +27,12 @@ export function buildCoottha(APP) {
       const b = J.box, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.fillStyle = '#fff';
       for (const r of J.mask) { g.beginPath(); r.forEach((p, i) => g[i ? 'lineTo' : 'moveTo']((p[0] - b[0]) / (b[2] - b[0]) * (N - 8) + 4, (p[1] - b[1]) / (b[3] - b[1]) * (N - 8) + 4)); g.closePath(); g.fill(); }
       const px = g.getImageData(0, 0, N, N).data; grid = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) grid[i] = px[i * 4]; const tx = new THREE.DataTexture(grid, N, N, THREE.RedFormat); tx.minFilter = tx.magFilter = THREE.LinearFilter; tx.needsUpdate = true;
-      const kx = (N - 8) / N / (b[2] - b[0]), kz = (N - 8) / N / (b[3] - b[1]); uni.uCootM.value = tx; uni.uCoot.value.set(b[0] - 4 / N / kx, b[1] - 4 / N / kz, kx, kz);
-      Object.assign(K, { mt, state: 'ready', on: true }); scene.add(mt.root); mt.root.updateMatrixWorld(true); uni.uCootOn.value = 1; region.addNames?.(J.places);
+      const kx = (N - 8) / N / (b[2] - b[0]), kz = (N - 8) / N / (b[3] - b[1]); U.set(b[0] - 4 / N / kx, b[1] - 4 / N / kz, kx, kz);
+      Object.assign(K, { mt, state: 'ready', on: true }); scene.add(mt.root); mt.root.updateMatrixWorld(true); setMask('coottha', J.mask); region.addNames?.(J.places);
       try { forest = plant(new DataView(TB)); } catch (e) { console.error('Mount Coot-tha forest not planted', e); }
     } catch (e) { K.state = 'failed'; console.error('Mount Coot-tha not loaded', e); }
   }
-  const inside = (x, z) => { const u = uni.uCoot.value, i = Math.floor((x - u.x) * u.z * N), j = Math.floor((z - u.y) * u.w * N); return i >= 0 && j >= 0 && i < N && j < N && grid[j * N + i] > 128; };
+  const U = new THREE.Vector4(), inside = (x, z) => { const u = U, i = Math.floor((x - u.x) * u.z * N), j = Math.floor((z - u.y) * u.w * N); return i >= 0 && j >= 0 && i < N && j < N && grid[j * N + i] > 128; };
   // the height of the mountain's ground, or null away from it
   K.at = (x, z) => {
     if (!K.on || !inside(x, z)) return null; const G = J.grid, u = Math.max(0, Math.min(G.nx - 1.001, ((x - J.at[0]) / J.scale[0] - G.x0) / G.c)), w = Math.max(0, Math.min(G.nz - 1.001, ((z - J.at[1]) / J.scale[1] - G.z0) / G.c)), i = u | 0, j = w | 0, a = u - i, c = w - j, o = j * G.nx + i;
@@ -67,7 +68,7 @@ export function buildCoottha(APP) {
   K.go = () => { if (K.state === 'off' || K.state === 'failed') load(); };
   hooks.tick.push((sdt, dt) => {
     if ((t -= dt) > 0) return; t = 0.25; const c = camera.position, d = cootGap(c.x, c.z); if (d < 3500 && c.y < 6000 && K.state === 'off') load(); if (!mt || K.state !== 'ready') return;
-    const v = d < 14000 && c.y < 14000; if (mt.root.visible !== v) { mt.root.visible = v; if (forest) forest.group.visible = v; uni.uCootOn.value = v ? 1 : 0; K.on = v; }
+    const v = d < 14000 && c.y < 14000; if (mt.root.visible !== v) { mt.root.visible = v; if (forest) forest.group.visible = v; setMask('coottha', v ? J.mask : null); K.on = v; }
     if (v && forest) forest.update(c);
   });
   return K;

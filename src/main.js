@@ -259,6 +259,9 @@ async function boot() {
   APP.marks = buildRoadMarks(scene, world.S, APP.roadsigns);
   APP.kerb = buildKerbside(scene, world.S); APP.life.people.step.park(APP.kerb.list); APP.life.people.step.traffic(APP.life.traffic);
   APP.bridges = buildBridges(scene, world.S); hooks.tick.push(() => APP.bridges.update(env.night, env.minutes));
+  try { (await import('./decbay.js')).buildDecBay(APP); } catch (e) { console.error('Deception Bay not built', e); }
+  try { APP.albert = (await import('./albert.js')).buildAlbert(scene, world.S); } catch (e) { console.error('Albert Bridge not built', e); }
+  try { APP.busway = await (await import('./busway.js')).buildBusway(scene, world.S); } catch (e) { console.error('busway stations not loaded', e); }
   try { const m = await import('./arts.js'), ar = APP.arts = m.buildArts(scene, world.S); hooks.tick.push((sdt, dt) => ar.update(dt, env.night)); } catch (e) { console.error('arts precinct not loaded', e); }
   try { const m = await import('./southbris.js'), sb = APP.south = m.buildSouth(scene, world.S); hooks.tick.push((sdt, dt) => sb.update(dt, env.night)); } catch (e) { console.error('South Brisbane not loaded', e); }
   try { const m = await import('./riverwalk.js'), rw = APP.riverwalk = await m.buildRiverwalk(scene, camera); hooks.tick.push((sdt, dt) => rw.update(dt, env.night)); } catch (e) { console.error('riverwalk not built', e); }
@@ -343,7 +346,7 @@ async function boot() {
   };
   try { buildSeaside(scene, world.S, APP); hooks.tick.push((sdt, dt) => updateSeaside(APP, camera, dt)); } catch (e) { console.error('beaches not built', e); }
   try { await loadRegion('?v=' + (window.BTEL_V || '')); APP.region = buildRegion(scene, world.S, APP); await (await import('./regionroads.js')).buildRegionRoads(APP, '?v=' + (window.BTEL_V || '')); } catch (e) { console.error('region map not loaded', e); }
-  try { const I = (await import('./moreton.js')).buildMoreton(APP); const Q = (await import('./port.js')).buildPort(APP); const K = (await import('./coottha.js')).buildCoottha(APP); (await import('./cutwall.js')).buildCutwall(scene).catch(e => console.error('cutting wall not built', e)); region.over = (x, z) => I.at(x, z) ?? Q.at(x, z) ?? K.at(x, z); if (APP.ride) (await import('./moretonride.js')).buildIsleRides(APP); } catch (e) { console.error('Moreton Island not set up', e); }
+  try { const I = (await import('./moreton.js')).buildMoreton(APP); const Q = (await import('./port.js')).buildPort(APP); const K = (await import('./coottha.js')).buildCoottha(APP); const BD = (await import('./bardon.js')).buildBardon(APP); try { (await import('./redair.js')).buildRedAir(APP); } catch (e) { console.error('Redcliffe airfield not set up', e); } (await import('./cutwall.js')).buildCutwall(scene).catch(e => console.error('cutting wall not built', e)); region.over = (x, z) => I.at(x, z) ?? Q.at(x, z) ?? K.at(x, z) ?? BD.at(x, z); if (APP.ride) (await import('./moretonride.js')).buildIsleRides(APP); } catch (e) { console.error('Moreton Island not set up', e); }
   try { (await import('./highup.js')).buildHighUp(APP); } catch (e) { console.error('high view not set up', e); }
   try { const m = await import('./dock.js'); m.buildDock(APP); APP.ride.onview.push(() => APP.views.sync()); } catch (e) { console.error('main panel not built', e); }
   hooks.tick.push(() => APP.life.people.folk.end());      // after everybody has been placed

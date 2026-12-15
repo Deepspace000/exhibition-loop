@@ -17,14 +17,22 @@ export function buildWalk(APP) {
   const at = (x, z) => cell.get(Math.floor(x / C) * 100003 + Math.floor(z / C));
   for (const b of S.buildings) { if (/^(roof|shelter|carport)$/.test(b.c) || b.over || b.p.length < 3) continue; const base = Math.min(...b.p.map(e => hAt(e[0], e[1]))); put('b', b.p, { p: b.p, lo: base + (b.mh || -3), hi: base + b.h }); }
   for (const pl of S.platforms) put('p', pl.p, pl); for (const d of S.decks || []) put('d', d.p, d);
-  for (const r of S.rails) if (r.kind !== 'surface') for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1]; put('r', [[a.x - 4, a.z - 4], [a.x + 4, a.z + 4], [b.x - 4, b.z - 4], [b.x + 4, b.z + 4]], { a, b, w: r.kind === 'tunnel' ? 3.6 : 2.3 }); }
+  for (const r of S.rails) if (r.kind !== 'surface') for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1]; put('r', [[a.x - 4, a.z - 4], [a.x + 4, a.z + 4], [b.x - 4, b.z - 4], [b.x + 4, b.z + 4]], { a, b, w: r.kind === 'tunnel' ? 3.6 : 2.3, tun: r.kind === 'tunnel' }); }
   const top = (pl, x, z) => pl.y + 1 + (pl.hf ? pl.hf(x, z) : 0);
-  const wall = (x, y, z) => { for (const b of at(x, z)?.b || []) if (y + 1.7 > b.lo && y < b.hi - 0.5 && inside(b.p, x, z)) return true; return false; };
+  // in a road tunnel: a road surface at foot level that lies under the ground. There the buildings above are not in the way.
+  // the track bed of a railway tunnel at this spot, the one nearest to height y (null: none)
+  const railBed = (c, x, z, y) => { let best = null; if (c) for (const r of c.r) if (r.tun) { const dx = r.b.x - r.a.x, dz = r.b.z - r.a.z, l = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - r.a.x) * dx + (z - r.a.z) * dz) / l)); if (Math.hypot(r.a.x + dx * u - x, r.a.z + dz * u - z) < r.w) { const d = r.a.y + (r.b.y - r.a.y) * u - 0.1; if (best === null || Math.abs(d - y) < Math.abs(best - y)) best = d; } } return best; };
+  const inTunnel = (x, y, z) => { const g = hAt(x, z); let d = deckAt(x, z, y - 0.6); if (d !== null && d < g - 0.8 && Math.abs(d - y) < 0.9) return true; d = railBed(at(x, z), x, z, y); return d !== null && d < g - 0.8 && Math.abs(d - y) < 0.9; };
+  const onRoad = (x, z, f) => { const d = deckAt(x, z, f - 0.6); return d !== null && Math.abs(d - f) < 0.06; };      // f is the surface of a drawn road
+  const wall = (x, y, z) => { for (const b of at(x, z)?.b || []) if (y + 1.7 > b.lo && y < b.hi - 0.5 && inside(b.p, x, z)) return !inTunnel(x, y, z); return false; };
   // the highest surface that can be reached with one step from height y; null = nothing to stand on
   function floor(x, z, y) {
     let best = null; const t = h => { if (h !== null && h <= y + STEP && (best === null || h > best)) best = h; }, g = hAt(x, z), c = at(x, z);
+    { const d = deckAt(x, z, y - 0.6); if (d !== null && d < g - 0.25 && d > y - 0.9) return g - d > 1 ? d : d + (g + 0.2 - d) * (1 - (g - d)) / 0.75; }      // the road of a tunnel or an underpass, where it has gone under the ground: it counts before the ground above it
+    { const d = railBed(c, x, z, y); if (d !== null && d < g - 0.25 && d > y - 0.9 && d <= y + STEP) return g - d > 1 ? d : d + (g + 0.2 - d) * (1 - (g - d)) / 0.75; }      // the same in a railway tunnel
     if (g > 0.6) t(g + 0.2); t(deckAt(x, z, y - 0.6)); let h = y; for (let k = 0; k < 3 && best === null; k++) { h -= 3; t(deckAt(x, z, h)); }
     if (c) { for (const d of c.d) if (inside(d.p, x, z)) t(d.y); for (const pl of c.p) if (inside(pl.p, x, z)) t(top(pl, x, z)); for (const r of c.r) { const dx = r.b.x - r.a.x, dz = r.b.z - r.a.z, l = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - r.a.x) * dx + (z - r.a.z) * dz) / l)); if (Math.hypot(r.a.x + dx * u - x, r.a.z + dz * u - z) < r.w) t(r.a.y + (r.b.y - r.a.y) * u - 0.1); } }
+    if (best === null && y < g - 0.3 && g + 0.2 <= y + 2.4) for (let k = 0; k < 16; k++) { const r = k < 8 ? 2.5 : 5, d = deckAt(x + Math.cos(k * 0.7854) * r, z + Math.sin(k * 0.7854) * r, y - 0.6); if (d !== null && Math.abs(d - y) < 0.9) return g + 0.2; }      // the end of a tunnel road that stops a little under the ground: one tall step up and out
     return best;
   }
   // ---- trains are solid, apart from their open doors
@@ -34,7 +42,7 @@ export function buildWalk(APP) {
     return null;
   }
   const doorOpen = (T, c, x, z) => { if (T.state !== 'dwell' || !T.doorSide || !((T.door || 0) > 0.55) || Math.sign(x) !== T.doorSide) return false; const D = APP.interiors.saloon(T.model.base, c.role).D, zi = z * (c.flip ? -1 : 1); return D.some(d => Math.abs(d - zi) < 0.85); };
-  W.doorOpen = doorOpen; W.floor = floor; W.wall = wall; W.train = train;
+  W.doorOpen = doorOpen; W.floor = floor; W.wall = wall; W.inTunnel = inTunnel; W.onRoad = onRoad; W.lim = (nx, nz, f, x, y, z) => onRoad(nx, nz, f) ? 1.3 : inTunnel(x, y, z) ? 2.4 : 0.55;      // how tall a step a scooter takes: more onto a drawn road, and out of the end of a tunnel W.train = train;
   // ---- places to start from
   let streets = null, plats = null;
   const street = (x, z) => {

@@ -180,9 +180,16 @@ export function buildTip(scene, S) {
   }
 
   clearanceSigns(scene, signs); riverBank(S, K, fine);
-  buildTipLand(S, own, { K, F, win, lamp, neon, fine, decks });
+  const spin = {}; buildTipLand(S, own, { K, F, win, lamp, neon, fine, decks, spin });
   const std = o => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.02, side: THREE.DoubleSide, ...o });
   const mw = std({ roughness: 0.25, emissive: 0xffb866, emissiveIntensity: 0 }), ml = new THREE.MeshBasicMaterial({ color: 0xcccccc, toneMapped: false }), mn = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });
   const out = [K.mesh(std(), 'bridge-tip-big'), F.mesh(std({ roughness: 0.55 }), 'bridge-tip-fine'), win.mesh(mw, 'tip-windows', false), lamp.mesh(ml, 'tip-lamps', false), neon.mesh(mn, 'tip-neon', false)]; for (const m of out) scene.add(m); out[1].castShadow = fine;
-  return { meshes: out, decks, columns, bed, update(night) { mw.emissiveIntensity = 1.1 * night; ml.color.setRGB(0.75 + 9 * night, 0.75 + 7 * night, 0.72 + 4.6 * night); out[4].visible = night > 0.02; mn.color.setRGB(2.4 * night, 2.6 * night, 3.2 * night); } };
+  // the Wheel of Brisbane turns: one round in two minutes. The cabins hang level all the way round.
+  let wheel = null; if (spin.wheel) {
+    const w = spin.wheel, g = new THREE.Group(), rim = new THREE.Group(), M = new THREE.Matrix4(), col = new THREE.Color(); g.name = 'wheel of brisbane'; g.position.set(...w.at); g.rotation.y = w.yaw;
+    rim.add(w.K.mesh(std(), 'wheel-rim'), w.F.mesh(std({ roughness: 0.55 }), 'wheel-spokes', fine), w.neon.mesh(mn, 'wheel-neon', false)); const cabs = new THREE.InstancedMesh(w.cab.mesh(std(), 'cabin').geometry, std(), w.N); cabs.castShadow = true; cabs.frustumCulled = false;
+    for (let i = 0; i < w.N; i++) cabs.setColorAt(i, col.setHex(i % 2 ? 0x2c3440 : 0xe8ebec)); g.add(rim, cabs); scene.add(g);
+    wheel = { g, rim, neon: rim.children[2], turn(t) { const a = t / 120 * 6.28319; rim.rotation.z = a; for (let i = 0; i < w.N; i++) { const b = a + i / w.N * 6.28319; cabs.setMatrixAt(i, M.makeTranslation(Math.cos(b) * w.R, Math.sin(b) * w.R, 0)); } cabs.instanceMatrix.needsUpdate = true; } }; wheel.turn(0);
+  }
+  return { meshes: out, decks, columns, bed, wheel, update(night) { if (wheel) { wheel.neon.visible = night > 0.02; wheel.turn(performance.now() / 1000); } mw.emissiveIntensity = 1.1 * night; ml.color.setRGB(0.75 + 9 * night, 0.75 + 7 * night, 0.72 + 4.6 * night); out[4].visible = night > 0.02; mn.color.setRGB(2.4 * night, 2.6 * night, 3.2 * night); } };
 }

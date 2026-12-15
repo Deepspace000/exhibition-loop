@@ -5,6 +5,10 @@ import { hAt } from './world.js';
 const UP = [0, 1, 0];
 // one entry per thing. ref = platform, f = how far along it (0 to 1), side of the stairs: dir (+1 or -1 along the platform)
 export const LOOK = {       // colours for the standard platform shelters
+  // Chelmer, Graceville and Sherwood: the 1959 stations, grey steel awnings with maroon posts (Graceville is the listed one); Corinda: the older junction station in cream and green
+  // Oxley: rebuilt, plain grey steel shelters and a lift footbridge; Darra: rebuilt 2011 for the Springfield line, wide white roofs
+  'Oxley': { cov: 0.5, pillar: 0x6f777d, beam: 0xd9dcdd, fas: 0x8f959a, skin: 1 }, 'Darra': { cov: 0.7, pillar: 0xdfe3e4, beam: 0xeef0f0, fas: 0x9aa3a8, skin: 1 },
+  'Chelmer': { cov: 0.45, pillar: 0x7a2a33, beam: 0xd9dcdd, fas: 0x8f959a, skin: 1 }, 'Graceville': { cov: 0.5, pillar: 0x7a2a33, beam: 0xd9dcdd, fas: 0x8f959a, skin: 1 }, 'Sherwood': { cov: 0.45, pillar: 0x7a2a33, beam: 0xd9dcdd, fas: 0x8f959a, skin: 1 }, 'Corinda': { cov: 0.6, pillar: 0x3f5a48, beam: 0xe9e2cc, fas: 0xe9e2cc, skin: 1 },
   'Taringa': { cov: 0.5, pillar: 0x5c6a72, beam: 0xe4e8ea, fas: 0xe9ecec, skin: 1 }, 'Indooroopilly': { cov: 0.75, pillar: 0x8b9297, beam: 0xdfe3e5, fas: 0xf6f8f8, skin: 1 },
   'Milton': { cov: 0.5, pillar: 0x8b9297, beam: 0xe4e8ea, fas: 0xf6f8f8, skin: 1 }, 'Auchenflower': { cov: 0.45, pillar: 0x3f5560, beam: 0xe4e8ea, fas: 0xd3dcde, skin: 1 }, 'Toowong': { cov: 0.7, pillar: 0x8b9297, beam: 0xc6cdd2, fas: 0xf2f4f4, skin: 1 },
   'Albion': { cov: 0.3, pillar: 0x2f5f9e, beam: 0xdfe3e5, fas: 0xf2f4f4, skin: 1 },
@@ -25,6 +29,11 @@ export const LOOK = {       // colours for the standard platform shelters
 const CREAM = 0xeee2c2, RUST = 0x8a3a26, PLAN = {
   // the line west: Milton and Auchenflower have a glass footbridge with lifts across all four tracks; Toowong lies under the shopping centre
   // Taringa: a footbridge at the Moggill Road end; Indooroopilly: the wide glass concourse bridge with lifts over all four tracks, built in 2008
+  'Chelmer': [['bridge', '2', [-5356, 6382], { dir: -1, deck: 0xb9bdbe, side: 'glass', frame: 0xd9dcdd, post: 0x7a2a33, lift: 0x5f6f7c, roof: 0xd9dcdd }]],
+  'Sherwood': [['bridge', '2', [-4690, 8352], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xd9dcdd, post: 0x7a2a33, lift: 0x5f6f7c, roof: 0xd9dcdd }]],
+  'Oxley': [['bridge', '1', [-5250, 10756], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xdfe3e4, post: 0x6f777d, lift: 0x5f6f7c, roof: 0xdfe3e4 }]],
+  'Darra': [['bridge', '2', [-7380, 12292], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xeef0f0, post: 0xdfe3e4, lift: 0x5f6f7c, roof: 0xeef0f0 }]],
+  'Corinda': [['bridge', '2', [-4631, 9300], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xe9e2cc, post: 0x3f5a48, lift: 0x5f6f7c, roof: 0xe9e2cc }]],
   'Taringa': [['bridge', '2', [-4452, 4212], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xe4e8ea, post: 0x5c6a72, lift: 0x5f6f7c, roof: 0xe9ecec }]],
   'Indooroopilly': [['bridge', '2', [-5040, 5270], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xf6f8f8, post: 0x8b9297, lift: 0x4f6f86, roof: 0xf6f8f8 }], ['hall', '1', [-5020, 5262], { len: 16, dep: 4, h: 3.2, wall: 0xdfe3e5, base: 0x8b9297, roof: 0xf6f8f8, kind: 'flat', open: 1 }]],
   'Milton': [['bridge', '2', [-2148, 1541], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xf2f4f4, post: 0x8b9297, lift: 0x5f6f7c, roof: 0xf2f4f4 }], ['hall', '1', [-2128, 1563], { len: 12, dep: 3, h: 2.9, wall: 0xd9dcdc, base: 0x8b9297, roof: 0xf2f4f4, kind: 'flat', open: 1 }]],

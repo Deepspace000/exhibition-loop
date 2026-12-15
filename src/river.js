@@ -61,7 +61,7 @@ export function buildRiver(scene, renderer, keep = () => false) {
   const vcam = new THREE.PerspectiveCamera(), plane = new THREE.Plane(), cp = new THREE.Vector4(), q = new THREE.Vector4();
   const N = new THREE.Vector3(0, 1, 0), P0 = new THREE.Vector3(0, WATER_Y, 0), cw = new THREE.Vector3(), view = new THREE.Vector3(), look = new THREE.Vector3(), tgt = new THREE.Vector3(), rot = new THREE.Matrix4();
   const EVERY = pick(1, 1, 2), WIDE = 1.22;       // drawn with every picture and wider than the screen, so it never lags behind or runs out at the edges
-  let skip = 0, hide = null, busy = false, on = true, ready = false;
+  let kids = 0, age = 0, skip = 0, hide = null, busy = false, on = true, ready = false;
   // a few points on the water, to know if any of it is in the picture: without water in view the mirror picture is not drawn
   const wet = (() => { mesh.updateMatrixWorld(); const P = mesh.geometry.attributes.position, I = mesh.geometry.index, n = I ? I.count : P.count, seen = new Map(), v = [0, 1, 2].map(() => new THREE.Vector3()); for (let i = 0; i < n; i += 3) { for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P, I ? I.getX(i + k) : i + k).applyMatrix4(mesh.matrixWorld); const L = Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0])), m = Math.min(40, Math.ceil(L / 60)); for (let a = 0; a <= m; a++) for (let b = 0; a + b <= m; b++) { const c = m - a - b, d = m || 1, x = (v[0].x * a + v[1].x * b + v[2].x * c) / d, y = (v[0].y * a + v[1].y * b + v[2].y * c) / d, z = (v[0].z * a + v[1].z * b + v[2].z * c) / d, q = Math.round(x / 60) + ',' + Math.round(z / 60); if (!seen.has(q)) seen.set(q, [x, y, z]); } } return [...seen.values()]; })();
   const fr = new THREE.Frustum(), fm = new THREE.Matrix4(), inView = camera => { fr.setFromProjectionMatrix(fm.multiplyMatrices(camera.projectionMatrix, fm.copy(camera.matrixWorld).invert())); const p = fr.planes; for (const q of wet) { let ok = true; for (let i = 0; i < 4 && ok; i++) { const n = p[i].normal; ok = n.x * q[0] + n.y * q[1] + n.z * q[2] + p[i].constant > -62; } if (ok) return true; } return false; };
@@ -71,7 +71,7 @@ export function buildRiver(scene, renderer, keep = () => false) {
   const mirror = (rnd, scn, camera) => {
     if (busy || !on || camera === vcam) return; if (hide && (++skip % EVERY || window.APP?.tunnelDark > 0.5)) return;
     cw.setFromMatrixPosition(camera.matrixWorld); if (cw.y < WATER_Y + 0.2) return;
-    if (!hide) { hide = []; scn.traverse(o => { if ((o.isInstancedMesh || o.isPoints || o.isSprite || o.isLine || SMALL.test(o.name) || dryLand(o)) && !keep(o)) hide.push(o); }); }
+    if (!hide || (++age > 150 && scn.children.length !== kids) || age > 1500) { hide = []; kids = scn.children.length; age = 0; scn.traverse(o => { if ((o.isInstancedMesh || o.isPoints || o.isSprite || o.isLine || SMALL.test(o.name) || dryLand(o)) && !keep(o)) hide.push(o); }); }
     view.subVectors(P0, cw).reflect(N).negate().add(P0);
     rot.extractRotation(camera.matrixWorld); look.set(0, 0, -1).applyMatrix4(rot).add(cw);
     tgt.subVectors(P0, look).reflect(N).negate().add(P0);

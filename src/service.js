@@ -10,7 +10,7 @@ const classOf = (T, set) => T.kind === 'NGR' ? 'NGR' : set < 200 ? 'IMU' : 'SMU'
 
 import { trainLoad } from './crowds.js';
 
-const ORDER = ['ID', 'TA', 'TW', 'AU', 'MI', 'SBK', 'SBE', 'RS', 'C', 'FV', 'BH', 'EX', 'AL', 'WO', 'EJ', 'CF', 'HD', 'AS', 'DO', 'TO', 'NU', 'IN', 'DM', 'NG', 'VI', 'SU', 'GE', 'ZI', 'CD', 'BLH', 'ST', 'BR', 'LA', 'PE', 'KA', 'MU', 'MH', 'ME', 'RO', 'KI', 'BD', 'BY', 'ND', 'BL', 'NB', 'DG', 'SG', 'SC'];      // south to north
+const ORDER = ['DA', 'OX', 'CQ', 'SW', 'GV', 'CM', 'ID', 'TA', 'TW', 'AU', 'MI', 'SBK', 'SBE', 'RS', 'C', 'FV', 'BH', 'EX', 'AL', 'WO', 'EJ', 'CF', 'HD', 'AS', 'DO', 'TO', 'NU', 'IN', 'DM', 'NG', 'VI', 'SU', 'GE', 'ZI', 'CD', 'BLH', 'ST', 'BR', 'LA', 'PE', 'KA', 'MU', 'MH', 'ME', 'RO', 'KI', 'BD', 'BY', 'ND', 'BL', 'NB', 'DG', 'SG', 'SC'];      // south to north
 export function buildService(APP) {
   const { sim, env, hooks, world } = APP, S = world.S, routes = Object.values(sim.routes).filter(R => R.svc), mod = (a, n) => ((a % n) + n) % n;
   let seed = 4711; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

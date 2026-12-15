@@ -89,7 +89,27 @@ export function buildArts(scene, S) {
     const edge = a => { for (let b = 70; b > 0; b -= 0.5) if (pos(a, b)) return b; return 0; };
     { const e = Math.max(...[-10, 0, 10, 20].map(edge)); for (let s = 0; s < 3; s++) { const a0 = -12 + s * 12, hh = [13, 16, 12][s], b = edge(a0 + 6) - 0.5; F.box(K, a0 - 0.6, a0 + 12.6, 0, hh + 1.6, b - 7, b - 0.3, CON3, 0x9a9587); F.box(G, a0 + 0.4, a0 + 11.6, 0.4, hh, b - 0.4, b, 0x55462f, null); for (let a = a0 + 0.9; a < a0 + 11.6; a += 1.15) F.box(K, a - 0.14, a + 0.14, 0.4, hh, b, b + 0.9, CON3); } sign(F, 5, 7.1, e + 0.9, 1.7, 'QUEENSLAND PERFORMING ARTS CENTRE', '#2d2c28'); F.box(K, -14, 26, 6.1, 8.1, e - 1, e + 0.6, CON3);
       for (const [a, c, d] of [[-34, 0x7b1fa2, 0xffd54f], [-28, 0xc62828, 0xfff3e0], [34, 0x00695c, 0xffe082], [40, 0xef6c00, 0x1a237e]]) poster(F, a, 6, edge(a) + 0.1, 4, 7.5, c, d); for (let i = 0; i < 14; i++) person(F, -10 + i * 2.4, e + 3 + (i * 31 % 9), i, hAt(F.at(-10 + i * 2.4, 0, e + 5)[0], F.at(-10 + i * 2.4, 0, e + 5)[2]) - y); }
-    const M = new Frame(-775, 2122, -0.5, -0.87, y); sign(M, 0, 7.4, 4.5, 1.9, 'QPAC', '#2d2c28');
+    {      // the front to Melbourne Street: The Bistro on the river side and The Cafe on the Grey Street side, each with tables outside; planted concrete ledges and square columns along the wall; the footbridge comes in between them
+      const M = new Frame(-775.5, 2118.5, -0.521, -0.853, y), gy = (a, b) => { const c = M.at(a, 0, b); return hAt(c[0], c[2]) - y; }, ORA = 0xe07a2a, PLT = [GRN, 0x4d8a3f, 0x5f8f3d];
+      sign(M, -27, 7.4, 0.3, 1.9, 'QPAC', '#2d2c28'); sign(M, -24, 4.95, 1.72, 0.5, 'THE BISTRO', '#2d2c28'); sign(M, 24, 4.95, 1.72, 0.5, 'THE CAFE', '#2d2c28');
+      for (const [a0, a1] of [[-44, -6.5], [6.5, 44]]) {      // the ledge over the ground floor, plants on it and hanging from it, on square columns
+        M.box(K, a0, a1, 4.6, 5.3, -0.4, 1.6, CON3, 0x9a9587); for (let a = a0 + 0.4, i = 0; a < a1 - 1.4; a += 1.9, i++) { if (i % 5 !== 4) M.box(K, a, a + 1.7, 5.3, 5.62 + (i * 7 % 3) * 0.14, 0.5, 1.45, PLT[i % 3]); if (i % 3 !== 1) M.box(K, a + 0.2, a + 1.5, 4.0 - (i * 5 % 3) * 0.35, 4.62, 1.6, 1.78, PLT[(i + 1) % 3]); }
+        for (let a = a0 + 2.6; a < a1 - 1; a += 5.6) M.box(K, a - 0.45, a + 0.45, gy(a, 1.2) - 0.3, 4.6, 0.75, 1.65, CON3); M.box(G, a0 + 0.5, a1 - 0.5, 0.4, 4.3, -3.25, -3.1, 0x6b5632, null);
+      }
+      const table = (a, b, t, hex) => { M.box(K, a - 0.07, a + 0.07, t, t + 0.72, b - 0.07, b + 0.07, 0x2f3033); M.box(K, a - 0.42, a + 0.42, t + 0.72, t + 0.77, b - 0.42, b + 0.42, 0x4a4844, 0x57544f); for (const [da, db] of [[-0.78, 0], [0.78, 0], [0, -0.78], [0, 0.78]]) { M.box(K, a + da - 0.2, a + da + 0.2, t + 0.38, t + 0.45, b + db - 0.2, b + db + 0.2, hex); M.box(K, a + da * 1.26 - (da ? 0.03 : 0.2), a + da * 1.26 + (da ? 0.03 : 0.2), t + 0.1, t + 0.86, b + db * 1.26 - (db ? 0.03 : 0.2), b + db * 1.26 + (db ? 0.03 : 0.2), hex); } };
+      const deck = (a0, a1, b0, b1) => {      // a paved terrace with planter walls on three sides and two ways in
+        const t = Math.max(gy(a0, b0), gy(a1, b0), gy(a0, b1), gy(a1, b1), gy((a0 + a1) / 2, (b0 + b1) / 2)) + 0.25, m = (a0 + a1) / 2; M.box(K, a0, a1, t - 3, t, b0, b1, 0xb5b0a3, 0xc4bfb2);
+        for (const [u0, u1, v0, v1] of [[a0, m - 1.6, b1 - 0.6, b1], [m + 1.6, a1, b1 - 0.6, b1], [a0, a0 + 0.6, b0 + 2, b1], [a1 - 0.6, a1, b0 + 2, b1]]) { M.box(K, u0, u1, t, t + 0.55, v0, v1, CON3); M.box(K, u0 + 0.1, u1 - 0.1, t + 0.55, t + 0.85, v0 + 0.1, v1 - 0.1, PLT[Math.abs(Math.round(u0 + v0)) % 3]); }
+        return t;
+      };
+      { const t = deck(-41, -8, 4.6, 13.4);      // The Bistro: cream shade sails over tables with orange chairs
+        for (let i = 0; i < 4; i++) { const a0 = -40 + i * 8, a1 = a0 + 7.2, c = [[a0, 5.6, 3.7], [a1, 5.6, 2.7], [a1, 12.4, 3.7], [a0, 12.4, 2.7]]; for (const [a, b, h] of c) M.box(K, a - 0.06, a + 0.06, t, t + h, b - 0.06, b + 0.06, 0xd9d6cc); const q = c.map(([a, b, h]) => [a, t + h, b]); M.quad(K, q[0], q[1], q[2], q[3], 0xefe6cf); M.quad(K, q[3], q[2], q[1], q[0], 0xe2d8bf);
+          for (const [a, b] of [[a0 + 1.9, 7.4], [a0 + 5.3, 7.4], [a0 + 1.9, 10.6], [a0 + 5.3, 10.6]]) table(a, b, t, ORA); }
+        for (let i = 0; i < 9; i++) person(M, -39 + i * 3.6, 6.2 + (i * 29 % 6), i + 4, t); }
+      { const t = deck(9, 40, 4.6, 11.4);      // The Cafe: white umbrellas
+        for (let i = 0; i < 7; i++) { const a = 11.6 + i * 4.3, b = 6.9 + (i % 2) * 2.4, c = M.at(a, t, b); table(a, b, t, i % 2 ? 0xd9d6cc : ORA); K.box(c[0], c[1], c[2], 0.07, 2.5, 0.07, 0, 0xd9d6cc); K.cone(c[0], c[1] + 2.05, c[2], 1.55, 0.06, 0.6, 8, 0xf4f4f0); }
+        for (let i = 0; i < 7; i++) person(M, 10.5 + i * 4.2, 5.6 + (i * 17 % 5), i + 11, t); }
+    }
   }
   if (own.glass) {      // ---------------------------------------------------------------- Glasshouse Theatre: rippled glass in curved steps over a recessed ground floor
     const p = tidy(ccw(own.glass.p), 4), y = low(p) + 0.1; K.prism(p, y - 3, y + 0.2, 0xb3b1ab); K.prism(grow(p, -4.5), y, y + 6, 0x4a4d50, null); G.prism(grow(p, -4.3), y + 0.2, y + 5.6, 0x57492f, null); K.prism(grow(p, -0.6), y + 5.7, y + 6.3, 0xd9dcdc, 0xd9dcdc);

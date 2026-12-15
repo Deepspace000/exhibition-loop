@@ -54,7 +54,7 @@ export function buildCrossings(scene, S, APP) {
       for (const [e, dy] of [[-1.12, -0.5], [-1, 0], [1, 0], [1.12, -0.5]]) A.push(q.x + q.tz * w / 2 * e, y + (gd[e > 0 ? 1 : 0] - gy) * (1 - k) + dy, q.z - q.tx * w / 2 * e, 0, 1, 0, 0, 0); if (i) for (let c = 0; c < 3; c++) { const o = (i - 1) * 4 + c; I.push(o, o + 1, o + 4, o + 1, o + 5, o + 4); } }
     const geo = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(new Float32Array(A), 8); geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 3)); geo.setIndex(I); const pad = new THREE.Mesh(geo, M.asphalt); pad.receiveShadow = true; g.add(pad); addDeck(A);
     const yAt = d => { const i = surf.findIndex(q => q[0] >= d); return i < 0 ? surf.at(-1)[1] : surf[i][1]; };
-    const X = { name: site.name, x: (hit[0].x + hit.at(-1).x) / 2, z: (hit[0].z + hit.at(-1).z) / 2, y: hit[0].y, ri: site.ri, pos: 1, on: 0, off: 9, sig: { st: [0] }, booms: [], lamps: [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0x2a0505, toneMapped: false })), runs: [], blink: 0, downs: 0 }; X.dir = at((d0 + d1) / 2);
+    const X = { g, name: site.name, x: (hit[0].x + hit.at(-1).x) / 2, z: (hit[0].z + hit.at(-1).z) / 2, y: hit[0].y, ri: site.ri, pos: 1, on: 0, off: 9, sig: { st: [0] }, booms: [], lamps: [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0x2a0505, toneMapped: false })), runs: [], blink: 0, downs: 0 }; X.dir = at((d0 + d1) / 2);
     X.approaches = (rd.ow ? [1] : [1, -1]).map(dir => {
       const stop = dir > 0 ? d0 - m0 - 3.4 : d1 + m0 + 3.4, q = at(stop + dir * 1.2), T = new THREE.Vector3(q.tx * dir, 0, q.tz * dir), L = new THREE.Vector3(T.z, 0, -T.x), Z = T.clone().negate(), o = new THREE.Group(), y = yAt(stop + dir * 1.2), reach = w + 0.7;
       o.matrixAutoUpdate = false; o.matrix.makeBasis(L.clone().negate(), new THREE.Vector3(0, 1, 0), Z).setPosition(q.x + L.x * (w / 2 + 0.75), y, q.z + L.z * (w / 2 + 0.75)); g.add(o);      // local x = across the road, z = towards the driver
@@ -81,7 +81,9 @@ export function buildCrossings(scene, S, APP) {
   let ready = false;
   function update(dt) {
     if (!APP.sim) return; if (!ready) { ready = true; for (const X of list) X.find(); }      // the lines are laid after the roads
+    const cp = APP.camera?.position;
     for (const X of list) {
+      if (cp) { const v = Math.hypot(cp.x - X.x, cp.y - X.y, cp.z - X.z) < 1100; if (X.g.visible !== v) X.g.visible = v; }      // the posts, lamps and booms are too small to see from further away
       X.shunt?.update(dt); const b = busy(X); if (b) { if (!X.on) X.downs++; X.on += dt; X.off = 0; } else { X.off += dt; if (X.off > 2) X.on = 0; }
       const shut = X.on > 0; if (shut) { if (X.on > 3.5) X.pos = Math.max(0, X.pos - dt / 6); } else X.pos = Math.min(1, X.pos + dt / 5);
       const active = shut || X.pos < 1; X.sig.st[0] = !active ? 0 : shut && X.on < 2 && X.pos >= 1 ? 1 : 2; X.blink += dt; const f = Math.floor(X.blink * 1.8) % 2, k = X.pos * X.pos * (3 - 2 * X.pos);

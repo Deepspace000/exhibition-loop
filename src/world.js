@@ -12,6 +12,7 @@ import { pick, settle, soften, slim } from './device.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { prepTip } from './tip.js';
 import { prepArts } from './arts.js';
+import { prepBusway } from './busway.js';
 import { prepMarks } from './localmarks.js';
 import { prepBay } from './bayside.js';
 import { prepNorth } from './northside.js';
@@ -351,11 +352,13 @@ function buildRoads(scene, S) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
       let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
       if (i) d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (!foot) gap = junctionGap(r, d);
+      // a street lies on the ground at both of its edges, so it tilts with a slope and meets the kerb and the footpath on either side. Where the ground between the edges bulges, both edges go up by the same amount.
+      let up = 0; if (!r.tn && !r.br) { const px = pts[i][0], pz = pts[i][1], eA = hAt(px + tz * hw, pz - tx * hw), eB = hAt(px - tz * hw, pz + tx * hw); for (const f of [0.25, 0.5, 0.75]) up = Math.max(up, hAt(px - tz * hw * (2 * f - 1), pz + tx * hw * (2 * f - 1)) - (eB * f + eA * (1 - f))); }
       for (const s of [-1, 1]) {
         const x = pts[i][0] - tz * hw * s, z = pts[i][1] + tx * hw * s;
         let y;
         if (r.tn) y = YL[i] + 0.4; else if (r.br) { y = Math.max(YL[i], r.hy || r.vy ? hAt(pts[i][0], pts[i][1]) : hAt(x, z)) + 0.5; }
-        else y = Math.max(hAt(x, z), hAt(pts[i][0], pts[i][1]), YL ? YL[i] : -99) + lift;
+        else y = Math.max(hAt(x, z) + up, YL ? YL[i] : -99) + lift;
         grp.push(x, y, z, 0, 1, 0, s < 0 ? 0 : 1, d / 12); if (!foot) grp.ex.push(hw, code, gap, hw * s, d);
         if (!r.br && !r.tn && (YL || !PATH.has(r.k))) sk[s < 0 ? 0 : 1].push([x, y, z, hAt(x, z), tz * -s, tx * s]);
       }
@@ -407,7 +410,7 @@ export async function buildWorld(scene) {
   { const T = TERMINALS.map(t => [(t[2] - 153.027) * 98782.386, -(t[1] + 27.455) * 110750]);      // the ferry terminals have their own pontoons and bridges: end the mapped walkways at the bank
     for (const r of S.roads) if (/footway|path|steps|pedestrian/.test(r.k) && r.p.some(q => T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 60))) { const wet = r.p.map(q => hAt(q[0], q[1]) < 0.45 && T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 75)); if (!wet.includes(true)) continue; let a = 0, b = r.p.length; while (a < b && wet[a]) a++; while (b > a && wet[b - 1]) b--; if (b - a < 2) { r.layer = -1; delete r.br; } else if (!r.br) { if (Array.isArray(r.vy) && r.vy.length === r.p.length) r.vy = r.vy.slice(a, b); if (!r.vy || Array.isArray(r.vy)) r.p = r.p.slice(a, b); } } }
 
-  prepMarks(S); prepBay(S); prepNorth(S); prepPeninsula(S); prepHospital(S); prepHarbour(S); prepTerminals(S); prepCBD(S); levelStory(S); prepareCrossings(S); widen(S); prepareStreets(S, st); prepIslands(S); planFronts(S); prepSeaside(S); lowerWater(S); groundSeaside(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
+  prepBusway(S); prepMarks(S); prepBay(S); prepNorth(S); prepPeninsula(S); prepHospital(S); prepHarbour(S); prepTerminals(S); prepCBD(S); levelStory(S); prepareCrossings(S); widen(S); prepareStreets(S, st); prepIslands(S); planFronts(S); prepSeaside(S); lowerWater(S); groundSeaside(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
   const terrain = buildTerrain(scene, S);      // the ground of the lines outside the city: farground.js
   buildWater(scene, S);
   buildRoads(scene, S); squareMaker(sc => buildRoads(sc, S));

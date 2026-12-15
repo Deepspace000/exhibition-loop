@@ -1,14 +1,14 @@
 // Buildings and sights on the southern tip: Parliament House, Old Government House, Riverstage, South Bank, the jetties and the old ship.
 import { TERMINALS } from './boats.js';
 import { hAt, inMap, rng, resample } from './world.js';
-import { clamp, mix, area, ccw, inPoly, grow, tidy } from './tipkit.js';
+import { clamp, mix, area, ccw, inPoly, grow, tidy, Kit } from './tipkit.js';
 
 const STEEL = 0xdcdfde, DARK = 0x1b2026;
 const floorOf = p => { let lo = 1e9, hi = -1e9; for (const q of p) { const h = hAt(q[0], q[1]); lo = Math.min(lo, h); hi = Math.max(hi, h); } return [lo, hi]; };
 const mid = p => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
 const edgeGap = (p, x, z) => { let m = 1e9; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], dx = b[0] - a[0], dz = b[1] - a[1], k = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); m = Math.min(m, Math.hypot(a[0] + dx * k - x, a[1] + dz * k - z)); } return m; };
 
-export function buildTipLand(S, own, { K, F, win, lamp, neon, fine }) {
+export function buildTipLand(S, own, { K, F, win, lamp, neon, fine, spin = {} }) {
   // a row of arches along every long side, in front of dark windows
   function arcade(poly, y0, h, bay, col) {
     const p = ccw(poly), n = p.length, SH = 0xa8946f;
@@ -65,11 +65,15 @@ export function buildTipLand(S, own, { K, F, win, lamp, neon, fine }) {
     K.box(...P(0, 1.6, -9), 26, 9, 0.6, yaw, 0x2a2d30); for (let u = -12; u <= 12; u += 4) lamp.box(...P(u, 11.4, 10), 0.8, 0.3, 0.8, yaw, 0xffffff);
   }
 
-  if (inMap(-612, 2218)) {        // the Wheel of Brisbane: 60 m high, 42 cabins
-    const x = -606, z = 2214, y = hAt(x, z) + 33, yaw = 0.98, c = Math.cos(yaw), s = Math.sin(yaw), P = (a, r, o) => [x + Math.cos(a) * r * c + o * s, y + Math.sin(a) * r, z - Math.cos(a) * r * s + o * c], N = 42, A = i => i / N * 6.28319;
-    for (const o of [-1.3, 1.3]) { const ring = r => Array.from({ length: N + 1 }, (_, i) => P(A(i), r, o)); K.tube(ring(28.6), 0.28, 5, STEEL); F.tube(ring(26.6), 0.16, 4, STEEL); neon.tube(ring(28.6), 0.31, 3, 0xffffff); for (let i = 0; i < N; i++) { if (i % 2) F.tube([P(A(i), 1, o), P(A(i), 28.6, o)], 0.07, 3, STEEL); F.tube([P(A(i), 26.6, o), P(A(i + 0.5), 28.6, o)], 0.08, 3, STEEL); } }
-    for (let i = 0; i < N; i++) { const q = P(A(i), 30, 0); K.box(q[0], q[1] - 1.5, q[2], 1.9, 2.1, 2.1, yaw, i % 2 ? 0x2c3440 : 0xe8ebec); } K.tube([P(0, 0, -4), P(0, 0, 4)], 1.1, 10, STEEL);
-    for (const o of [-1, 1]) for (const u of [-1, 1]) K.tube([P(0, 0, o * 3.4), [x + u * 13 * c + o * 8 * s, y - 33.5, z - u * 13 * s + o * 8 * c]], 0.7, 8, STEEL); K.box(x, y - 33.6, z, 22, 1.5, 12, yaw, 0xd5d8d8);
+  if (inMap(-603, 2240)) {        // the Wheel of Brisbane: 60 m high, 42 cabins. It stands along the river beside its ticket office, over its two boarding roofs, and turns (tip.js).
+    const x = -603, z = 2240.5, y = hAt(x, z) + 33, yaw = -0.748, c = Math.cos(yaw), s = Math.sin(yaw), N = 42, A = i => i / N * 6.28319;
+    const P = (a, r, o) => [Math.cos(a) * r, Math.sin(a) * r, o], G = (u, h, o) => [x + u * c + o * s, y + h, z - u * s + o * c];      // P: in the wheel's own measure, from the hub; G: on the ground
+    const wK = new Kit(), wF = new Kit(), wN = new Kit(), cab = new Kit();
+    for (const o of [-1.3, 1.3]) { const ring = r => Array.from({ length: N + 1 }, (_, i) => P(A(i), r, o)); wK.tube(ring(28.6), 0.28, 5, STEEL); wF.tube(ring(26.6), 0.16, 4, STEEL); wN.tube(ring(28.6), 0.31, 3, 0xffffff); for (let i = 0; i < N; i++) { if (i % 2) wF.tube([P(A(i), 1, o), P(A(i), 28.6, o)], 0.07, 3, STEEL); wF.tube([P(A(i), 26.6, o), P(A(i + 0.5), 28.6, o)], 0.08, 3, STEEL); } }
+    for (let i = 0; i < N; i++) wF.tube([P(A(i), 28.6, -1.3), P(A(i), 30, 0), P(A(i), 28.6, 1.3)], 0.09, 3, STEEL);      // the bracket each cabin hangs from
+    wK.tube([P(0, 0, -4), P(0, 0, 4)], 1.1, 10, STEEL); cab.box(0, -2.3, 0, 1.9, 2.1, 2.1, 0, 0xffffff); cab.tube([[0, 0, 0], [0, -0.25, 0]], 0.12, 4, 0xffffff);
+    for (const o of [-1, 1]) for (const u of [-1, 1]) K.tube([G(0, 0, o * 3.6), G(u * 13, -33.5, o * 5.5)], 0.7, 8, STEEL); for (const u of [-1, 1]) K.box(...G(u * 13, -33.6, 0), 3.2, 1.5, 13.5, yaw, 0xd5d8d8);
+    spin.wheel = { K: wK, F: wF, neon: wN, cab, at: [x, y, z], yaw, N, R: 30 };
   }
   if (own.pagoda) {      // Nepalese Peace Pagoda
     const [cx, cz] = mid(own.pagoda.p.slice(0, 4)), y = hAt(cx, cz), yaw = 0.24, c = Math.cos(yaw), s = Math.sin(yaw), at = (u, v) => [cx + u * c + v * s, cz - u * s + v * c], sq = w => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => at(u * w / 2, v * w / 2)); K.box(cx, y - 1, cz, 10, 1.7, 10, yaw, 0xa9572e);

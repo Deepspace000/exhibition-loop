@@ -456,8 +456,9 @@ export function makeTrain(type, units) {   // units: [{set: 745}] for NGR, two 3
     },
     setDoors(side, a) {          // side: +1 / -1 = the car's local +x / -x side, 0 = none; a: 0 shut .. 1 open
       const e = a * a * (3 - 2 * a), out = Math.min(1, a * 5);
-      for (const c of cars) for (const sd of [-1, 1]) { const on = side && sd === (c.flip ? -side : side) ? 1 : 0; for (const d of [-1, 1]) { const m = c.leaves[sd][d]; m.position.z = d * 0.75 * e * on; m.position.x = sd * 0.05 * out * on; } }
+      for (const c of cars) for (const sd of [-1, 1]) { const on = side && sd === (c.flip ? -side : side) ? 1 : 0; for (const d of [-1, 1]) { const m = c.leaves[sd][d]; m.position.z = d * 0.75 * e * on; m.position.x = sd * 0.05 * out * on; m.updateMatrix(); } }
     },
     setNight(night) { const b = cabs[0].beam; b.visible = night > 0.05 && cars[0].obj.visible; b.material.opacity = 0.55 * night; } };
+  for (const c of cars) c.obj.traverse(q => { if (q !== c.obj) { q.updateMatrix(); q.matrixAutoUpdate = false; } });      // the parts of a car do not move in it (the doors are updated by hand): nothing to work out every frame
   return train;
 }

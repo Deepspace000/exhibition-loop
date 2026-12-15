@@ -69,7 +69,7 @@ export function buildPlanes(scene, J, airport) {
     const [D, u] = when(minutes, day), now = out.now; now.length = 0; if (D !== lastDay) { lastDay = D; for (const b of airport.bridges.list) if (b.stand >= 0) airport.bridges.dock(b.stand, null, 0, 0); }
     for (const p of D.list) { const s = state(p, u); if (s) { s.d = Math.hypot(s.x - cam.position.x, s.y - cam.position.y, s.z - cam.position.z); now.push(s); } }
     if (out.tour) { const s = out.tour; s.d = Math.hypot(s.x - cam.position.x, s.y - cam.position.y, s.z - cam.position.z); now.push(s); }      // the flight around the region that a visitor sits in
-    for (const L of looks.values()) { L.used = 0; for (const k in L.sets) for (const m of L.sets[k]) m.count = 0; }
+    for (const L of looks.values()) { L.used = 0; for (const k in L.sets) for (const m of L.sets[k]) { m.visible = m.count > 0; m.count = 0; } }      // a shape no plane used in the last picture is not sent to the card
     now.sort((a, b) => a.d - b.d); let nl = 0, near = 0; const light = (L, n, r, g, b) => { const o = L.mark[n]; if (!o || nl >= ML) return; w.copy(o).applyMatrix4(M); w.toArray(lp, nl * 3); lc[nl * 3] = r; lc[nl * 3 + 1] = g; lc[nl * 3 + 2] = b; nl++; };
     const docked = new Set();
     for (const s of now) {

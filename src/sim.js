@@ -150,13 +150,15 @@ export async function initSim(APP) {
     };
     const place = (b, text, round, off0, hgt) => {
       const off = beside(b, off0, round ? 0.4 : 0.26); if (off === null) return;        // no room between the tracks here
-      const key = text + round, m = tex[key] || (tex[key] = mk(text, round)), [x, z] = left(b, off), grp = new THREE.Group();
-      const face = new THREE.Mesh(round ? disc : new THREE.PlaneGeometry(0.5, 0.5), m); face.position.y = hgt; grp.add(face);
-      if (!b.tun) { const p = new THREE.Mesh(postG, pm); p.scale.y = hgt / 2.4; p.position.set(0, hgt / 2 - 0.3, -0.03); grp.add(p); }
-      grp.position.set(x, b.y - 0.2, z); grp.rotation.y = Math.atan2(-b.hx, -b.hz); scene.add(grp);
+      const key = text + round, m = tex[key] || (tex[key] = mk(text, round)), [x, z] = left(b, off), ry = Math.atan2(-b.hx, -b.hz), y = b.y - 0.2;
+      (faces[key] ||= { m, round, at: [] }).at.push([x, y + hgt, z, ry, 1]);
+      if (!b.tun) posts.push([x - 0.03 * Math.sin(ry), y + hgt / 2 - 0.3, z - 0.03 * Math.cos(ry), ry, hgt / 2.4]);
     };
+    const faces = {}, posts = [], sq = new THREE.PlaneGeometry(0.5, 0.5), M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), UPY = new THREE.Vector3(0, 1, 0), P4 = new THREE.Vector3(), S4 = new THREE.Vector3();
+    const many = (geo, mat, at) => { if (!at.length) return; const im = new THREE.InstancedMesh(geo, mat, at.length); at.forEach(([x, y, z, ry, sy], i) => im.setMatrixAt(i, M4.compose(P4.set(x, y, z), Q4.setFromAxisAngle(UPY, ry), S4.set(1, sy, 1)))); im.name = 'rail-boards'; im.matrixAutoUpdate = false; im.frustumCulled = false; scene.add(im); };
     for (const b of S.boards) place(b, String(b.v), true, b.tun ? 1.85 : 2.5, b.tun ? 2.3 : 2.6);
     for (const b of S.stopmarks) place(b, b.t, false, 2.0, 2.9);
+    for (const k in faces) many(faces[k].round ? disc : sq, faces[k].m, faces[k].at); many(postG, pm, posts);
   }
 
   // ------------------------------------------------------------ trains
@@ -375,7 +377,7 @@ export async function initSim(APP) {
     el.style.left = ((v3.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - v3.y) / 2 * innerHeight) + 'px';
     el.style.pointerEvents = onclick ? 'auto' : 'none'; el.style.cursor = onclick ? 'pointer' : ''; el.onclick = onclick || null;
   }
-  const stations = [['Indooroopilly', 'ID2'], ['Taringa', 'TA2'], ['Toowong', 'TW2'], ['Auchenflower', 'AU2'], ['Milton', 'MI2'], ['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1'], ['South Brisbane', 'SBE2'], ['South Bank', 'SBK2'], ['Albion', 'AL2'], ['Wooloowin', 'WO2'], ['Eagle Junction', 'EJ2'], ['Clayfield', 'CF1'], ['Hendra', 'HD1'], ['Ascot', 'AS1'], ['Doomben', 'DO1'], ['Toombul', 'TO2'], ['Nundah', 'NU2'], ['International Airport', 'IN2'], ['Domestic Airport', 'DM2'], ['Northgate', 'NG2'], ['Virginia', 'VI3'], ['Sunshine', 'SU3'], ['Geebung', 'GE3'], ['Zillmere', 'ZI3'], ['Carseldine', 'CD3'], ['Bald Hills', 'BLH3'], ['Strathpine', 'ST3'], ['Bray Park', 'BR3'], ['Lawnton', 'LA3'], ['Petrie', 'PE2'], ['Kallangur', 'KA2'], ['Murrumba Downs', 'MU2'], ['Mango Hill', 'MH2'], ['Mango Hill East', 'ME2'], ['Rothwell', 'RO2'], ['Kippa-Ring', 'KI2'], ['Bindha', 'BD2'], ['Banyo', 'BY2'], ['Nudgee', 'ND2'], ['Boondall', 'BL2'], ['North Boondall', 'NB2'], ['Deagon', 'DG2'], ['Sandgate', 'SG1'], ['Shorncliffe', 'SC1']].map(([n, k]) => {
+  const stations = [['Darra', 'DA4'], ['Oxley', 'OX3'], ['Corinda', 'CQ4'], ['Sherwood', 'SW2'], ['Graceville', 'GV2'], ['Chelmer', 'CM2'], ['Indooroopilly', 'ID2'], ['Taringa', 'TA2'], ['Toowong', 'TW2'], ['Auchenflower', 'AU2'], ['Milton', 'MI2'], ['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1'], ['South Brisbane', 'SBE2'], ['South Bank', 'SBK2'], ['Albion', 'AL2'], ['Wooloowin', 'WO2'], ['Eagle Junction', 'EJ2'], ['Clayfield', 'CF1'], ['Hendra', 'HD1'], ['Ascot', 'AS1'], ['Doomben', 'DO1'], ['Toombul', 'TO2'], ['Nundah', 'NU2'], ['International Airport', 'IN2'], ['Domestic Airport', 'DM2'], ['Northgate', 'NG2'], ['Virginia', 'VI3'], ['Sunshine', 'SU3'], ['Geebung', 'GE3'], ['Zillmere', 'ZI3'], ['Carseldine', 'CD3'], ['Bald Hills', 'BLH3'], ['Strathpine', 'ST3'], ['Bray Park', 'BR3'], ['Lawnton', 'LA3'], ['Petrie', 'PE2'], ['Kallangur', 'KA2'], ['Murrumba Downs', 'MU2'], ['Mango Hill', 'MH2'], ['Mango Hill East', 'ME2'], ['Rothwell', 'RO2'], ['Kippa-Ring', 'KI2'], ['Bindha', 'BD2'], ['Banyo', 'BY2'], ['Nudgee', 'ND2'], ['Boondall', 'BL2'], ['North Boondall', 'NB2'], ['Deagon', 'DG2'], ['Sandgate', 'SG1'], ['Shorncliffe', 'SC1']].map(([n, k]) => {
     for (const R of Object.values(sim.routes)) { const s = R.stops.find(s => s.st + s.plat === k); if (s) { const p = R.pos(s.d - 70, new THREE.Vector3()); return { n, p }; } }
   }).filter(Boolean);
   sim.stations = stations;
