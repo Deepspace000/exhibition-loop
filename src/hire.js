@@ -1,8 +1,10 @@
 // Hire scooters in the inner city: parked in small groups on the footpaths, some being ridden, and one that you can ride yourself.
 // On foot: go up to a scooter and press Enter. Riding: W A S D or the arrow keys, Shift goes faster, V changes the view, Enter gets off.
 import * as THREE from 'three';
+import { extraGround } from './extraground.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hAt, inMap, resample } from './world.js';
+import { hAt as hAt0, inMap as inMap0, resample } from './world.js';
+let EXT = null; const hAt = (x, z) => EXT?.(x, z) ?? hAt0(x, z), inMap = (x, z, pad) => inMap0(x, z, pad) || (EXT?.(x, z) ?? null) !== null;      // Mount Coot-tha's own ground counts too
 import { Folk, makeLook, POSE } from './people.js';
 import { pick } from './device.js';
 
@@ -17,6 +19,7 @@ function shapes(colour) {
 }
 
 export function buildHire(APP, popular = []) {
+  EXT = extraGround(APP);
   const { scene, camera, hooks, controls, env, world } = APP, S = world.S, V = APP.views, W = V.walker, X = APP.ride, r = rng(4711), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 }), SH = COL.map(shapes);
   const H = APP.hire = { parked: [], riders: [] };
   // ---- parked cars are solid

@@ -1,6 +1,7 @@
 // The main panel: a section each for trains, automobiles, planes and roaming, then the big GO TO button.
 // The menus that pop out beside the panel show a picture of every vehicle (icons/rides.webp).
 import { inMap } from './world.js';
+import { extraGround } from './extraground.js';
 import { landAt, region } from './region.js';
 import { SEATS } from './dash.js';
 import { COLS, ROWS, PICS } from './ridepics.js';
@@ -21,7 +22,7 @@ export function buildDock(APP) {
   const pic = id => { const m = ISLE.findIndex(k => k[0] === id); if (m >= 0) return `<i class="dk-pic" style="background-image:url(icons/island.webp?v=${window.BTEL_V || ''});background-size:100% ${ISLE.length * 100}%;background-position:0 ${m / (ISLE.length - 1) * 100}%"></i>`; const i = PICS.indexOf(id); return `<i class="dk-pic" style="background-image:url(${src});background-size:${COLS * 100}% ${ROWS * 100}%;background-position:${(i % COLS) / (COLS - 1) * 100}% ${(i / COLS | 0) / (ROWS - 1) * 100}%"></i>`; };
   const take = re => [...box.querySelectorAll('button')].find(b => re.test(b.textContent));
   // ---- every place that GO TO offers: the stations and suburbs of the whole region, and the places people visit
-  const J = region.data, lines = J?.lines || [], clean = s => s.replace(/ (railway )?station$/i, ''), isle = (x, z) => islandGap(x, z) === 0, port = (x, z) => portGap(x, z) === 0, built = (x, z) => inMap(x, z, 10), real = new Map(sim.stations.map(s => [clean(s.n), s]));
+  const J = region.data, lines = J?.lines || [], clean = s => s.replace(/ (railway )?station$/i, ''), isle = (x, z) => islandGap(x, z) === 0, port = (x, z) => portGap(x, z) === 0, xg = extraGround(APP), built = (x, z) => inMap(x, z, 10) || xg(x, z) !== null, real = new Map(sim.stations.map(s => [clean(s.n), s]));
   const ALL = []; for (const [n, x, z, L] of J?.stations || []) { const s = real.get(clean(n)); ALL.push({ k: 's', n: clean(n), x: s ? s.p.x : x, z: s ? s.p.z : z, y: s ? s.p.y + 2 : null, L, d: s ? 170 : 2200, on: !!s }); real.delete(clean(n)); }
   for (const [n, s] of real) ALL.push({ k: 's', n, x: s.p.x, z: s.p.z, y: s.p.y + 2, L: [], d: 170, on: true });
   for (const [n, x, z, ha, L] of J?.suburbs || P.subs.map(q => [q[0], q[1], q[2], 200, []])) { const on = built(x, z) || isle(x, z) || n === 'Port of Brisbane'; ALL.push({ k: 'u', n, x, z, L, on, d: built(x, z) ? 480 : on ? 900 : Math.max(2200, Math.min(9000, Math.sqrt(ha * 1e4) * 1.2)) }); }
@@ -46,7 +47,7 @@ export function buildDock(APP) {
   function go(o) {
     const m = mode(), far = !built(o.x, o.z), on = isle(o.x, o.z); if (on && m.k === 'foot') { X.isleWalk(o.x, o.z + (o.k === 'p' ? 45 : 0), 0); return; } if (on && m.k === 'isle') { X.keep = X.mode; X.isle(m.id, { x: o.x, z: o.z }); return; } if (m.k === 'plane') { X.keep = X.mode; X.fly(m.id, { x: o.x, z: o.z, name: o.n }); return; }
     if (on && m.k !== 'camera') { spot(o.x, o.z); P.fly(o.x, o.z, o.d, o.dir ?? 0); toast(`You are at ${o.n} on Moreton Island with the free camera. For its 4WDs, boats and planes, press Choose a vehicle.`, 7000); return; }
-    if (m.k === 'isle') { X.stop(); P.fly(o.x, o.z, o.d, 0); return; } if (port(o.x, o.z) && m.k !== 'camera') { spot(o.x, o.z); P.fly(o.x, o.z, o.d, o.dir ?? 20); toast(`You are at ${o.n} with the free camera. You cannot walk or drive there yet.`, 6000); return; } if (far && m.k !== 'camera') { P.fly(o.x, o.z, o.d, 0); toast(`${o.n} is only on the map so far, without streets or trains. You are there with the free camera. A plane can fly there.`, 7000); return; }
+    if (m.k === 'isle') { X.stop(); P.fly(o.x, o.z, o.d, 0); return; } if ((port(o.x, o.z) || xg(o.x, o.z) !== null) && m.k !== 'camera' && m.k !== 'foot' && m.k !== 'scooter') { spot(o.x, o.z); P.fly(o.x, o.z, o.d, o.dir ?? 20); toast(`You are at ${o.n} with the free camera. You can walk or ride a scooter there, but not drive yet.`, 6000); return; } if (far && m.k !== 'camera') { P.fly(o.x, o.z, o.d, 0); toast(`${o.n} is only on the map so far, without streets or trains. You are there with the free camera. A plane can fly there.`, 7000); return; }
     if (m.k === 'car') { X.keep = X.mode; if (X.sit(m.id, { x: o.x, z: o.z })) toast(`The ${m.n.toLowerCase()} is now in ${o.n}.`); }
     else if (m.k === 'foot') foot(o.x, o.z); else if (m.k === 'scooter') scooter(o.x, o.z);
     else if (m.k === 'train') { const r = train(o.x, o.z); if (r) toast(r[1] < 60 ? `This train is at ${clean(r[0].n)}.` : `This is the next train to stop at ${clean(r[0].n)}. It is ${(r[1] / 1000).toFixed(1)} km away.`, 6000); else { P.fly(o.x, o.z, o.d, o.dir ?? 20, o.y ?? null); toast('No train is on its way there at the moment. You are there with the free camera.'); } }

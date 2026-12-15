@@ -1,5 +1,5 @@
 {
- "version": "0.34.0",
+ "version": "0.34.1",
  "shell": 1,
  "files": {
   "coottha/MtCoottha.js": {
@@ -403,8 +403,8 @@
    "sha256": "d2562029edfa34d44583f1e9e60a4bc22d4d8627bf73256c7b786954a6c89bea"
   },
   "index.html": {
-   "size": 11781,
-   "sha256": "be7ee7bddf7b6dc1a89506f89a13d419004699ee2c4b92f52082069c687004f6"
+   "size": 11836,
+   "sha256": "a26c547a00cdda80896ead704cd93e69247bfa6f67da0e14eb7f5bf1fc587457"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -2155,8 +2155,8 @@
    "sha256": "77c0c667dfe1830750dc61d1d3229cb6cad5bbd03460575177dc625804a66d07"
   },
   "src/dock.js": {
-   "size": 17710,
-   "sha256": "979753d9e3646a667749a60b81a1ae9ddc9d5aaea73a2aa176eaf1ad88e8ffed"
+   "size": 17889,
+   "sha256": "459c4102279c56e9c8cbf68d24f6d1fc1f7ca55faf5fdd2cb47b6b362a738b55"
   },
   "src/ducks.js": {
    "size": 11184,
@@ -2165,6 +2165,10 @@
   "src/escalators.js": {
    "size": 17436,
    "sha256": "9c38e99389bf568ed919e09d81fd54164ae27e37e260e3159c9a354e88bebc78"
+  },
+  "src/extraground.js": {
+   "size": 545,
+   "sha256": "94165d0431eeec276a2dffdeac5e2fcbb90058d83ca6972065324843aa9758e0"
   },
   "src/extras.js": {
    "size": 19655,
@@ -2223,8 +2227,8 @@
    "sha256": "08d0c41b9a2a7c77eccabeb3767099a9bd8cbe366060ea448f12884b5dfc55b1"
   },
   "src/hire.js": {
-   "size": 17672,
-   "sha256": "391518f5fdd44b03ae58ddbeff7fb078b557bfb251b13e860930df6c6931d83b"
+   "size": 17952,
+   "sha256": "1d9c675c0841955da074afe650386bc8552bf17a4947bf0946b2db27056b6773"
   },
   "src/hospital.js": {
    "size": 11621,
@@ -2523,8 +2527,8 @@
    "sha256": "256d71b7f6a29c6a3258999677a775ca68e493d4b07e6d2f47cd144bff819677"
   },
   "src/walkfree.js": {
-   "size": 9206,
-   "sha256": "24a9ae6f75c643c97c0f75eceab9902c7604f547af6b243d57c179ae0612983f"
+   "size": 9733,
+   "sha256": "d5fdf9bbac1a70824570fec46809fe7f7542e1947d2647fa132228723edf2a8b"
   },
   "src/weather.js": {
    "size": 24980,

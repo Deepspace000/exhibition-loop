@@ -1,11 +1,15 @@
 // Walking outside: streets, parks, bridges, platforms and the railway itself. Used by the "Walk freely" view and when leaving a train on foot.
 import * as THREE from 'three';
-import { hAt, inMap, deckAt, resample } from './world.js';
+import { extraGround } from './extraground.js';
+import { hAt as hAt0, inMap as inMap0, deckAt, resample } from './world.js';
+// Mount Coot-tha stands on its own ground (coottha.js): there its height counts, and it is ground to walk on like the built suburbs.
+let EXT = null; const hAt = (x, z) => EXT?.(x, z) ?? hAt0(x, z), inMap = (x, z, pad) => inMap0(x, z, pad) || (EXT?.(x, z) ?? null) !== null;
 
 const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 const edge = (p, x, z) => { let d = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0; d = Math.min(d, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return d; };
 
 export function buildWalk(APP) {
+  EXT = extraGround(APP);
   const { world, sim } = APP, S = world.S, EYE = 1.64, STEP = 1.25, v = new THREE.Vector3(), q = new THREE.Vector3();
   const W = { x: 0, y: 0, z: 0, vx: 0, vz: 0, fall: 0, bob: 0, on: false, under: false, line: null };
   // ---- buildings, platforms and tunnel floors in a coarse grid
@@ -34,6 +38,7 @@ export function buildWalk(APP) {
   // ---- places to start from
   let streets = null, plats = null;
   const street = (x, z) => {
+    { const e = EXT(x, z); if (e !== null) return { x, z, y: e + 0.1, d: 0 }; }      // on the mountain: start where you are (its roads are part of its ground)
     if (!streets) { streets = []; for (const r of S.roads) if (/^(primary|secondary|tertiary|residential|unclassified|living_street|pedestrian)$/.test(r.k) && !r.br && !(r.layer < 0)) { const P = resample(r.p, 6); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l, o = r.k === 'pedestrian' ? 0 : r.w / 2 + 1.4; for (const s of o ? [1, -1] : [1]) streets.push([a[0] + tz * o * s, a[1] - tx * o * s, tx, tz]); } } }
     let best = null, bd = 1e9; for (const s of streets) { const d = Math.hypot(s[0] - x, s[1] - z); if (d >= bd) continue; const g = hAt(s[0], s[1]); if (g < 0.9 || wall(s[0], g, s[1]) || S.rails.some(r => r.kind !== 'tunnel' && r.pts.some(p => Math.hypot(p.x - s[0], p.z - s[1]) < 4))) continue; bd = d; best = { x: s[0], z: s[1], y: g + 0.1, tx: s[2], tz: s[3], d }; } return best;
   };
