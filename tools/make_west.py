@@ -97,6 +97,10 @@ def clear(W):      # True for the faces that stay
 gone = 0
 # Milton: how far the game's ground lies above the model's own (the city map east of x = -1876.87, the rebuilt section west of it), smoothed, so that buildings stand on the ground they are drawn on
 LIFT = None
+def incity(x, z):      # the old city map: its square north of z 2104.25 and, south of that, only the South Brisbane tip. Mirrors inMap in src/world.js.
+    import shapely
+    m = incity.m = getattr(incity, 'm', None) or json.load(open('data/scene.json', encoding='utf8'))['meta']; x = np.asarray(x, float); z = np.asarray(z, float); box = (x > m['xmin']) & (x < m['xmax']) & (z > m['zmin'])
+    return box & ((z < m['edge']) | shapely.contains_xy(shapely.Polygon(m['tip']), x, z))
 if os.path.exists('data/linesrc/milton.json'):
     import base64
     from scipy.ndimage import gaussian_filter, map_coordinates
@@ -108,10 +112,10 @@ if os.path.exists('data/linesrc/milton.json'):
         return o
     LIFTS = {}
     for sn in EAST:
-      ax, az = SUB[sn]; gx, gz = np.meshgrid(np.arange(ax - 1200, ax + 1200, 5.), np.arange(az - 1200, az + 1200, 5.)); ag = ground[sn](gx, gz); dl = np.where(np.isnan(ag), np.nan, gameh(gx, gz) - ag)
+      ax, az = SUB[sn]; gx, gz = np.meshgrid(np.arange(ax - 1200, ax + 1200, 5.), np.arange(az - 1200, az + 1200, 5.)); ag = ground[sn](gx, gz); gh_ = gameh(gx, gz); wet = gh_ < .25; dl = np.where(np.isnan(ag) | wet, np.nan, gh_ - ag)      # wet: the game's river
       print(sn + ': game ground less model ground, metres', np.nanpercentile(dl, [1, 10, 50, 90, 99]).round(2), 'east of the city edge', np.nanpercentile(dl[gx >= -1876.865], [1, 10, 50, 90, 99]).round(2))
       ok = ~np.isnan(dl); w = gaussian_filter(ok.astype(float), 2); dl = np.where(w > .05, gaussian_filter(np.where(ok, dl, 0), 2) / np.maximum(w, 1e-6), 0)
-      dl = np.where(np.isnan(ag) | (ag < .6), 0, dl)      # what stands in the river (ferry terminals, piers) keeps its height: the water is at 0 in both
+      dl = np.where(wet, 0, dl); print(sn + ': low land (model ground under 0.6 m) that is not river in the game, cells', int((~wet & (ag < .6)).sum()))      # what stands in the river (ferry terminals, piers) keeps its height: the water is at 0 in both
       LIFTS[sn] = (lambda dl, x0, z0: lambda x, z: map_coordinates(dl, [(z - z0) / 5, (x - x0) / 5], order=1, mode='nearest'))(dl, gx[0, 0], gz[0, 0])
     LIFT = LIFTS
 def kinds(C, T):      # glass: dark and upright
@@ -130,7 +134,7 @@ for s, at in SUB.items():
             W = world(T.reshape(-1, 3), at)
             rel = np.zeros(len(W) // 3, bool)
             if s in EAST and LIFT:      # south of the old city map (z > 3115.75) and east of the section there is only the plain ground of the region: pieces there are kept as heights over the model's ground, and the game stands them on its own ground when it loads them
-                md = W.reshape(-1, 3, 3).mean(1); rel = (md[:, 0] >= -1876.865) & (md[:, 2] > 3115.75); rv = np.repeat(rel, 3); g_ = ground[s](W[rv, 0], W[rv, 2]); W[rv, 1] -= np.where(np.isnan(g_), 0, g_); W[~rv, 1] += LIFT[s](W[~rv, 0], W[~rv, 2])
+                md = W.reshape(-1, 3, 3).mean(1); rel = (md[:, 0] >= -1876.865) & ~incity(md[:, 0], md[:, 2]); rv = np.repeat(rel, 3); g_ = ground[s](W[rv, 0], W[rv, 2]); W[rv, 1] -= np.where(np.isnan(g_), 0, g_); W[~rv, 1] += LIFT[s](W[~rv, 0], W[~rv, 2])
             W = W.reshape(-1, 3, 3); ok_ = clear(W); gone += int((~ok_).sum()); W, c, k, ar, rel = W[ok_], c[ok_], k[ok_], ar[ok_], rel[ok_]; lamp = np.isin((c[:, 0] << 16) | (c[:, 1] << 8) | c[:, 2], [0xffa852, 0xeb9840, 0xffb348, 0xf2d482]); k[lamp] = 1
             # which square a piece belongs to: joined triangles stay together
             mid = W.mean(1); sq = np.floor(mid[:, [0, 2]] / TILE).astype(int); size = np.linalg.norm(W.max(1) - W.min(1), axis=1); fine = (size < 1.6) & (ar < .9) | lamp
@@ -157,6 +161,6 @@ print('faces left out of the way of trains', gone); print(len(M), 'pieces', ni /
 
 # ---- the painted walls of West End (arts.glb, Murals): data/westart.json and the picture beside it
 G_ = Glb(DIR('WestEnd') + '/models/arts.glb'); n_ = next(n for n in G_.j['nodes'] if n.get('name') == 'Murals'); pr = G_.j['meshes'][n_['mesh']]['primitives'][0]; a_ = pr['attributes']
-P = world(G_.acc(a_['POSITION']).astype(float), SUB['WestEnd']); P[:, 1] += LIFT['WestEnd'](P[:, 0], P[:, 2]) if LIFT else 0; im = G_.j['images'][G_.j['textures'][G_.j['materials'][pr['material']]['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]; v = G_.j['bufferViews'][im['bufferView']]
+P = world(G_.acc(a_['POSITION']).astype(float), SUB['WestEnd']); rw = (P[:, 0] >= -1876.865) & ~incity(P[:, 0], P[:, 2]); gw = ground['WestEnd'](P[:, 0], P[:, 2]); P[:, 1] += np.where(rw, -np.where(np.isnan(gw), 0, gw), LIFT['WestEnd'](P[:, 0], P[:, 2]) if LIFT else 0); im = G_.j['images'][G_.j['textures'][G_.j['materials'][pr['material']]['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]; v = G_.j['bufferViews'][im['bufferView']]
 ext = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp'}[im['mimeType']]; open('data/westart.' + ext, 'wb').write(G_.b[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']])
-json.dump(dict(img='westart.' + ext, p=P.round(2).ravel().tolist(), uv=G_.acc(a_['TEXCOORD_0']).astype(float).round(4).ravel().tolist(), i=G_.acc(pr['indices']).ravel().astype(int).tolist()), open('data/westart.json', 'w'), separators=(',', ':')); print('painted walls', len(P), 'corners', im['mimeType'], v['byteLength'] // 1000, 'KB')
+json.dump(dict(img='westart.' + ext, r=rw.astype(int).tolist(), p=P.round(2).ravel().tolist(), uv=G_.acc(a_['TEXCOORD_0']).astype(float).round(4).ravel().tolist(), i=G_.acc(pr['indices']).ravel().astype(int).tolist()), open('data/westart.json', 'w'), separators=(',', ':')); print('painted walls', len(P), 'corners', im['mimeType'], v['byteLength'] // 1000, 'KB')

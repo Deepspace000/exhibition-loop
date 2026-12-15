@@ -4,7 +4,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const TEST = !app.isPackaged && process.env.BTEL_TEST ? require(process.env.BTEL_TEST) : null;          // development only: a hidden window driven by a test script
 if (TEST) app.setPath('userData', process.env.BTEL_USERDATA);
 const updater = require('./updater');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 
 function serve() {
   return new Promise(resolve => {
