@@ -15,5 +15,7 @@ OUT = [9000015699366, 1527110702, 15699688, 15704937, 15766746, 423236577, 42323
 IN = [9000048165552, 1527110703, 48165957, 52106359, 52106360, 423236576, 423236580, 52106357, 207301242, 1527110706, 423236568, 1527110714, 1527110709, 15770847, 1527110718, 15770955, 1527110721, 423236555, 1527724119, 1561444392, 44603464, 44603483, 1218097887, 15773555, 15773651, 423236541, 15774351, 44602899, 1527724122, 44601672, 44602676, 44602561]
 BACK = {44602561}      # joined part of the way along and followed against the way it is drawn
 WO = [('Chelmer', '1'), ('Graceville', '1'), ('Sherwood', '1'), ('Corinda', '2')]; WI = [('Corinda', '4'), ('Sherwood', '2'), ('Graceville', '2'), ('Chelmer', '2')]
-ROUTES = {**{k: dict(before=IN, stops=WI) for k in ('MAIN_DN', 'KM_DN', 'KR_DN', 'KS_DN', 'KN_DN')}, **{k: dict(after=OUT, stops=WO) for k in ('MAIN_UP', 'MX_UP', 'KR_UP', 'KS_UP')}}
+# trains from Springfield (KR and the others, and MS) stay on the main pair south of Corinda, the ones from Ipswich (MAIN) come over from the pair beside it
+IN_S = IN[:-2]
+ROUTES = {'MAIN_DN': dict(before=IN, stops=WI), **{k: dict(before=IN_S, stops=WI) for k in ('KM_DN', 'KR_DN', 'KS_DN', 'KN_DN')}, 'MS_DN': dict(copy='MAIN_DN', before=IN_S, stops=WI), **{k: dict(after=OUT, stops=WO) for k in ('MAIN_UP', 'MX_UP', 'KR_UP', 'KS_UP')}}
 SUBURBS = [('chelmer', [(-7000, 5800), (-3000, 5800), (-3000, 6950), (-7000, 6950)]), ('graceville', [(-7000, 6950), (-3000, 6950), (-3000, 7900), (-7000, 7900)]), ('sherwood', [(-7000, 7900), (-3000, 7900), (-3000, 8900), (-7000, 8900)]), ('corinda', [(-7000, 8900), (-3000, 8900), (-3000, 10000), (-7000, 10000)])]

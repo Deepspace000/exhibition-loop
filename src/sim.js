@@ -11,7 +11,7 @@ const SERVICES = {
   SUB_DN: { headway: 900, offset: 20, label: 'Down Suburban', dests: [['T4 Northgate', 'C', ['NGR', 'IMU']]], turns: 'SUB_UP' },
   SUB_UP: { headway: 450, offset: 1e12, label: 'Up Suburban', dests: [['T4 Cleveland', '8', ['NGR', 'IMU']], ['T5 Varsity Lakes', 'G', ['NGR']], ['T6 Beenleigh', '7', ['IMU', 'NGR']]] },
   MAIN_DN: { headway: 360, offset: 110, label: 'Down Main', dests: [['T1 Caboolture', '1', ['NGR', 'IMU']], ['T2 Kippa-Ring', 'Y', ['NGR']], ['T1 Nambour', 'L', ['IMU']]] },
-  MAIN_UP: { headway: 360, offset: 290, label: 'Up Main', dests: [['T1 Ipswich', '5', ['NGR', 'IMU']], ['T2 Springfield Central', 'K', ['NGR']], ['T1 Rosewood', '6', ['IMU']]] },
+  MAIN_UP: { headway: 360, offset: 290, label: 'Up Main', dests: [['T1 Ipswich', '5', ['NGR', 'IMU']], ['T1 Rosewood', '6', ['IMU']]] },
   FG_DN: { headway: 900, offset: 500, label: 'Ferny Grove Down', dests: [['T6 Ferny Grove', 'E', ['IMU']]] },
   FG_UP: { headway: 900, offset: 640, label: 'Ferny Grove Up', dests: [['T6 Beenleigh', '7', ['IMU']]] },
   DB_DN: { headway: 1800, offset: 0, label: 'Doomben', dests: [['T3 Doomben', 'B', ['IMU']]], first: ['EJ', 1150], turns: 'DB_UP' },
@@ -29,6 +29,9 @@ const SERVICES = {
   KN_DN: { headway: 1800, offset: 1e12, label: 'Kippa-Ring, middle track', dests: [['T2 Kippa-Ring', 'Y', ['NGR', 'IMU']]], turns: 'KS_UP', meets: 'KR_UP' },
   KS_UP: { headway: 1800, offset: 1e12, label: 'Kippa-Ring', dests: [['T2 Springfield Central', 'K', ['NGR', 'IMU']]] },
   MX_UP: { headway: 1800, offset: 1e12, label: 'Express, middle track', dests: [['T1 Ipswich', '5', ['NGR', 'IMU']]] },
+  // trains between the north side and Springfield: as MAIN, but by the Springfield branch from Darra
+  MS_DN: { headway: 1800, offset: 1e12, label: 'Down Main', dests: [['T2 Caboolture', '1', ['NGR', 'IMU']]] },
+  MS_UP: { headway: 1800, offset: 1e12, label: 'Up Main', dests: [['T2 Springfield Central', 'K', ['NGR', 'IMU']]] },
   LOOP: { headway: 420, offset: 0, max: 2, label: 'Exhibition loop', dests: [['EX Exhibition', 'N', ['NGR', 'IMU']]] },
 };
 const DWELL = { TA: 26, ID: 34, MI: 28, AU: 26, TW: 32, RS: 45, C: 45, FV: 30, BH: 30, EX: 40, SBE: 35, SBK: 35, AL: 28, WO: 28, EJ: 35, CF: 25, HD: 25, AS: 25, DO: 150, TO: 28, NU: 28, IN: 35, DM: 240, NG: 30, NGS: 60, VI: 26, SU: 25, GE: 26, ZI: 28, CD: 28, BLH: 26, ST: 30, BR: 26, LA: 26, PE: 40, KA: 28, MU: 28, MH: 28, ME: 28, RO: 28, KI: 240, BD: 25, BY: 28, ND: 25, BL: 28, NB: 25, DG: 25, SG: 35, SC: 240 };
@@ -315,7 +318,8 @@ export async function initSim(APP) {
     // driving
     for (const T of sim.trains) {
       const R = T.R, sp = T.model.spec, brk = 0.72;
-      if (T.state === 'dwell') { T.dwell -= dt; if (T.sch) T.dwell = Math.max(T.dwell, heldTo(T)); if (T.dwell <= 0 && R.back && T.si === R.stops.length - 1) { if (T.store) T.gone = true; else turn(T); continue; }      // a train that is not needed again soon goes out of service in the siding
+      if (T.man && T.state === 'run') { sim.drive(T, dt, R.stopD(T.si) - T.d, R.sigD(T.A) - T.d, stay); if (T.tok?.size) for (const s of R.singles || []) if (T.tok.has(s.key) && T.d - T.len > s.b + 5) T.tok.delete(s.key); T.wait = T.v < 0.1 && T.state === 'run' ? T.wait + dt : 0; continue; }      // the player is driving (drive.js)
+      if (T.state === 'dwell') { const m = T.man; if (!m) T.dwell -= dt; else if (m.open) { m.served = true; T.dwell = Math.max(6.5, T.dwell - dt); } else if (m.served) T.dwell = Math.min(T.dwell, 6) - dt; else T.dwell = Math.max(T.dwell, 6.5); if (T.sch) T.dwell = Math.max(T.dwell, heldTo(T)); if (T.dwell <= 0 && R.back && T.si === R.stops.length - 1) { if (T.store) T.gone = true; else turn(T); continue; }      // a train that is not needed again soon goes out of service in the siding
       if (T.dwell <= 0) { T.state = 'run'; T.si++; hop(T); sim.onEvent?.('depart', T); } else continue; }
       let vmax = Math.min(R.msAt(T.d), sp.vmax);
       const lim = (dist, vt) => { vmax = Math.min(vmax, Math.sqrt(vt * vt + 2 * brk * Math.max(0, dist))); };
@@ -336,7 +340,7 @@ export async function initSim(APP) {
   }
   sim.blockers = (id, T) => { const r = new Set(), o = own.get(id); if (o && o !== T) r.add(o); for (const y of foul.get(id) || []) { const q = own.get(y); if (q && q !== T) r.add(q); } return [...r]; };      // dev: who holds this piece of track
   sim.placeAll = () => { for (const T of sim.trains) place(T); };
-  sim.onPlatform = onPlatform; sim.step = step; sim.level = level; sim.own = own; sim.foul = foul;
+  sim.platformSide = platformSide; sim.hop = hop; sim.onPlatform = onPlatform; sim.step = step; sim.level = level; sim.own = own; sim.foul = foul;
   const preRun = () => { for (let i = 0; i < 2000; i++) step(0.5); };     // 17 minutes, so the network is already busy
   // ---- keep to the clock: after a jump to another time or day everything is worked out again, with the trains where they should be
   for (const R of Object.values(sim.routes)) { const n = Math.ceil(R.L / 25), c = new Float64Array(n + 1); for (let i = 1; i <= n; i++) c[i] = c[i - 1] + 25 / (Math.max(4, R.msAt(i * 25 - 12)) * 0.88); R.runTo = d => c[Math.min(n, Math.max(0, Math.round(d / 25)))] + 14; }
@@ -377,7 +381,7 @@ export async function initSim(APP) {
     el.style.left = ((v3.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - v3.y) / 2 * innerHeight) + 'px';
     el.style.pointerEvents = onclick ? 'auto' : 'none'; el.style.cursor = onclick ? 'pointer' : ''; el.onclick = onclick || null;
   }
-  const stations = [['Darra', 'DA4'], ['Oxley', 'OX3'], ['Corinda', 'CQ4'], ['Sherwood', 'SW2'], ['Graceville', 'GV2'], ['Chelmer', 'CM2'], ['Indooroopilly', 'ID2'], ['Taringa', 'TA2'], ['Toowong', 'TW2'], ['Auchenflower', 'AU2'], ['Milton', 'MI2'], ['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1'], ['South Brisbane', 'SBE2'], ['South Bank', 'SBK2'], ['Albion', 'AL2'], ['Wooloowin', 'WO2'], ['Eagle Junction', 'EJ2'], ['Clayfield', 'CF1'], ['Hendra', 'HD1'], ['Ascot', 'AS1'], ['Doomben', 'DO1'], ['Toombul', 'TO2'], ['Nundah', 'NU2'], ['International Airport', 'IN2'], ['Domestic Airport', 'DM2'], ['Northgate', 'NG2'], ['Virginia', 'VI3'], ['Sunshine', 'SU3'], ['Geebung', 'GE3'], ['Zillmere', 'ZI3'], ['Carseldine', 'CD3'], ['Bald Hills', 'BLH3'], ['Strathpine', 'ST3'], ['Bray Park', 'BR3'], ['Lawnton', 'LA3'], ['Petrie', 'PE2'], ['Kallangur', 'KA2'], ['Murrumba Downs', 'MU2'], ['Mango Hill', 'MH2'], ['Mango Hill East', 'ME2'], ['Rothwell', 'RO2'], ['Kippa-Ring', 'KI2'], ['Bindha', 'BD2'], ['Banyo', 'BY2'], ['Nudgee', 'ND2'], ['Boondall', 'BL2'], ['North Boondall', 'NB2'], ['Deagon', 'DG2'], ['Sandgate', 'SG1'], ['Shorncliffe', 'SC1']].map(([n, k]) => {
+  const stations = [['Ipswich', 'IP3'], ['East Ipswich', 'EI2'], ['Booval', 'BV2'], ['Bundamba', 'BU2'], ['Ebbw Vale', 'EV2'], ['Dinmore', 'DI2'], ['Riverview', 'RV2'], ['Redbank', 'RB2'], ['Goodna', 'GO2'], ['Gailes', 'GA2'], ['Wacol', 'WC2'], ['Richlands', 'RL2'], ['Darra', 'DA4'], ['Oxley', 'OX3'], ['Corinda', 'CQ4'], ['Sherwood', 'SW2'], ['Graceville', 'GV2'], ['Chelmer', 'CM2'], ['Indooroopilly', 'ID2'], ['Taringa', 'TA2'], ['Toowong', 'TW2'], ['Auchenflower', 'AU2'], ['Milton', 'MI2'], ['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1'], ['South Brisbane', 'SBE2'], ['South Bank', 'SBK2'], ['Albion', 'AL2'], ['Wooloowin', 'WO2'], ['Eagle Junction', 'EJ2'], ['Clayfield', 'CF1'], ['Hendra', 'HD1'], ['Ascot', 'AS1'], ['Doomben', 'DO1'], ['Toombul', 'TO2'], ['Nundah', 'NU2'], ['International Airport', 'IN2'], ['Domestic Airport', 'DM2'], ['Northgate', 'NG2'], ['Virginia', 'VI3'], ['Sunshine', 'SU3'], ['Geebung', 'GE3'], ['Zillmere', 'ZI3'], ['Carseldine', 'CD3'], ['Bald Hills', 'BLH3'], ['Strathpine', 'ST3'], ['Bray Park', 'BR3'], ['Lawnton', 'LA3'], ['Petrie', 'PE2'], ['Kallangur', 'KA2'], ['Murrumba Downs', 'MU2'], ['Mango Hill', 'MH2'], ['Mango Hill East', 'ME2'], ['Rothwell', 'RO2'], ['Kippa-Ring', 'KI2'], ['Bindha', 'BD2'], ['Banyo', 'BY2'], ['Nudgee', 'ND2'], ['Boondall', 'BL2'], ['North Boondall', 'NB2'], ['Deagon', 'DG2'], ['Sandgate', 'SG1'], ['Shorncliffe', 'SC1']].map(([n, k]) => {
     for (const R of Object.values(sim.routes)) { const s = R.stops.find(s => s.st + s.plat === k); if (s) { const p = R.pos(s.d - 70, new THREE.Vector3()); return { n, p }; } }
   }).filter(Boolean);
   sim.stations = stations;
@@ -404,7 +408,7 @@ export async function initSim(APP) {
     for (const m of trainMaterials) m.emissiveIntensity = 0.06 + 0.75 * env.night;
     for (const T of sim.trains) {
       T.model.setNight(env.night);
-      const want = T.state === 'dwell' && T.doorSide && T.dwell > 6 ? 1 : 0, was = T.door || 0;      // doors open on the platform side, shut 6 s before departure
+      const want = T.man ? (T.man.open ? 1 : 0) : T.state === 'dwell' && T.doorSide && T.dwell > 6 ? 1 : 0, was = T.door || 0;      // doors open on the platform side, shut 6 s before departure
       T.door = was + Math.max(-dtSim * 0.45, Math.min(dtSim * 0.45, want - was)); if (T.door !== was) T.model.setDoors(T.doorSide, T.door);
     }
     const T = APP.follow;

@@ -144,11 +144,11 @@ export function buildBuildings(scene, S) {
     const area = Math.abs(A) / 2; if (area < 6) continue;
     const r = rng(bi * 7919 + 13), kgv = KGV[b.n] && b.h > 5 ? KGV[b.n] : !b.n && b.h > 30 && p[0][0] > -1085 && p[0][0] < -825 && p[0][1] > 835 && p[0][1] < 1055 ? ['#eeeeea', '#a8b878', '#e2e4e4'] : null; if (kgv) { b.wc = kgv[0]; b.rc = kgv[2]; } accent = kgv ? hexOf(kgv[1]) : null;
     let ymin = 1e9, ysum = 0, cx = 0, cz = 0; for (const q of p) { const h = hAt(q[0], q[1]); ymin = Math.min(ymin, h); ysum += h; cx += q[0]; cz += q[1]; }
-    cx /= p.length; cz /= p.length; base = ysum / p.length;
+    cx /= p.length; cz /= p.length; base = ysum / p.length + (b.up || 0);
     const roofOnly = b.c === 'roof' || b.c === 'carport' || b.c === 'shelter';
     const small = !roofOnly && b.h < 10.5 && area < 420 && b.c !== 'industrial' && b.c !== 'warehouse' && b.c !== 'retail' && b.c !== 'commercial';
     let hgt = Math.max(small ? 3.7 : 2.6, b.h), yb = ymin - 1.2;
-    if (small) { const l = railIn(p); if (l && l[2] === 'bridge' && l[0] > base + 2.5) { hgt = Math.min(hgt, Math.max(2, l[0] - 1.5 - base)); b.h = hgt; } else if (l && b.c === 'train_station') { const top = base + hgt; yb = base = l[1] + 4.7; hgt = Math.max(3.7, top - base); b.y0 = yb; } }      // lower than a rail bridge above it; a station building over the line starts above the trains
+    if (small) { const l = railIn(p); if (l && l[2] === 'bridge' && l[0] > base + 2.5) { hgt = Math.min(hgt, Math.max(2, l[0] - 1.5 - base)); b.h = hgt; } else if (l && b.c === 'train_station') { const top = base + hgt; yb = base = l[1] + 4.7 + (b.up || 0); hgt = Math.max(3.7, top - base); b.y0 = yb; } }      // lower than a rail bridge above it; a station building over the line starts above the trains
     if (b.over) { const X = p.map(q => q[0]), Z = p.map(q => q[1]), x0 = Math.min(...X) - 2, x1 = Math.max(...X) + 2, z0 = Math.min(...Z) - 2, z1 = Math.max(...Z) + 2; let up = -99; for (const q of S.rails) if (q.kind === 'tunnel') for (let i = 1; i < q.p.length; i++) { const a = q.p[i - 1], e = q.p[i]; if (Math.max(a[0], e[0]) < x0 || Math.min(a[0], e[0]) > x1 || Math.max(a[2], e[2]) < z0 || Math.min(a[2], e[2]) > z1) continue; const n = Math.ceil(Math.hypot(e[0] - a[0], e[2] - a[2]) / 4) || 1; for (let k = 0; k <= n; k++) { const f = k / n, x = a[0] + (e[0] - a[0]) * f, z = a[2] + (e[2] - a[2]) * f; if (x > x0 && x < x1 && z > z0 && z < z1) up = Math.max(up, a[1] + (e[1] - a[1]) * f + 6.2); } } if (up < base + hgt - 2) yb = Math.max(yb, up); }      // a building over a station starts above its roof
     const yt = base + hgt, o = obbOf(p), rectish = area / ((o.a1 - o.a0) * (o.b1 - o.b0)) > 0.74;
     T = setOf(b.p[0][0], b.p[0][1], b.over);

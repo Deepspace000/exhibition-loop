@@ -7,6 +7,9 @@ const UP = [0, 1, 0];
 export const LOOK = {       // colours for the standard platform shelters
   // Chelmer, Graceville and Sherwood: the 1959 stations, grey steel awnings with maroon posts (Graceville is the listed one); Corinda: the older junction station in cream and green
   // Oxley: rebuilt, plain grey steel shelters and a lift footbridge; Darra: rebuilt 2011 for the Springfield line, wide white roofs
+  // the line to Ipswich: older steel shelters at Gailes, Riverview and Ebbw Vale; Dinmore, Bundamba and East Ipswich rebuilt with lifts and white roofs; Ipswich lies under the car park in Bell Street
+  'Gailes': { cov: 0.25, pillar: 0x7c858a, beam: 0xd5d9db, fas: 0x8f959a, skin: 1 }, 'Goodna': { cov: 0.55, pillar: 0x8b9297, beam: 0xe4e8ea, fas: 0xf2f4f4, skin: 1 }, 'Redbank': { cov: 0.35, pillar: 0x7a2a33, beam: 0xd9dcdd, fas: 0x8f959a, skin: 1 }, 'Riverview': { cov: 0.2, pillar: 0x7c858a, beam: 0xd5d9db, fas: 0x8f959a, skin: 1 }, 'Dinmore': { cov: 0.6, pillar: 0xe4e8ea, beam: 0xf0f2f2, fas: 0x9aa3a8, skin: 1 }, 'Ebbw Vale': { cov: 0.2, pillar: 0x7c858a, beam: 0xd5d9db, fas: 0x8f959a, skin: 1 }, 'Bundamba': { cov: 0.4, pillar: 0xe4e8ea, beam: 0xf0f2f2, fas: 0x9aa3a8, skin: 1 }, 'Booval': { cov: 0.4, pillar: 0x7a2a33, beam: 0xd9dcdd, fas: 0x8f959a, skin: 1 }, 'East Ipswich': { cov: 0.45, pillar: 0xe4e8ea, beam: 0xf0f2f2, fas: 0x2f5f9e, skin: 1 }, 'Ipswich': { cov: 0.2, pillar: 0x8a3a2c, beam: 0xe9dcbc, fas: 0xe9dcbc, skin: 1 },
+  'Wacol': { cov: 0.35, pillar: 0x7c858a, beam: 0xd5d9db, fas: 0x8f959a, skin: 1 }, 'Richlands': { cov: 0.75, pillar: 0xe4e8ea, beam: 0xf0f2f2, fas: 0x9aa3a8, skin: 1 },      // Wacol: plain steel shelters and a footbridge; Richlands: 2011, one wide platform under a long white roof
   'Oxley': { cov: 0.5, pillar: 0x6f777d, beam: 0xd9dcdd, fas: 0x8f959a, skin: 1 }, 'Darra': { cov: 0.7, pillar: 0xdfe3e4, beam: 0xeef0f0, fas: 0x9aa3a8, skin: 1 },
   'Chelmer': { cov: 0.45, pillar: 0x7a2a33, beam: 0xd9dcdd, fas: 0x8f959a, skin: 1 }, 'Graceville': { cov: 0.5, pillar: 0x7a2a33, beam: 0xd9dcdd, fas: 0x8f959a, skin: 1 }, 'Sherwood': { cov: 0.45, pillar: 0x7a2a33, beam: 0xd9dcdd, fas: 0x8f959a, skin: 1 }, 'Corinda': { cov: 0.6, pillar: 0x3f5a48, beam: 0xe9e2cc, fas: 0xe9e2cc, skin: 1 },
   'Taringa': { cov: 0.5, pillar: 0x5c6a72, beam: 0xe4e8ea, fas: 0xe9ecec, skin: 1 }, 'Indooroopilly': { cov: 0.75, pillar: 0x8b9297, beam: 0xdfe3e5, fas: 0xf6f8f8, skin: 1 },
@@ -31,6 +34,17 @@ const CREAM = 0xeee2c2, RUST = 0x8a3a26, PLAN = {
   // Taringa: a footbridge at the Moggill Road end; Indooroopilly: the wide glass concourse bridge with lifts over all four tracks, built in 2008
   'Chelmer': [['bridge', '2', [-5356, 6382], { dir: -1, deck: 0xb9bdbe, side: 'glass', frame: 0xd9dcdd, post: 0x7a2a33, lift: 0x5f6f7c, roof: 0xd9dcdd }]],
   'Sherwood': [['bridge', '2', [-4690, 8352], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xd9dcdd, post: 0x7a2a33, lift: 0x5f6f7c, roof: 0xd9dcdd }]],
+  'Gailes': [['bridge', '1', [-10662, 16320], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xd5d9db, post: 0x6f777d, lift: 0x5f6f7c, roof: 0xd5d9db }]],
+  'Goodna': [['bridge', '1', [-12400, 17030], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xe4e8ea, post: 0x8b9297, lift: 0x5f6f7c, roof: 0xe4e8ea }]],
+  'Redbank': [['bridge', '1', [-15270, 16004], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xd5d9db, post: 0x6f777d, lift: 0x5f6f7c, roof: 0xd5d9db }]],
+  'Riverview': [['bridge', '1', [-17400, 15525], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xd5d9db, post: 0x6f777d, lift: 0x5f6f7c, roof: 0xd5d9db }]],
+  'Dinmore': [['bridge', '1', [-19120, 15655], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xf0f2f2, post: 0xe4e8ea, lift: 0x5f6f7c, roof: 0xf0f2f2 }]],
+  'Ebbw Vale': [['bridge', '1', [-20240, 16430], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xd5d9db, post: 0x6f777d, lift: 0x5f6f7c, roof: 0xd5d9db }]],
+  'Bundamba': [['bridge', '1', [-21940, 16893], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xf0f2f2, post: 0xe4e8ea, lift: 0x5f6f7c, roof: 0xf0f2f2 }]],
+  'Booval': [['bridge', '1', [-23420, 17098], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xd5d9db, post: 0x6f777d, lift: 0x5f6f7c, roof: 0xd5d9db }]],
+  'East Ipswich': [['bridge', '1', [-24780, 17180], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xf0f2f2, post: 0x2f5f9e, lift: 0x5f6f7c, roof: 0xf0f2f2 }]],
+  'Wacol': [['bridge', '1', [-10120, 14838], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xd5d9db, post: 0x6f777d, lift: 0x5f6f7c, roof: 0xd5d9db }]],
+  'Richlands': [['bridge', '1', [-7905, 15622], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xf0f2f2, post: 0xe4e8ea, lift: 0x5f6f7c, roof: 0xf0f2f2 }]],
   'Oxley': [['bridge', '1', [-5250, 10756], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xdfe3e4, post: 0x6f777d, lift: 0x5f6f7c, roof: 0xdfe3e4 }]],
   'Darra': [['bridge', '2', [-7380, 12292], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xeef0f0, post: 0xdfe3e4, lift: 0x5f6f7c, roof: 0xeef0f0 }]],
   'Corinda': [['bridge', '2', [-4631, 9300], { dir: 1, deck: 0xb9bdbe, side: 'glass', frame: 0xe9e2cc, post: 0x3f5a48, lift: 0x5f6f7c, roof: 0xe9e2cc }]],

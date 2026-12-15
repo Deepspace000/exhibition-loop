@@ -140,12 +140,14 @@ for w in allw:
             if i0 >= i1 or j0 >= j1: continue
             dd = np.hypot((X0 + np.arange(i0, i1) * CELL)[None] - x, (Z0 + np.arange(j0, j1) * CELL)[:, None] - z); sb = bd[j0:j1, i0:i1]; ms = dd < sb; sb[ms] = dd[ms]; tg[j0:j1, i0:i1][ms] = yy
 f = np.clip((10 - bd) / 5, 0, 1); f = f * f * (3 - 2 * f); H = H * (1 - f) + (tg - .55) * f
+SEAM = np.zeros_like(H, bool)
 for L_ in PREV:
     m_ = L_['meta']; hg = [np.frombuffer(base64.b64decode(L_[k]), '<i2').astype(float).reshape(m_['nz'], m_['nx']) / 10 for k in ('height', 'height0')]; pq = Polygon(m_['poly']).buffer(8); pp = prep(pq); nn = 0; b_ = pq.bounds
     for j in range(max(0, math.floor((b_[1] - Z0) / CELL)), min(NZ, math.ceil((b_[3] - Z0) / CELL) + 1)):
         for i in range(max(0, math.floor((b_[0] - X0) / CELL)), min(NX, math.ceil((b_[2] - X0) / CELL) + 1)):
             x, z = X0 + i * CELL, Z0 + j * CELL
             if not pp.contains(Point(x, z)): continue
+            SEAM[j, i] = True
             fx, fz = min(max((x - m_['xmin']) / m_['cell'], 0), m_['nx'] - 1.001), min(max((z - m_['zmin']) / m_['cell'], 0), m_['nz'] - 1.001); a, b = int(fx), int(fz); u, v = fx - a, fz - b; nn += 1
             for G_, h_ in ((H, hg[0]), (H0, hg[1])): G_[j, i] = h_[b, a] * (1 - u) * (1 - v) + h_[b, a + 1] * u * (1 - v) + h_[b + 1, a] * (1 - u) * v + h_[b + 1, a + 1] * u * v
     print('ground heights shared with', L_['id'], nn)
@@ -155,7 +157,7 @@ if CELL == 5:
   for j in range(NZ):
     for i in range(NX):
         a, b = i + ci, j + cj
-        if 0 <= a < M['nx'] and 0 <= b < M['nz']: H[j, i] = CH[b, a]; H0[j, i] = CH0[b, a]
+        if 0 <= a < M['nx'] and 0 <= b < M['nz']: H[j, i] = CH[b, a]; H0[j, i] = CH0[b, a]; SEAM[j, i] = True
 
 # ================================================================ points on the railway
 out['railnodes'] = [dict(id=n, r=t['railway'], x=r2(XY[n][0]), z=r2(XY[n][1]), y=r2(Y[n]), name=t.get('name', ''), ref=t.get('ref', ''), t={}) for n, t in tags.items()
@@ -198,6 +200,10 @@ for w in list(ways.values()) + S['rails']:
     for a, b in zip(w['n'], w['n'][1:]): G[a][b] = G[b][a] = w
 exec(open(os.path.join(HERE, 'line_routes.py'), encoding='utf8').read())
 exec(open(os.path.join(HERE, 'line_town.py'), encoding='utf8').read())
+if not CFG.get('ROUGH'):      # even streets: level from side to side, smooth along their length
+    from flat_roads import flat, keepmask
+    Hb = H.copy(); rings_ = json.load(open(os.path.join(HERE, '..', 'bardon', 'place.json')))['mask']; K_ = keepmask(H, X0, Z0, CELL, [w for w in out['rails']], list(R) + [r for r in S['roads'] if pn.context.intersects(Point(r['p'][0]).buffer(300))], [q for l, _ in TN for q in (l.coords[0], l.coords[-1])], rings_, SEAM)
+    n_ = flat(H, X0, Z0, CELL, [r for r in R], K_, rails=[q for q in S['rails'] + out['rails']], seam=SEAM); H = np.round(H * 10) / 10; Hb = np.round(Hb * 10) / 10; H0 = np.round(H0 * 10) / 10 + H - Hb; dd_ = np.abs(H - Hb); print('streets made even, points', n_, 'ground moved (m) 50/90/99/most', np.percentile(dd_[dd_ > .05], [50, 90, 99, 100]).round(2) if (dd_ > .05).any() else 0)
 out['height'] = base64.b64encode(np.round(H * 10).astype('<i2').tobytes()).decode(); out['height0'] = base64.b64encode(np.round(H0 * 10).astype('<i2').tobytes()).decode()
 OLD = Polygon(M['outline']) if PREV else box(M['xmin'], M['zmin'], M['xmax'], M['edge']).union(Polygon([(M['tip'][0][0], M['edge'] - 60)] + [tuple(q) for q in M['tip']] + [(M['tip'][-1][0], M['edge'] - 60)]))
 u = OLD.buffer(.02, join_style=2).union(PG); u = max(geoms(u), key=lambda q: q.area); assert u.geom_type == 'Polygon'

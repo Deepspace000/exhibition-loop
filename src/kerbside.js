@@ -2,7 +2,7 @@
 import { onIsland } from './islands.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hAt, rng, seedAt, resample, nightGlow, kerbOf, KERB } from './world.js';
+import { deckLine, hAt, rng, seedAt, resample, nightGlow, kerbOf, KERB } from './world.js';
 import { VT, uberExtras } from './life.js';
 import { pick } from './device.js';
 import { fleet, fleetU, fleetMaterial, swapPatch, swapDepth, modelForKerb, paintOf } from './vehicles.js';
@@ -70,14 +70,15 @@ export function buildKerbside(scene, S) {
   let ri = -1, parked = 0, metres = 0; const stn = (S.railnodes || []).filter(n => n.r === 'station');
   for (const rd of S.roads) {
     ri++; const style = kerbOf(rd, S); if (!style) continue; { const e = rd.p[rd.p.length - 1]; r = rng(seedAt(rd.p[0][0] + e[0] * 0.37, rd.p[0][1] + e[1] * 0.37, 10)); }      // each street draws from its own seed
-    const K = KERB[style], B = bufs[style] || (bufs[style] = { p: [], uv: [], idx: [] }), pts = resample(rd.p, 4), n = pts.length, hw = rd.w / 2, lift = 0.12 + (ri % 9) * 0.006;
+    const K = KERB[style], B = bufs[style] || (bufs[style] = { p: [], uv: [], idx: [] }), pts = resample(rd.p, 4), n = pts.length, hw = rd.w / 2, lift = 0.12 + (ri % 9) * 0.006, YV = rd.vy && !rd.br && !rd.tn ? deckLine(rd, pts) : null;      // a street above a drop keeps its own height, and has no footpath on the side of the drop
     const T = [], D = [0];
     for (let i = 0; i < n; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; T.push([tx / L, tz / L]); if (i) D.push(D[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); }
     metres += D[n - 1] * 2;
     const END = 13, Ltot = D[n - 1], inner = hw - 0.35, v0 = -0.35 / K.w;
     for (const s of [-1, 1]) {
       const blk = [], np = [];                       // blk: this spot lies on another road; np: no parking here (near a junction, side street or driveway)
-      for (let i = 0; i < n; i++) { let hit = false; for (const off of [hw + 0.9, hw + K.w * 0.6, hw + K.w]) if (onOther(pts[i][0] - T[i][1] * off * s, pts[i][1] + T[i][0] * off * s, ri, 0.2)) { hit = true; break; } if (!hit && onIsland(pts[i][0] - T[i][1] * (hw + 0.6) * s, pts[i][1] + T[i][0] * (hw + 0.6) * s, 0.4)) hit = true; blk.push(hit); }
+      for (let i = 0; i < n; i++) { let hit = false; for (const off of [hw + 0.9, hw + K.w * 0.6, hw + K.w]) if (onOther(pts[i][0] - T[i][1] * off * s, pts[i][1] + T[i][0] * off * s, ri, 0.2)) { hit = true; break; } { const o = hw + K.w * 0.7, h = hAt(pts[i][0] - T[i][1] * o * s, pts[i][1] + T[i][0] * o * s); if (h > (YV ? YV[i] : hAt(pts[i][0], pts[i][1])) + 1.5) hit = true; }      // nor does it climb the bank beside a railway bridge
+        if (!hit && YV && hAt(pts[i][0] - T[i][1] * (hw + 1) * s, pts[i][1] + T[i][0] * (hw + 1) * s) < YV[i] - 0.6) hit = true; if (!hit && onIsland(pts[i][0] - T[i][1] * (hw + 0.6) * s, pts[i][1] + T[i][0] * (hw + 0.6) * s, 0.4)) hit = true; blk.push(hit); }
       for (let i = 0; i < n - 1; i++) { let near = !K.park || D[i] < END || D[i + 1] > Ltot - END; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 3) && !near; j++) near = blk[j]; np.push(near); }
       for (let i = 0; i < n - 1; i++) {            // one quad per step, so each can show bays or the no-parking line
         if (blk[i] || blk[i + 1]) continue;
@@ -85,7 +86,7 @@ export function buildKerbside(scene, S) {
         for (const j of [i, i + 1]) for (const [off, v] of [[inner, v0], [hw + K.w, 1]]) {
           const x = pts[j][0] - T[j][1] * off * s, z = pts[j][1] + T[j][0] * off * s;
           let y = hAt(x, z); if (v > 0) { const c = o => hAt(pts[j][0] - T[j][1] * o * s, pts[j][1] + T[j][0] * o * s), y0 = c(inner); for (const f of [0.3, 0.55, 0.8]) y = Math.max(y, Math.min(y + 0.9, y0 + (c(inner + (hw + K.w - inner) * f) - y0) / f)); }      // beside a bank the path must not dip under the ground
-          B.p.push(x, y + lift + (v > 0 ? 0.03 : 0), z); B.uv.push(D[j] / 6, vo + Math.max(0.002, v) * 0.498);
+          if (YV) y = Math.max(y, YV[j]); B.p.push(x, y + lift + (v > 0 ? 0.03 : 0), z); B.uv.push(D[j] / 6, vo + Math.max(0.002, v) * 0.498);
         }
         if (s < 0) B.idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3); else B.idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
       }

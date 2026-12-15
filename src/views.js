@@ -14,22 +14,11 @@ const INSIDE = new Set(['cab', 'guard', 'seat', 'walk']), V3 = THREE.Vector3;
 const box = (g, m, w, h, d, x, y, z, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.x = rx; g.add(o); return o; };
 const bar = (g, m, a, b, t) => { const A = new V3(...a), B = new V3(...b), o = new THREE.Mesh(new THREE.BoxGeometry(t, t, A.distanceTo(B)), m); o.position.copy(A).add(B).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new V3(0, 0, 1), B.sub(A).normalize()); g.add(o); return o; };
 const mats = {}; const mat = (n, c, r = 0.8, m = 0) => mats[n] ||= new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: c, emissiveIntensity: 0 });
-function makeCab() {               // origin at the driver's eye line above the floor: z = 0 is the seat
-  const g = new THREE.Group(), D = mat('desk', 0x2b2f34), K = mat('black', 0x0d0f11, 0.5), L = mat('lining', 0xb9bdc0), Y = mat('yell', 0xf2b01a, 0.5), R = mat('red', 0xb3201c, 0.5);
-  box(g, D, 2.5, 0.1, 0.62, 0, 1.74, 0.95, 0.16); box(g, K, 2.5, 0.06, 0.16, 0, 1.8, 1.34, -0.5); box(g, D, 2.5, 0.8, 0.1, 0, 1.3, 1.25); box(g, L, 2.7, 0.04, 2.6, 0, 1.0, 0.1);
-  for (const s of [-1, 1]) { bar(g, K, [s * 1.2, 1.72, 1.5], [s * 0.98, 3.02, 0.78], 0.11); box(g, L, 0.06, 0.8, 2.6, s * 1.32, 1.38, 0.1); box(g, L, 0.06, 0.4, 2.6, s * 1.3, 2.98, 0.1); box(g, K, 0.08, 1.1, 0.12, s * 1.31, 2.3, 0.5); box(g, L, 0.08, 1.2, 0.7, s * 1.31, 2.3, -0.9); }
-  box(g, K, 2.4, 0.16, 0.22, 0, 3.06, 0.78); box(g, L, 2.7, 0.06, 2.0, 0, 3.16, -0.15); box(g, L, 2.7, 2.2, 0.06, 0, 2.1, -1.2); box(g, D, 0.8, 2.0, 0.05, 0.5, 2.0, -1.16);
-  bar(g, K, [0.1, 1.78, 1.62], [-0.55, 2.02, 1.5], 0.025);                                                                            // wiper
-  box(g, K, 0.1, 0.22, 0.1, 0.85, 1.9, 0.86); box(g, R, 0.14, 0.06, 0.1, 0.85, 2.03, 0.86); box(g, K, 0.1, 0.2, 0.1, -0.15, 1.88, 0.84); box(g, Y, 0.12, 0.05, 0.1, -0.15, 2.0, 0.84);        // controllers
-  for (let i = 0; i < 6; i++) box(g, i % 3 ? mat('w', 0xdfe3e6) : i ? R : Y, 0.045, 0.03, 0.045, -0.75 + i * 0.075, 1.8, 0.88);
-  const c = document.createElement('canvas'); c.width = 512; c.height = 160; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.29), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); scr.position.set(0.35, 1.97, 1.16); scr.rotation.set(-0.5, Math.PI, 0, 'YXZ'); g.add(scr); box(g, K, 0.98, 0.34, 0.04, 0.35, 1.965, 1.185, 0.5);
-  g.userData.screen = { c, t, last: '' }; g.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); return g;
-}
+import { makeCab, showCab } from './cabdesk.js';
 export function buildViews(APP) {
   const { scene, camera, controls, env, hooks, world } = APP, S = world.S, sim = APP.sim, FOV0 = camera.fov, canvas = APP.renderer.domElement;
   const mod = (a, b) => ((a % b) + b) % b, a = new V3(), b = new V3(), q = new V3(), look = new V3(), pos = new V3(), want = new V3(), Q = new THREE.Quaternion(), QY = new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), Math.PI), E = new THREE.Euler(0, 0, 0, 'YXZ');
-  const V = APP.views = { mode: 'orbit', list: VIEWS, set };
+  const V = APP.views = { mode: 'orbit', list: VIEWS, set, cab: () => cab };
   // ---- what blocks a sight line: buildings (footprint and height) and the ground
   const grid = new Map(), C = 40; S.buildings.forEach(o => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of o.p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } const e = { p: o.p, top: hAt((x0 + x1) / 2, (z0 + z1) / 2) + o.h + 1, y0: o.y0 ?? -1e9 };
     for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = i + ',' + j; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(e); } });
@@ -74,11 +63,13 @@ export function buildViews(APP) {
   const marked = [], restore = () => { for (const o of hidden) o.visible = true; hidden = []; for (const o of marked) delete o.userData.cab; marked.length = 0; if (inside) { inside.removeFromParent(); inside = null; } };
   const enter = (car, model) => { car.obj.children[0].traverse(o => { if (o.isMesh && !T_isBeam(o)) { o.userData.cab = q => hidden.push(q); marked.push(o); } if (o.isMesh && o.visible && !T_isBeam(o)) { o.visible = false; hidden.push(o); } }); inside = model; car.obj.add(model); };
   const T_isBeam = o => o.material.blending === THREE.AdditiveBlending;
-  const drawScreen = (T) => {
-    const u = cab.userData.screen, nx = T.R.sigS(T.sj), st = T.R.stop(T.si), lv = nx >= 0 ? sim.level[nx] : 3, txt = [Math.round(T.v * 3.6), Math.round(T.R.msAt(T.d) * 3.6), nx, lv, st?.name, T.state, Math.ceil(T.dwell)].join(); if (txt === u.last) return; u.last = txt;
-    const g = u.c.getContext('2d'); g.fillStyle = '#04080b'; g.fillRect(0, 0, 512, 160); g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = '#eef4f8'; g.font = 'bold 74px Arial'; g.fillText(Math.round(T.v * 3.6), 76, 66); g.font = '20px Arial'; g.fillStyle = '#9fb3bf'; g.fillText('km/h', 76, 116); g.fillText('limit ' + Math.round(T.R.msAt(T.d) * 3.6), 76, 142);
-    g.textAlign = 'left'; g.font = '20px Arial'; g.fillStyle = '#9fb3bf'; g.fillText('Next signal', 170, 28); g.fillText(T.state === 'dwell' ? 'Standing at' : 'Next stop', 170, 88); g.font = 'bold 26px Arial'; g.fillStyle = '#fff'; g.fillText(nx >= 0 ? S.signals[nx].name : 'none', 206, 57); g.fillText(st ? st.name + ' P' + st.plat : 'Leaving the map', 170, 118);
-    g.fillStyle = ['#ff3b30', '#ffcc00', '#ffcc00', '#30d158'][lv]; g.beginPath(); g.arc(184, 56, 11, 0, 7); g.fill(); if (T.state === 'dwell') { g.fillStyle = '#ffcc00'; g.font = 'bold 26px Arial'; g.textAlign = 'right'; g.fillText(Math.max(0, Math.ceil(T.dwell)) + ' s', 500, 118); } u.t.needsUpdate = true;
+  // what the instruments in the cab show
+  const dials = T => {
+    const R = T.R, nx = R.sigS(T.sj), lim = Math.round(R.msAt(T.d) * 3.6); let next = null; for (let a = 20; a <= 1500; a += 20) { const m = Math.round(R.msAt(T.d + a) * 3.6); if (m !== lim) { next = [m, Math.max(20, Math.round(a / 50) * 50) + ' m']; break; } }
+    const dv = (T.v - (T.pv ?? T.v)) / Math.max(0.001, t - (T.pt ?? t - 1)); if (T.pt === undefined || t - T.pt > 0.25) { T.sa = (T.sa || 0) * 0.4 + dv * 0.6; T.pv = T.v; T.pt = t; } const a = T.sa || 0;
+    const stops = []; for (let i = T.si; i < (R.loop ? T.si + 8 : R.stops.length) && stops.length < 9; i++) { if (T.sch && T.sch[i] == null) continue; const s = R.stop(i), e = T.sch ? (T.sch[i] + sim.off) / 60 : null; stops.push([s.name || s.st, e, s.plat]); }
+    const late = T.sch?.[T.si] != null ? Math.max(0, T.state === 'dwell' ? sim.t - T.sch[T.si] : sim.t + R.runTo(R.stopD(T.si)) - R.runTo(Math.max(0, T.d)) - T.sch[T.si]) : 0, man = T.man;
+    return { t, v: T.v * 3.6, limit: lim, next, level: nx >= 0 ? sim.level[nx] : 3, sig: nx >= 0 ? S.signals[nx].name : '', notch: man ? man.notch : T.state === 'dwell' ? -2 : a > 0.06 ? Math.max(1, Math.min(5, Math.round(a * 6))) : a < -0.12 ? -Math.max(1, Math.min(4, Math.round(-a * 4.5))) : 0, doors: !(T.door > 0.02), vigil: man?.vigil > 0, warn: man ? man.warn : T.v * 3.6 > lim + 3, stops, run: T.run, dest: T.dest.slice(3), dist: R.stopD(T.si) - T.d, late, clock: env.minutes, cars: T.model.cars.length, dwell: T.state === 'dwell' ? Math.max(0, Math.ceil(T.dwell)) : 0 };
   };
   // ---- looking around and zooming with the mouse
   let yaw = 0, yaw0 = 0, pitch = 0, zoom = 1, drag = null;
@@ -91,9 +82,11 @@ export function buildViews(APP) {
   // ---- one function per view: sets pos, look and returns the field of view
   const keys = new Set(); addEventListener('keydown', e => { if (document.body.classList.contains('menu-open')) return; keys.add(e.key.toLowerCase()); }); addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
   let st = {}, t = 0, curT = null, shown = null;
+  const cabs = {}; let dtV = 0.016;
   const V_cab = (T, car, back) => {
-    if (inside !== cab || !cab || cab.parent !== car.obj) { restore(); cab ||= makeCab(); enter(car, cab); cab.position.set(0, 0, (back ? -1 : 1) * (car.len / 2 - (T.kind === 'NGR' ? 2.1 : 1.75))); cab.rotation.y = back ? Math.PI : 0; }
-    drawScreen(T); pos.set(0.32, 2.42 + 0.004 * Math.sin(t * 9) * Math.min(1, T.v / 10), 0.05).applyQuaternion(cab.quaternion).add(cab.position); car.obj.localToWorld(pos); Q.copy(car.obj.quaternion).multiply(cab.quaternion).multiply(QY); pitch0 = -0.13; return 58;
+    const c = cabs[T.kind] ||= makeCab(T.kind), { eye, mats: cm } = c.userData; cab = c;
+    if (inside !== c || c.parent !== car.obj) { restore(); enter(car, c); c.position.set(0, 0, (back ? -1 : 1) * (car.len / 2 - (T.kind === 'NGR' ? 2.1 : 1.75))); c.rotation.y = back ? Math.PI : 0; }
+    for (const m of cm) m.emissiveIntensity = 0.02 + 0.2 * Math.max(env.night, dark); showCab(c, dials(T), dtV); pos.copy(eye); pos.y += 0.004 * Math.sin(t * 9) * Math.min(1, T.v / 10); pos.applyQuaternion(c.quaternion).add(c.position); car.obj.localToWorld(pos); Q.copy(car.obj.quaternion).multiply(c.quaternion).multiply(QY); pitch0 = -0.27; return 62;
   };
   let pitch0 = 0;
   const F = {
@@ -179,7 +172,7 @@ export function buildViews(APP) {
     if (V.mode === 'orbit') { if (dark) tunnel(null, false, dt); return; }
     const leaving = V.mode === 'cine' || V.mode === 'platform' || V.mode === 'pass' || INSIDE.has(V.mode) || V.mode === 'front' || V.mode === 'lead' ? T.R.L - 40 : T.R.L + T.len * 0.5;
     if (!T.R.loop && D(T) > leaving) { const N = nextRide(T); if (N) { T = APP.follow = N; APP.shell?.toast('That train has left the map. You are now with the train to ' + N.dest.replace(/^\S+ /, '') + '.', 5000); } }
-    t += dt; if (T !== curT) { curT = T; st = {}; restore(); }
+    t += dt; dtV = dt; if (T !== curT) { curT = T; st = {}; restore(); }
     let n = V.mode === 'cine' ? cine(T, dt) : V.force || V.mode;
     if (n !== 'cab' && n !== 'front' && n !== 'guard' && n !== 'seat' && n !== 'walk' && n !== 'wheels' && n !== 'above' && !(n === 'platform' && st.d !== undefined) && inTun(T.R, D(T) - (n === 'chase' ? T.len : 0))) { n = 'front'; }      // outside views ride at the front while the train is underground
     else if (n === 'lead' && inTun(T.R, D(T) + 26)) n = 'front';

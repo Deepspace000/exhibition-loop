@@ -3,14 +3,14 @@ S,W,N,E = [float(x) for x in sys.argv[1:5]] if len(sys.argv)>4 else (-27.474,153
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', os.environ.get('FOLDER', 'doom'))
 EPS = ["https://overpass-api.de/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
 def run(q):
-    for attempt in range(4):
+    for attempt in range(int(os.environ.get('TRIES', '4'))):
         for ep in EPS:
             try:
                 r = subprocess.run(["curl","-s","-m","200","-A","map-research/1.0","--data-urlencode","data="+q,ep],capture_output=True)
                 d = json.loads(r.stdout)
                 if 'elements' in d: return d, ep
             except Exception: pass
-        time.sleep(5*(attempt+1))
+        time.sleep(min(90,15*(attempt+1)))
     raise SystemExit("failed: "+q[:80])
 def tiles(nx,ny):
     for i in range(nx):
@@ -18,6 +18,7 @@ def tiles(nx,ny):
             yield (S+(N-S)*i/nx, W+(E-W)*j/ny, S+(N-S)*(i+1)/nx, W+(E-W)*(j+1)/ny)
 TL = [int(q) for q in os.environ.get('TILES', '2,2').split(',')]
 def fetch(name, tmpl, nx=1, ny=1):
+    if os.environ.get('MORE') and os.path.exists(os.path.join(OUT, name + '.json')): return      # MORE=1: only what is still missing
     els = {}
     for (s,w,n,e) in tiles(nx,ny):
         bb = f"{s:.6f},{w:.6f},{n:.6f},{e:.6f}"
