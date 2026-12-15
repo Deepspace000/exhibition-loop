@@ -1,5 +1,5 @@
 {
- "version": "0.35.0",
+ "version": "0.35.1",
  "shell": 1,
  "files": {
   "bardon/Bardon.js": {
@@ -111,8 +111,8 @@
    "sha256": "83843adf0dadc93208407d7961493ab38628569398a42ca2984af2cb8fd86212"
   },
   "data/decbay.json": {
-   "size": 79141,
-   "sha256": "4ff55ca36e760eea7db418bf22c4889568c45bfc55e84cd2caebcd3124324a3f"
+   "size": 79014,
+   "sha256": "514d3db3da883db4223be2e92d401b9fb280e8c1f252367df5a2a759bdbe4ddd"
   },
   "data/faces.webp": {
    "size": 85138,
@@ -484,7 +484,7 @@
   },
   "index.html": {
    "size": 12112,
-   "sha256": "56dd3319dd5f81fb6391d98745bac7d2179712232048f84a3d961f69dec8742a"
+   "sha256": "d8d074caffb0bbd7aa782c676a8831d052726e4fa3e999f9de3e44fab8c272e5"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -2251,8 +2251,8 @@
    "sha256": "46c8ef776d24345e2d8527bbdae70b40b8958bfa32e6f8b23a2e530514aa539e"
   },
   "src/decbay.js": {
-   "size": 15518,
-   "sha256": "6e6abf8bed1a95b433be378118b3431da7e584ab363f76a70f47ba714fe912a6"
+   "size": 15790,
+   "sha256": "cdcb938c2af7c2e68228b3bbac706f447340dfb25f9ee3276b7875c31bb7ff6b"
   },
   "src/device.js": {
    "size": 6105,

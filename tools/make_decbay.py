@@ -46,7 +46,10 @@ def out_dir(p, far=400):      # which way is out to sea from a point on or near 
             d = q.distance(shore)
             if best is None or d > best[0]: best = (d, math.cos(a), math.sin(a))
     return best and best[1:]
-deep = lambda x, z: Point(x, z).distance(shore) if bay.contains(Point(x, z)) else -1
+import glob
+BUILT = unary_union([Polygon(json.load(open(f, encoding='utf8'))['meta']['outline']).buffer(0) for f in glob.glob(os.path.join(H, '..', 'data', 'linesrc', '*.json'))]).buffer(-80)
+wet = bay.intersection(BUILT); print('bay inside the built map', round(wet.area / 1e6, 2), 'square km')
+deep = lambda x, z: Point(x, z).distance(shore) if wet.contains(Point(x, z)) else -1
 # beacons: at each boat ramp a marked channel straight out, red on the left coming in, green on the right; a yellow mark and a cardinal mark further out
 beacons = []; chan = []
 for c in ramps:
@@ -83,10 +86,15 @@ for _ in range(11):
     q = spot(160, 1500, clear=taken, gap=140)
     if q: fish.append([round(q[0], 1), round(q[1], 1), round(rnd.uniform(0, 6.28), 2), rnd.choice([1, 2, 2])]); taken.append(q)
 troll = []
-for _ in range(3):
-    q = spot(500, 1600, clear=taken, gap=500)
-    if q: troll.append([round(q[0], 1), round(q[1], 1), round(rnd.uniform(140, 260))]); taken.append(q)
-tq = spot(1500, 2600, clear=taken, gap=600); trawl = [round(tq[0], 1), round(tq[1], 1), 520] if tq else None
+for _ in range(40):
+    if len(troll) >= 3: break
+    q = spot(450, 1600, clear=taken, gap=400)
+    r = round(rnd.uniform(110, 170))
+    if q and all(deep(q[0] + math.cos(a / 4) * r, q[1] + math.sin(a / 4) * r) > 150 for a in range(26)): troll.append([round(q[0], 1), round(q[1], 1), r]); taken.append(q)
+trawl = None
+for _ in range(400):      # the trawler's whole round must lie in the built water
+    tq = spot(900, 2600, clear=taken, gap=300)
+    if tq and all(deep(tq[0] + math.cos(a / 4) * 330, tq[1] + math.sin(a / 4) * 330) > 300 for a in range(26)): trawl = [round(tq[0], 1), round(tq[1], 1), 330]; break
 # crab pot floats, in loose strings
 pots = []
 for _ in range(16):
