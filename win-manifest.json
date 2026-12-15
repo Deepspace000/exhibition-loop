@@ -1,5 +1,5 @@
 {
- "version": "0.33.0",
+ "version": "0.33.1",
  "shell": 1,
  "files": {
   "data/airfield.json": {
@@ -243,8 +243,8 @@
    "sha256": "339d8c46a6306ae93e16f6e172072247ade8bdb200021527ed66b4e3d4144fff"
   },
   "data/lines/milton.json": {
-   "size": 4479136,
-   "sha256": "be7b3e393c970242d00a032fbc9b03e1abd51a2b941fa787dc011f9f6d168acf"
+   "size": 4479131,
+   "sha256": "718b427e5ed964dc5a2b1144ce28bcd44e75c9ac3b275559403140de0f36846e"
   },
   "data/lines/petrie.json": {
    "size": 2346963,
@@ -323,16 +323,16 @@
    "sha256": "931808f14da18d57b90b372af8a9fc3232c1fbd86f5818eb0b0a7aee0da7dcc0"
   },
   "data/west.bin": {
-   "size": 19326910,
-   "sha256": "d04d242b27cd4afd01872e82c508165356afdcdefbc2a00cbaa7e7ddc8226ca2"
+   "size": 19341856,
+   "sha256": "d3c9f21b704a07830ee789391f7265b09822a50151447f66f2e14cfce2e72e33"
   },
   "data/westart.jpg": {
    "size": 4283202,
    "sha256": "c5d2837d5a376f7dd5a07930ef7ff998c5e0d3d8ba240ab61d386f80a7549308"
   },
   "data/westart.json": {
-   "size": 11362,
-   "sha256": "2fa9ac8ae43d31d9f71705d3aa00c47b25af199fb3a8d08d6616d794abc7a03e"
+   "size": 11364,
+   "sha256": "add585462869bc322974b70474531fe982bf60b07ee444b94407aafe2b374179"
   },
   "icons/island.webp": {
    "size": 41174,
@@ -340,7 +340,7 @@
   },
   "index.html": {
    "size": 11687,
-   "sha256": "67e7ea8913770130c50fbbf4863f4d43f4db0f6e0761ec706960bb33b6e34b39"
+   "sha256": "6cba5be06021dbc293e6811d81d18f059f7c9f7a7411179264709bec09826863"
   },
   "lib/LICENSE": {
    "size": 1081,

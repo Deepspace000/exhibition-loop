@@ -55,7 +55,15 @@ if DO == 'ground':
         if len(q): near[((q[:, 1] - Z0) / 1.25).round().astype(int), ((q[:, 0] - X0) / 1.25).round().astype(int)] = False
     j0, j1, i0, i1 = [f(v) for v, f in zip(np.r_[np.nonzero(~near.all(1))[0][[0, -1]], np.nonzero(~near.all(0))[0][[0, -1]]] + [-20, 20, -20, 20], (int,) * 4)]; dd = distance_transform_edt(near[j0:j1, i0:i1]) * 1.25
     wj, wi = np.nonzero(dd < 15); _, n_ = cKDTree(cl).query(np.c_[X0 + (wi + i0) * 1.25, Z0 + (wj + j0) * 1.25]); k = np.clip(1 - (dd[wj, wi] - 6) / 9, 0, 1); k = k * k * (3 - 2 * k) * ramp[n_]
-    out[wj + j0, wi + i0] = out[wj + j0, wi + i0] * (1 - k) + prof[n_] * k; np.save('data/west/ground.npy', out.astype('f4'))      # next to the models the surveyed ground runs into theirs within 60 m
+    out[wj + j0, wi + i0] = out[wj + j0, wi + i0] * (1 - k) + prof[n_] * k
+    # At the edge of the old city map (x = -1876.87) the ground must be the city's own, or the two meet in a step (a saw-tooth bank). Within 90 m of
+    # the edge the ground runs into the height the city has on its edge at that place.
+    import base64
+    Jc = json.load(open('data/scene.json', encoding='utf8')); mc = Jc['meta']; Hc = np.frombuffer(base64.b64decode(Jc['height']), '<i2').astype(float).reshape(mc['nz'], mc['nx']) / 10; XMc = mc['xmin']
+    zc = (Z0 + np.arange(nz) * 1.25 - mc['zmin']) / mc['cell']; okz = (zc >= 0) & (zc <= mc['nz'] - 1); edge = np.interp(zc, np.arange(mc['nz']), Hc[:, 0]); edge1 = np.interp(zc, np.arange(mc['nz']), Hc[:, 1])
+    xs = X0 + np.arange(nx) * 1.25; ke = np.clip((XMc - xs) / 90, 0, 1); ke = ke * ke * (3 - 2 * ke); ke[xs >= XMc] = 0; rows = np.nonzero(okz)[0]; land = ~np.isnan(out[rows]) & (edge[rows] > .2)[:, None]
+    tgt = np.where(xs[None, :] >= XMc, np.where(xs[None, :] >= XMc + mc['cell'], edge1[rows][:, None], edge[rows][:, None]), edge[rows][:, None]); new_ = out[rows] * ke[None, :] + tgt * (1 - ke[None, :]); d_ = np.abs(new_ - out[rows])[land]; out[rows] = np.where(land, new_, out[rows]); print('city edge: ground moved by up to', round(float(d_.max()), 1), 'm to meet the city')
+    np.save('data/west/ground.npy', out.astype('f4'))      # next to the models the surveyed ground runs into theirs within 60 m
     U = unary_union([q.buffer(.5) for q in M.values()]); GS_ = [q for q in ([U] if U.geom_type == 'Polygon' else U.geoms) if q.area > 2000]
     F = []
     for s in SUB:
