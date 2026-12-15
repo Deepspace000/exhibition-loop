@@ -124,8 +124,9 @@ for i, (q, h) in enumerate(big):
         if j != i and j not in hid and big[j][0].area > q.area * 1.15 and big[j][0].contains(q.centroid) and big[j][1] >= h - .3: hid.add(i); break
 B = [b for i, b in enumerate(B) if i not in hid]
 if CFG.get('ASTRA'):      # suburbs whose buildings are a finished model: the outlines of the model stand in for the map's own, marked 'as' (nothing is drawn for them)
-    as_ = json.load(open(os.path.join(SRC, CFG['ASTRA']), encoding='utf8')); pm_ = prep(Polygon(as_['mask']).buffer(0)); B = [b for b in B if not pm_.contains(Polygon(b['p']).buffer(0).centroid)]
-    out['trees'] = [t for t in out['trees'] if not pm_.contains(Point(t[:2]))] + [t for t in as_['tree'] if pn.contains(Point(t[:2])) or t[0] > CFG.get('XM', 1e9)]; out['model'] = as_['mask']
+    as_ = json.load(open(os.path.join(SRC, CFG['ASTRA']), encoding='utf8')); pm_ = prep(unary_union([Polygon(q_).buffer(0) for q_ in as_['mask']])); B = [b for b in B if not pm_.contains(Polygon(b['p']).buffer(0).centroid)]
+    wet_ = prep(unary_union([WET] + [Polygon(a_['p']).buffer(0) for a_ in A if a_['k'] == 'water']).buffer(1.5))      # no tree of the model stands in the game's river
+    out['trees'] = [t for t in out['trees'] if not pm_.contains(Point(t[:2]))] + [t for t in as_['tree'] if (pn.contains(Point(t[:2])) or t[0] > CFG.get('XM', 1e9)) and not wet_.contains(Point(t[:2]))]; out['model'] = as_['mask']
     for f_ in as_['foot']:
         q = Polygon(f_['p']).buffer(0)
         if q.is_empty or f_['c'] == 'train_station' or not pn.contains(q.centroid): continue

@@ -42,7 +42,7 @@ export function buildPort(APP) {
   // the height of the port's ground, or null away from it
   P.at = (x, z) => { if (!P.on) return null; const u = uni.uPort.value, i = Math.floor((x - u.x) * u.z * N), j = Math.floor((z - u.y) * u.w * N); return i < 0 || j < 0 || i >= N || j >= N || grid[j * N + i] < 128 ? null : 3.8; };
   hooks.tick.push((sdt, dt) => {
-    const c = camera.position; if ((t -= dt) <= 0) { t = 0.3; const d = portGap(c.x, c.z); if (d < 6000 && P.state === 'off') load(); if (port) { const v = d < 16000 && c.y < 16000; if (port.root.visible !== v) { port.root.visible = P.lamps.visible = v; if (P.traffic) P.traffic.group.visible = v; } heads.emissiveIntensity = 14 * APP.env.night; uni.uPortOn.value = v ? 1 : 0; } }
+    const c = camera.position; if ((t -= dt) <= 0) { t = 0.3; const d = portGap(c.x, c.z); if (d < 6000 && P.state === 'off') load(); if (port && heads && P.lamps) { const v = d < 16000 && c.y < 16000; if (port.root.visible !== v) { port.root.visible = P.lamps.visible = v; if (P.traffic) P.traffic.group.visible = v; } heads.emissiveIntensity = 14 * APP.env.night; uni.uPortOn.value = v ? 1 : 0; } }
     if (port?.root.visible) { port.update(Math.min(sdt, dt * 10)); P.traffic?.update(Math.min(sdt, dt * 10)); }
   });
   return P;
