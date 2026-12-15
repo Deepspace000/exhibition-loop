@@ -1,6 +1,7 @@
 // The Kippa-Ring line and the Redcliffe peninsula, built one by one from the State's aerial photographs and from photographs:
 // the six stations of 2016 with their yellow lift towers, Redcliffe Jetty, Woody Point Jetty, the two gateways of the old Hornibrook bridge,
 // the wreck of the Gayundah, the marinas with their boats, stone walls and groynes, the stands at the Dolphins' ground, and boats on the bay.
+import { treeGeo, treeMat } from './trees.js';
 import { moorings, loadBoats, boatMaterial, hullOf } from './boatkit.js';
 import * as THREE from 'three';
 import { inHarbour, harbourFolk } from './harbour.js';
@@ -214,7 +215,7 @@ export function buildPeninsula(scene, S, APP) {
   const shape = f => { const k = new Kit(); f(k); return meshOf(k, solid); }, gY = shape(k => yachtShape(k)), gC = shape(cruiserShape), gT = shape(trawlerShape);
   void gY; void gC; { const L = []; for (const k of ['yacht', 'cruiser', 'trawler']) for (const q of boats[k]) L.push([q[0], q[1], q[2], q[3], q[4] * (k === 'trawler' ? 15.5 : 9.6), k]); const F = moorings(root, L); APP.moored = F; APP?.hooks?.tick.push(() => F.update(APP.camera)); }
   const gR = new THREE.DodecahedronGeometry(0.62, 0); gR.deleteAttribute('uv'); { const n = gR.attributes.position.count; gR.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3)); } many('shore stones', gR, rocks.map(q => [q[0], q[1], q[2], q[4], q[3], q[5]]), solid, 800, false); rocks.length = 0;
-  const trees = []; for (const [a, b, st] of PINES) { const F = frame(a, b); for (let s = 0; s < F.L; s += st) { const c = F.at(s, (rnd() - 0.5) * 3); let p = null; for (const d of [0, 4, -4, 8, -8, 12, -12, 18, -18, 26, -26]) { const q = F.at(s, d); if (hAt(...q) > 1.6 && !near(S, q) && !find(S, ...q)) { p = q; break; } } void c; if (p) trees.push([p[0], hAt(...p), p[1], rnd() * 6.28, 0.75 + rnd() * 0.5, 0xffffff]); } } for (const p of pines) trees.push([...p, 0xffffff]); many('norfolk pines', meshOf(pineTree(), solid), trees, solid, 1000);
+  const trees = []; for (const [a, b, st] of PINES) { const F = frame(a, b); for (let s = 0; s < F.L; s += st) { const c = F.at(s, (rnd() - 0.5) * 3); let p = null; for (const d of [0, 4, -4, 8, -8, 12, -12, 18, -18, 26, -26]) { const q = F.at(s, d); if (hAt(...q) > 1.6 && !near(S, q) && !find(S, ...q)) { p = q; break; } } void c; if (p) trees.push([p[0], hAt(...p), p[1], rnd() * 6.28, 0.75 + rnd() * 0.5, 0xffffff]); } } for (const p of pines) trees.push([...p, 0xffffff]); { const old = meshOf(pineTree(), solid); old.computeBoundingBox(); const H = old.boundingBox.max.y, pg = treeGeo('norfolk', 1); pg.scale(H * 0.55, H, H * 0.55); const pm = treeMat('norfolk'), c0 = new THREE.Color().setHSL(0.36, 0.45, 0.075).getHex(); for (const t of trees) t[5] = c0; const b4 = root.children.length; many('norfolk pines', pg, trees, pm, 1000); for (const o of root.children.slice(b4)) if (o.name === 'norfolk pines') o.customDepthMaterial = pm.userData.depth; }
 
   // ---- boats under way: yachts with their sails up and two trawlers with gulls' company, each on its own round over open water
   const go = [], lap = [[[9350, -27600], 190, 520], [[9250, -24600], 210, 460], [[8900, -22600 + 900], 160, 200], [[6100, -20200], 420, 260], [[5200, -18500], 330, 520], [[3300, -29200], 480, 180], [[6900, -19600], 380, 300], [[5900, -17000], 380, 560]];

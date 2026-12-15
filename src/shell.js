@@ -4,7 +4,7 @@ const NAME = 'Brisbane Trains (Early Access)', STUDIO = 'Bickering Goat Studios'
 const KEY_SET = 'btel.settings', slotKey = n => 'btel.slot.' + n;
 const CATCHUP_CAP = 1800;          // at most 30 simulated minutes of train warm-up after being away
 const CATCHUP_STEP = 0.5;          // seconds per sim step (same as the start-up pre-run)
-import { LITE, pick, forgetLow, IPAD } from './device.js';
+import { LITE, pick, forgetLow, IPAD, TOUCH, PC, setPC } from './device.js';
 const most = n => Math.min(devicePixelRatio, n), QUALITY = LITE ? { high: () => most(1.6), medium: () => most(pick(0, 1.2, 0.85)), low: () => 0.75 } : { high: () => most(2), medium: () => 1, low: () => 0.75 };
 const $ = id => document.getElementById(id);
 const paint = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 60); });
@@ -26,6 +26,17 @@ globalThis.btelDownload = (n, total) => {                      // used by world.
 };
 
 // ------------------------------------------------------------------ helpers
+// the three classes of computer in the settings, each with a small drawing
+const pcPic = k => `<svg viewBox="0 0 120 84" aria-hidden="true">` + (k === 'high'
+  ? `<rect x="34" y="6" width="52" height="72" rx="4" fill="#15181d" stroke="#5a6470" stroke-width="2"/><rect x="39" y="11" width="42" height="62" rx="2" fill="#0b1422" stroke="#2f6fd0"/><circle cx="60" cy="24" r="9" fill="none" stroke="#f04fd0" stroke-width="2.5"/><circle cx="60" cy="24" r="3" fill="#f04fd0"/><rect x="42" y="40" width="36" height="9" rx="1.5" fill="#2a2f37" stroke="#39d98a" stroke-width="1.5"/><circle cx="49" cy="44.5" r="3" fill="#39d98a"/><circle cx="60" cy="44.5" r="3" fill="#39d98a"/><circle cx="71" cy="44.5" r="3" fill="#39d98a"/><rect x="42" y="53" width="36" height="9" rx="1.5" fill="#2a2f37" stroke="#39c6f0" stroke-width="1.5"/><circle cx="49" cy="57.5" r="3" fill="#39c6f0"/><circle cx="60" cy="57.5" r="3" fill="#39c6f0"/><circle cx="71" cy="57.5" r="3" fill="#39c6f0"/><rect x="38" y="78" width="10" height="3" fill="#5a6470"/><rect x="72" y="78" width="10" height="3" fill="#5a6470"/>`
+  : k === 'mid'
+  ? `<rect x="38" y="12" width="44" height="66" rx="3" fill="#2b3036" stroke="#6b747e" stroke-width="2"/><rect x="43" y="17" width="34" height="5" fill="#15181d"/><rect x="43" y="25" width="34" height="5" fill="#15181d"/><circle cx="60" cy="48" r="10" fill="#1b1f24" stroke="#8a939c" stroke-width="2"/><path d="M60 40v16M52 48h16" stroke="#8a939c" stroke-width="2"/><circle cx="48" cy="70" r="2" fill="#39d98a"/><rect x="54" y="68" width="22" height="4" rx="1" fill="#15181d"/><rect x="41" y="78" width="9" height="3" fill="#6b747e"/><rect x="70" y="78" width="9" height="3" fill="#6b747e"/>`
+  : `<rect x="34" y="8" width="52" height="40" rx="4" fill="#d9d2bd" stroke="#8f8a78" stroke-width="2"/><rect x="40" y="13" width="40" height="28" rx="5" fill="#27413a"/><path d="M45 20h18M45 25h26M45 30h12" stroke="#6fd08a" stroke-width="1.6"/><rect x="52" y="48" width="16" height="5" fill="#bdb6a2"/><rect x="18" y="53" width="84" height="22" rx="2" fill="#d9d2bd" stroke="#8f8a78" stroke-width="2"/><rect x="24" y="59" width="30" height="4" fill="#8f8a78"/><rect x="24" y="66" width="30" height="2" fill="#a9a390"/><rect x="62" y="59" width="22" height="9" fill="#bdb6a2" stroke="#8f8a78"/><circle cx="93" cy="64" r="3" fill="#8f8a78"/>`) + '</svg>';
+const PCS = [['high', 'High end', 'All detail', 'GeForce RTX 3070, 4060 Ti, 4070 and above, all of the RTX 50 series. Radeon RX 6800, 7700 XT, 9060 XT and above.'],
+  ['mid', 'Middle', 'Less detail, smaller drawings', 'GeForce GTX 1660, RTX 2060, 3050, 3060. Radeon RX 580, 5600 XT, 6600. Intel Arc A750. Gaming laptops.'],
+  ['low', 'Low', 'Least detail, for old computers', 'GeForce GTX 750, 960, 1050. Radeon R7 and RX 550. Graphics built into the processor (Intel UHD, Iris Xe, Radeon Vega). Office laptops.']];
+const DEFRES = { mid: '1080', low: '720' };      // the picture size a class of computer starts with, until another is chosen
+const RES = [['4k', '4K', 3840, 2160], ['2k', '2K', 2560, 1440], ['1080', '1080p', 1920, 1080], ['720', '720p', 1280, 720]];
 function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (v === true) e.setAttribute(k, ''); else if (v !== false && v != null) e.setAttribute(k, v); }
@@ -75,7 +86,8 @@ export function initShell(APP) {
 
   // ---- quality
   function applyQuality() {
-    const pr = (QUALITY[S.quality] || QUALITY.high)() * (APP.autoScale ?? 1);
+    const R = !TOUCH && RES.find(r => r[0] === (S.res || DEFRES[S.pc || PC])), full = screen.height * devicePixelRatio;      // a computer: the picture is drawn as if the full screen had that many lines, never more than the screen has
+    const pr = (R ? devicePixelRatio * Math.min(1, R[3] / full) : (QUALITY[S.quality] || QUALITY.high)()) * (APP.autoScale ?? 1);
     renderer.setPixelRatio(pr); APP.composer?.setPixelRatio?.(pr);
     if (APP.resize) APP.resize(); else dispatchEvent(new Event('resize'));
   }
@@ -240,7 +252,15 @@ export function initShell(APP) {
     box.append(h('div', { class: 'mn-sec' }, 'Display'));
     const tb = h('div', { class: 'mn-choice' });
     for (const b of toggleButtons()) tb.append(h('button', { class: b.classList.contains('on') ? 'on' : '', onclick: () => { b.click(); S.toggles = readToggles(); saveSettings(); render(); focusFirst2(b.textContent); } }, b.textContent));
-    box.append(tb, h('div', { class: 'mn-note' }, IPAD ? 'Picture quality. An iPad starts on Low. If you choose Medium or High, the game also shows more detail the next time it loads, and it may stop if the iPad runs out of memory.' : 'Picture quality (lower is smoother on slow computers)'),
+    box.append(tb);
+    if (!TOUCH) {
+      const want = S.pc || PC, cards = h('div', { class: 'mn-pcs' }); for (const [k, t, d, ex] of PCS) { const b = h('button', { class: 'mn-pc' + (want === k ? ' on' : ''), 'aria-pressed': want === k ? 'true' : 'false', onclick: () => { S.pc = k; S.res = null; APP.autoScale = 1; setPC(k); saveSettings(); applyQuality(); render(); focusFirst2(t); } }); b.innerHTML = pcPic(k); b.append(h('b', {}, t), h('span', {}, d), h('small', {}, ex)); cards.append(b); }
+      box.append(h('div', { class: 'mn-sec' }, 'Detail'), h('div', { class: 'mn-note' }, 'Choose the kind of computer you have. The game then shows as much detail as that computer can draw smoothly.'), cards);
+      if (want !== PC) box.append(h('div', { class: 'mn-note' }, 'The new detail is used after the game has loaded again.'), h('div', { class: 'mn-list' }, h('button', { class: 'primary', onclick: () => { try { autosave(); } catch { /* not saved */ } location.reload(); } }, 'Load the game again now')));
+      const sw = Math.round(screen.width * devicePixelRatio), sh = Math.round(screen.height * devicePixelRatio), cur = S.res || DEFRES[want] || (RES.find(r => r[3] <= sh) || RES[3])[0];
+      box.append(h('div', { class: 'mn-sec' }, 'Resolution'), h('div', { class: 'mn-note' }, `How many dots the picture is drawn with. Fewer dots are smoother on a slow computer and look less sharp. This screen has ${sw} x ${sh}; a larger choice is drawn at the size of the screen.`),
+        choice(RES.map(r => [r[0], `${r[1]} (${r[2]} x ${r[3]})`]), cur, v => { S.res = v; APP.autoScale = 1; saveSettings(); applyQuality(); }));
+    } else box.append(h('div', { class: 'mn-note' }, IPAD ? 'Picture quality. An iPad starts on Low. If you choose Medium or High, the game also shows more detail the next time it loads, and it may stop if the iPad runs out of memory.' : 'Picture quality (lower is smoother on slow computers)'),
       choice([['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], S.quality, v => { S.quality = v; APP.autoScale = 1; forgetLow(v); saveSettings(); applyQuality(); }));
     if (APP.photo) box.append(h('div', { class: 'mn-note' }, 'Photo size (the Photo button or C). The first two are for an itch.io game page, the last one is for its cover'), choice([['page', '1920 x 1080'], ['big', '3840 x 2160'], ['cover', '630 x 500']], S.photo || 'page', v => { S.photo = APP.photo.size = v; saveSettings(); }));
     box.append(h('div', { class: 'mn-list', style: 'margin-top:16px' }, back()));

@@ -40,6 +40,12 @@ export const KINDS = {
   // hoop pine: one straight stem to the tip, limbs in rings up it, the needles in tufts at the ends
   hoop: { forms: [{ fork: 0.97, spread: 0.2, top0: 0.3, arch: 0.25, kink: 0.03, lean: 0.03, wig: 0.012, whorl: 1 }, { fork: 0.97, spread: 0.17, top0: 0.36, arch: 0.3, kink: 0.03, lean: 0.04, wig: 0.012, whorl: 1 }],
     tr: 0.017, por: 0.5, rb: 0.085, sc: [1.2, 0.7, 1.2], twig: 0.07, hang: 0, bark: [0.3, 0.27, 0.25], mott: 0.3, tint: [0.62, 0.84, 0.6], K: 22, B: 11, needles: 1, wide: 0.34 },
+  // Norfolk Island pine: a dead straight stem, level limbs in even rings, a narrow spire; the tree of the Redcliffe foreshore
+  norfolk: { forms: [{ fork: 0.98, spread: 0.2, top0: 0.3, arch: 0.12, kink: 0.02, lean: 0.015, wig: 0.006, whorl: 1 }, { fork: 0.98, spread: 0.18, top0: 0.32, arch: 0.14, kink: 0.02, lean: 0.02, wig: 0.006, whorl: 1 }],
+    tr: 0.015, por: 0.47, rb: 0.075, sc: [1.5, 0.5, 1.5], twig: 0.06, hang: 0, bark: [0.3, 0.26, 0.23], mott: 0.3, tint: [0.56, 0.8, 0.56], K: 30, B: 15, needles: 1, wide: 0.3 },
+  // palm: a slim grey trunk, bare to the top, and a head of long fronds that arch out and droop
+  palm: { forms: [{ fork: 0.86, spread: 0.36, top0: 0.8, top1: 1, arch: 0.5, kink: 0.03, lean: 0.1, wig: 0.02 }, { fork: 0.88, spread: 0.32, top0: 0.78, top1: 1, arch: 0.55, kink: 0.03, lean: 0.18, wig: 0.03 }],
+    tr: 0.014, por: 0.6, rb: 0.085, sc: [1.25, 0.4, 1.25], twig: 0.1, hang: 0.5, bark: [0.5, 0.47, 0.42], mott: 0.5, tint: [0.8, 1, 0.66], K: 27, B: 9, leaf: [5.5, 0.7, 2.6, 0.2], wide: 0.6 },
   // Illawarra flame tree: a cone, leaves broad; bare and scarlet with flower on some
   flame: { forms: [{ fork: 0.95, spread: 0.26, top0: 0.3, arch: 0.3, kink: 0.05, lean: 0.03, wig: 0.02, whorl: 1 }, { fork: 0.95, spread: 0.3, top0: 0.34, arch: 0.3, kink: 0.06, lean: 0.05, wig: 0.02, whorl: 1 }],
     tr: 0.02, por: 0.56, rb: 0.13, sc: [1.1, 0.9, 1.1], twig: 0.1, hang: 0, bark: [0.36, 0.33, 0.3], mott: 0.5, tint: [1, 1, 1], K: 18, B: 9, leaf: [2.2, 1.6, 2.2, 3.0], wide: 0.5 },
@@ -96,13 +102,15 @@ export function treeGeo(kind, seed, near = true) {
 }
 
 // The same tree for far away: one billowing mass of leaves on a plain stem.
-export function treeLow(G) {
+const ICO0 = (() => { const g = new THREE.IcosahedronGeometry(1, 0).attributes.position, o = []; for (let i = 0; i < g.count; i++) o.push([g.getX(i), g.getY(i), g.getZ(i)]); return o; })();
+// far = true: the shape for trees a long way off, 20 triangles and no stem
+export function treeLow(G, far = false) {
   const p = G.attributes.position, a = G.attributes.aPa, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], pos = [], nrm = [], obj = [], pa = [];
   for (let i = 0; i < p.count; i++) if (a.getX(i) < 0.5) { const v = [p.getX(i), p.getY(i), p.getZ(i)]; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); } }
-  const c = [0, 1, 2].map(k => (lo[k] + hi[k]) / 2), e = [0, 1, 2].map(k => (hi[k] - lo[k]) / 2 * 0.94);
-  for (const q of ICO1) { const bil = 1 + 0.2 * Math.sin(q[0] * 4.3 + c[1] * 9) * Math.sin(q[1] * 3.9) * Math.sin(q[2] * 4.1 + 1) + 0.1 * Math.sin(q[0] * 8.1 + q[2] * 7.3 + q[1] * 5); pos.push(c[0] + q[0] * e[0] * bil, c[1] + q[1] * e[1] * bil, c[2] + q[2] * e[2] * bil); nrm.push(...q); obj.push(q[0] * 7, q[1] * 7, q[2] * 7); pa.push(0.25, e[1], 0.62 + 0.38 * THREE.MathUtils.smoothstep(q[1], -0.9, 0.7), 0.5); }
+  const c = [0, 1, 2].map(k => (lo[k] + hi[k]) / 2), e = [0, 1, 2].map(k => (hi[k] - lo[k]) / 2 * (far ? 0.82 : 0.94));
+  for (const q of far ? ICO0 : ICO1) { const bil = 1 + 0.2 * Math.sin(q[0] * 4.3 + c[1] * 9) * Math.sin(q[1] * 3.9) * Math.sin(q[2] * 4.1 + 1) + 0.1 * Math.sin(q[0] * 8.1 + q[2] * 7.3 + q[1] * 5); pos.push(c[0] + q[0] * e[0] * bil, c[1] + q[1] * e[1] * bil, c[2] + q[2] * e[2] * bil); if (far) { const l = Math.hypot(q[0] * 0.45, q[1] * 0.45 + 1, q[2] * 0.45); nrm.push(q[0] * 0.45 / l, (q[1] * 0.45 + 1) / l, q[2] * 0.45 / l); } else nrm.push(...q); obj.push(q[0] * 7, q[1] * 7, q[2] * 7); pa.push(0.25, e[1], 0.62 + 0.38 * THREE.MathUtils.smoothstep(q[1], -0.9, 0.7), 0.5); }
   const r = 0.02, T = [[0, 0, 0], [c[0], c[1] - e[1] * 0.3, c[2]]];
-  for (let i = 0; i < 4; i++) { const A = k => [Math.cos(k * 1.5708), Math.sin(k * 1.5708)], a0 = A(i), a1 = A(i + 1); for (const [t, an] of [[0, a0], [0, a1], [1, a0], [0, a1], [1, a1], [1, a0]]) { pos.push(T[t][0] + an[0] * r * (1.3 - 0.5 * t), T[t][1], T[t][2] + an[1] * r * (1.3 - 0.5 * t)); nrm.push(an[0], 0, an[1]); obj.push(an[0] * 2.6, T[t][1] * 2.6, an[1] * 2.6); pa.push(1, 0, 0.75, 0); } }
+  if (!far) for (let i = 0; i < 4; i++) { const A = k => [Math.cos(k * 1.5708), Math.sin(k * 1.5708)], a0 = A(i), a1 = A(i + 1); for (const [t, an] of [[0, a0], [0, a1], [1, a0], [0, a1], [1, a1], [1, a0]]) { pos.push(T[t][0] + an[0] * r * (1.3 - 0.5 * t), T[t][1], T[t][2] + an[1] * r * (1.3 - 0.5 * t)); nrm.push(an[0], 0, an[1]); obj.push(an[0] * 2.6, T[t][1] * 2.6, an[1] * 2.6); pa.push(1, 0, 0.75, 0); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('aObj', new THREE.Float32BufferAttribute(obj, 3)); g.setAttribute('aPa', new THREE.Float32BufferAttribute(pa, 4)); return g;
 }
 

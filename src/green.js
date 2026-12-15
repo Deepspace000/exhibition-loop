@@ -167,7 +167,7 @@ export function buildGreen(scene, S) {
   let given = true; const put = (x, z, sp, k = 1, col) => { if (!given && S.modelled?.(x, z)) return; if (T[sp] && S.coast && /jac|poin|flame|wattle|lemon|gum|kauri|bottle/.test(sp) && S.coast(x, z)) { sp = ['palm', 'broad', 'fig'][(Math.abs(x * 7 + z * 3) | 0) % 3]; k *= 0.75; } if (!blocked(x, z)) T[sp].push([x, z, k, col]); };
   const pick = (w) => { let t = r(); for (const k in w) { t -= w[k]; if (t <= 0) return k; } return 'broad'; };
   const STREET = { broad: 0.36, poin: 0.12, jac: 0.14, palm: 0.12, gum: 0.08, fig: 0.1, flame: 0.03, lemon: 0.03, kauri: 0.02 }, PARK = { broad: 0.36, fig: 0.1, palm: 0.1, poin: 0.07, jac: 0.09, gum: 0.1, lemon: 0.08, wattle: 0.04, kauri: 0.03, flame: 0.03 }, BUSH = { gum: 0.4, broad: 0.33, lemon: 0.15, wattle: 0.12 }, GARDEN = { broad: 0.32, fig: 0.2, palm: 0.18, poin: 0.07, jac: 0.09, gum: 0.03, kauri: 0.06, bottle: 0.02, flame: 0.03 }, tipz = m.edge ?? 1e9;
-  for (const t of S.trees) { if (far(t[0], t[1], t[0], t[1], 0)) continue; seed(t[0], t[1], 1); put(t[0], t[1], t[2] || pick(STREET), t[3] || 1); } given = false; for (const t of S.wet || []) T[t[2]].push([t[0], t[1], t[3]]);
+  for (const t of S.trees) { if (t.gone || far(t[0], t[1], t[0], t[1], 0)) continue; seed(t[0], t[1], 1); put(t[0], t[1], t[2] || pick(STREET), t[3] || 1); } given = false; for (const t of S.wet || []) T[t[2]].push([t[0], t[1], t[3]]);
   const scatter = (a, n, fn) => {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of a.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
     for (let i = 0, tries = 0; i < n && tries < n * 6; tries++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (inPoly(a.p, x, z)) { fn(x, z); i++; } }
@@ -276,14 +276,15 @@ export function buildGreen(scene, S) {
   const bellyG = KIT?.bellyG || new THREE.SphereGeometry(1, 10, 8), rootG = KIT?.rootG || (() => { const pos = [], rr = rng(77); for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + rr() * 0.5, R = 0.6 + rr() * 0.4, cx = Math.cos(a), sz = Math.sin(a), px = -sz * 0.09, pz = cx * 0.09, A1 = [px, 1, pz], A2 = [-px, 1, -pz], B1 = [px, 0, pz], B2 = [-px, 0, -pz], C1 = [cx * R + px * 0.4, 0, sz * R + pz * 0.4], C2 = [cx * R - px * 0.4, 0, sz * R - pz * 0.4]; pos.push(...A1, ...C1, ...B1, ...A2, ...B2, ...C2, ...A1, ...A2, ...C2, ...A1, ...C2, ...C1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; })();
   const belly = new THREE.InstancedMesh(bellyG, mats.trunk, Math.max(1, T.bottle.length)), roots = new THREE.InstancedMesh(rootG, mats.trunk2 || (mats.trunk2 = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, side: THREE.DoubleSide })), Math.max(1, T.mbf.length)); let bi = 0, ri = 0;
-  const TREEKIND = { broad: ['tuckeroo', 'tuckeroo', 'leopard', 'paperbark', 'sheoak', 'bloodwood', 'tuckeroo'], fig: ['fig'], gum: ['gum', 'gum', 'bloodwood'], poin: ['poin'], jac: ['jac'], wattle: ['wattle'], lemon: ['lemon'], kauri: ['hoop'], bottle: ['bottle'], flame: ['flame'], mbf: ['mbf'] };
+  const TREEKIND = { broad: ['tuckeroo', 'tuckeroo', 'leopard', 'paperbark', 'sheoak', 'bloodwood', 'tuckeroo'], fig: ['fig'], gum: ['gum', 'gum', 'bloodwood'], poin: ['poin'], jac: ['jac'], wattle: ['wattle'], lemon: ['lemon'], kauri: ['hoop'], bottle: ['bottle'], flame: ['flame'], mbf: ['mbf'], palm: ['palm'] };
   const counts = {}, POR = { shrub: 0.25, gum: 0.5, lemon: 0.5, jac: 0.46, poin: 0.44, wattle: 0.42, fig: 0.34, mbf: 0.32, kauri: 0.36 }, BARKC = { gum: 0xb9b1a0, lemon: 0xe6ddd0, jac: 0x4a4038, wattle: 0x3b322a, kauri: 0x8d8477, bottle: 0x857c6f, flame: 0x5a5248, mbf: 0x6b6258 };
   const pad = { broad: 0.5, fig: 0.9, gum: 0.5, palm: 0.4, poin: 0.5, jac: 0.5, wattle: 0.3, lemon: 0.5, kauri: 0.6, bottle: 0.9, flame: 0.4, mbf: 1.6, shrub: 0.5, flower: 0.2, bed: 0.2 }; counts.offRoad = 0;
   for (const sp of Object.keys(T)) { const n = T[sp].length; T[sp] = T[sp].filter(q => !onCarriageway(S, q[0], q[1], pad[sp])); counts.offRoad += n - T[sp].length; }      // nothing grows in the road
   for (const sp of Object.keys(T)) {
     const list = T[sp]; counts[sp] = list.length; if (!list.length) continue;
     let mat = mats[sp]; if (!mat) { mat = mats[sp] = sp === 'flower' || sp === 'bed' ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }) : leaf(sp !== 'palm', POR[sp] || 0.4, BARKC[sp] || 0x4a3b2e); if (sp === 'palm') mat.side = THREE.DoubleSide; }
-    const TK = TREEKIND[sp], groups = {}, mesh = TK ? null : new THREE.InstancedMesh(GEO[sp], mat, list.length);
+    const TK = TREEKIND[sp], groups = {}, far = TK ? { m: [], c: [], box: new THREE.Box3(), L: null } : null, mesh = TK ? null : new THREE.InstancedMesh(GEO[sp], mat, list.length);
+    if (far) { const k0 = 't:' + TK[0] + ':0'; let G = GEO[k0]; if (!G) { G = GEO[k0] = treeGeo(TK[0], 1); G.userData.low = treeLow(G); } far.L = G.userData.far || (G.userData.far = treeLow(G, true)); if (!far.L.boundingBox) far.L.computeBoundingBox(); }
     list.forEach((t, i) => {
       const x = t[0], z = t[1], k = t[2], y = hAt(x, z); seed(x, z, 5); let h, w, th = 0, tr = 0.25, tc = 0x4a3b2e, cy, sy;
       if (sp === 'broad') { h = (7 + r() * 6) * k; w = (5.5 + r() * 3.5) * k; th = h * 0.5; cy = h * 0.66; sy = h * 0.52; col.setHSL(0.28 + r() * 0.07, 0.5 + r() * 0.2, 0.06 + r() * 0.05); }
@@ -307,14 +308,19 @@ export function buildGreen(scene, S) {
       if (TK) {      // a whole tree: trunk, limbs, twigs and clumps of leaves in one model, a few models of each kind
         const pk = Math.abs(Math.round(x * 7.3 + z * 13.1)), kind = TK[pk % TK.length], key = 't:' + kind + ':' + ((pk >> 3) % 3); let G = GEO[key]; if (!G) { G = GEO[key] = treeGeo(kind, (pk >> 3) % 3 + 1); G.userData.low = treeLow(G); }
         const bb = G.boundingBox, s1 = h * 1.08 / bb.max.y, s0 = Math.min(1.3 * s1, Math.max(0.8 * s1, w / Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z)));
-        M.compose(P.set(x, y - 0.12, z), Q, Sc.set(s0, s1, s0)); const gr = groups[key] || (groups[key] = { kind, G, m: [], c: [] }); gr.m.push(M.clone()); gr.c.push(col.clone()); return;
+        M.compose(P.set(x, y - 0.12, z), Q, Sc.set(s0, s1, s0)); const gr = groups[key] || (groups[key] = { kind, G, m: [], c: [] }); gr.m.push(M.clone()); gr.c.push(col.clone()); far.c.push(col.clone());
+        const L0 = far.L, lb = L0.boundingBox, f1 = h * 1.08 / lb.max.y, f0 = Math.min(1.3 * f1, Math.max(0.8 * f1, w / Math.max(lb.max.x - lb.min.x, lb.max.z - lb.min.z))); M.compose(P.set(x, y - 0.12, z), Q, Sc.set(f0, f1, f0)); far.m.push(M.clone()); far.box.expandByPoint(P); return;
       }
       M.compose(P.set(x, y + cy, z), Q, Sc.set(w / 2, sy, w / 2)); mesh.setMatrixAt(i, M); mesh.setColorAt(i, col);
       if (th) { M.compose(P.set(x, y - 0.3, z), Q, Sc.set(tr, th + 0.3, tr)); trunk.setMatrixAt(ti, M); trunk.setColorAt(ti++, col.setHex(tc)); }
     });
+    // Far away, all trees of this list are drawn as one mesh of simple shapes instead of one mesh for every kind and model: far fewer draws.
+    const band = far && far.m.length ? { c: far.box.getCenter(new THREE.Vector3()), r: far.box.getSize(new THREE.Vector3()).length() / 2, at: 420 } : null;
+    if (band) { const tm = mats.tfar || (mats.tfar = new THREE.MeshLambertMaterial({ color: new THREE.Color(1.55, 1.55, 1.55) })), q = new THREE.InstancedMesh(far.L, tm, far.m.length); far.m.forEach((mm, i) => { q.setMatrixAt(i, mm); q.setColorAt(i, far.c[i]); });
+      q.receiveShadow = false; q.castShadow = false; q.userData.band = { ...band, far: true }; q.name = 'green-far'; scene.add(q); }
     for (const gr of Object.values(groups)) {
       const tm = mats['t:' + gr.kind] || (mats['t:' + gr.kind] = treeMat(gr.kind)), q = new THREE.InstancedMesh(gr.G, tm, gr.m.length); gr.m.forEach((mm, i) => { q.setMatrixAt(i, mm); q.setColorAt(i, gr.c[i]); });
-      q.castShadow = q.receiveShadow = true; q.customDepthMaterial = tm.userData.depth; q.userData.cuttable = true; q.userData.low = gr.G.userData.low; q.name = 'green-' + sp; scene.add(q);
+      q.castShadow = q.receiveShadow = true; q.customDepthMaterial = tm.userData.depth; q.userData.cuttable = true; q.userData.low = gr.G.userData.low; q.userData.band = band; q.name = 'green-' + sp; scene.add(q);
     }
     if (TK) { T[sp] = []; continue; }
     mesh.castShadow = sp !== 'flower' && sp !== 'shrub' && sp !== 'bed'; mesh.receiveShadow = true; mesh.userData.cuttable = true; mesh.name = 'green-' + sp; scene.add(mesh); T[sp] = [];
@@ -357,7 +363,7 @@ export function buildGreen(scene, S) {
   const wm = new THREE.InstancedMesh(ibW, new THREE.MeshStandardMaterial({ color: 0xf2f0e8, roughness: 0.9 }), Math.max(1, walkers.length)), wb = new THREE.InstancedMesh(ibB, new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.8 }), Math.max(1, walkers.length));
   wb.instanceMatrix = wm.instanceMatrix; for (const p of [wm, wb]) { p.count = walkers.length; p.frustumCulled = false; p.castShadow = true; p.name = 'ibis'; if (walkers.length) scene.add(p); }
   const E = new THREE.Euler(0, 0, 0, 'YXZ'); let wi = 0;
-  function update(dt, t) {
+  function update(dt, t, cam) {
     for (const f of flocks) { f.th += f.w * dt; }
     birds.forEach((b, i) => {
       const f = b.f, K = b.K, a = f.th + b.ph, R = f.R + b.dr + Math.sin(t * 0.3 + b.s) * (K[11] ? 0.6 : 4), s = K[3], beat = K[10] ? 0.3 + 0.7 * THREE.MathUtils.smoothstep(Math.sin(t * 0.45 + b.s * 0.3 + f.th * 0.2), -0.2, 0.4) : 1;      // big birds beat a few times, then glide
@@ -367,10 +373,11 @@ export function buildGreen(scene, S) {
     });
     bm.instanceMatrix.needsUpdate = true;
     if (walkers.length) {      // each ibis now and then turns a little, steps forward, and bends down to peck
-      for (let i = 0; i < walkers.length; i++) { const w = walkers[i], c = t * 0.35 + w.s, peck = Math.max(0, Math.sin(c * 2.3)) ** 6, walk = Math.max(0, Math.sin(c * 0.6 + 1)) ** 4;
+      const cx = cam ? cam.position.x : 0, cz = cam ? cam.position.z : 0, far = cam ? (cam.position.y > 260 ? 0 : 240) : 1e9; let n = 0;      // only the ibis near the camera are moved and drawn
+      for (let i = 0; i < walkers.length; i++) { const w = walkers[i]; if (Math.abs(w.x - cx) > far || Math.abs(w.z - cz) > far) continue; const c = t * 0.35 + w.s, peck = Math.max(0, Math.sin(c * 2.3)) ** 6, walk = Math.max(0, Math.sin(c * 0.6 + 1)) ** 4;
         if (dt && walk > 0.05) { const nx = w.x + Math.sin(w.a) * 0.5 * walk * dt, nz = w.z + Math.cos(w.a) * 0.5 * walk * dt; if (hard(nx, nz) || onCarriageway(S, nx, nz, 0.6)) w.a += 2.5; else { w.x = nx; w.z = nz; if (((wi + i) & 31) === 0) w.y = hAt(nx, nz); } w.a += Math.sin(c * 1.7) * 0.4 * dt; }
-        E.set(peck * 0.75, w.a, 0); Q.setFromEuler(E); M.compose(P.set(w.x, w.y + 0.03, w.z), Q, Sc.set(w.k * 1.5, w.k * 1.5, w.k * 1.5)); wm.setMatrixAt(i, M); }
-      wm.instanceMatrix.needsUpdate = true; wi++;
+        E.set(peck * 0.75, w.a, 0); Q.setFromEuler(E); M.compose(P.set(w.x, w.y + 0.03, w.z), Q, Sc.set(w.k * 1.5, w.k * 1.5, w.k * 1.5)); wm.setMatrixAt(n++, M); }
+      wm.count = wb.count = n; wm.instanceMatrix.needsUpdate = true; wi++;
     }
   }
   update(0, 0);

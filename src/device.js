@@ -8,7 +8,9 @@ export const IPAD = !forced && (/iPad/.test(ua) || (/Macintosh/.test(ua) && navi
 export const TOUCH = forced > 0 || TABLET;
 // A note is left while the game loads and removed once it has run for a while. If it is still there, Safari closed the page for using too much memory.
 if (TABLET && !forced && Date.now() - +(get(KEY) || 0) < 180e3) put(LOW, '1');
-export const LITE = forced || (TABLET ? (get(LOW) || (IPAD && !get(FULL)) ? 2 : 1) : 0);      // 0 computer, 1 tablet, 2 tablet with little memory
+// A computer: the class of PC picked in the settings (high, mid or low) uses the same three levels of detail. ?pc=low and ?pc=mid are for testing.
+const PCKEY = 'btel.pc'; export const PC = TABLET || forced ? null : (/^(high|mid|low)$/.test(q.get('pc') || '') ? q.get('pc') : get(PCKEY)) || 'high'; export const setPC = v => put(PCKEY, v === 'high' ? null : v);
+export const LITE = forced || (TABLET ? (get(LOW) || (IPAD && !get(FULL)) ? 2 : 1) : PC === 'low' ? 2 : PC === 'mid' ? 1 : 0);      // 0 computer, 1 tablet, 2 tablet with little memory
 if (TABLET && !forced) { put(KEY, String(Date.now())); addEventListener('pagehide', () => put(KEY, null)); }
 export const running = () => setTimeout(() => put(KEY, null), 20000);
 export const forgetLow = quality => { put(LOW, null); put(FULL, quality && quality !== 'low' ? '1' : null); };
@@ -17,7 +19,7 @@ if (TOUCH) document.documentElement.classList.add('touch');
 
 // Finished drawings and mesh numbers are given back once the graphics card has them, on every device. ?keep leaves them in memory, for development tools that read them back.
 export const KEEP = q.has('keep');
-export const pick = (full, tablet, small) => LITE === 2 ? small : LITE ? tablet : full;
+export const pick = (full, tablet, small) => LITE === 2 ? small ?? tablet : LITE ? tablet : full;
 export const gpu = { renderer: null };
 // Send a finished drawing to the graphics card now and give its memory back. Call after every setting of the texture is made.
 export function settle(tex) { if (!KEEP && gpu.renderer) { const c = tex.image; if (c?.getContext && c.width > 1) tex.needsUpdate = true; gpu.renderer.initTexture(tex); if (c?.getContext) c.width = c.height = 1; } return tex; }      // needsUpdate: a drawing that was already sent for an early picture is sent again as it is now

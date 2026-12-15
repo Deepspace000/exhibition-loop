@@ -234,3 +234,13 @@ select { -webkit-appearance: none; appearance: none; }
 #ridebar button { background: rgba(12,16,22,.8); color: #dfe4ea; border: 1px solid #3a4656; border-radius: 5px; padding: 6px 12px; font-size: 13px; cursor: pointer; } .touch #ridebar button { min-height: 40px; }
 body.riding:not(.seated) #views, body.roam #views { display: none; }
 .mn-title { white-space: pre-line; }
+/* settings: the three classes of computer */
+.mn-pcs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0; }
+.mn-pc { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px; text-align: center; background: #1b2026; border: 2px solid #39424c; border-radius: 8px; color: #e8ecef; cursor: pointer; font: inherit; }
+.mn-pc:hover, .mn-pc:focus-visible { border-color: #8a96a3; }
+.mn-pc.on { border-color: #f2c200 !important; background: #2a2c1c !important; color: #e8ecef !important; }
+.mn-pc svg { width: 100%; max-width: 120px; height: auto; }
+.mn-pc b { font-size: 15px; }
+.mn-pc span { font-size: 12.5px; color: #c9d0d6; }
+.mn-pc small { font-size: 11.5px; line-height: 1.4; color: #aeb6bf; }
+@media (max-width: 520px) { .mn-pcs { grid-template-columns: 1fr; } }

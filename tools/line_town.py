@@ -125,12 +125,12 @@ for i, (q, h) in enumerate(big):
 B = [b for i, b in enumerate(B) if i not in hid]
 if CFG.get('ASTRA'):      # suburbs whose buildings are a finished model: the outlines of the model stand in for the map's own, marked 'as' (nothing is drawn for them)
     as_ = json.load(open(os.path.join(SRC, CFG['ASTRA']), encoding='utf8')); pm_ = prep(Polygon(as_['mask']).buffer(0)); B = [b for b in B if not pm_.contains(Polygon(b['p']).buffer(0).centroid)]
-    out['trees'] = [t for t in out['trees'] if not pm_.contains(Point(t[:2]))] + [t for t in as_['tree'] if pn.contains(Point(t[:2]))]; out['model'] = as_['mask']
+    out['trees'] = [t for t in out['trees'] if not pm_.contains(Point(t[:2]))] + [t for t in as_['tree'] if pn.contains(Point(t[:2])) or t[0] > CFG.get('XM', 1e9)]; out['model'] = as_['mask']
     for f_ in as_['foot']:
         q = Polygon(f_['p']).buffer(0)
         if q.is_empty or f_['c'] == 'train_station' or not pn.contains(q.centroid): continue
         h = 6.5 if f_['home'] else f_['l'] * 3.1 + 1.5 if f_['l'] else {'apartments': 11, 'retail': 6, 'commercial': 9, 'school': 8, 'garage': 3, 'garages': 3, 'shed': 3, 'carport': 3, 'roof': 4, 'church': 12, 'hospital': 20}.get(f_['c'], 6)
-        B.append(dict(h=r1(h), s='o', c=f_['c'], p=f_['p'], sub='toowong', **{'as': 1}, **({'n': f_['n']} if f_['n'] else {})))
+        B.append(dict(h=r1(h), s='o', c=f_['c'], p=f_['p'], sub=next((n_ for n_, pl_ in CFG.get('SUBURBS', []) if Polygon(pl_).contains(q.centroid)), 'toowong'), **{'as': 1}, **({'n': f_['n']} if f_['n'] else {})))
 out['buildings'] = B
 print('buildings', len(B), dict(collections.Counter(b.get('sub', '-') for b in B)), 'left out', dict(drop), 'hidden', len(hid))
 

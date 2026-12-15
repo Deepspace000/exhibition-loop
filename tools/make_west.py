@@ -2,13 +2,14 @@
 #   data/west.bin         the buildings, houses, gardens and street furniture (packed with gzip); fetched when the view comes near
 #   data/west/*.npy|json  for tools/make_line.py milton: the ground of both models, and the outlines of their buildings
 # Left out, because the game has its own: ground, roads, tracks, platforms, street trees.
-# Run:  python -I tools/make_west.py "<folder with Toowong/ and Auchenflower/>" ground      (before make_line.py)
+# Milton reaches east into the old city map (x > -1876.87): there its pieces are moved up or down onto the city's ground.
+# Run:  python -I tools/make_west.py "<folder with Toowong/ and Auchenflower/>" ground "<folder with Milton/>"      (before make_line.py)
 #       python -I tools/make_west.py "<folder>" pack
 import json, struct, sys, os, gzip, math, numpy as np
 from scipy.interpolate import LinearNDInterpolator
-D, DO = sys.argv[1] + '/', sys.argv[2]
+D, DO = sys.argv[1] + '/', sys.argv[2]; DM = sys.argv[3] + '/'
 X = lambda lon, lat: ((lon - 153.027) * 98782.386, -(lat + 27.455) * 110750); KX, KZ = 98782.386 / 98837, 110750 / 110805
-SUB = {'Toowong': X(152.985, -27.48), 'Auchenflower': X(152.995, -27.475)}
+SUB = {'Toowong': X(152.985, -27.48), 'Auchenflower': X(152.995, -27.475), 'Milton': X(153.005, -27.469)}; DIR = lambda s: (DM if s == 'Milton' else D) + s
 class Glb:
     def __init__(s, f): r = open(f, 'rb').read(); l = struct.unpack_from('<I', r, 12)[0]; s.j = json.loads(r[20:20 + l]); s.b = r[28 + l:]
     def acc(s, k):
@@ -22,14 +23,14 @@ class Glb:
 def world(P, at): P = P.copy(); P[:, 0] = at[0] + P[:, 0] * KX; P[:, 2] = at[1] + P[:, 2] * KZ; return P
 ground = {}
 for s, at in SUB.items():
-    P = next(p for n, p, *_ in Glb(D + s + '/models/land.glb').nodes() if n.startswith('terrain')); P = world(P, at); ground[s] = LinearNDInterpolator(P[:, [0, 2]], P[:, 1])
+    P = next(p for n, p, *_ in Glb(DIR(s) + '/models/land.glb').nodes() if n.startswith('terrain')); P = world(P, at); ground[s] = LinearNDInterpolator(P[:, [0, 2]], P[:, 1])
 
 if DO == 'ground':
     from shapely.geometry import shape, Polygon, Point
     from shapely.ops import unary_union, transform
     from scipy.ndimage import distance_transform_edt
     import shapely
-    fix = lambda g: transform(lambda a, b: X(np.asarray(a), np.asarray(b)), g).buffer(0); M = {s: unary_union([fix(shape(f['geometry'])) for f in json.load(open(D + s + '/land-mask.geojson', encoding='utf8'))['features']]) for s in SUB}
+    fix = lambda g: transform(lambda a, b: X(np.asarray(a), np.asarray(b)), g).buffer(0); M = {s: unary_union([fix(shape(f['geometry'])) for f in json.load(open(DIR(s) + '/land-mask.geojson', encoding='utf8'))['features']]) for s in SUB}
     X0, Z0 = -5876.865342, 895.75; L = np.load('data/west/lidar.npy').astype(float); nz, nx = L.shape; xx, zz = np.meshgrid(X0 + np.arange(nx) * 1.25, Z0 + np.arange(nz) * 1.25); A = np.full(L.shape, np.nan)
     for s in SUB: v = ground[s](xx, zz); m = shapely.contains_xy(M[s], xx, zz) & ~np.isnan(v); A[m] = v[m]
     d_ = ~np.isnan(A); ok = d_ & ~np.isnan(L); print('model ground less survey, metres', np.percentile((A - L)[ok], [1, 10, 50, 90, 99]).round(2))
@@ -56,14 +57,14 @@ if DO == 'ground':
     U = unary_union([q.buffer(.5) for q in M.values()]); g = U if U.geom_type == 'Polygon' else max(U.geoms, key=lambda q: q.area)
     F = []
     for s in SUB:
-        for f in json.load(open(D + s + '/footprints.geojson', encoding='utf8'))['features']:
+        for f in json.load(open(DIR(s) + '/footprints.geojson', encoding='utf8'))['features']:
             p = f['properties']; q = fix(shape(f['geometry'])); q = max(q.geoms, key=lambda a: a.area) if hasattr(q, 'geoms') else q
             if q.area > 4: F.append(dict(c=p['use'] if p['use'] != 'yes' else '', n=p['name'] or '', l=p['levels'], home=p['homeStyle'] is not None, p=[[round(a, 1), round(b, 1)] for a, b in q.simplify(.2).exterior.coords[:-1]]))
     # the trees of the models, as places for the game's own trees of the same kind: the broad ones, gums, figs, kauri pines, palms and jacarandas
     KIND = dict(tree0='broad', tree1='broad', tree2='gum', tree3='lemon', tree4='fig', tree5='kauri', tree6='palm', tree7='jac'); TR = []
     for s, at in SUB.items():
         for f in ('suburb', 'centre'):
-            for n, P, C, I, q in Glb(D + f'{s}/models/{f}.glb').nodes():
+            for n, P, C, I, q in Glb(DIR(s) + f'/models/{f}.glb').nodes():
                 n = n.replace('avenue', 'tree')
                 if n in KIND and q is not None: W = world(q[:, :3], at); TR += [[round(float(w[0]), 1), round(float(w[2]), 1), KIND[n], round(float(k), 2)] for w, k in zip(W, q[:, 7])]
     json.dump(dict(tree=TR, mask=[[round(a, 1), round(b, 1)] for a, b in Polygon(g.exterior).simplify(1.5).exterior.coords[:-1]], foot=F), open('data/west/astra.json', 'w', encoding='utf8'), separators=(',', ':')); print('mask', round(g.area / 1e6, 2), 'km2, pieces', 1 if U is g else len(U.geoms), 'outlines', len(F), 'trees', len(TR)); sys.exit()
@@ -84,11 +85,26 @@ def clear(W):      # True for the faces that stay
         if ((dd < 2.5) & (h > .25) & (h < 5.6)).any(): keep[i] = False
     return keep
 gone = 0
+# Milton: how far the game's ground lies above the model's own (the city map east of x = -1876.87, the rebuilt section west of it), smoothed, so that buildings stand on the ground they are drawn on
+LIFT = None
+if os.path.exists('data/linesrc/milton.json'):
+    import base64
+    from scipy.ndimage import gaussian_filter, map_coordinates
+    def grid(J): m = J['meta']; return np.frombuffer(base64.b64decode(J['height']), '<i2').astype(float).reshape(m['nz'], m['nx']) / 10, m['xmin'], m['zmin'], m['cell']
+    GC, GS = grid(json.load(open('data/scene.json', encoding='utf8'))), grid(json.load(open('data/linesrc/milton.json', encoding='utf8')))
+    def gameh(x, z):
+        o = np.zeros(x.shape)
+        for (H, x0, z0, c), m in ((GC, x >= -1876.865), (GS, x < -1876.865)): o[m] = map_coordinates(H, [(z[m] - z0) / c, (x[m] - x0) / c], order=1, mode='nearest')
+        return o
+    ax, az = SUB['Milton']; gx, gz = np.meshgrid(np.arange(ax - 900, ax + 900, 5.), np.arange(az - 900, az + 900, 5.)); ag = ground['Milton'](gx, gz); dl = np.where(np.isnan(ag), np.nan, gameh(gx, gz) - ag)
+    print('Milton: game ground less model ground, metres', np.nanpercentile(dl, [1, 10, 50, 90, 99]).round(2), 'east of the city edge', np.nanpercentile(dl[gx >= -1876.865], [1, 10, 50, 90, 99]).round(2))
+    ok = ~np.isnan(dl); w = gaussian_filter(ok.astype(float), 2); dl = np.where(w > .05, gaussian_filter(np.where(ok, dl, 0), 2) / np.maximum(w, 1e-6), 0)
+    LIFT = lambda x, z: map_coordinates(dl, [(z - gz[0, 0]) / 5, (x - gx[0, 0]) / 5], order=1, mode='nearest')
 def kinds(C, T):      # glass: dark and upright
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); l = np.linalg.norm(n, axis=1) + 1e-9; up = abs(n[:, 1]) / l; lum = C @ np.array([.3, .59, .11]); k = np.zeros(len(C), int); dark = (lum < 66) & (C[:, 2] >= C[:, 0] * .95) & (up < .35); k[dark] = 2; return k, l / 2
 for s, at in SUB.items():
     for f in ('centre', 'suburb', 'suburb-city'):
-        for name, P, C, I, q in Glb(D + f'{s}/models/{f}.glb').nodes():
+        for name, P, C, I, q in Glb(DIR(s) + f'/models/{f}.glb').nodes():
             if name.startswith(('tree', 'avenue')) or name == 'foundations' and f == 'suburb-city' or name.startswith('streetKit0'): continue
             T, c = P[I], C[I[:, 0]]; k, ar = kinds(c, T)
             if q is not None:
@@ -96,7 +112,9 @@ for s, at in SUB.items():
                 if n not in kit: kit[n] = (T, c, k)
                 if f != 'suburb-city': W = world(q[:, :3], at); g = ground[s](W[:, 0], W[:, 2]); W[:, 1] -= np.where(np.isnan(g), W[:, 1], g); inst.setdefault(name, []).append(np.c_[W, q[:, 3:]])
                 continue
-            W = world(T.reshape(-1, 3), at).reshape(-1, 3, 3); ok_ = clear(W); gone += int((~ok_).sum()); W, c, k, ar = W[ok_], c[ok_], k[ok_], ar[ok_]; lamp = np.isin((c[:, 0] << 16) | (c[:, 1] << 8) | c[:, 2], [0xffa852, 0xeb9840, 0xffb348, 0xf2d482]); k[lamp] = 1
+            W = world(T.reshape(-1, 3), at)
+            if s == 'Milton' and LIFT: W[:, 1] += LIFT(W[:, 0], W[:, 2])
+            W = W.reshape(-1, 3, 3); ok_ = clear(W); gone += int((~ok_).sum()); W, c, k, ar = W[ok_], c[ok_], k[ok_], ar[ok_]; lamp = np.isin((c[:, 0] << 16) | (c[:, 1] << 8) | c[:, 2], [0xffa852, 0xeb9840, 0xffb348, 0xf2d482]); k[lamp] = 1
             # which square a piece belongs to: joined triangles stay together
             mid = W.mean(1); sq = np.floor(mid[:, [0, 2]] / TILE).astype(int); size = np.linalg.norm(W.max(1) - W.min(1), axis=1); fine = (size < 1.6) & (ar < .9) | lamp
             for t in np.unique(np.c_[sq, fine], axis=0): m = (sq == t[:2]).all(1) & (fine == t[2]); big.setdefault((int(t[0]), int(t[1]), int(t[2])), []).append((W[m], c[m], k[m]))

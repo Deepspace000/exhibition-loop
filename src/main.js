@@ -21,7 +21,7 @@ import { buildFarGround } from './farground.js';
 import { buildSigns, buildTraffic, buildPeople, signMats, lifeMats, uberPlaces } from './life.js';
 import { buildRoadSigns } from './roadsigns.js';
 import { buildCrossings } from './crossings.js';
-import { LITE, KEEP, TOUCH, pack, pick, gpu, running, dropLow, release } from './device.js';
+import { LITE, KEEP, TOUCH, PC, pack, pick, gpu, running, dropLow, release } from './device.js';
 import { dropPoleCheck } from './railclear.js';
 import { buildGreen } from './green.js';
 import { buildBoats } from './boats.js';
@@ -280,7 +280,7 @@ async function boot() {
   const own = k => APP.traf?.mode === 'own' ? APP.traf[k] : null; APP.trafNow = k => k === 'boats' ? 1 : level(k === 'people' ? 'city' : k === 'bus' ? 'bus' : 'road', env.minutes, env.day ?? 3);
   const crowd = APP.crowd = now => { const d = env.day ?? 3, jump = now === true || crowdMin == null || d !== crowdDay && Math.abs(env.minutes - crowdMin) < 1400 || Math.abs(env.minutes - crowdMin) > 25 && Math.abs(env.minutes - crowdMin) < 1415; if (!jump && ++crowdT % 6) return; crowdMin = env.minutes; crowdDay = d;
     APP.life.traffic.setLevel(own('road') ?? level('road', env.minutes, d), camera.position, jump, own('bus') ?? level('bus', env.minutes, d)); APP.life.people.setLevels(k => own('people') ?? level(k, env.minutes, d)); boats.setLevel?.(own('boats') ?? 1); if (jump) APP.service?.repack?.(); };
-  let lifeT = 0, lifeN = 0; hooks.tick.push((sdt) => { lifeT += sdt; const hu = APP.highUp?.level || 0; if (hu > 1 && !APP.ride?.now) return; if (hu) { APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.update(sdt, camera); boats.update(sdt, lifeT); if (++lifeN % 15 === 0) APP.kerb.update(camera); return; } APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt, camera); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT); APP.kerb.update(camera); boats.riders(APP.life.people.folk, camera); boats.update(sdt, lifeT); });
+  let lifeT = 0, lifeN = 0; hooks.tick.push((sdt) => { lifeT += sdt; const hu = APP.highUp?.level || 0; if (hu > 1 && !APP.ride?.now) return; if (hu) { APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.update(sdt, camera); boats.update(sdt, lifeT); if (++lifeN % 15 === 0) APP.kerb.update(camera); return; } APP.roadsigns.update(sdt, env.night); xing.update(sdt); APP.life.traffic.walker(APP.views?.walker?.on ? APP.views.walker : null); APP.life.traffic.update(sdt, camera); crowd(); APP.life.people.update(sdt, lifeT, camera); green.update(sdt, lifeT, camera); APP.kerb.update(camera); boats.riders(APP.life.people.folk, camera); boats.update(sdt, lifeT); });
   await step('Cutaway view', 0.96);
   try { const m = await import('./tunnels.js'); APP.tunnels = m.buildTunnels(scene, world.S); } catch (e) { console.error('tunnels not built', e); }
   APP.roadTunnels = buildRoadTunnels(scene, world.S); APP.gores = buildGores(scene, world.S); APP.islands = buildIslands(scene, world.S); APP.barriers = buildBarriers(scene, world.S);
@@ -368,7 +368,7 @@ async function boot() {
     for (const m of signMats) m.emissiveIntensity = 0.55 * env.night;
     for (const g of nightGlow) g[0].emissiveIntensity = g[1] * env.night;
     streetLamps.mat.color.setScalar(6 * env.night); lampLight.lampOn.value = env.night > 0.15 ? 5 * env.night : 0;
-    if (shadeT-- <= 0) { renderer.shadowMap.needsUpdate = true; shadeT = pick(1, 2); trim(); } if (LITE) pace(dt);      // shadows are redrawn every second frame (every third on a tablet)
+    if (shadeT-- <= 0) { renderer.shadowMap.needsUpdate = true; shadeT = pick(1, 2); trim(); } pace(dt);      // shadows are redrawn every second frame (every third on a tablet)
     cullTrains(); scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once a frame, not again for the shadows and the reflection
     APP.moreton?.before(composer, basePass, dt); river.before(camera); composer.render(); river.after();
   };
@@ -376,7 +376,7 @@ async function boot() {
   const trim = () => { for (const T of APP.sim?.trains || []) for (const c of T.model.cars) { const far = c.obj.position.distanceToSquared(camera.position) > TRIM * TRIM; if (far !== !!c.far) { c.far = far; const k = c.obj.children[0].children; k[3].visible = k[4].visible = !far; } const e = c.obj.position.distanceTo(camera.position); for (const [q, m] of c.small || []) q.layers.mask = e < m ? 2 : 0; } };      // wheels and small parts under far trains
   // cars outside the picture (with room for their shadows) are not drawn and their parts are not moved
   const cF = new THREE.Frustum(), cM = new THREE.Matrix4(), cullTrains = () => { camera.updateMatrixWorld(); cF.setFromProjectionMatrix(cM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const L = cF.planes[0], R = cF.planes[1]; for (const T of APP.sim?.trains || []) for (const c of T.model.cars) { const o = c.obj, p = o.position, b = o.children[0]; if (!c.culler) { c.culler = true; c.small = []; b.traverse(q => { if (q.isMesh) { const g = q.geometry, n = (g.index ? g.index.count : g.attributes.position?.count || 0) / 3; if (n < 420) { q.layers.set(1); c.small.push([q, /Plane|Circle|Cylinder/.test(g.type) ? 600 : 1500]); } } }); camera.layers.enable(1); const f = b.updateMatrixWorld; b.updateMatrixWorld = function (k) { if (this.visible) f.call(this, k); }; } b.visible = p.distanceToSquared(camera.position) < 40000 || o.visible && L.distanceToPoint(p) > -45 && R.distanceToPoint(p) > -45; } };
-  const TRIM = pick(650, 360); let shadeT = 0, pT = 0, pN = 0; const pace = dt => { if (document.hidden || dt > 0.099) { pT = pN = 0; return; } pT += dt; if (++pN && pT > 4) { if (pN / pT < 26 && (APP.autoScale ?? 1) > 0.62) { APP.autoScale = (APP.autoScale ?? 1) * 0.85; tiles.detail *= 0.85; APP.shell?.applyQuality?.(); } pT = pN = 0; } };
+  const TRIM = pick(650, 360); let paceTold = false, shadeT = 0, pT = 0, pN = 0; const pace = dt => { if (document.hidden || dt > 0.099) { pT = pN = 0; return; } pT += dt; if (++pN && pT > 4) { const slow = pN / pT < (TOUCH ? 26 : 40); if (slow && (APP.autoScale ?? 1) > 0.62) { APP.autoScale = (APP.autoScale ?? 1) * 0.85; tiles.detail *= 0.85; APP.shell?.applyQuality?.(); } else if (slow && !TOUCH && PC !== 'low' && !paceTold) { paceTold = true; APP.shell?.toast?.('The picture is not smooth on this computer. In Settings, under Detail, choose ' + (PC === 'high' ? 'Middle' : 'Low') + '.', 12000); } pT = pN = 0; } };
   renderer.setAnimationLoop(frame); running();
   APP.frame = (n = 3) => { for (let i = 0; i < n; i++) frame(performance.now()); renderer.getContext().finish(); return n; };   // for testing in a hidden tab
 }
