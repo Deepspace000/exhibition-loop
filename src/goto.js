@@ -1,4 +1,4 @@
-// Mouse in the free camera: left drag turns the view around the place in the middle, right drag turns it around yourself (you stay where you are and look around), middle drag or Shift and drag moves the map, and a double click flies to that spot.
+// Mouse in the free camera: left drag turns the view around the place in the middle, right drag turns it around the place under the pointer, middle drag or Shift and drag moves the map, and a double click flies to that spot.
 import * as THREE from 'three';
 import { region } from './region.js';
 import { hAt, inMap } from './world.js';
@@ -6,11 +6,17 @@ import { hAt, inMap } from './world.js';
 export function buildGoto(APP) {
   const { scene, camera, controls, renderer, hooks } = APP, canvas = renderer.domElement, ray = new THREE.Raycaster(), m2 = new THREE.Vector2();
   controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: -1 };
-  // ---- right drag: look around from where you are
-  { const v = new THREE.Vector3(), s = new THREE.Spherical(), HIGH = controls.maxPolarAngle; let id = null, px = 0, py = 0;
-    canvas.addEventListener('pointerdown', e => { if (e.button !== 2) { if (id === null && controls.enabled) { v.subVectors(camera.position, controls.target); controls.maxPolarAngle = Math.max(HIGH, v.angleTo(camera.up)); } return; } if (!controls.enabled || e.pointerType === 'touch') return; id = e.pointerId; px = e.clientX; py = e.clientY; canvas.setPointerCapture(id); });
+  // ---- right drag: turn the view around the place under the pointer (camera and aim both swing around that spot)
+  { const v = new THREE.Vector3(), w = new THREE.Vector3(), r = new THREE.Vector3(), P = new THREE.Vector3(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), HIGH = controls.maxPolarAngle; let id = null, px = 0, py = 0;
+    const turn = (axis, a) => { q.setFromAxisAngle(axis, a); camera.position.sub(P).applyQuaternion(q).add(P); controls.target.sub(P).applyQuaternion(q).add(P); };
+    canvas.addEventListener('pointerdown', e => { if (e.button !== 2) { if (id === null && controls.enabled) { v.subVectors(camera.position, controls.target); controls.maxPolarAngle = Math.max(HIGH, v.angleTo(camera.up)); } return; } if (!controls.enabled || e.pointerType === 'touch') return;
+      let at = null; try { at = pick(e.clientX, e.clientY); } catch { /* no picture of the depth: use the ground */ } at ||= ground(e.clientX, e.clientY); P.copy(at || camera.position);      // on the sky there is no place: look around from where you are
+      id = e.pointerId; px = e.clientX; py = e.clientY; canvas.setPointerCapture(id); });
     canvas.addEventListener('pointermove', e => { if (e.pointerId !== id || !controls.enabled) return; const k = 2 * Math.PI / innerHeight * 0.45, dx = e.clientX - px, dy = e.clientY - py; px = e.clientX; py = e.clientY;
-      s.setFromVector3(v.subVectors(camera.position, controls.target)); s.theta -= dx * k; s.phi = Math.max(0.05, Math.min(Math.PI * 0.6, s.phi - dy * k)); controls.maxPolarAngle = Math.max(HIGH, s.phi); controls.target.copy(camera.position).sub(v.setFromSpherical(s)); camera.lookAt(controls.target); });
+      turn(UP, -dx * k);
+      v.subVectors(camera.position, controls.target); const phi = v.angleTo(UP), want = Math.max(0.05, Math.min(Math.PI * 0.92, phi - dy * k)), a = want - phi; controls.maxPolarAngle = Math.max(HIGH, want);
+      if (Math.abs(a) > 1e-5) { r.crossVectors(UP, v).normalize(); w.copy(camera.position); const t0 = controls.target.clone(); turn(r, a); const low = (region.over?.(camera.position.x, camera.position.z) ?? hAt(camera.position.x, camera.position.z)) + 1.5; if (camera.position.y < low) { camera.position.copy(w); controls.target.copy(t0); } }
+      camera.lookAt(controls.target); });
     const end = e => { if (e.pointerId === id) id = null; }; canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end); }
   // ---- what is under the pointer: draw one pixel of the scene as distance and read it back
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), px = new Uint8Array(4); depth.blending = THREE.NoBlending; let rt = null;

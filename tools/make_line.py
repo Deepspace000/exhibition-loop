@@ -101,6 +101,7 @@ for w in allw:
     for n in w['n']: cnt[n, w['kind']] += 1
 kind = np.array(['surface' if cnt[n, 'surface'] else 'bridge' for n in ids]); fixed = np.array([n in CY and n not in loose for n in ids]); g0 = np.array([lid(*q) for q in P])
 tgt = np.where(fixed, [CY.get(n, 0) for n in ids], g0 + .4); w_ = np.where(fixed, 1e5, np.where(kind == 'surface', .02, 1e-5)); I, J, V = [], [], []
+EVEN = float(os.environ.get('EVEN', CFG.get('EVEN', 300)))
 for w in allw:      # viaducts keep a set height above the ground
     if CFG.get('LIFT', {}).get(w['id']):
         for n in w['n']:
@@ -120,7 +121,7 @@ for n in range(N):
     for x in range(len(adj[n])):
         for k in range(x + 1, len(adj[n])):
             a, la = adj[n][x]; b, lb = adj[n][k]
-            if ((P[a] - P[n]) / la) @ ((P[b] - P[n]) / lb) < -.9: term([a, n, b], [1 / la, -1 / la - 1 / lb, 1 / lb], 260)
+            if ((P[a] - P[n]) / la) @ ((P[b] - P[n]) / lb) < -.9: term([a, n, b], [1 / la, -1 / la - 1 / lb, 1 / lb], 260 * EVEN)      # EVEN: how strongly the track is kept to long, even grades instead of following each rise of the ground
 for a, b in cKDTree(P).query_pairs(8): term([a, b], [1, -1], .02)
 y = spsolve(coo_matrix((V + list(w_ + 1e-7), (I + list(range(N)), J + list(range(N)))), shape=(N, N)).tocsc(), w_ * tgt); Y = {n: float(y[i]) for n, i in ix.items()}
 print('rails', len(ways), 'points', N, 'rail above ground', np.percentile((y - g0)[~fixed], [0, 5, 50, 95, 100]).round(2), 'steepest %', round(max(abs(y[a] - y[b]) / l * 100 for a in adj for b, l in adj[a] if l > 8), 2))

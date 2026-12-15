@@ -356,7 +356,11 @@ async function boot() {
     { const nm = env.minutes + dt * env.rate / 60; if (nm >= 1440 && env.day != null) env.day = (env.day + 1) % 7; env.minutes = nm % 1440; }      // past midnight: the next weekday
     for (const f of hooks.tick) { try { f(dt * Math.min(env.rate, 60), dt); } catch (e) { if (!f.failed) { f.failed = 1; console.error('one part of the game failed this frame; the picture goes on', e); } } }      // one failing part must never stop the picture
     const lock = APP.camLock; if (!lock) { slide(dt); controls.update(); }
-    const ty = landAt(controls.target.x, controls.target.z) + 1.5; if (!APP.follow && !APP.planes?.chase && !APP.ride?.now) controls.target.y += (ty - controls.target.y) * 0.1;
+    const ty = landAt(controls.target.x, controls.target.z) + 1.5; if (!APP.follow && !APP.planes?.chase && !APP.ride?.now) {      // the aim point slides along the line of sight to the ground, so the picture itself never sinks or bounces
+      const t = controls.target, c = camera.position, run = Math.hypot(t.x - c.x, t.z - c.z), drop = c.y - t.y;
+      if (drop > run * 0.1 && c.y - ty > 2) { const k = 1 + (THREE.MathUtils.clamp((c.y - ty) / drop, 0.5, 2) - 1) * 0.1, L = Math.hypot(run, drop) * k; if (L > controls.minDistance && L < controls.maxDistance) t.sub(c).multiplyScalar(k).add(c); }
+      else if (-drop > run * 2.75) t.y += (c.y + run * 2.75 - t.y) * 0.06;      // almost straight up: ease back a little, to about 70 degrees
+    }
     const gy = landAt(camera.position.x, camera.position.z) + 3; if (!lock && camera.position.y < gy) camera.position.y = gy;
     const nearWant = THREE.MathUtils.clamp(Math.min(camera.position.y - gy + 3, camera.position.distanceTo(controls.target) * 0.25) * 0.2, 0.4, 400);
     if (!lock && Math.abs(nearWant - camera.near) > camera.near * 0.15) { camera.near = nearWant; camera.updateProjectionMatrix(); }

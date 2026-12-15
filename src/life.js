@@ -328,7 +328,7 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     buses?.end(); for (const t in meshes) { const G = meshes[t]; for (const m of G.parts) { m.count = G.n; m.visible = G.n > 0; } for (const b of [G.m, G.c]) { b.clearUpdateRanges(); b.addUpdateRange(0, G.n * b.itemSize); b.needsUpdate = true; } }
   }
   function update(dt, cam) {
-    ahead += dt; if (ahead >= 0.045) { const k = Math.ceil(ahead / 0.4), h = ahead / k; for (let i = 0; i < k; i++) step(h); ahead = 0; }      // about 20 steps a second; in between, cars are drawn a little further along
+    ahead += dt; if (ahead >= 0.045) { step(Math.min(ahead, 0.4)); ahead = 0; }      // one step a frame at most: with the clock sped up the cars run up to about 12 times faster, not 60 (five steps a frame cost over 100 ms)      // about 20 steps a second; in between, cars are drawn a little further along
     write(cam);
   }
   update(0); return { update, setLevel, seat, unseat: () => { mine = null; outside = false; }, outside: v => { outside = v; }, drawn: () => Object.values(meshes).reduce((a, G) => a + G.n, 0), count: pool.length, veh, stats, walker: w => { foot = w; } };

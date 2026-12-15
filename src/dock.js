@@ -15,7 +15,7 @@ const PORTS = [['Port of Brisbane, container cranes', -700, 150, 700, 230], ['Po
 const PLANES = ['B738', 'A320', 'A21N', 'E190', 'DH8D', 'A333', 'B789', 'A359', 'B77W', 'A388'];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const mk = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-const KEYS = [['turn', 'Left drag', 'turn around the middle of the picture'], ['look', 'Right drag', 'look around from where you are'], ['move', 'W A S D', 'move (or drag with the middle button)'], ['zoom', 'Wheel', 'zoom'], ['go', 'Double click', 'fly to that spot'], ['view', 'V or 1 to 9', 'change the camera view'], ['menu', 'Esc', 'open the menu']];
+const KEYS = [['turn', 'Left drag', 'turn around the middle of the picture'], ['look', 'Right drag', 'turn around the place under the pointer'], ['move', 'W A S D', 'move (or drag with the middle button)'], ['zoom', 'Wheel', 'zoom'], ['go', 'Double click', 'fly to that spot'], ['view', 'V or 1 to 9', 'change the camera view'], ['menu', 'Esc', 'open the menu']];
 
 export function buildDock(APP) {
   const $ = id => document.getElementById(id), { controls, sim } = APP, X = APP.ride, V = APP.views, P = APP.places, H = APP.hire, pl = APP.planes, box = $('buttons'), src = `icons/rides.webp?v=${window.BTEL_V || ''}`, toast = (t, ms = 5000) => APP.shell?.toast(t, ms);

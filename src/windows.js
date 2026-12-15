@@ -65,6 +65,7 @@ export function buildWindows(APP) {
   win($('tlist'), { bar: '.ti-head', minW: 250, minH: 110, reopen: true });
   win($('tcard'), { bar: '.ti-head', minW: 230, minH: 120 });
   win($('readout'), { title: 'Readout', body: 'ro-body', minW: 260, minH: 26, keepH: true, shrink: true, minFirst: true, reopen: true, defW: () => innerWidth, size: h => $('readout').style.setProperty('--roh', h - 1 + 'px') });
+  { const w = wins.find(w => w.id === 'readout'); if (w && w.s.min == null) { w.s.min = true; show(w); } }      // the readout starts minimised until the player opens it
 
   // on a small screen the two big panels start minimised, and open again when the window gets bigger (full screen)
   function fit() { for (const w of wins) { if (['hud', 'views'].includes(w.id) && (w.s.min == null || w.auto)) { const m = small(); if (m || w.auto) { w.s.min = m ? true : undefined; w.auto = m; show(w); continue; } } place(w); } }

@@ -1,5 +1,5 @@
 {
- "version": "0.35.1",
+ "version": "0.36.0",
  "shell": 1,
  "files": {
   "bardon/Bardon.js": {
@@ -307,28 +307,28 @@
    "sha256": "850a67645feecdcad752ce229ca61866c19a4804e5553026fe83bf7c7726f51f"
   },
   "data/lines/airport.json": {
-   "size": 1691966,
-   "sha256": "c507de2a6991ae1812c408b212f1f188cf37af95ef9560c1703addd681bfbabf"
+   "size": 1692034,
+   "sha256": "6d2b6bdb0c52d21f722ea295401d45544128140a22bd483b7e0a36cfc4633e50"
   },
   "data/lines/banyo.json": {
-   "size": 3048603,
-   "sha256": "9000b744c37e345ae115ce5e4ed2fe05ab6bbc2db528fb4bd0eef4e793266262"
+   "size": 3052828,
+   "sha256": "9aa52dd723f8ecb76a98c57b085add91c32811dfed5e2338082d30bd5639124e"
   },
   "data/lines/bramble.json": {
-   "size": 1335847,
-   "sha256": "fc35a32be6f237dfc3d402f30b7efb3d1f61176e45b34619ef4d6af90695e4a0"
+   "size": 1335867,
+   "sha256": "f2f0ef7fd28da721d0bae202ee38505574eef20a0561294641a4b93e7672b1a6"
   },
   "data/lines/brighton.json": {
    "size": 1927373,
    "sha256": "e1e8b49c38b615c7b6fa0136d1e1fc24b9845986e31597e09729721a52cd4ebc"
   },
   "data/lines/carseldine.json": {
-   "size": 3910264,
-   "sha256": "410776280455fcc61c70669c2bb59132ab5a8747b477fbeefc4ce22ae776a528"
+   "size": 3914206,
+   "sha256": "828183b8126ce375903f48ab38fc42b42f75ebeb82387358e1efbd08f861ed67"
   },
   "data/lines/chelmer.json": {
-   "size": 3356642,
-   "sha256": "35ef91b110d1835868116978ac9f337809181f7bcfc13250ccef3e21f3fcb19a"
+   "size": 3361912,
+   "sha256": "c9a80a5affb72081e233dc95542de6c1e83886b89bb5165cffff5e59db55f8a3"
   },
   "data/lines/clontarf.json": {
    "size": 5973434,
@@ -339,60 +339,60 @@
    "sha256": "b9d91d00339b1fe5f154da4e406bf7d7baa501cac3bd77258c26dc278b556844"
   },
   "data/lines/doomben.json": {
-   "size": 3628450,
-   "sha256": "3ca8b5af220847cbb0bbae1ccd5e237276a5a177fe9b1ea83b3417baadde898e"
+   "size": 3630511,
+   "sha256": "0418c8e4272194d423d32e2f84cedd71bf817e880274b8d60299c06ac7bc21a6"
   },
   "data/lines/geebung.json": {
-   "size": 3744041,
-   "sha256": "6e87351cd9b7106e2208460029f9dfd0e383a3189d8977b32ad46d5b4609eada"
+   "size": 3747838,
+   "sha256": "67f0239f334131e0c482e23cbf27022931daf3a6454201e9ddb8c532d8c051ce"
   },
   "data/lines/hays.json": {
    "size": 702235,
-   "sha256": "f0cd422f5584aa8658424f0a6cc9c6bf3428cfeecde135e7a28b79d188d431fb"
+   "sha256": "61d5fdebb7e34b087f305b0b08e3be5a3cc41cd35a2df6dd87fbb478244f44d2"
   },
   "data/lines/indro.json": {
-   "size": 4314353,
-   "sha256": "155c114fab8adf09b871254d66f797cc4ab9d7bef31381c631f9688bc8663fb8"
+   "size": 4314198,
+   "sha256": "51303e02360e7e66f8db4c90dd1568f8f008d2688930a6f1e0d6467e1ed9cc94"
   },
   "data/lines/kallangur.json": {
-   "size": 3087290,
-   "sha256": "78eb063d559ef637be98a65d9a14bb169191d8d6c614cde471fb89ca35066867"
+   "size": 3088080,
+   "sha256": "0939fc16e7d0e81723544da1bd1846c644c638595fdde277d26893b6eb0af571"
   },
   "data/lines/mangohill.json": {
-   "size": 2124553,
-   "sha256": "339d8c46a6306ae93e16f6e172072247ade8bdb200021527ed66b4e3d4144fff"
+   "size": 2127067,
+   "sha256": "42a62364bee323b60af627f9e5f80f40a78118e1f346df775be59aa669f2ead8"
   },
   "data/lines/milton.json": {
-   "size": 4479131,
-   "sha256": "718b427e5ed964dc5a2b1144ce28bcd44e75c9ac3b275559403140de0f36846e"
+   "size": 4481112,
+   "sha256": "112c7d8191d9746443ad43e5e560eb6bf08a2f7590c3c8b497fedb25e33f376d"
   },
   "data/lines/oxley.json": {
-   "size": 4916036,
-   "sha256": "8155a7b674940d28dfc25fd33829e1ec4ec6f7947983b16414c908a8f6fd1282"
+   "size": 4923778,
+   "sha256": "4f927350268b33958231278365caba236faa1fed5feee7366d230ee631cc7988"
   },
   "data/lines/petrie.json": {
-   "size": 2346963,
-   "sha256": "72cb495e079f2cd0ceaef47247f5907c5ca5779c8f2a6f86c58c7f9a7d8739ab"
+   "size": 2348958,
+   "sha256": "c96fd23a93b714861a05dfc1ff512880ae1025a3938b1a6d57650d299069ecf9"
   },
   "data/lines/redcliffe.json": {
-   "size": 6849425,
-   "sha256": "d6f4be3c847cd44e556b098c4d8faf675117db024242531e759ebf1555b76ef1"
+   "size": 6849498,
+   "sha256": "32651ba81663a367a9e6bb788d82403532ed86716e9a59732e780a11b36723ca"
   },
   "data/lines/rothwell.json": {
-   "size": 1641950,
-   "sha256": "25ebecb6f5228b410effb0125c9a0e8fb009ddf4807c323a0f5e8bfe8a81287f"
+   "size": 1642376,
+   "sha256": "f21d172d2f31acca2236d435fdb0472c86e7a3a04fed228c4a864af7147527e7"
   },
   "data/lines/sandgate.json": {
-   "size": 3553632,
-   "sha256": "a66355ca7947e3a9e1eb464e75f16010a217742c098cb30386271992711a1cf5"
+   "size": 3554269,
+   "sha256": "880cabe4be4ab67caaac67ae1c8fdf5ace204e234f5ba51db1b14009759b076d"
   },
   "data/lines/strathpine.json": {
-   "size": 3336293,
-   "sha256": "c33fa54cbb9cca29e7a4110e8cc3675f18848b87db55fe8c824255e1702ab4b4"
+   "size": 3338579,
+   "sha256": "dd1d255ff3aa025b2e965f70899ef165e8312c2a8c7bf3e99504c0ab7e1ef6bf"
   },
   "data/lines/toombul.json": {
-   "size": 1856688,
-   "sha256": "99e37f3994b39afe387f9a1f9540211825ca946e085b871966fdf345bdeb1d68"
+   "size": 1858724,
+   "sha256": "fececf0626594992134cbd99ed8121e22f3fd621a5ba9adb331c1759d50a3385"
   },
   "data/people.bin": {
    "size": 2297728,
@@ -483,8 +483,8 @@
    "sha256": "d2562029edfa34d44583f1e9e60a4bc22d4d8627bf73256c7b786954a6c89bea"
   },
   "index.html": {
-   "size": 12112,
-   "sha256": "d8d074caffb0bbd7aa782c676a8831d052726e4fa3e999f9de3e44fab8c272e5"
+   "size": 12121,
+   "sha256": "2f3a754bb51fc308b51872d1fdd5d3b672374638dc9fd888eeae9b8af32b45a4"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -2259,8 +2259,8 @@
    "sha256": "77c0c667dfe1830750dc61d1d3229cb6cad5bbd03460575177dc625804a66d07"
   },
   "src/dock.js": {
-   "size": 17889,
-   "sha256": "459c4102279c56e9c8cbf68d24f6d1fc1f7ca55faf5fdd2cb47b6b362a738b55"
+   "size": 17898,
+   "sha256": "b985e08167bd984dec9806876a95285dc650ce7952a2d2f29fa5564b557a66e8"
   },
   "src/ducks.js": {
    "size": 11184,
@@ -2299,8 +2299,8 @@
    "sha256": "d2e80edc756e1667f0471c161a997d90d6bf25392e791f4dd3fd13f80e8a9f53"
   },
   "src/goto.js": {
-   "size": 6693,
-   "sha256": "107717a0d1c5ec3dc37d510883951a254334d2e565cd54a9efa78f4541700f06"
+   "size": 7580,
+   "sha256": "e9db6a3d601e0df4cc2168d974d9c96451fc5b70d04d805db867b851ac30c31c"
   },
   "src/graffiti.js": {
    "size": 25310,
@@ -2371,8 +2371,8 @@
    "sha256": "4392a36fd32094589330710ecaba2c6fb48a5e1c3e5350a67efd38a3c9724077"
   },
   "src/life.js": {
-   "size": 53132,
-   "sha256": "6ab15890efea2802aae24318b17f137cf2aadd74fb7753ff51e89dbde1b1f646"
+   "size": 53218,
+   "sha256": "be819f66f6ad480176f6b672bdd85229d7014776a77e8c6f58ae6449e70b2d21"
   },
   "src/lines.js": {
    "size": 3477,
@@ -2387,8 +2387,8 @@
    "sha256": "329adf482abdf5de456c8a38936735eeeeb6c4bc2c6ba745a9239d947968d71c"
   },
   "src/main.js": {
-   "size": 46989,
-   "sha256": "2652a1cf0b008b10ab2c5d0c1ae1eaa5f8542aea4801f29b7b9c8fe742840743"
+   "size": 47560,
+   "sha256": "f08d6b9e5f571b3c583d5011267815de81c2a888e08805fb1d9f5ea59029caf5"
   },
   "src/mall.js": {
    "size": 18498,
@@ -2443,8 +2443,8 @@
    "sha256": "94f5310ab49b57197c2d21b54293fe316a9edc3b71f67dca34182980a8d57615"
   },
   "src/places.js": {
-   "size": 7221,
-   "sha256": "b25b2ad8443ead1332abbc915581940e6133b89c854bae20eb2745bbd31f74c6"
+   "size": 7403,
+   "sha256": "5627ef1323bc693ddddca893ed6c267b5ac514c52a22d19af69868b916e79b14"
   },
   "src/planes.js": {
    "size": 17124,
@@ -2655,8 +2655,8 @@
    "sha256": "1514c9d9d9a7e160b35e1b96cc9d4c95018df86f32e96b09416b78724a2a0553"
   },
   "src/windows.js": {
-   "size": 7697,
-   "sha256": "6042b7cb13e4de3de044e8177adb057b29295435a3e0986a4bdcc8edd50024d7"
+   "size": 7867,
+   "sha256": "96ca63bd6d20092f4b816aec9fd17408559e55c841e4555424b4ebbde4cd117b"
   },
   "src/world.js": {
    "size": 47754,
