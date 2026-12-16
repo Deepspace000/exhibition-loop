@@ -46,6 +46,7 @@ export function fitPlatforms(S) {
     pl.hf = (x, z) => { const f = Math.max(0, Math.min(T.length - 1, sAt(x, z) / STEP - k0)), i = Math.min(T.length - 2, Math.floor(f)); let h = T[i] + (T[i + 1] - T[i]) * (f - i) - top; if (pl.flat) { const d = Math.abs(sAt(x, z) - pl.flat) - 16, w = Math.max(0, Math.min(1, d / 16)); h *= w * w * (3 - 2 * w); } return h; };
     pl.moved = moved;
   }
+  NG.clear(); all.length = 0; curved.clear();      // the heights kept on each platform would otherwise hold on to all of this
 }
 // after everything on the platforms is built level: lower or raise it to the sloping surface (canopies stay level)
 export function warpPlatforms(S, meshes, points = []) {

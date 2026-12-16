@@ -194,5 +194,6 @@ export function buildTip(scene, S) {
     for (let i = 0; i < w.N; i++) cabs.setColorAt(i, col.setHex(i % 2 ? 0x2c3440 : 0xe8ebec)); g.add(rim, cabs); scene.add(g);
     wheel = { g, rim, neon: rim.children[2], turn(t) { const a = t / 120 * 6.28319; rim.rotation.z = a; for (let i = 0; i < w.N; i++) { const b = a + i / w.N * 6.28319; cabs.setMatrixAt(i, M.makeTranslation(Math.cos(b) * w.R, Math.sin(b) * w.R, 0)); } cabs.instanceMatrix.needsUpdate = true; } }; wheel.turn(0);
   }
+  TG.clear(); RX.clear(); tun.length = 0;      // only needed to choose the places
   return { meshes: out, decks, columns, bed, wheel, update(night) { if (wheel) { wheel.neon.visible = night > 0.02; wheel.turn(performance.now() / 1000); } mw.emissiveIntensity = 1.1 * night; ml.color.setRGB(0.75 + 9 * night, 0.75 + 7 * night, 0.72 + 4.6 * night); out[4].visible = night > 0.02; mn.color.setRGB(2.4 * night, 2.6 * night, 3.2 * night); } };
 }

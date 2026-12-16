@@ -1,10 +1,12 @@
+import { packCells } from './cells.js';
 // Where the railway is at ground level, so footpaths and people can be kept off it.
 export function railClear(S) {
-  const g = new Map(), C = 6, key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);      // number keys: several times quicker to look up than text ones
+  let g = new Map(); const C = 6, key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);      // number keys: several times quicker to look up than text ones
   for (const rl of S.rails) if (rl.kind !== 'tunnel') {
     const P = rl.pts ? rl.pts.map(q => [q.x, q.y, q.z]) : rl.p;
     for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 1.5)); for (let j = 0; j < n; j++) { const t = j / n, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t, k = key(x, z); let L = g.get(k); if (!L) g.set(k, L = []); L.push(x, a[1] + (b[1] - a[1]) * t, z); } }
   }
+  g = packCells(g);
   // is there a track at about this height within d metres? (tracks on bridges overhead do not count)
   const onTrack = (x, y, z, d) => {
     const r = Math.ceil(d / C), i0 = Math.floor(x / C), j0 = Math.floor(z / C);
@@ -26,8 +28,9 @@ export function poleCheck(S) {
 }
 // a clear spot beside the track for something about `half` metres wide: the wanted distance out, or the nearest one that no train on any line touches
 export function besideTrack(S) {
-  const g = new Map(), C = 4, put = (x, y, z) => { const k = Math.floor(x / C) * 100003 + Math.floor(z / C); let L = g.get(k); if (!L) g.set(k, L = []); L.push(x, y, z); };
+  let g = new Map(); const C = 4, put = (x, y, z) => { const k = Math.floor(x / C) * 100003 + Math.floor(z / C); let L = g.get(k); if (!L) g.set(k, L = []); L.push(x, y, z); };
   for (const rl of S.rails) { const P = rl.pts; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], n = Math.max(1, Math.ceil(a.distanceTo(b) / 0.8)); for (let j = 0; j < n; j++) put(a.x + (b.x - a.x) * j / n, a.y + (b.y - a.y) * j / n, a.z + (b.z - a.z) * j / n); } }
+  g = packCells(g);
   const gap = (x, y, z) => { let b = 9; const i0 = Math.floor(x / C), j0 = Math.floor(z / C); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const L = g.get(i * 100003 + j); if (L) for (let q = 0; q < L.length; q += 3) if (Math.abs(L[q + 1] - y) < 4.5) b = Math.min(b, Math.hypot(L[q] - x, L[q + 2] - z)); } return b; };
   // o: a point on the track with its heading hx, hz. Positive = left of the driver
   return (o, off, half, always) => {

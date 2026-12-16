@@ -14,7 +14,8 @@ Measured in headless Chrome on a PC with an RTX 5080, at 1920x1080, with the fra
 
 - **The processor is the limit, not the graphics card.** With a very small picture the speed went from 39 to 40 frames per second. Bloom, tilt-shift, anti-aliasing and shadows made almost no difference. With nothing drawn it reached 119 frames per second.
 - The cost is the number of separate drawn pieces, plus the loops that run for every frame.
-- **JavaScript memory is 3.1 to 3.8 GB** on a computer. Chrome stops a page at about 4 GB, so this is the hard wall. It will be reached before the frame rate becomes the problem.
+- **Memory has two parts, and only one has a hard limit.** This was tested in Electron 45.7. A page crashes at about 3.8 GB of *script objects* (lists, points, maps). Plain number arrays (`Float32Array` and so on) do not count: 7 GB of them was no problem, so they are limited only by the memory of the computer. `performance.memory` adds the two together, so its 3.1 to 3.8 GB looked far more dangerous than it is. Measure with `Runtime.getHeapUsage` of the browser's debugging protocol: `usedSize` is the part with the limit.
+- Script objects: about 1,450 MB in 0.39.1, 1,190 MB with the changes below, **907 MB with the Cleveland line in packs**. So memory is no longer the first problem. The start time is.
 - **The start takes about 55 seconds** here. The game reads 36 line files (118 MB of JSON) and works through 214,605 buildings and 68,671 roads each time.
 - The time and the memory are spread thinly over about 35 modules. The largest single function of the game holds about 6 % of the sampled script memory. No single fix will solve it.
 
@@ -50,6 +51,12 @@ Frames per second with the camera still. The worst freezes while flying fell fro
 - `src/life.js`: standing people are looked up by square, and roads are picked with a binary search.
 
 **A fault that froze the game, fixed on this branch.** Near Moreton Island, including at Manly, the picture stopped or the graphics device was lost. The island code painted 552 houses one at a time through a canvas blur. The blur covers the whole 2048-pixel picture each time, so the graphics card was busy for many seconds and Windows reset it. All houses are now drawn in one go (`tools/make_moreton.py`). Lesson: a canvas `filter` costs the whole picture for every drawing call.
+
+**On this branch, about 250 MB fewer script objects** (1,446 to 1,192 MB without packs). The map is the same, checked mesh by mesh.
+
+- `src/cells.js`: `packCells` turns a finished "cell to list" map into three number arrays. It is used for the drawn road surface, the roads by square, and the track points. Use it for every new lookup of this kind.
+- Lists that were only needed to choose places are emptied after loading (`roadsigns.js`, `tip.js`, `platfit.js`, `tunnels.js`, road nodes). A function that lives on keeps every list of the function it was made in, also those it never uses.
+- The building and road lists that remain (`buildTraffic`, `walkfree.js`, `nearby.js`, `views.js`) shrink by themselves as more lines go into packs.
 
 Still poor: the first 30 to 45 seconds after the start are jerky while nearby squares are worked out on the main thread. One test on a fresh download showed a single freeze of 9 seconds.
 
@@ -173,7 +180,7 @@ For the Windows app:
 - Read the packs from disk through the app's own small server, as now. Join squares into larger files if thousands of small files make installing slow.
 - **The updater is the hosting limit.** `electron/updater.js` downloads changed files one by one from GitHub Pages, and a Pages site is limited to about 1 GB (check the current limit). Before the packs reach some hundred MB they need another home, such as GitHub Releases or the itch.io app.
 - A change to a builder module changes many packs, and so causes a large download. Keep the bake repeatable, so that unchanged squares give identical files.
-- The 4 GB limit of the script memory most likely holds in Electron too, since it uses the same engine. Test it before relying on anything else.
+- The limit of the script memory is the same in Electron: see section 1.
 
 ## 6. Other ways that were considered
 

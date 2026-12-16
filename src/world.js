@@ -6,6 +6,7 @@ import { prepareStreets, junctionGap, roadCode, roadMaterial } from './roadpaint
 import { railClear, clearRuns } from './railclear.js';
 import { prepareCrossings } from './crossings.js';
 import { fetchLines, joinLines } from './lines.js';
+import { packCells } from './cells.js';
 import { stones } from './track.js';
 import * as THREE from 'three';
 import { pick, settle, soften, slim } from './device.js';
@@ -324,20 +325,21 @@ function widen(S) {
   S.lines.forEach((l, i) => { if (!/^(redcliffe|clontarf)$/.test(l.id)) return; const e = S.lines[i + 1]?.at.roads ?? S.roads.length; for (let j = l.at.roads; j < e; j++) { const r = S.roads[j]; if (r.ow) { if (r.k === 'residential' && r.n === 'Shields Street') { r.w = 6; r.kerb = 'subNP'; } continue; } const w = WIDTHS[r.n + '|' + r.k]; if (!w || r.br) continue; r.w = w; r.one = 1; if (r.k === 'secondary') r.kerb = 'sub'; } });
 }
 // Is (x, z) on a carriageway or its parking strip? Exact distance to every ground-level drivable road; pad widens the test. Used by everything that stands on a pole.
-let roadGrid = null;
+let roadGrid = null, roadSeg = null;      // the pieces of road: from, to, half the width, number of the road
 export function onCarriageway(S, x, z, pad = 0, skip = -1) {
   const C = 30;
   if (!roadGrid) {
-    roadGrid = new Map(); const WALK = new Set(['footway', 'path', 'steps', 'cycleway', 'pedestrian', 'bridleway', 'corridor', 'track']);
+    roadGrid = new Map(); const SEG = [], WALK = new Set(['footway', 'path', 'steps', 'cycleway', 'pedestrian', 'bridleway', 'corridor', 'track']);
     S.roads.forEach((o, oi) => {
       if (o.br || o.layer || WALK.has(o.k)) return; const st = kerbOf(o, S), hw = o.w / 2 + (st ? KERB[st].park : 0);
-      for (let i = 0; i < o.p.length - 1; i++) { const a = o.p[i], b = o.p[i + 1], sg = [a[0], a[1], b[0], b[1], hw, oi];
+      for (let i = 0; i < o.p.length - 1; i++) { const a = o.p[i], b = o.p[i + 1], sg = SEG.length; SEG.push(a[0], a[1], b[0], b[1], hw, oi);
         for (let gx = Math.floor(Math.min(a[0], b[0]) / C) - 1; gx <= Math.floor(Math.max(a[0], b[0]) / C) + 1; gx++) for (let gz = Math.floor(Math.min(a[1], b[1]) / C) - 1; gz <= Math.floor(Math.max(a[1], b[1]) / C) + 1; gz++) { const k = gx * 100003 + gz; let l = roadGrid.get(k); if (!l) roadGrid.set(k, l = []); l.push(sg); } }
     });
+    roadSeg = Float64Array.from(SEG); roadGrid = packCells(roadGrid, Uint32Array);
   }
-  for (const g of roadGrid.get(Math.floor(x / C) * 100003 + Math.floor(z / C)) || []) {
-    if (g[5] === skip) continue; const dx = g[2] - g[0], dz = g[3] - g[1], t = Math.max(0, Math.min(1, ((x - g[0]) * dx + (z - g[1]) * dz) / (dx * dx + dz * dz || 1)));
-    if (Math.hypot(g[0] + dx * t - x, g[1] + dz * t - z) < g[4] + pad) return true;
+  const g = roadSeg; for (const o of roadGrid.get(Math.floor(x / C) * 100003 + Math.floor(z / C)) || []) {
+    if (g[o + 5] === skip) continue; const dx = g[o + 2] - g[o], dz = g[o + 3] - g[o + 1], t = Math.max(0, Math.min(1, ((x - g[o]) * dx + (z - g[o + 1]) * dz) / (dx * dx + dz * dz || 1)));
+    if (Math.hypot(g[o] + dx * t - x, g[o + 1] + dz * t - z) < g[o + 4] + pad) return true;
   }
   return false;
 }
@@ -350,7 +352,8 @@ export function resample(p, step) {
   return out;
 }
 // the drawn road surface, so traffic can be set down exactly on it: deckAt gives the top road surface near height y (or null)
-const DECK = new Map(), DC = 10; let TRI = new Float32Array(1 << 18), nTri = 0;      // nine numbers for each triangle
+let DECK = new Map(); const DC = 10; let TRI = new Float32Array(1 << 18), nTri = 0;      // nine numbers for each triangle
+export const packDeck = () => { if (DECK instanceof Map) { DECK = packCells(DECK, Uint32Array); TRI = TRI.slice(0, nTri * 9); } };      // when the map is complete
 export function addDeck(arr) {
   const ix = arr.idx || []; for (let i = 0; i < ix.length; i += 3) {
     if (nTri * 9 + 9 > TRI.length) { const b = new Float32Array(Math.ceil(TRI.length * 1.5 / 9) * 9); b.set(TRI); TRI = b; } const n = nTri++, t = TRI.subarray(n * 9, n * 9 + 9); for (let k = 0; k < 3; k++) { const o = ix[i + k] * 8; t[k * 3] = arr[o]; t[k * 3 + 1] = arr[o + 1]; t[k * 3 + 2] = arr[o + 2]; }

@@ -13,7 +13,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { buildWorld, hAt, grounds, buildingUniforms } from './world.js';
+import { buildWorld, hAt, grounds, buildingUniforms, packDeck } from './world.js';
 import { buildTrack } from './track.js';
 import { level, describe, MOMENTS, NAMES as DAYNAMES } from './crowds.js';
 import { fitPlatforms, warpPlatforms } from './platfit.js';
@@ -280,7 +280,7 @@ async function boot() {
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
   hooks.tick.push((sdt, dt) => river.update(dt, APP.weather ? APP.weather.state.wind : 0.2, APP.weather ? APP.weather.state.rain : 0, env.night));
   APP.power = buildPower(scene, world.S, APP.roadsigns.poles); hooks.tick.push(() => APP.power.update(camera)); buildStreetLights(scene, world.S, APP.power.list); delete APP.power.list; APP.lamps = buildLampLight(streetLamps.list, world.S.meta.bounds);
-  if (!KEEP) { const S = world.S; S.airfield = null; S._bg = S._sg = S.fronts = null; S.streets = {}; for (const b of S.buildings) if (b.front) b.front = 1; }      // the plan itself goes; that a wall has a shop front is still needed when a square is built again       // only needed while building
+  if (!KEEP) { const S = world.S; S.airfield = null; S._bg = S._sg = S.fronts = S.roadNodes = null; S.tunnelPlan?.near.clear(); packDeck(); S.streets = {}; for (const b of S.buildings) if (b.front) b.front = 1; }      // the plan itself goes; that a wall has a shop front is still needed when a square is built again       // only needed while building
   // the number of cars and people follows the hour and the weekday
   let crowdMin = null, crowdDay = null, crowdT = 0;
   const own = k => APP.traf?.mode === 'own' ? APP.traf[k] : null; APP.trafNow = k => k === 'boats' ? 1 : level(k === 'people' ? 'city' : k === 'bus' ? 'bus' : 'road', env.minutes, env.day ?? 3);

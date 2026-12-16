@@ -456,6 +456,6 @@ export function buildRoadSigns(scene, S, green) {
     for (const j of junctions) { const s = stateAt(j, t); for (let gi = 0; gi < 2; gi++) { j.st[gi] = s[gi]; if (j.shown[gi] !== s[gi]) { j.shown[gi] = s[gi]; setLamps(j, gi, s[gi]); setPeds(j, gi, s[gi]); } } }
     for (const mm of roadSignMats) mm.emissiveIntensity = 0.5 * night;
   }
-  update(0, 0); HZ.length = 0;
+  update(0, 0); HZ.length = 0; vmap.clear(); grid.clear();      // only needed to choose the places
   return { update, approaches, junctions, counts, islands, poles: poleI, plates, faces, mats: roadSignMats, time: () => t, stateAt };
 }
