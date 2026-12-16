@@ -457,7 +457,7 @@ function buildOverlay(F) {
   for (const b of F.buildings) { if (b.k === 'ship') continue; c.beginPath(); c.arc(X(b.p[0][0]), Z(b.p[0][1]), 5, 0, 6.2832); c.fill(); }
   c.globalCompositeOperation = 'lighter';
   c.filter = 'blur(1.2px)'; c.fillStyle = c.strokeStyle = '#ff0000'; c.lineWidth = 2.4;
-  for (const b of F.buildings) { c.beginPath(); b.p.forEach((p, i) => i ? c.lineTo(X(p[0]), Z(p[1])) : c.moveTo(X(p[0]), Z(p[1]))); c.closePath(); c.fill(); c.stroke(); }
+  c.beginPath(); for (const b of F.buildings) { b.p.forEach((p, i) => i ? c.lineTo(X(p[0]), Z(p[1])) : c.moveTo(X(p[0]), Z(p[1]))); c.closePath(); } c.fill(); c.stroke();
   c.filter = 'none'; c.fillStyle = '#0000ff';                    // blue: open fresh water, where no tree stands
   for (const l of F.lakes) { c.beginPath(); l.p.forEach((p, i) => i ? c.lineTo(X(p[0]), Z(p[1])) : c.moveTo(X(p[0]), Z(p[1]))); c.closePath(); c.fill(); }
   // the 4WDs' own ways (the beach runs, and the inland tracks they take round a beach the tide has shut): a wider lane in which no tree or big bush stands

@@ -36,6 +36,9 @@ ed('terrain', 'skirt.frustumCulled = false; scene.add(skirt);', 'skirt.frustumCu
 ed('water', "  const mat = makeMat({\n    transparent: true,", "  const mat = makeMat({\n    edge: 2, transparent: true,")
 ed('water', "makeMat({\n    transparent: true, depthWrite: true, colorWrite: false,", "makeMat({\n    edge: 2, transparent: true, depthWrite: true, colorWrite: false,")
 ed('features', "const host = document.getElementById('labels'), L = [];", "const host = document.createElement('div'), L = [];      // (the names are written by this game)")
+# all the houses in one go: the blur is worked out for the whole picture each time something is drawn, and once for every house kept the graphics card busy so long that Windows stopped it
+ed('features', "  for (const b of F.buildings) { c.beginPath(); b.p.forEach((p, i) => i ? c.lineTo(X(p[0]), Z(p[1])) : c.moveTo(X(p[0]), Z(p[1]))); c.closePath(); c.fill(); c.stroke(); }",
+   "  c.beginPath(); for (const b of F.buildings) { b.p.forEach((p, i) => i ? c.lineTo(X(p[0]), Z(p[1])) : c.moveTo(X(p[0]), Z(p[1]))); c.closePath(); } c.fill(); c.stroke();")
 shutil.rmtree(D + 'src', ignore_errors=True)
 for m, t in need.items(): wr(f'{D}src/{m}.js', t)
 for f in ('features.json', 'height.png', 'mask.png', 'albedo.jpg', 'noise.png', 'water.png'): os.makedirs(D + 'assets', exist_ok=True); shutil.copyfile(f'{S}assets/{f}', f'{D}assets/{f}')
