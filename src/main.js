@@ -49,7 +49,7 @@ import { buildWeather, brisbaneNow } from './weather.js';
 import { buildNightFx } from './nightfx.js';
 
 const canvas = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !LITE }); gpu.renderer = renderer;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !LITE }); gpu.renderer = renderer; renderer.debug.checkShaderErrors = location.search.includes('check');      // asking for errors makes the game wait each time something new comes into view; ?check asks
 renderer.setPixelRatio(Math.min(devicePixelRatio, pick(2, 1.2, 0.85)));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = LITE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 canvas.addEventListener('webglcontextlost', () => {      // the graphics memory was taken back (Safari short of memory, or a graphics card reset): the drawings are no longer kept here, so start again
@@ -157,8 +157,8 @@ const TiltShift = {
 let composer, bloom, tilt, basePass;
 function makeComposer() {
   const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio();
-  const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: pick(4, 4, 2), stencilBuffer: true });
-  composer = new EffectComposer(renderer, rt); if (LITE) composer.renderTarget1.samples = 0;      // the scene is always drawn into the second one
+  const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: pick(4, 4, 2), stencilBuffer: true, resolveDepthBuffer: false, resolveStencilBuffer: false });      // nobody looks at the depth afterwards; copying it took 25 ms a picture on a 4K screen
+  composer = new EffectComposer(renderer, rt); composer.renderTarget1.samples = 0;      // the scene is always drawn into the second one
   composer.addPass(basePass = new RenderPass(scene, camera));
   bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.3, 0.45, 1.05); composer.addPass(bloom);
   { const m = bloom.materialHighPassFilter, was = m.fragmentShader;      // one pixel that is not a number (or is without limit) would be spread by the glow into a big black block: the glow leaves such a pixel out
@@ -352,6 +352,7 @@ async function boot() {
   try { buildSeaside(scene, world.S, APP); hooks.tick.push((sdt, dt) => updateSeaside(APP, camera, dt)); } catch (e) { console.error('beaches not built', e); }
   try { await loadRegion('?v=' + (window.BTEL_V || '')); APP.region = buildRegion(scene, world.S, APP); await (await import('./regionroads.js')).buildRegionRoads(APP, '?v=' + (window.BTEL_V || '')); } catch (e) { console.error('region map not loaded', e); }
   try { const I = (await import('./moreton.js')).buildMoreton(APP); const Q = (await import('./port.js')).buildPort(APP); const K = (await import('./coottha.js')).buildCoottha(APP); const BD = (await import('./bardon.js')).buildBardon(APP), ND = (await import('./nudgee.js')).buildNudgee(APP); try { (await import('./redair.js')).buildRedAir(APP); } catch (e) { console.error('Redcliffe airfield not set up', e); } (await import('./cutwall.js')).buildCutwall(scene).catch(e => console.error('cutting wall not built', e)); region.over = (x, z) => I.at(x, z) ?? Q.at(x, z) ?? K.at(x, z) ?? BD.at(x, z) ?? ND.at(x, z); if (APP.ride) (await import('./moretonride.js')).buildIsleRides(APP); } catch (e) { console.error('Moreton Island not set up', e); }
+  try { (await import('./churches.js')).buildChurches(APP); } catch (e) { console.error('churches not set up', e); }
   if (PACKS === 'on') try { const pk = APP.packs = await loadPacks(scene, camera, controls, tiles, pick(4200, 2600, 1500), window.BTEL_V ? '?v=' + window.BTEL_V : ''); if (pk) { const life = APP.packLife = await buildPackLife(APP, pk, window.BTEL_V ? '?v=' + window.BTEL_V : ''); let pn = 0; hooks.tick.push(() => { if (!(APP.highUp?.level > 1) || ++pn % 20 === 0) { pk.update(); life?.update(); } }); } } catch (e) { console.error('packs not loaded', e); }
   try { (await import('./highup.js')).buildHighUp(APP); } catch (e) { console.error('high view not set up', e); }
   try { (await import('./drive.js')).buildDrive(APP); } catch (e) { console.error('driving not loaded', e); }
@@ -383,7 +384,7 @@ async function boot() {
     for (const g of nightGlow) g[0].emissiveIntensity = g[1] * env.night;
     streetLamps.mat.color.setScalar(6 * env.night); lampLight.lampOn.value = env.night > 0.15 ? 5 * env.night : 0;
     if (shadeT-- <= 0) { renderer.shadowMap.needsUpdate = true; shadeT = pick(1, 2); trim(); } pace(dt);      // shadows are redrawn every second frame (every third on a tablet)
-    cullTrains(); cull.begin(camera, renderer.shadowMap.needsUpdate ? sun : null); try { scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once a frame, not again for the shadows and the reflection
+    cullTrains(); cull.begin(camera, renderer.shadowMap.needsUpdate ? sun : null); try { scene.matrixWorldAutoUpdate = false; if (cull.busy) cull.move(); else scene.updateMatrixWorld();      // once a frame, not again for the shadows and the reflection
     APP.moreton?.before(composer, basePass, dt); river.before(camera); composer.render(); river.after(); } finally { cull.end(); }
   };
   // tablets: if the picture is not smooth, draw it a little smaller (never below 0.6 of the chosen quality)

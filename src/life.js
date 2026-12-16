@@ -24,7 +24,7 @@ export function buildSigns(scene, S, railPts) {
     for (let n = 0; n < 400 && (n - 1) * (n - 1) * 90000 <= bd; n++) for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j += Math.abs(i) === n || !n ? 1 : 2 * n) { const l = RX.get((ci + i) * 100003 + cj + j); if (l) for (const p of l) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < bd) { bd = d; b = p; } } } return b; };
   const seen = new Set();
   S.buildings.forEach(b => {
-    if (!b.n || b.p.length < 3 || seen.has(b.n) || /^Building \d+$/.test(b.n)) return; seen.add(b.n);
+    if (!b.n || b.ch || b.p.length < 3 || seen.has(b.n) || /^Building \d+$/.test(b.n)) return; seen.add(b.n);
     let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length;
     const rp = nearestRail(cx, cz); let best = null;
     for (let i = 0; i < b.p.length; i++) {
@@ -426,7 +426,7 @@ export function buildPeople(scene, S, stationOf, green) {
   const folk = new Folk(scene), MAX = 9000, NEAR = 600, lev = { city: 0.5, bars: 0.5, street: 0.5, park: 0.5, platform: 0.5 }, LOOKS = {}; for (const z in lev) LOOKS[z] = Array.from({ length: 300 }, () => makeLook(r, z)); let frame = 0, clock = 0; const near = [], lastC = [1e9, 1e9];
   const fr = new THREE.Frustum(), fm = new THREE.Matrix4(), v3 = new THREE.Vector3();
   const stood = new Map(); let stoodN = -1, stoodT = 0;
-  const seen = (x, y, z) => { for (let i = 0; i < 4; i++) if (fr.planes[i].distanceToPoint(v3.set(x, y, z)) < -6) return false; return true; };
+  const seen = (x, y, z) => { for (let i = 0; i < 4; i++) if (fr.planes[i].distanceToPoint(v3.set(x, y, z)) < -9) return false; return true; };
   function update(dt, t, camera) {
     const cam = camera && camera.position; if (camera) { camera.updateMatrixWorld(); fr.setFromProjectionMatrix(fm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     folk.begin(camera, performance.now() / 1000 % 3600); frame++; const cx = cam ? cam.x : 0, cz = cam ? cam.z : 0, high = cam && cam.y > 750;
@@ -436,12 +436,13 @@ export function buildPeople(scene, S, stationOf, green) {
     // everybody is looked at every twelfth time; those close to the camera are kept in a list and drawn every time
     for (let i = all ? 0 : frame % 12; i < walkers.length; i += all ? 1 : 12) { const w = walkers[i]; if (all) w.on = false; if (w.on) continue; const g = clock - (w.t || 0); w.t = clock; w.d += w.v * w.dir * g; if (w.d > w.p.L || w.d < 0) { w.dir = -w.dir; w.d = Math.min(Math.max(w.d, 0), w.p.L); } if (w.u > lev[w.z] || high) continue; const q = w.p.pts[Math.min(w.p.pts.length - 1, Math.floor(w.d / w.p.L * w.p.pts.length))]; if (Math.abs(q[0] - cx) < NEAR + 60 && Math.abs(q[1] - cz) < NEAR + 60) { w.on = true; w.n = i; near.push(w); } }
     for (let e = near.length - 1; e >= 0; e--) {
-      const w = near[e], i = w.n, go = step.pace(w, i); w.t = clock; w.d += w.v * w.dir * dt * go;
+      const w = near[e], i = w.n; if (w.hid && (i + frame) & 3 && !all) { w.late = (w.late || 0) + dt; continue; }      // out of the picture: worked out every fourth time
+      const go = step.pace(w, i); w.t = clock; w.d += w.v * w.dir * (dt + (w.late || 0)) * go; w.late = 0; w.hid = false;
       const far = w.x && (Math.abs(w.x - cx) > NEAR + 130 || Math.abs(w.zz - cz) > NEAR + 130) || high; if (far || w.u > lev[w.z]) { w.on = false; w.x = 0; near[e] = near[near.length - 1]; near.pop(); continue; }
       if (w.d > w.p.L || w.d < 0) { w.dir = -w.dir; w.d = Math.min(Math.max(w.d, 0), w.p.L); }
       const D = w.p.D, nD = D.length; let lo = w.i | 0; while (lo < nD - 2 && D[lo + 1] <= w.d) lo++; while (lo > 0 && D[lo] > w.d) lo--; w.i = lo; const hi = lo + 1;
       const a = w.p.pts[lo], b = w.p.pts[hi], f = (w.d - w.p.D[lo]) / Math.max(1e-6, w.p.D[hi] - w.p.D[lo]), tx = b[0] - a[0], tz = b[1] - a[1], L = Math.hypot(tx, tz) || 1;
-      w.x = a[0] + tx * f + tz / L * w.off; w.zz = a[1] + tz * f - tx / L * w.off; const sh = step.aside(w, i, w.x, w.zz, tx / L * w.dir, tz / L * w.dir); if (sh) { w.x += tz / L * sh; w.zz -= tx / L * sh; } if (Math.abs(w.x - cx) > NEAR || Math.abs(w.zz - cz) > NEAR || cam && !seen(w.x, w.y || cam.y - 2, w.zz) && (w.y || 0)) continue; const gy = w.y = hAt(w.x, w.zz);
+      w.x = a[0] + tx * f + tz / L * w.off; w.zz = a[1] + tz * f - tx / L * w.off; const sh = step.aside(w, i, w.x, w.zz, tx / L * w.dir, tz / L * w.dir); if (sh) { w.x += tz / L * sh; w.zz -= tx / L * sh; } if (Math.abs(w.x - cx) > NEAR || Math.abs(w.zz - cz) > NEAR || cam && !seen(w.x, w.y || cam.y - 2, w.zz) && (w.y || 0)) { w.hid = true; continue; } const gy = w.y = hAt(w.x, w.zz);
       if (folk.n < MAX) { const L = LOOKS[w.z][i % 300]; folk.add(L, w.x, gy + 0.28, w.zz, Math.atan2(tx * w.dir, tz * w.dir) + (go && sh !== w.to ? Math.sign(w.to - sh) * w.dir * 0.5 : 0), go ? 1 : 0, w.d * w.dir * 4.8 / L.h + i + 6283.19); }
     }
     step.end();

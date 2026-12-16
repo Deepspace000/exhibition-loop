@@ -47,6 +47,8 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 - Hire scooters in the inner city. Walk up to one and press Enter, or pick one from the menu, and ride it anywhere.
 - Ducks on the lakes, lagoons and creeks.
 - Walk inside any train, get off at a station, walk the platforms and the streets, and get on another train. Cars stop for you.
+- 28 churches of Brisbane, from St John's Cathedral and the Cathedral of St Stephen to St Nicholas Russian Orthodox Cathedral, each in its own place, with lit windows at night.
+- Nudgee and Nudgee Beach, with tides, sand flats, the boardwalk and the golf course.
 - Level crossings with flashing lights and boom gates: Zillman Road at Hendra, Nudgee Road near Doomben, one on the Exhibition line at Mayne and two on sidings, where a works locomotive crosses. Cars wait at the stop line.
 - Works on an iPad in Safari (iPadOS 16.4 or newer) with a lighter picture that loads by itself. One finger turns the view, two fingers move the map and zoom, and a round stick on the screen walks. Share, then Add to Home Screen, opens it full screen.
 - Every panel can be moved by its title bar, resized from any corner and minimised. The layout is remembered. "Put panels back" returns everything to its normal place.

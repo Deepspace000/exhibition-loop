@@ -6,7 +6,7 @@ import { SQSIZE, sqBox, removeSquare } from './squares.js';
 import { slim } from './device.js';
 import { moreDeck } from './world.js';
 
-export const kit = scene => { const K = {}; for (const o of scene.children) if (o.isMesh && !Array.isArray(o.material)) { const q = K[o.name] || (K[o.name] = { m: new Set(), g: new Map(), low: new Map(), depth: new Map(), shade: o.castShadow }); q.m.add(o.material); if (o.isInstancedMesh) { const g = o._tile?.full || o.geometry; q.g.set(g, g); if (o.userData.low) q.low.set(g, o.userData.low); if (o.customDepthMaterial) q.depth.set(g, o.customDepthMaterial); } } for (const n in K) { K[n].m = [...K[n].m].sort((a, b) => a.id - b.id); K[n].g = [...K[n].g.keys()].sort((a, b) => a.id - b.id); } return K; };
+export const kit = scene => { const K = {}; for (const o of scene.children) if (o.isMesh && !Array.isArray(o.material)) { const q = K[o.name] || (K[o.name] = { m: new Set(), g: new Map(), low: new Map(), depth: new Map(), shade: o.castShadow }); q.m.add(o.material); if (o.isInstancedMesh) { let g = o._tile?.full || o.geometry; g = g._src || g; q.g.set(g, g); if (o.userData.low) q.low.set(g, o.userData.low); if (o.customDepthMaterial) q.depth.set(g, o.customDepthMaterial); } } for (const n in K) { K[n].m = [...K[n].m].sort((a, b) => a.id - b.id); K[n].g = [...K[n].g.keys()].sort((a, b) => a.id - b.id); } return K; };
 export const fileOf = k => 'b' + k.split(',').map(n => Math.floor(n / 3)).join('_') + '.bin';      // nine squares share a file (tools/join_packs.py)
 export async function loadPacks(scene, camera, controls, tiles, radius, v = '') {
   const idx = await fetch('data/packs/index.json' + v).then(r => r.ok ? r.json() : null).catch(() => null); if (!idx) return null;

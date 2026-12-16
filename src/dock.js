@@ -10,6 +10,7 @@ import { islandGap } from './moreton.js';
 import { portGap } from './port.js';
 import { cootGap } from './coottha.js';
 import { bardonGap } from './bardon.js';
+import { CHURCHES } from './churchlist.js';
 import { nudgeeGap } from './nudgee.js';
 
 // places on Moreton Island, measured from its middle: name, x, z, how far away to look from, and from which side
@@ -31,6 +32,7 @@ export function buildDock(APP) {
   for (const [n, x, z, ha, L] of J?.suburbs || P.subs.map(q => [q[0], q[1], q[2], 200, []])) { const on = built(x, z) || model(x, z) || isle(x, z) || n === 'Port of Brisbane'; ALL.push({ k: 'u', n, x, z, L, on, d: built(x, z) ? 480 : on ? 900 : Math.max(2200, Math.min(9000, Math.sqrt(ha * 1e4) * 1.2)) }); }
   for (const q of P.pops) ALL.push({ k: 'p', n: q[0], x: q[1], z: q[2], d: q[3], dir: q[4], L: [], on: true });
   for (const [n, x, z, d, dir] of [['Nudgee Golf Club', 7250, -8650, 420, 10], ['Nudgee Waterhole Reserve', 6636, -8907, 260, 330], ['Nudgee Beach mangrove boardwalk', 6770, -12420, 220, 200], ['Nudgee Beach foreshore', 7450, -12290, 230, 215]]) ALL.push({ k: 'p', n, x, z, d, dir, L: [], on: true });
+  { const had = new Set(ALL.map(o => o.n)), twice = n => CHURCHES.filter(c => c[1] === n).length > 1; for (const c of CHURCHES) { const n = /Red Hill|Brisbane City/.test(c[8]) && !twice(c[1]) ? c[1] : `${c[1]}, ${c[8]}`; if (!had.has(n)) ALL.push({ k: 'p', n, x: c[2], z: c[3], d: 120, dir: ((-c[4] * 180 / Math.PI - 25) % 360 + 360) % 360, L: [], on: true }); } }
   for (const [n, x, z, d, dir] of MORETON) ALL.push({ k: 'p', n, x: x + 35968, z: z - 30176, d, dir, L: [], on: true });
   for (const [n, x, z, d, dir] of PORTS) ALL.push({ k: 'p', n, x: x + 15114, z: z - 9414, d, dir, L: [], on: true });
   ALL.sort((a, b) => a.n.localeCompare(b.n)); ALL.forEach((o, i) => { o.i = i; });

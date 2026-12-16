@@ -31,7 +31,7 @@ export function buildBridges(G, F) {      // each bridge: a round room at the te
   const glow = canvas(512, 128, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffe2b0'; for (let x = 22; x < w; x += 128) g.fillRect(x, 34, 84, 40); });
   const skin = std({ map: side, roughness: 0.6, metalness: 0.15, emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: 0 }), roof = std({ color: 0xb4babf, roughness: 0.7 }), plain = std({ vertexColors: true, roughness: 0.7 });
   const n = F.bridges.length, unit = () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0.5);      // along +z from the terminal
-  const inst = (g, m, c = n) => { const q = new THREE.InstancedMesh(g, m, c); q.castShadow = q.receiveShadow = true; q.frustumCulled = false; G.add(q); return q; };
+  const inst = (g, m, c = n) => { const q = new THREE.InstancedMesh(g, m, c); q.castShadow = q.receiveShadow = true; q.frustumCulled = false; q.name = 'airport small'; G.add(q); return q; };
   const M6 = [skin, skin, roof, roof, skin, skin], inner = inst(unit(), M6), outer = inst(unit(), M6);
   const room = inst(mergeGeometries([cyl(2.3, 2.3, 3.1, 18, 0, FLOOR + 1.4, 0, 0xd5d9dc), cyl(2.5, 2.5, 0.25, 18, 0, FLOOR + 3, 0, 0xa5abb0), cyl(0.5, 0.65, FLOOR, 10, 0, FLOOR / 2, 0, 0xa8adb0)]), plain);
   const legs = inst(mergeGeometries([box(0.34, 4.3, 0.34, -1.75, 2.5, 0, 0xc9ccce), box(0.34, 4.3, 0.34, 1.75, 2.5, 0, 0xc9ccce), box(3.9, 0.3, 0.4, 0, 1.15, 0, 0x8e9498), cyl(0.5, 0.5, 0.4, 12, 0, 0, 0, 0x1b1c1e).rotateZ(Math.PI / 2).translate(-0.8, 0.5, 0), cyl(0.5, 0.5, 0.4, 12, 0, 0, 0, 0x1b1c1e).rotateZ(Math.PI / 2).translate(0.8, 0.5, 0), box(2.2, 0.5, 0.7, 0, 0.8, 0, 0xe0a41a)]), plain);

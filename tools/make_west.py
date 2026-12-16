@@ -87,9 +87,16 @@ if os.path.exists('data/linesrc/milton.json'):
     from scipy.spatial import cKDTree
     rp = np.concatenate([np.concatenate([np.linspace(a, b, max(2, int(np.linalg.norm(np.subtract(b, a)) / .5) + 1)) for a, b in zip(r['p'], r['p'][1:])]) for r in json.load(open('data/linesrc/milton.json', encoding='utf8'))['rails']]); RAILT = cKDTree(rp[:, [0, 2]]); RAILY = rp[:, 1]
 BARY = np.array([[i, j, 8 - i - j] for i in range(9) for j in range(9 - i)]) / 8.
+CH = json.load(open('data/west/churches.json')) if os.path.exists('data/west/churches.json') else []      # Astra's own churches (tools/make_churches.py) stand here instead of the ones in these models
 def clear(W):      # True for the faces that stay
-    if RAILT is None: return np.ones(len(W), bool)
-    size = np.linalg.norm(W.max(1) - W.min(1), axis=1); d, _ = RAILT.query(W.mean(1)[:, [0, 2]]); keep = np.ones(len(W), bool)
+    import shapely
+    ch = np.zeros(len(W), bool); md = W.mean(1)
+    for r in CH:
+        i = np.nonzero((abs(md[:, 0] - r[0][0]) < 90) & (abs(md[:, 2] - r[0][1]) < 90))[0]
+        if len(i): ch[i] |= shapely.contains_xy(shapely.Polygon(r).buffer(1.3), md[i, 0], md[i, 2])
+    if ch.any(): print('faces left out for a church', int(ch.sum()), md[ch].mean(0).round())
+    if RAILT is None: return ~ch
+    size = np.linalg.norm(W.max(1) - W.min(1), axis=1); d, _ = RAILT.query(W.mean(1)[:, [0, 2]]); keep = ~ch
     for i in np.nonzero(d < size + 3)[0]:
         q = BARY @ W[i]; dd, n = RAILT.query(q[:, [0, 2]]); h = q[:, 1] - RAILY[n]
         if ((dd < 2.5) & (h > .25) & (h < 5.6)).any(): keep[i] = False
@@ -104,7 +111,7 @@ def incity(x, z):      # the old city map: its square north of z 2104.25 and, so
 if os.path.exists('data/linesrc/milton.json'):
     import base64
     from scipy.ndimage import gaussian_filter, map_coordinates
-    def grid(J): m = J['meta']; return np.frombuffer(base64.b64decode(J['height']), '<i2').astype(float).reshape(m['nz'], m['nx']) / 10, m['xmin'], m['zmin'], m['cell']
+    def grid(J): m = J['meta']; return np.frombuffer(base64.b64decode(J['height']), '<i2').astype(float).reshape(m['nz'], m['nx']) / m.get('hs', 10), m['xmin'], m['zmin'], m['cell']
     GC, GS = grid(json.load(open('data/scene.json', encoding='utf8'))), grid(json.load(open('data/linesrc/milton.json', encoding='utf8')))
     def gameh(x, z):
         o = np.zeros(x.shape)

@@ -16,18 +16,22 @@ export function leafColour(o) {
   return n ? new THREE.Color(s[0] / n * 1.5, s[1] / n * 2.6, s[2] / n * 9).multiply(m.color) : new THREE.Color(0.05, 0.1, 0.03);
 }
 export function spread(root) {
-  const L = [], pieces = [], M = new THREE.Matrix4(), T = new THREE.Matrix4(), C = new THREE.Color(), box = new THREE.Box3(), far = new THREE.MeshLambertMaterial(); root.updateMatrixWorld(true);
+  const all = new Map(), L = [], pieces = [], M = new THREE.Matrix4(), T = new THREE.Matrix4(), C = new THREE.Color(), box = new THREE.Box3(), far = new THREE.MeshLambertMaterial(); root.updateMatrixWorld(true);
   root.traverse(o => { if (o.isInstancedMesh && o.count > 40 && (/^tree\d/.test(o.name) || Object.keys(SMALL).some(k => o.name.startsWith(k)))) L.push(o); });
   for (const o of L) {
     const tree = /^tree\d/.test(o.name), by = new Map(), at = o.parent; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); const k = Math.floor(M.elements[12] / SIZE) * 100003 + Math.floor(M.elements[14] / SIZE); let l = by.get(k); if (!l) by.set(k, l = []); l.push(i); }
     let col = null; if (tree) { col = leafColour(o); const p = o.geometry.attributes.position, v = new THREE.Vector3(), top = o.geometry.boundingBox.max.y; box.makeEmpty(); for (let i = 0; i < p.count; i++) if (p.getY(i) > top * 0.3) box.expandByPoint(v.fromBufferAttribute(p, i)); const c = box.getCenter(new THREE.Vector3()), e = box.getSize(v).multiplyScalar(0.37); T.compose(c, new THREE.Quaternion(), e); }
     const make = (geo, mat, l, f) => { const t = new THREE.InstancedMesh(geo, mat, l.length); l.forEach((i, j) => { o.getMatrixAt(i, M); f(t, j, M, i); }); t.name = o.name; t.position.copy(o.position); t.quaternion.copy(o.quaternion); t.scale.copy(o.scale); t.receiveShadow = o.receiveShadow; t.castShadow = false; t.computeBoundingSphere(); at.add(t); t.updateMatrixWorld(true); t.matrixAutoUpdate = false; return t; };
-    for (const l of by.values()) {
+    for (const [key, l] of by) {
       const full = make(o.geometry, o.material, l, (t, j, m, i) => { t.setMatrixAt(j, m); if (o.instanceColor) { o.getColorAt(i, C); t.setColorAt(j, C); } }); full.castShadow = o.castShadow; const s = full.boundingSphere.clone().applyMatrix4(full.matrixWorld), q = { full, far: null, c: s.center, r: s.radius, hide: tree ? AT : SMALL[Object.keys(SMALL).find(k => o.name.startsWith(k))] };
-      if (tree) { q.far = make(ball(), far, l, (t, j, m, i) => { t.setMatrixAt(j, m.multiply(T)); C.copy(col); if (o.instanceColor) { const c2 = new THREE.Color(); o.getColorAt(i, c2); C.multiply(c2); } t.setColorAt(j, C); }); q.far.name = 'far ' + o.name; }
+      if (tree) { q.far = make(ball(), far, l, (t, j, m, i) => { t.setMatrixAt(j, m.multiply(T)); C.copy(col); if (o.instanceColor) { const c2 = new THREE.Color(); o.getColorAt(i, c2); C.multiply(c2); } t.setColorAt(j, C); }); q.far.name = 'far ' + o.name; const F = q.far, a = all.get(key) || { F: [], Q: [] }; all.set(key, a); a.F.push(F); a.Q.push(q); }
       pieces.push(q);
     }
     at.remove(o); o.dispose();
+  }
+  const I = new THREE.Matrix4(), c3 = new THREE.Color(); for (const { F, Q } of all.values()) {
+    const t = new THREE.InstancedMesh(ball(), far, F.reduce((s, f) => s + f.count, 0)); let j = 0; I.copy(root.matrixWorld).invert(); for (const f of F) { for (let i = 0; i < f.count; i++) { f.getMatrixAt(i, M); t.setMatrixAt(j, M.premultiply(f.matrixWorld).premultiply(I)); f.getColorAt(i, c3); t.setColorAt(j++, c3); } f.parent.remove(f); f.dispose(); }
+    t.name = 'far trees'; t.receiveShadow = F[0].receiveShadow; t.computeBoundingSphere(); root.add(t); t.updateMatrixWorld(true); t.matrixAutoUpdate = false; const s = t.boundingSphere.clone().applyMatrix4(t.matrixWorld); Q.forEach((q, i) => { q.far = i ? null : t; q.c = s.center; q.r = s.radius; });      // all the trees of a square change at the same distance
   }
   root.traverse(o => { if (o.matrixAutoUpdate) { o.updateMatrix(); o.matrixAutoUpdate = false; } });      // nothing on the hill moves
   return { pieces, update(p) { for (const q of pieces) { const near = p.distanceTo(q.c) - q.r < q.hide; q.full.visible = near; if (q.far) q.far.visible = !near; } } };

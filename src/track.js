@@ -93,7 +93,7 @@ export function buildTrack(scene, S) {
   const bm = ballast.mesh(new THREE.MeshStandardMaterial({ map: ballastTexture(), roughness: 1, vertexColors: true, side: THREE.DoubleSide }));
   bm.receiveShadow = true; bm.name = 'ballast'; scene.add(bm);
   const rm = rails.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.85, roughness: 0.42, envMapIntensity: 0.55, side: THREE.DoubleSide }));
-  rm.castShadow = false; rm.receiveShadow = true; scene.add(rm);
+  rm.castShadow = false; rm.receiveShadow = true; rm.userData.far = 3500; rm.userData.dull = true; scene.add(rm);      // rails further off are far thinner than a dot of the picture; the ballast stays
   if (deck.v.length) {
     const dm = deck.mesh(new THREE.MeshStandardMaterial({ color: 0x9c978d, roughness: .9, side: THREE.DoubleSide })); dm.castShadow = dm.receiveShadow = true; scene.add(dm);
     const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 1, 3.6), new THREE.MeshStandardMaterial({ color: 0x8f8a80, roughness: .9 }), piers.length);

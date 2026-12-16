@@ -64,7 +64,7 @@ export function buildPlanes(scene, J, airport) {
   out.hold = (minutes, day, controls, cam) => { const c = out.chase; if (!c) return; const [, u] = when(minutes, day), s = state(c.p, u); if (!s || s.Y > 2600 && s.m?.w === 'd' || s.park && s.d > 0 && u > c.m.t1 + 40 || Math.hypot(s.x - was.x, s.z - was.z) > 4000) { out.chase = null; return; } step.set(s.x, s.y + 4, s.z).sub(was); was.add(step); controls.target.add(step); cam.position.add(step); const g = hAt(cam.position.x, cam.position.z) + 1.6; if (cam.position.y < g) cam.position.y = g; };
   // how loud the engines are, for the sound
   out.power = (s, u) => { const m = s.m; if (s.tour) return 0.45; if (!m) return s.on ? 0.05 : 0; if (m.w === 'a') return u < m.touch ? 0.42 : 0.16 + 0.7 * ss(u, m.touch + 2, m.touch + 5) * (1 - ss(u, m.touch + 14, m.touch + 22)); if (m.w === 'd') return m.push > 0 && u < m.push ? 0.03 : 0.16 + 0.84 * ss(u, m.lift - 40, m.lift - 34) * (1 - 0.35 * ss(s.Y, 400, 1500)); return 0.16; };
-  let lastDay = null;
+  let lastDay = null; const cf = new THREE.Frustum(), cm = new THREE.Matrix4(), cm2 = new THREE.Matrix4(), cs = new THREE.Sphere();
   out.update = (minutes, day, night, cam, clock) => {
     const [D, u] = when(minutes, day), now = out.now; now.length = 0; if (D !== lastDay) { lastDay = D; for (const b of airport.bridges.list) if (b.stand >= 0) airport.bridges.dock(b.stand, null, 0, 0); }
     for (const p of D.list) { const s = state(p, u); if (s) { s.d = Math.hypot(s.x - cam.position.x, s.y - cam.position.y, s.z - cam.position.z); now.push(s); } }
@@ -86,6 +86,8 @@ export function buildPlanes(scene, J, airport) {
     }
     for (const b of airport.bridges.list) if (b.stand >= 0 && b.door && !docked.has(b.stand)) airport.bridges.dock(b.stand, null, 0, 0);
     for (const L of looks.values()) { for (let i = L.used; i < L.pool.length; i++) L.pool[i].visible = false; for (const k in L.sets) for (const m of L.sets[k]) m.visible = m.count > 0; }
+    // planes outside the picture are not sent to the card, except beside the camera, where their shadow may be seen
+    cm.multiplyMatrices(cam.projectionMatrix, cm2.copy(cam.matrixWorld).invert()); cf.setFromProjectionMatrix(cm); const seen = new Set(); for (const s of now) if (s.d < 700 || s.d < 22000 && cf.intersectsSphere(cs.set(w.set(s.x, s.y, s.z), 45))) seen.add(s.L); for (const L of looks.values()) if (!seen.has(L)) for (const k in L.sets) for (const m of L.sets[k]) m.visible = false;
     for (const g of glass) { g.emissive.setHex(0xffce8e); g.emissiveIntensity = night * 1.55; }
     lg.setDrawRange(0, nl); lg.attributes.position.needsUpdate = lg.attributes.color.needsUpdate = true; pts.visible = nl > 0;
   };

@@ -6,6 +6,29 @@ Written for whoever works on this next, person or model. It says what the proble
 
 **The size of it.** The map has 689 suburbs and localities. About 102 are modelled. Of the 587 left, 169 are larger than 20 km² and mostly bush or farms. A rough guess for the whole map is one million buildings, against 215,000 today.
 
+**Version 0.41.0 (17 December 2026): the slow part was not where we had looked.** All earlier speeds were measured in headless Chrome at 1920x1080. In the real Windows app on a 3840x2160 screen the game ran at only about 30 frames per second everywhere, and two thirds of each frame went to one thing: after every picture step three.js copied the multisampled *depth and stencil* layers, which nothing used, and the Direct3D layer of Chrome is very slow at that (25 ms a frame at 4K). `resolveDepthBuffer: false, resolveStencilBuffer: false` on the render targets removes it; the edges look the same. **Always measure in the app window at the size of the real screen.**
+
+| Real app window, 4K, frame rate limit off | 0.40.0 | 0.41.0 |
+|---|---|---|
+| City | 20 | 72 |
+| City street | 29 | 56 |
+| On foot in the city | 31 | 79 |
+| Indooroopilly | 27 | 85 |
+| Ipswich | 31 | 143 |
+| High over the city | 29 | 74 |
+
+Also new in 0.41.0:
+
+- **Fewer pieces to look at.** `src/cull.js` tests the pieces of still groups (Bardon, Coot-tha, Nudgee, Toowong, region roads, ground) one by one and only updates the places of things that can move. Draws in the city went from about 2,500 to 1,760.
+- **Trees by plots of 800 m.** Beyond 1,500 m a plot is one mesh of round crowns.
+- **A shell for each still group of copies.** three.js prepares the shared shape again each time pieces with one shape but other copies are drawn in turn. Each now has its own small geometry object with the same numbers.
+- **The mirror in the river** is drawn every second frame while the camera stands still (and every frame while it moves), without roads, rails, and anything too far from water.
+- **People outside the picture** are worked out every fourth frame.
+- **Fewer pauses while flying.** No waiting for shader error reports (`?check` turns them on), the water test uses squares of 400 m, and Nudgee is put together in small parts.
+- `userData.far` on a mesh is the distance up to which it is drawn; `userData.dull` keeps it out of the mirror.
+
+What is left is spread thinly: drawing about 9 ms in the city, people and traffic 2 to 4 ms, the trains 1 ms, choosing what to draw 1.4 ms.
+
 **State on 17 December 2026.** Suburb packs are finished for all 36 line sections and go live with version 0.40.0.
 
 | | 0.39.1 | 0.40.0 |
@@ -23,7 +46,7 @@ Suburbs added from now on cost nothing at the start apart from their ground heig
 
 Measured in headless Chrome on a PC with an RTX 5080, at 1920x1080, with the frame rate limit off.
 
-- **The processor is the limit, not the graphics card.** With a very small picture the speed went from 39 to 40 frames per second. Bloom, tilt-shift, anti-aliasing and shadows made almost no difference. With nothing drawn it reached 119 frames per second.
+- (Only true in headless Chrome at this size, see the note on 0.41.0 above.) **The processor is the limit, not the graphics card.** With a very small picture the speed went from 39 to 40 frames per second. Bloom, tilt-shift, anti-aliasing and shadows made almost no difference. With nothing drawn it reached 119 frames per second.
 - The cost is the number of separate drawn pieces, plus the loops that run for every frame.
 - **Memory has two parts, and only one has a hard limit.** This was tested in Electron 45.7. A page crashes at about 3.8 GB of *script objects* (lists, points, maps). Plain number arrays (`Float32Array` and so on) do not count: 7 GB of them was no problem, so they are limited only by the memory of the computer. `performance.memory` adds the two together, so its 3.1 to 3.8 GB looked far more dangerous than it is. Measure with `Runtime.getHeapUsage` of the browser's debugging protocol: `usedSize` is the part with the limit.
 - Script objects: about 1,450 MB in 0.39.1, 1,190 MB with the changes below, **907 MB with the Cleveland line in packs**. So memory is no longer the first problem. The start time is.
