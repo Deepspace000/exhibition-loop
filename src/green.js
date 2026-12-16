@@ -3,6 +3,7 @@ import { onIsland } from './islands.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { openLawns } from './parkland.js';
+import { more } from './nearby.js';
 import { treeGeo, treeLow, treeMat } from './trees.js';
 import { BEDS } from './terminals.js';
 import { SQ, sqKey, sqBox } from './squares.js';
@@ -158,7 +159,7 @@ export function buildGreen(scene, S) {
   const at = (x, z) => { for (let k = 0; k < GR.length; k++) { const m = GR[k], o = GS[k].own; if (o && x >= m.xmin && z >= m.zmin && x < m.xmax && z < m.zmax && !o[((z - m.zmin) / m.cell | 0) * m.nx + ((x - m.xmin) / m.cell | 0)]) continue; const i = Math.floor((x - m.xmin) / (m.xmax - m.xmin) * SZ), j = Math.floor((z - m.zmin) / (m.zmax - m.zmin) * SZ); if (i >= 3 && j >= 3 && i < SZ - 3 && j < SZ - 3) return (k * SZ + j) * SZ + i; } return -1; };
   const blocked = (x, z) => { if (Math.hypot(x + 314, z - 1518) < 24) return true; const o = at(x, z); return o < 0 || (look(o) & 5) > 0; };
   const hard = (x, z) => { const o = at(x, z); return o < 0 || (look(o) & 1) > 0; };            // buildings, water, track: not just road
-  const inPark = (x, z) => { const o = at(x, z); return o >= 0 && (look(o) & 3) === 2; };
+  const inPark = (x, z) => { const o = at(x, z); return o >= 0 && (look(o) & 3) === 2 || more.park(x, z); };
 
   // ---- placement
   // the trees: broad-leaf, fig, gum, palm, poinciana, jacaranda, wattle, lemon-scented gum, kauri pine, bottle tree, flame tree, Moreton Bay fig
@@ -343,14 +344,20 @@ export function buildGreen(scene, S) {
     magpie: [0x17181a, 0xf0f0ec, 0x17181a, 0.9, 8, 1.2, 2, 2, 6, 12, 0, 0], rosella: [0x2f62c8, 0xa8cdea, 0xf3e7a2, 0.65, 12, 1.6, 4, 6, 6, 14, 0, 0], lorikeet: [0x2f9d4a, 0xf07a1a, 0x2a4fd0, 0.6, 13, 1.7, 5, 12, 8, 20, 0, 0],
   }, PARKB = ['rosella', 'cockatoo', 'magpie', 'crow', 'ibis', 'lorikeet', 'rosella', 'magpie', 'crow'], OPEN = ['ibis', 'crow', 'cockatoo', 'ibis', 'magpie', 'crow'];
   const birds = [], kindN = {};
-  flocks.forEach((f, fi) => { seed(f.x, f.z, 7);
+  const hatch = (f, birds, kindN = {}) => { seed(f.x, f.z, 7);
     const name = (f.park ? PARKB : OPEN)[r() * (f.park ? PARKB : OPEN).length | 0], K = KINDS[name], n = K[6] + (r() * (K[7] + 1) | 0); f.R = 25 + r() * 70; f.w = (r() < 0.5 ? -1 : 1) * K[5] * 11 / f.R; f.y = hAt(f.x, f.z) + K[8] + r() * K[9]; f.th = r() * 6.283; f.kind = name; kindN[name] = (kindN[name] || 0) + n;
     for (let i = 0; i < n; i++) { const rank = Math.ceil(i / 2), side = i % 2 ? 1 : -1; birds.push(K[11] ? { f, K, ph: -rank * 2.4 / f.R * Math.sign(f.w), dr: side * rank * 1.9, dy: 0, s: r() * 0.6 } : { f, K, ph: (r() - 0.5) * 0.7, dr: (r() - 0.5) * 12, dy: (r() - 0.5) * 6, s: r() * 6.283 }); }
-  });
+  };
+  flocks.forEach(f => hatch(f, birds, kindN));
   // a bird is three parts in three colours: wings, body, head
   const tri = pos => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
   const wingG = tri([0, 0, 0.28, 0, 0, -0.2, -1, 1, -0.08, 0, 0, -0.2, 0, 0, 0.28, 1, 1, -0.08]), bodyG = tri([0, 0.05, 0.36, -0.09, 0, -0.1, 0.09, 0, -0.1, 0, 0.05, 0.36, 0.09, 0, -0.1, 0, -0.02, -0.55, 0, 0.05, 0.36, 0, -0.02, -0.55, -0.09, 0, -0.1]), headG = tri([0, 0.09, 0.34, -0.06, 0, 0.34, 0.06, 0, 0.34, 0, 0.09, 0.34, 0.06, 0, 0.34, 0, 0.0, 0.62, 0, 0.09, 0.34, 0, 0.0, 0.62, -0.06, 0, 0.34]);
   const birdMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide }), bm = new THREE.InstancedMesh(wingG, birdMat, Math.max(1, birds.length)), bparts = [bm, new THREE.InstancedMesh(bodyG, birdMat, Math.max(1, birds.length)), new THREE.InstancedMesh(headG, birdMat, Math.max(1, birds.length))];
+  // those of the suburb packs (packlife.js): only the flocks within 1500 m are kept in the mesh
+  const EXTRA = 400, xm = new THREE.InstancedMesh(wingG, birdMat, EXTRA), xparts = [xm, new THREE.InstancedMesh(bodyG, birdMat, EXTRA), new THREE.InstancedMesh(headG, birdMat, EXTRA)], packs = new Map(), shown = []; let xt = 0; xparts.forEach(p => { p.count = 0; p.visible = false; p.setColorAt(0, col); p.instanceMatrix = xm.instanceMatrix; p.frustumCulled = false; p.name = 'birds'; scene.add(p); });
+  const choose = c => { shown.length = 0; for (const q of packs.values()) for (const b of q.birds) if (shown.length < EXTRA && Math.abs(b.f.x - c.x) < 1500 && Math.abs(b.f.z - c.z) < 1500) shown.push(b); xparts.forEach((p, j) => { p.count = shown.length; p.visible = !!shown.length; shown.forEach((b, i) => p.setColorAt(i, col.setHex(b.K[j]))); p.instanceColor.needsUpdate = true; }); };
+  const add = (k, fl, ib) => { const q = { birds: [], flocks: fl.map(([x, z]) => ({ x, z, park: true })) }; for (const f of q.flocks) hatch(f, q.birds); packs.set(k, q); xt = 0; q.ibis = new Set(ib.map(([x, z, a], i) => ({ x, z, y: hAt(x, z), a, s: i * 2.4 % 6.283, k: 0.9 + (i * 0.618 % 1) * 0.3, stay: true }))); for (const w of q.ibis) walkers.push(w); };
+  const drop = k => { const q = packs.get(k); if (!q) return; packs.delete(k); xt = 0; if (q.ibis.size) { let m = 0; for (const w of walkers) if (!q.ibis.has(w)) walkers[m++] = w; walkers.length = m; } };
   bparts.forEach((p, j) => { p.count = birds.length; birds.forEach((b, i) => p.setColorAt(i, col.setHex(b.K[j]))); p.instanceMatrix = bm.instanceMatrix; p.frustumCulled = false; p.name = 'birds'; scene.add(p); });
   // ibis on the ground: they stand about in the parks and squares and peck at the grass
   const walkers = []; r = rng(2028);
@@ -360,28 +367,33 @@ export function buildGreen(scene, S) {
   const ibW = (() => { const g = new THREE.SphereGeometry(1, 8, 6).toNonIndexed(); g.scale(0.13, 0.13, 0.24); g.translate(0, 0.42, 0); return g; })();      // the white body; the ground is at 0 and the head points to +z
   const ibB = mergeGeometries([cyl(-0.05, 0, 0, -0.05, 0.36, -0.02, 0.012), cyl(0.05, 0, 0, 0.05, 0.36, -0.02, 0.012), cyl(0, 0.46, 0.2, 0, 0.66, 0.3, 0.03), cyl(0, 0.66, 0.3, 0, 0.64, 0.42, 0.035), cyl(0, 0.64, 0.42, 0, 0.56, 0.55, 0.014), cyl(0, 0.56, 0.55, 0, 0.47, 0.6, 0.009), cyl(0, 0.43, -0.2, 0, 0.4, -0.3, 0.05)]);      // legs, neck, head, the long curved bill, the black tail
   for (const g of [ibW, ibB]) g.deleteAttribute('uv');
-  const wm = new THREE.InstancedMesh(ibW, new THREE.MeshStandardMaterial({ color: 0xf2f0e8, roughness: 0.9 }), Math.max(1, walkers.length)), wb = new THREE.InstancedMesh(ibB, new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.8 }), Math.max(1, walkers.length));
-  wb.instanceMatrix = wm.instanceMatrix; for (const p of [wm, wb]) { p.count = walkers.length; p.frustumCulled = false; p.castShadow = true; p.name = 'ibis'; if (walkers.length) scene.add(p); }
+  const wm = new THREE.InstancedMesh(ibW, new THREE.MeshStandardMaterial({ color: 0xf2f0e8, roughness: 0.9 }), walkers.length + 400), most = walkers.length + 400, wb = new THREE.InstancedMesh(ibB, new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.8 }), most);
+  wb.instanceMatrix = wm.instanceMatrix; for (const p of [wm, wb]) { p.count = walkers.length; p.frustumCulled = false; p.castShadow = true; p.name = 'ibis'; scene.add(p); }
   const E = new THREE.Euler(0, 0, 0, 'YXZ'); let wi = 0;
   function update(dt, t, cam) {
     for (const f of flocks) { f.th += f.w * dt; }
     if (!flocks.sorted) { flocks.sorted = true; birds.forEach((b, i) => (b.f.birds ||= []).push(i)); }
     for (const f of flocks) { if (!f.birds || cam && dt && (Math.abs(f.x - cam.position.x) > 1500 || Math.abs(f.z - cam.position.z) > 1500)) continue; for (const i of f.birds) {      // a flock too far off to be seen is left alone
-      const b = birds[i], K = b.K, a = f.th + b.ph, R = f.R + b.dr + Math.sin(t * 0.3 + b.s) * (K[11] ? 0.6 : 4), s = K[3], beat = K[10] ? 0.3 + 0.7 * THREE.MathUtils.smoothstep(Math.sin(t * 0.45 + b.s * 0.3 + f.th * 0.2), -0.2, 0.4) : 1;      // big birds beat a few times, then glide
+      fly(bm, i, birds[i], t); } }
+    if (packs.size && cam) { if ((xt -= dt) <= 0) { xt = 2; choose(cam.position); } for (const q of packs.values()) for (const f of q.flocks) f.th += f.w * dt; shown.forEach((b, i) => fly(xm, i, b, t)); if (shown.length) xm.instanceMatrix.needsUpdate = true; } else if (shown.length) choose({ x: 1e9, z: 1e9 });
+    bm.instanceMatrix.needsUpdate = true; peck(dt, t, cam);
+  }
+  function fly(bm, i, b, t) {
+      const f = b.f, K = b.K, a = f.th + b.ph, R = f.R + b.dr + Math.sin(t * 0.3 + b.s) * (K[11] ? 0.6 : 4), s = K[3], beat = K[10] ? 0.3 + 0.7 * THREE.MathUtils.smoothstep(Math.sin(t * 0.45 + b.s * 0.3 + f.th * 0.2), -0.2, 0.4) : 1;      // big birds beat a few times, then glide
       P.set(f.x + Math.cos(a) * R, f.y + b.dy + Math.sin(t * 0.6 + b.s) * (K[11] ? 0.5 : 1.8), f.z + Math.sin(a) * R);
       Q.setFromAxisAngle(UP, Math.atan2(-Math.sin(a) * f.w, Math.cos(a) * f.w));
       M.compose(P, Q, Sc.set(s, s * (0.15 + 0.75 * beat * Math.sin(t * K[4] + b.s)), s)); bm.setMatrixAt(i, M);
-    } }
-    bm.instanceMatrix.needsUpdate = true;
-    if (walkers.length) {      // each ibis now and then turns a little, steps forward, and bends down to peck
+  }
+  function peck(dt, t, cam) {
+    if (walkers.length || wm.count) {      // each ibis now and then turns a little, steps forward, and bends down to peck
       const cx = cam ? cam.position.x : 0, cz = cam ? cam.position.z : 0, far = cam ? (cam.position.y > 260 ? 0 : 240) : 1e9; let n = 0;      // only the ibis near the camera are moved and drawn
-      for (let i = 0; i < walkers.length; i++) { const w = walkers[i]; if (Math.abs(w.x - cx) > far || Math.abs(w.z - cz) > far) continue; const c = t * 0.35 + w.s, peck = Math.max(0, Math.sin(c * 2.3)) ** 6, walk = Math.max(0, Math.sin(c * 0.6 + 1)) ** 4;
-        if (dt && walk > 0.05) { const nx = w.x + Math.sin(w.a) * 0.5 * walk * dt, nz = w.z + Math.cos(w.a) * 0.5 * walk * dt; if (hard(nx, nz) || onCarriageway(S, nx, nz, 0.6)) w.a += 2.5; else { w.x = nx; w.z = nz; if (((wi + i) & 31) === 0) w.y = hAt(nx, nz); } w.a += Math.sin(c * 1.7) * 0.4 * dt; }
+      for (let i = 0; i < walkers.length; i++) { const w = walkers[i]; if (Math.abs(w.x - cx) > far || Math.abs(w.z - cz) > far || n >= most) continue; const c = t * 0.35 + w.s, peck = Math.max(0, Math.sin(c * 2.3)) ** 6, walk = Math.max(0, Math.sin(c * 0.6 + 1)) ** 4;
+        if (dt && walk > 0.05 && !w.stay) { const nx = w.x + Math.sin(w.a) * 0.5 * walk * dt, nz = w.z + Math.cos(w.a) * 0.5 * walk * dt; if (hard(nx, nz) || onCarriageway(S, nx, nz, 0.6)) w.a += 2.5; else { w.x = nx; w.z = nz; if (((wi + i) & 31) === 0) w.y = hAt(nx, nz); } w.a += Math.sin(c * 1.7) * 0.4 * dt; }
         E.set(peck * 0.75, w.a, 0); Q.setFromEuler(E); M.compose(P.set(w.x, w.y + 0.03, w.z), Q, Sc.set(w.k * 1.5, w.k * 1.5, w.k * 1.5)); wm.setMatrixAt(n++, M); }
       wm.count = wb.count = n; wm.instanceMatrix.needsUpdate = true; wi++;
     }
   }
   update(0, 0);
   counts.birds = birds.length; counts.birdKinds = kindN; counts.ibisGround = walkers.length; counts.trees = nTrunk;
-  return { update, counts, LOW, inPark, blocked, spots, flocks };
+  return { update, counts, LOW, inPark, blocked, spots, flocks, add, drop, ibis: walkers };
 }

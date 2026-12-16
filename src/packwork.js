@@ -44,4 +44,12 @@ export async function unpack(buf) {
   }
   if (at !== b.length) throw new Error('pack does not end where it should: ' + at + ' of ' + b.length); return [head, move];
 }
-if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) self.onmessage = async e => { const { k, url } = e.data; try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); const [head, move] = await unpack(await r.arrayBuffer()); self.postMessage({ k, head }, [...new Set(move)]); } catch (x) { self.postMessage({ k, err: String(x) }); } };
+// The second file of a square (packlife.js): some words and tables (h), then lists of whole numbers, each as the difference from the one `lag` places before, low and high bytes apart.
+export async function unlife(buf) {
+  const b = await inflate(buf), n = new DataView(b.buffer).getUint32(0, true), { h, t } = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))), a = {}; let at = 4 + n;
+  for (const [name, c, w, lag] of t) { const o = a[name] = new Int32Array(c); for (let k = 0; k < w; k++) for (let i = 0; i < c; i++) o[i] |= b[at++] << 8 * k; for (let i = 0; i < c; i++) o[i] = zz(o[i]) + (lag && i >= lag ? o[i - lag] : 0); }
+  if (at !== b.length) throw new Error('life file does not end where it should'); return { h, a };
+}
+// the last few files stay here: their other squares are usually asked for next
+const files = new Map(), file = url => { let p = files.get(url); if (p) files.delete(url); else { p = fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }); p.catch(() => files.delete(url)); } files.set(url, p); if (files.size > 6) files.delete(files.keys().next().value); return p; };
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) self.onmessage = async e => { const { k, life, at } = e.data; try { const buf = (await file(e.data.url)).slice(at[0], at[0] + at[1]); if (life) { const L = await unlife(buf); self.postMessage({ k, life: L }, Object.values(L.a).map(v => v.buffer)); return; } const [head, move] = await unpack(buf); self.postMessage({ k, head }, [...new Set(move)]); } catch (x) { self.postMessage({ k, err: String(x) }); } };

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { hAt, nightGlow } from './world.js';
 import { Kit, inPoly } from './tipkit.js';
 import { LITE } from './device.js';
+import { need } from './need.js';
 
 const MAST = [-938, -15885], STANDBY = [[-1284, -16033], [-1346, -15833]], WARM = { c: 'retail', bm: 'plaster' };
 const find = (S, x, z) => S.buildings.find(b => Math.abs(b.p[0][0] - x) < 520 && Math.abs(b.p[0][1] - z) < 520 && inPoly(b.p, x, z)), has = S => S.lines?.some(l => (l.id || l) === 'petrie');
@@ -19,6 +20,7 @@ export function prepNorth(S) {
   set(-4483, -20386, { n: 'University, Petrie', c: 'school', h: 14, bm: 'glass', wc: '#b9c6cb', rs: 'flat', rc: '#f2f4f4' });
 }
 
+const house = (S, x, z) => need(S, 'buildings', find(S, x, z) || S.far?.buildings.find(b => inPoly(b.p, x, z)));
 export function buildNorth(scene, S) {
   if (!has(S)) return; const K = new Kit(), N = new Kit(), R = new Kit(), STEEL = 0x9aa0a3, WH = 0xf2f1ea;
   const mast = (x, z, H, side, levels, wide) => {      // a three-sided lattice mast held up by wires
@@ -35,7 +37,7 @@ export function buildNorth(scene, S) {
     K.box(x + 14, y - 0.3, z + 9, 6, 3.6, 8, 0.3, 0xd9cba8); K.box(x + 14, y + 3.3, z + 9, 6.8, 0.3, 8.8, 0.3, 0x8f959a); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.785, b = a + Math.PI / 2, p = [x + Math.cos(a) * 7, z + Math.sin(a) * 7], q = [x + Math.cos(b) * 7, z + Math.sin(b) * 7]; for (const h of [0.6, 1.2, 1.8]) K.tube([[p[0], hAt(...p) + h, p[1]], [q[0], hAt(...q) + h, q[1]]], 0.03, 3, STEEL); }
   }
   {      // Strathpine Centre: the bays and cars on its roof, the skylights and the plant rooms
-    const b = find(S, -3425, -16380); if (b) {
+    const b = house(S, -3425, -16380); if (b) {
       const cx = b.p.map(q => q[0]), cz = b.p.map(q => q[1]), y = hAt(-3425, -16380) + (b.h || 8) + 0.1, yaw = 0.22, ux = Math.sin(yaw), uz = Math.cos(yaw), box = [[-3462, -16476, -3250, -16270], [-3560, -16345, -3440, -16262]];      // where the parking decks are
       const tall = [[-3505, -16412, 46, 62, 5], [-3497, -16372, 78, 34, 4], [-3350, -16486, 112, 14, 5], [-3462, -16352, 14, 9, 3.6], [-3352, -16352, 30, 16, 4.5], [-3318, -16425, 22, 9, 3.2], [-3400, -16370, 11, 11, 3]];
       for (const [x, z, w, d, h] of tall) if (inPoly(b.p, x, z)) { K.box(x, y, z, w, h, d, yaw, 0xdcdad2); K.box(x, y + h, z, w + 0.8, 0.35, d + 0.8, yaw, 0xc3c6c6); }
@@ -57,7 +59,7 @@ export function buildNorth(scene, S) {
     for (let v = -L / 2 + 0.5; v <= L / 2; v += 2.4) { const e = o(0, v); K.box(e[0], y + 2, e[1], 3.8, 0.4, 0.25, yaw, OLD); } for (const v of [-L / 2 + 1, 0, L / 2 - 1]) { const e = o(0, v); K.box(e[0], y - 0.5, e[1], 5.4, 1.6, 1.4, yaw, 0xa39c8c); }
   }
   {      // the university: a white roof shaped like a kite that reaches out over the glass walls, with fins of timber
-    const b = find(S, -4483, -20386); if (b) { const y = hAt(-4483, -20386) + 14, P = [[-4477, -20448], [-4439, -20412], [-4476, -20311], [-4545, -20372]], g = (f, m = [-4486, -20386]) => P.map(q => [m[0] + (q[0] - m[0]) * f, m[1] + (q[1] - m[1]) * f]); K.prism(g(1), y - 0.2, y + 0.9, 0xf6f7f6); K.prism(g(0.5), y + 0.9, y + 3.4, 0xe9ecec, 0xfafbfa);
+    const b = house(S, -4483, -20386); if (b) { const y = hAt(-4483, -20386) + 14, P = [[-4477, -20448], [-4439, -20412], [-4476, -20311], [-4545, -20372]], g = (f, m = [-4486, -20386]) => P.map(q => [m[0] + (q[0] - m[0]) * f, m[1] + (q[1] - m[1]) * f]); K.prism(g(1), y - 0.2, y + 0.9, 0xf6f7f6); K.prism(g(0.5), y + 0.9, y + 3.4, 0xe9ecec, 0xfafbfa);
       for (let i = 0; i < b.p.length; i++) { const p = b.p[i], q = b.p[(i + 1) % b.p.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), yw = Math.atan2(q[0] - p[0], q[1] - p[1]), y0 = y - 14; for (let d = 1; d < l; d += LITE ? 4 : 2) K.box(p[0] + (q[0] - p[0]) * d / l, y0 + 4.2, p[1] + (q[1] - p[1]) * d / l, 0.7, 9.6, 0.14, yw, 0xa9794c); K.box((p[0] + q[0]) / 2, y0 + 3.9, (p[1] + q[1]) / 2, 0.9, 0.4, l, yw, WH); K.box((p[0] + q[0]) / 2, y0 + 8.8, (p[1] + q[1]) / 2, 0.8, 0.3, l, yw, WH); } }
   }
   {      // the factory at Sunshine: ovens' pipes on the roof and the tall flour room

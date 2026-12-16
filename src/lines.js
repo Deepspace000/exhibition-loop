@@ -1,15 +1,16 @@
 // The railway lines added to the first model, each with its suburbs, in its own file data/lines/<name>.json (made by tools/make_line.py).
 // Everything is added at the end of the lists of data/scene.json, so the numbers the rest of the program uses for the older roads, buildings and signals stay the same.
 export const LINES = ['doomben', 'toombul', 'airport', 'banyo', 'sandgate', 'geebung', 'carseldine', 'strathpine', 'petrie', 'kallangur', 'mangohill', 'rothwell', 'redcliffe', 'clontarf', 'deception', 'hays', 'brighton', 'bramble', 'milton', 'indro', 'chelmer', 'oxley', 'wacol', 'goodna', 'riverview', 'dinmore', 'booval', 'ipswich', 'boggo', 'coorparoo', 'cannonhill', 'hemmant', 'wynnum', 'lota', 'birkdale', 'cleveland'];
-// The suburbs of these lines come in packs (src/packs.js): the game starts with their railway only (data/rail, made by tools/make_rail.py), and each map square is fetched ready-made when the view comes near.
+// The suburbs of these lines come in packs (src/packs.js): the game starts with their railway only (data/rail, made by tools/make_rail.py, and squeezed into data/packs/rail by tools/join_packs.py), and each map square is fetched ready-made when the view comes near.
 // ?packs=0 works out everything at the start as before (for making the packs and for comparing), ?packs=bare shows the railway alone.
-export const PACKED = ['boggo', 'coorparoo', 'cannonhill', 'hemmant', 'wynnum', 'lota', 'birkdale', 'cleveland'];
+export const PACKED = ['doomben', 'toombul', 'airport', 'banyo', 'sandgate', 'geebung', 'carseldine', 'strathpine', 'petrie', 'kallangur', 'mangohill', 'rothwell', 'redcliffe', 'clontarf', 'deception', 'hays', 'brighton', 'bramble', 'milton', 'indro', 'chelmer', 'oxley', 'wacol', 'goodna', 'riverview', 'dinmore', 'booval', 'ipswich', 'boggo', 'coorparoo', 'cannonhill', 'hemmant', 'wynnum', 'lota', 'birkdale', 'cleveland'];
 export const PACKS = new URLSearchParams(globalThis.location?.search || '').get('packs') || 'on'; export const packed = n => PACKS !== '0' && PACKED.includes(n);
-export const LINE_SIZE = 117.7e6;
+const RAW = new URLSearchParams(globalThis.location?.search || '').has('keep');      // for the tools: read the railway files as they were just made (data/rail)
+export const LINE_SIZE = 23.7e6;
 
 export async function fetchLines(v = '') {
   const air = LINES.includes('airport') ? fetch('data/airfield.json' + v).then(r => r.ok ? r.json() : null).catch(() => null) : null;
-  const L = await Promise.all(LINES.map(n => fetch(`data/${packed(n) ? 'rail' : 'lines'}/${n}.json${v}`).then(r => { if (!r.ok) throw new Error('The map of the ' + n + ' line is missing'); return r.json(); }))); L.airfield = await air; return L;
+  const L = await Promise.all(LINES.map(n => { const z = packed(n) && !RAW; return fetch(`data/${z ? 'packs/rail' : packed(n) ? 'rail' : 'lines'}/${n}.${z ? 'bin' : 'json'}${v}`).then(r => { if (!r.ok) throw new Error('The map of the ' + n + ' line is missing'); return z ? new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json() : r.json(); }); })); L.airfield = await air; return L;
 }
 export function joinLines(S, streets, lines) {
   const at = {}, city = { b: S.buildings.length, t: S.trees.length }; S.lines = []; S.airfield = lines.airfield || null;
@@ -23,7 +24,7 @@ export function joinLines(S, streets, lines) {
       // Milton reaches into the old city map: the city's own buildings and trees inside the model make way for it
       for (let i = 0; i < city.b; i++) { const b = S.buildings[i], p = b.p; if (b.lm || p.length < 3) continue; let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } if (S.modelled(x / p.length, z / p.length)) b.lm = 1; }
       for (let i = 0; i < city.t; i++) { const t = S.trees[i]; if (S.modelled(t[0], t[1])) t.gone = 1; } }      // the suburbs that are a finished model (src/west.js): its houses, gardens and tree places are used, the game plants nothing of its own there
-    if (L.slim) { L.meta.pic = L.id; const x = S.far ||= { tunnels: [], open: [], roofs: [] }; for (const k in x) x[k].push(...(L.extra?.[k] || [])); }      // road tunnels and station shelters of a packed line: built with the city, because they cut the ground or belong to a platform
+    if (L.slim) { L.meta.pic = L.id; const x = S.far ||= { tunnels: [], open: [], cross: [], decks: {}, roads: [], buildings: [], areas: [] }; for (const k in x) if (k === 'decks') Object.assign(x.decks, L.extra?.decks); else x[k].push(...(L.extra?.[k] || [])); }      // road tunnels and station shelters of a packed line, and the streets of its level crossings: built with the city, because they cut the ground or belong to the railway
     S.lines.push({ slim: L.slim, dh: L.dh, id: L.id, title: L.title, meta: L.meta, height: L.height, h0: L.h0, at: { ...at }, tracks: L.tracks, footbridges: L.footbridges, shore: L.shore });
   }
 }

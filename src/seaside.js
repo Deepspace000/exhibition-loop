@@ -2,6 +2,7 @@
 // towels and umbrellas, and the people. How many come depends on the hour and the weather; they swim only when it is warm.
 import * as THREE from 'three';
 import { grounds, hAt, kerbOf, KERB } from './world.js';
+import { need, roadsOf } from './need.js';
 import { Kit, inPoly, ccw } from './tipkit.js';
 import { makeLook, makeBather, POSE } from './people.js';
 import { HEIGHTS, OUTLINES } from './redheights.js';
@@ -65,10 +66,10 @@ export function prepSeaside(S) {
     S.areas.push({ k: 'water', n: '', p: ccw([...q.c.map(c => at(c, c.w - 1)), ...q.c.map(c => at(c, c.w + OUT)).reverse()]) }, { k: 'sand', n: '', p: ccw([...q.c.map(c => c.b), ...q.c.map(c => at(c, c.w + OUT)).reverse()]) });
     q.band = ccw([...q.c.map(c => at(c, q.pine ? -13 : -7)), ...q.c.map(c => at(c, c.w + 4)).reverse()]); S.bare.push(q.band);
     if (q.wall || q.path) { const strip = ccw([...q.c.map(c => at(c, -7)), ...q.c.map(c => at(c, c.w + 6)).reverse()]); for (const r of S.roads) if (/footway|path|cycleway|steps/.test(r.k) && !r.br && r.p.some(p => inside(q, ...p))) { const P = along(r.p, 6)[0]; if (P.filter(p => inPoly(strip, ...p)).length > P.length * 0.6) r.layer = -1; } }      // the walk along the sand is built here
-    const RS = S.roads.filter(r => r.w > 4 && r.p[0][0] > q.box[0] - 960 && r.p[0][0] < q.box[1] + 960 && r.p[0][1] > q.box[2] - 960 && r.p[0][1] < q.box[3] + 960);
+    const RS = roadsOf(S).filter(r => r.w > 4 && r.p[0][0] > q.box[0] - 960 && r.p[0][0] < q.box[1] + 960 && r.p[0][1] > q.box[2] - 960 && r.p[0][1] < q.box[3] + 960);
     if (q.wall || q.path) for (const b of S.buildings) { if (b.lm || !inside(q, ...b.p[0])) continue; let m = -99, cc = null; for (const p of b.p) { let bd = 900, c = null; for (const k of q.c) { const d = (k.b[0] - p[0]) ** 2 + (k.b[1] - p[1]) ** 2; if (d < bd) { bd = d; c = k; } } if (!c) continue; const d = (p[0] - c.b[0]) * c.n[0] + (p[1] - c.b[1]) * c.n[1]; if (d > m) { m = d; cc = c; } } if (m < -3.9 || m > 14) continue;
       const P = b.p.map(p => [p[0] - cc.n[0] * (m + 4.1), p[1] - cc.n[1] * (m + 4.1)]); if (RS.some(r => P.some(p => Math.abs(r.p[0][0] - p[0]) < 900 && Math.abs(r.p[0][1] - p[1]) < 900 && nearest(r.p, ...p)[0] < r.w / 2 + 0.5))) b.lm = 1; else { b.p = P; b.base = undefined; } }      // a kiosk of the map that would stand on the wall moves back behind the walk
-    if (q.pine) for (let s = q.pine / 2; s < L; s += q.pine * (0.8 + 0.4 * rnd())) { const c = q.c[Math.min(q.c.length - 1, Math.round(s / ST))], d = -(q.wall || q.path ? 5.2 : 4) - rnd() * (q.pine > 12 ? 4 : 1.6), p = at(c, d); if (!RS.some(r => Math.abs(r.p[0][0] - p[0]) < 900 && Math.abs(r.p[0][1] - p[1]) < 900 && nearest(r.p, ...p)[0] < r.w / 2 + 1.2)) pines.push([p[0], c.top, p[1], rnd() * 6.28, 0.7 + rnd() * 0.45]); }
+    if (q.pine) for (let s = q.pine / 2; s < L; s += q.pine * (0.8 + 0.4 * rnd())) { const c = q.c[Math.min(q.c.length - 1, Math.round(s / ST))], d = -(q.wall || q.path ? 5.2 : 4) - rnd() * (q.pine > 12 ? 4 : 1.6), p = at(c, d); if (!RS.some(r => Math.abs(r.p[0][0] - p[0]) < 900 && Math.abs(r.p[0][1] - p[1]) < 900 && nearest(r.p, ...p)[0] < r.w / 2 + 1.2 && need(S, 'roads', r))) pines.push([p[0], c.top, p[1], rnd() * 6.28, 0.7 + rnd() * 0.45]); }
   }
 }
 // when the water has been cut in: the old ground goes below the sand
@@ -145,7 +146,7 @@ export function buildSeaside(scene, S, APP) {
   }
   // people on the footpaths of the streets by the sea
   const names = /^(Redcliffe Parade|Marine Parade|Margate Parade|Landsborough Avenue|Flinders Parade|Prince Edward Parade|Griffith Road|Sydney Street|Oxley Avenue|Woodcliffe Crescent|Gayundah Esplanade|Hornibrook Esplanade|Elizabeth Avenue)/;
-  for (const r of S.roads) { const st = !r.br && names.test(r.n || '') && kerbOf(r, S), q = r.p[0]; if (!st || q[0] < 5000 || q[1] > -20800) continue; const [p, L] = along(r.p, 5), w = /Redcliffe Parade/.test(r.n) ? 5 : 1.6; if (L < 30) continue; for (let i = 0; i < L / 100 * w * 2; i++) strollers.push({ p, L, s: rnd() * L, v: (1 + rnd() * 0.5) * (rnd() < 0.5 ? 1 : -1), o: (rnd() < 0.5 ? 1 : -1) * (r.w / 2 + KERB[st].walk + (rnd() - 0.5)), u: rnd(), i: rnd() * 160 | 0 }); }
+  for (const r of roadsOf(S)) { const st = !r.br && names.test(r.n || '') && kerbOf(r, S), q = r.p[0]; if (!st || q[0] < 5000 || q[1] > -20800) continue; const [p, L] = along(r.p, 5), w = /Redcliffe Parade/.test(r.n) ? 5 : 1.6; if (L < 30) continue; need(S, 'roads', r); for (let i = 0; i < L / 100 * w * 2; i++) strollers.push({ p, L, s: rnd() * L, v: (1 + rnd() * 0.5) * (rnd() < 0.5 ? 1 : -1), o: (rnd() < 0.5 ? 1 : -1) * (r.w / 2 + KERB[st].walk + (rnd() - 0.5)), u: rnd(), i: rnd() * 160 | 0 }); }
   balconies(S); APP.seaside = { root, BEACHES, strollers, lev, uT };
 }
 
@@ -159,7 +160,8 @@ function balconies(S) {
       const gap = w > 14 ? 1.6 : 0, parts = gap ? Math.max(2, Math.round(w / (v % 2 ? 9 : 13))) : 1, bw = w / parts;      // a long front is cut into bays with the wall showing between them
       for (let j = 0; j < parts; j++) { const o = -w / 2 + bw * (j + 0.5), X = m[0] + t[0] * o, Z = m[1] + t[1] * o; for (let f = 1; f < fl; f++) { const y = g + f * fh; K[0].box(X + nn[0] * 0.8, y - 0.12, Z + nn[1] * 0.8, bw - gap, 0.2, 1.6, yaw, hue); K[solidRail ? 0 : 1].box(X + nn[0] * 1.55, y + 0.08, Z + nn[1] * 1.55, bw - gap, solidRail ? 0.8 : 0.95, solidRail ? 0.1 : 0.05, yaw, solidRail ? hue : rail); } }
       for (let j = 0; j < parts; j++) for (const s of [0, 1]) { const d = -w / 2 + bw * (j + s) + (s ? -gap / 2 : gap / 2); K[0].box(m[0] + t[0] * d + nn[0] * 0.75, g + fh, m[1] + t[1] * d + nn[1] * 0.75, 0.16, b.h - fh + 0.15, 1.5, yaw, hue); } K[0].box(m[0] + nn[0] * 0.8, g + b.h - 0.05, m[1] + nn[1] * 0.8, w + 0.2, 0.22, 1.7, yaw, hue); } }
-  for (const [a, b] of by.values()) { if (a.p.length) root.add(a.mesh(solid, 'balconies', true)); if (b.p.length) root.add(b.mesh(glass, 'balcony glass', false)); } void OUTLINES;
+  for (const n of [0, 1]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); const m = new THREE.Mesh(g, n ? glass : solid); m.name = n ? 'balcony glass' : 'balconies'; m.visible = false; root.parent.add(m); }      // an empty one of each, so that the suburb packs find the two materials
+  for (const [k, [a, b]] of by) for (const m of [a.p.length && a.mesh(solid, 'balconies', true), b.p.length && b.mesh(glass, 'balcony glass', false)]) if (m) { m.userData.sq = k; root.parent.add(m); } void OUTLINES;
 }
 
 const lev = { sit: 0.3, swim: 0, walk: 0.3, t: 0 }, cl = v => Math.max(0, Math.min(1, v)), M = new THREE.Matrix4(), T = new THREE.Matrix4(), R = new THREE.Matrix4(), V = new THREE.Vector3(), FR = new THREE.Frustum();

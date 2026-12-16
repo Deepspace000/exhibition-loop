@@ -361,8 +361,22 @@ export function addDeck(arr) {
     for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) { const k = a * 100003 + b; let L = DECK.get(k); if (!L) DECK.set(k, L = []); L.push(n * 9); }
   }
 }
+// The road surfaces of the suburb packs that are loaded (packs.js): points and triangles of each road mesh, sorted into squares of 10 m when somebody first walks there.
+const PACKDECK = new Map();
+export const moreDeck = { add(k, P, I, s) { let l = PACKDECK.get(k); if (!l) PACKDECK.set(k, l = []); l.push({ P, I, x0: s[0], z0: s[2], x1: s[3], z1: s[5], at: null }); }, drop(k) { PACKDECK.delete(k); } };
+function sortDeck(q) {
+  const { P, I } = q, nx = q.nx = Math.floor((q.x1 - q.x0) / DC) + 1, nz = Math.floor((q.z1 - q.z0) / DC) + 1, at = new Uint32Array(nx * nz + 1), each = fn => { for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, g = v => Math.max(0, Math.floor(v / DC)), i0 = g(Math.min(P[a], P[b], P[c]) - q.x0), i1 = Math.min(nx - 1, g(Math.max(P[a], P[b], P[c]) - q.x0)), j0 = g(Math.min(P[a + 2], P[b + 2], P[c + 2]) - q.z0), j1 = Math.min(nz - 1, g(Math.max(P[a + 2], P[b + 2], P[c + 2]) - q.z0)); for (let u = i0; u <= i1; u++) for (let v = j0; v <= j1; v++) fn(v * nx + u, i); } };
+  each(k => at[k + 1]++); for (let k = 0; k < nx * nz; k++) at[k + 1] += at[k]; const to = at.slice(), V = q.V = new Uint32Array(at[nx * nz]); each((k, i) => { V[to[k]++] = i; }); q.at = at;
+}
+function deckMore(x, z, y) {
+  let best = null; for (const L of PACKDECK.values()) for (const q of L) {
+    if (x < q.x0 || x > q.x1 || z < q.z0 || z > q.z1) continue; if (!q.at) sortDeck(q); const { P, I, V } = q, k = Math.floor((z - q.z0) / DC) * q.nx + Math.floor((x - q.x0) / DC);
+    for (let e = q.at[k]; e < q.at[k + 1]; e++) { const i = V[e], a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, ax = P[a], az = P[a + 2], bx = P[b], bz = P[b + 2], cx = P[c], cz = P[c + 2], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-9) continue;
+      const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v; if (u < -0.001 || v < -0.001 || w < -0.001) continue; const h = u * P[a + 1] + v * P[b + 1] + w * P[c + 1]; if (h < y + 1.6 && h > y - 2 && (best === null || h > best)) best = h; }
+  } return best;
+}
 export function deckAt(x, z, y) {
-  let best = null; const L = DECK.get(Math.floor(x / DC) * 100003 + Math.floor(z / DC)); if (!L) return null;
+  let best = PACKDECK.size ? deckMore(x, z, y) : null; const L = DECK.get(Math.floor(x / DC) * 100003 + Math.floor(z / DC)); if (!L) return best;
   const T = TRI; for (const q of L) {
     const ax = T[q], az = T[q + 2], bx = T[q + 3], bz = T[q + 5], cx = T[q + 6], cz = T[q + 8], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-9) continue;
     const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v; if (u < -0.001 || v < -0.001 || w < -0.001) continue;

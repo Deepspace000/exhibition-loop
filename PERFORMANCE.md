@@ -6,7 +6,18 @@ Written for whoever works on this next, person or model. It says what the proble
 
 **The size of it.** The map has 689 suburbs and localities. About 102 are modelled. Of the 587 left, 169 are larger than 20 km² and mostly bush or farms. A rough guess for the whole map is one million buildings, against 215,000 today.
 
-**State on 16 December 2026.** Version 0.39.0 is live on `main`. The suburb packs described below are on the branch `work/suburb-packs`. They are not finished and not released: section 4 lists what is missing.
+**State on 17 December 2026.** Suburb packs are finished for all 36 line sections and go live with version 0.40.0.
+
+| | 0.39.1 | 0.40.0 |
+|---|---|---|
+| Start on the same PC | 55 to 60 s | 22 to 26 s |
+| Script memory after the start | 1,446 MB | 375 MB |
+| All memory (`performance.memory`) after the start | 2,719 MB | 1,535 MB |
+| The same after visiting 8 places | 3,392 MB | 2,286 MB |
+| Frames per second, 8 places | 30 to 42 | 31 to 43 |
+| Files read by the game | 118 MB of line files | 24 MB of railway files, then packs as needed (212 MB in all) |
+
+Suburbs added from now on cost nothing at the start apart from their ground heights and railway.
 
 ## 1. What limits the game
 
@@ -119,9 +130,9 @@ python tools/make_rail.py
 python tools/bake_packs.py
 ```
 
-`data/rail` and `data/packs` are not in this branch: both are made by the two commands above (about 20 minutes). Until they exist, open the game with `?packs=0`, otherwise the packed lines are missing and the start fails.
+The full list of steps is in section 4.
 
-### Results for the Cleveland line (16 December 2026)
+### First results, for the Cleveland line only (16 December 2026)
 
 234 squares. Shapes 47.8 MB, shop-sign pictures 10 MB, painted ground 5.6 MB: **63.5 MB in all**. That is about 1 KB for each building. The source JSON of the same eight sections is smaller, but has to be worked out on the player's PC.
 
@@ -138,27 +149,47 @@ python tools/bake_packs.py
 - Pictures from eight places match. Missing: parked and moving cars, and some lights at night.
 - **Hand-built places made of several parts are not in the packs.** The game must still build them itself, so `data/rail` must keep the outlines they need. The Gabba stadium, the road tunnels under Woolloongabba (with the holes they cut in the ground) and eight station shelters were missing until `make_rail.py` kept what they need (`extra` in the file, `S.far` in the game). Now the two worlds have the same groups. Run `tools/perf/packgroups.py` after packing any line.
 
-## 4. Not solved yet
+## 4. What lives in a packed suburb
 
-Packs so far hold only what can be seen. These parts still expect the map data of a suburb to be in memory, so a packed suburb lacks them:
+A square has a second, smaller part next to its shapes: streets with their lanes and lights, outlines of houses and parks, parked cars, footpaths and walkers, standing people, birds, power lines and street lamps. `tools/bake_life.py` makes it, `unlife` in `src/packwork.js` reads it, and `src/packlife.js` hands it to the modules. Each module (`life.js`, `roadsigns.js`, `kerbside.js`, `stepaside.js`, `green.js`, `powerlines.js`, `lamplight.js`) has an `add` and a `drop` for one square.
 
-1. **Cars and buses.** `buildTraffic` in `src/life.js` spreads 4,600 vehicles over every road at the start, so streets also get emptier as the map grows. Suggested: keep a small road graph in each pack, and let a fixed number of cars exist only within about 3 km of the camera.
-2. **People**, for the same reason.
-3. **Walking.** The walls and paths used on foot (`src/walkfree.js`) need building outlines and ground of the near squares.
-4. **Level crossings** of a packed line (`src/crossings.js`) need their roads. The crossings belong with the railway data.
-5. **Names and clicking** on buildings and streets (`src/nearby.js`, `src/views.js`).
-6. **Changing traffic lights.** The packs hold the poles but leave out the lamps.
-7. **Ground heights** stay in memory for every section. They should be split into squares and loaded the same way. This is probably the next big saving.
-8. **The far view.** Beyond the loading distance a suburb is only its painted ground. A very light far version of each square (one mesh of simple blocks) would let the loading distance shrink.
-9. **The city itself** and the other 28 sections still load the old way. Once Cleveland is right, add them to `PACKED` step by step.
+- **The number of cars and people follows the length of the streets in memory**, so streets are as busy as before and stay so when the map grows (`FULL_STREETS`, `FULL_PATHS` in `src/life.js`).
+- Questions about a place (is there a wall, which street is nearest, how high is the road) go to the city first and then to the loaded squares, through small hooks named `more`.
+- Streets of level crossings and the few houses, roads and parks that hand-built places look up are kept in `data/rail/<line>.json` under `extra`. `tools/find_need.py` finds them (`src/need.js`).
+- `tools/join_packs.py` joins nine squares into one file, so that the game ships about 290 files for 801 squares.
 
-Known risks:
+### How it was checked
 
-- A pack names materials by their order in the city. If a builder changes that order, old packs show wrong materials. `data/packs/index.json` stores the expected counts and the game warns when they differ, but equal counts in another order are not noticed. Giving every material a fixed name would be safer.
-- A packed line must be at the end of `LINES`, because later lines use numbers that count the roads and signals before them.
-- Near the join, the railway-only world can plant a tree where the full world has a road.
-- Making the packs needs the full world in one browser page, which is itself near the 4 GB limit. With more suburbs the maker must work on one section and its neighbours at a time.
-- Hosting: see section 5. The limits of itch.io for browser games (about 1,000 files and 500 MB) no longer matter, because the Windows app is the target.
+| Test | Result |
+|---|---|
+| `tools/perf/allcmp.py`: pictures at 79 stations | all pairs match |
+| `tools/perf/placecheck.py`: 118,500 points round the stations | no wall differs; road height at 116 points and nearest street at 63 (edges) |
+| `tools/perf/packgroups.py bare`: hand-built places | the same, apart from one rail post |
+| `tools/perf/lifecheck.py`: people, birds | equal |
+| Trains, 10 hours in two parts | 377 of 377 ran, lateness as before |
+| Level crossings: a car sent at every approach | all stop at the line |
+
+### Making the packs again
+
+```
+python tools/find_need.py
+python tools/make_rail.py
+python tools/snapshot.py          (leave it running: a frozen copy on port 8179)
+python tools/bake_packs.py 8179   (27 minutes with three browsers)
+python tools/bake_life.py 8179    (3 minutes)
+python tools/join_packs.py
+```
+
+This is needed after any change to the map data of a line, or to a module that builds houses, streets or trees. `data/packraw` is the workshop and is not published. `?packs=0` shows the game with everything worked out, for comparing.
+
+### Still open
+
+1. **Ground heights** stay in memory for every section and make up most of the railway files. They could be split into squares too.
+2. **The far view.** Beyond about 4 km a suburb is only its painted ground. A light far version of each square would help.
+3. **The city itself** (about 10,000 buildings) is still worked out at every start. This is most of what is left of the start.
+4. A pack names materials by their order in the city. If a builder changes that order, old packs show wrong materials. The game warns only when the counts differ.
+5. Making the packs needs the full world in one browser page. With many more suburbs the maker must load one section and its neighbours at a time.
+6. Hosting: see section 5.
 
 ## 5. The plan for every suburb
 
@@ -168,9 +199,9 @@ Written by Fable 5.2 after the trial, with the Windows app as the target.
 
 The order of work:
 
-1. **Finish one line.** Cars, people, walking, level crossings and traffic lights must work in a packed suburb. Keep a small file beside each pack with its road graph, building outlines and names. Let a fixed number of cars and people live only near the camera.
+1. **Finish one line.** Done.
 2. **Ground heights per square**, loaded with the pack. Only a coarse grid for the whole map stays in memory.
-3. **Pack the other 28 sections**, then the suburbs inside the first city model. Only after this does the start become short, because until then the game still works out 152,000 buildings each time.
+3. **Pack the other 28 sections** (done), then the suburbs inside the first city model.
 4. **Make the packs with only the neighbouring sections loaded.** The pack maker opens the full world in one page, which is already close to the memory limit. This has to be solved before many more suburbs are added.
 5. **A light far version of each square**, one mesh of plain blocks, so that a suburb is not bare ground beyond the loading distance.
 6. **Then add new suburbs.** From here a new suburb is data plus a pack, and costs nothing at the start.

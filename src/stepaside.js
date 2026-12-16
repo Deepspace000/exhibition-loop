@@ -2,17 +2,17 @@
 // and drivers stop for anybody who is already on the road in front of them. Only worked out near the camera.
 import { hAt } from './world.js';
 import { LITE } from './device.js';
-import { streetGrid, buildingGrid } from './nearby.js';
+import { streetGrid, buildingGrid, more } from './nearby.js';
 
 const RANGE = 200, CELL = 48, C = 8, SHIFT = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, 3, -3, 3.5, -3.5, 4, -4], key = (x, z) => x * 73856 + z;
 export function buildStepAside(S) {
-  const road = streetGrid(S), B = LITE ? null : buildingGrid(S), parked = new Map(), cars = new Map(), low = new Map(), used = []; let frame = 0, near = 0, cx = 0, cz = 0, dt = 0, veh = null;
-  const solid = (x, z) => !!B && !!B.at(x, z);
+  const city = streetGrid(S), road = (x, z) => { const a = city(x, z), b = more.street(x, z); return !a || b && b.d < a.d ? b : a; }, B = LITE ? null : buildingGrid(S), parked = new Map(), cars = new Map(), low = new Map(), used = []; let frame = 0, near = 0, cx = 0, cz = 0, dt = 0, veh = null;
+  const solid = (x, z) => !!B && (!!B.at(x, z) || more.inside(x, z));
   // ---- where a footpath crosses a street: from d0 to d1 metres along it
   const at = (p, d, i) => { const D = p.D; while (i < D.length - 2 && D[i + 1] < d) i++; const a = p.pts[i], b = p.pts[i + 1], l = D[i + 1] - D[i] || 1, f = (d - D[i]) / l, o = p.side ? p.sgn * p.side : 0; return [a[0] + (b[0] - a[0]) * f + (b[1] - a[1]) / l * o, a[1] + (b[1] - a[1]) * f - (b[0] - a[0]) / l * o, i]; };
   const crossings = p => {
-    const L = []; let q = null, i = 0; for (let d = 0; d <= p.L; d += 1) { const e = at(p, d, i); i = e[2]; const n = road(e[0], e[1]), on = n && n.d < -0.3 && S.roads[n.ri].k !== 'pedestrian'; if (on) { if (q && d - q.d1 < 2) q.d1 = d; else L.push(q = { d0: d, d1: d }); } }
-    for (const c of L) { const a = at(p, c.d0 = Math.max(0, c.d0 - 0.7), 0), b = at(p, c.d1 = Math.min(p.L, c.d1 + 0.7), 0); c.x = (a[0] + b[0]) / 2; c.z = (a[1] + b[1]) / 2; c.l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; c.tx = (b[0] - a[0]) / c.l; c.tz = (b[1] - a[1]) / c.l; c.y = hAt(c.x, c.z); c.f = -1; c.in = []; c.w = p.mall || 0; }
+    const L = []; if (p.X0) for (const [d0, d1] of p.X0) L.push({ d0, d1 }); else { let q = null, i = 0; for (let d = 0; d <= p.L; d += 1) { const e = at(p, d, i); i = e[2]; const n = road(e[0], e[1]), on = n && n.d < -0.3 && (n.k || S.roads[n.ri].k) !== 'pedestrian'; if (on) { if (q && d - q.d1 < 2) q.d1 = d; else L.push(q = { d0: d, d1: d }); } } for (const c of L) { c.d0 = Math.max(0, c.d0 - 0.7); c.d1 = Math.min(p.L, c.d1 + 0.7); } }      // X0: worked out beforehand (suburb packs)
+    for (const c of L) { const a = at(p, c.d0, 0), b = at(p, c.d1, 0); c.x = (a[0] + b[0]) / 2; c.z = (a[1] + b[1]) / 2; c.l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; c.tx = (b[0] - a[0]) / c.l; c.tz = (b[1] - a[1]) / c.l; c.y = hAt(c.x, c.z); c.f = -1; c.in = []; c.w = p.mall || 0; }
     return L.filter(c => c.l > 2.5);
   };
   // ---- cars coming to a crossing: [vehicle, metres from its nose to the walking line, place on the line]
@@ -27,7 +27,8 @@ export function buildStepAside(S) {
   const blocked = (c, hurry) => { for (const [v, a] of coming(c)) if ((v.s > 0.6 || v.hold) && a < (hurry ? Math.max(2.5, v.s * 1.3) : Math.max(5, v.s * 3.2))) return true; return false; };
   const add = (G, x, z, o) => { const k = key(Math.floor(x / C), Math.floor(z / C)); let l = G.get(k); if (!l) G.set(k, l = []); l.push(o); };
   return {
-    park: L => { for (const c of L) add(parked, c.x, c.z, c); }, traffic: t => { veh = t.veh; }, stats: { wait: 0, aside: 0 },
+    park: L => { for (const c of L) add(parked, c.x, c.z, c); }, crossings,
+    unpark: L => { const gone = new Set(L), K = new Set(L.map(c => key(Math.floor(c.x / C), Math.floor(c.z / C)))); for (const k of K) { const l = parked.get(k)?.filter(c => !gone.has(c)); if (l?.length) parked.set(k, l); else parked.delete(k); } }, traffic: t => { veh = t.veh; }, stats: { wait: 0, aside: 0 },
     begin(x, z, h) {
       frame++; cx = x; cz = z; dt = Math.min(h, 0.5); this.stats.wait = this.stats.aside = 0; cars.clear(); low.clear(); if (!veh || !h) return;
       for (const v of veh) { if (!v.x || Math.abs(v.x - x) > RANGE + 50 || Math.abs(v.z - z) > RANGE + 50) { v.yd = null; v.hold = 0; continue; } const k = key(Math.floor(v.x / CELL), Math.floor(v.z / CELL)); let l = cars.get(k); if (!l) cars.set(k, l = []); l.push(v); if (v.s < 0.6) for (let q = v.len / 2 - 2; q > -v.len / 2 - (v.tail || 0); q -= 5) add(low, v.x + v.tx * q, v.z + v.tz * q, { x: v.x + v.tx * q, z: v.z + v.tz * q, tx: v.tx, tz: v.tz, hl: 2.6, hw: v.wd / 2, y: v.y }); }

@@ -4,6 +4,7 @@ import { buildLineStations, LOOK } from './linestations.js';
 import * as THREE from 'three';
 import { pick, settle } from './device.js';
 import { lampLight, lampLit } from './figure.js';
+import { need, housesOf } from './need.js';
 import { hAt, rng } from './world.js';
 import { squareFixer } from './squares.js';
 
@@ -303,12 +304,12 @@ export function buildStations(APP) {
   const cenPlan = centralPlan(P), ejPlan = centralPlan(P, SITES.junction), LS = buildLineStations(P, Acc, (x, z, y) => nearRail(x, z, y)), noRoom = (x, z) => cenPlan.taken(x, z) || ejPlan.taken(x, z) || LS.taken(x, z);
   const openP = P.filter(q => !q.under && q.main);
   const ER = [];       // existing roof slabs over open-air platforms
-  [...S.buildings, ...(S.far?.roofs || [])].forEach((b, bi) => {
+  housesOf(S).forEach((b, bi) => {
     if (b.lm || !(b.c === 'roof' || b.c === 'shelter' || b.c === 'carport') || b.p.length < 3 || b.mh) return;
     let p = b.p.slice(); if (polyArea(p) < 0) p.reverse(); let cx = 0, cz = 0, base = 0; for (const q of p) { cx += q[0]; cz += q[1]; base += hAt(q[0], q[1]); } cx /= p.length; cz /= p.length; base /= p.length;
     let near = false; for (const q of openP) if (cx > q.x0 - 40 && cx < q.x1 + 40 && cz > q.z0 - 40 && cz < q.z1 + 40 && dpoly(q.p, cx, cz) < 30) { near = true; break; } if (!near) return;
     let near2 = null, nd = 1e9; for (const q of openP) { const d = dpoly(q.p, cx, cz); if (d < nd) { nd = d; near2 = q; } }
-    ER.push({ p, yt: base + Math.max(2.6, b.h), grey: Math.hypot(cx + 800, cz - 1130) >= 330, cx, cz, bi, pl: near2 });
+    need(S, 'buildings', b); ER.push({ p, yt: base + Math.max(2.6, b.h), grey: Math.hypot(cx + 800, cz - 1130) >= 330, cx, cz, bi, pl: near2 });
   });
   // The map's canopy slabs sit only about 2.4 m over the platform floor, so trains and people would touch them. Lift each slab (and its posts) to 3.9 m over the platform, still under the 5.3 m wire.
   // The building meshes come one per map square, so each is looked at in turn; a square that is built again later gets the same changes (squareFixer below).

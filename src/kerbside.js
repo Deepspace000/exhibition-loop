@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxOf, deckLine, hAt, rng, seedAt, resample, nightGlow, kerbOf, KERB } from './world.js';
 import { VT, uberExtras } from './life.js';
-import { pick } from './device.js';
+import { pick, KEEP } from './device.js';
 import { fleet, fleetU, fleetMaterial, swapPatch, swapDepth, modelForKerb, paintOf } from './vehicles.js';
 
 function kerbTexture(style, seed) {       // across = along the street (6 m, repeats); down = from the road edge outwards. Top half: parking allowed; bottom half: no parking.
@@ -121,11 +121,12 @@ export function buildKerbside(scene, S) {
       for (let i = 0; i < o.p.length - 1; i++) { const A = o.p[i], B = o.p[i + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 3) continue; const tx = (B[0] - A[0]) / L, tz = (B[1] - A[1]) / L; for (let d = 1.6; d < L - 1; d += 2.62) for (const s of [-1, 1]) bay(A[0] + tx * d - tz * s * 5.7, A[1] + tz * d + tx * s * 5.7, -tz * s, tx * s, oi, 2.2); } }
     if (!took.length) for (let i = 0; i < a.p.length - 1; i++) { const A = a.p[i], B = a.p[i + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 6) continue; const tx = (B[0] - A[0]) / L, tz = (B[1] - A[1]) / L, s = inP(a.p, (A[0] + B[0]) / 2 - tz, (A[1] + B[1]) / 2 + tx) ? 1 : -1; for (let d = 1.6; d < L - 1; d += 2.62) bay(A[0] + tx * d - tz * s * 2.7, A[1] + tz * d + tx * s * 2.7, tz * s, -tx * s, -1, 1); }
   }
-  if (LP.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(LP, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(LP.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(LI); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xdfe0dc, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.name = 'parking bays'; m.receiveShadow = true; m.userData.cuttable = true; scene.add(m); }
+  // without any bays or footpaths of a kind an empty one is made: the suburb packs use its material
+  if (!LP.length) { LP.push(0, 0, 0, 0, 0, 0, 0, 0, 0); LI.push(0, 1, 2); } { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(LP, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(LP.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(LI); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xdfe0dc, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.name = 'parking bays'; m.receiveShadow = true; m.userData.cuttable = true; scene.add(m); }
   grid.clear(); segs.clear();      // only needed to find the places
   const mats = [];
-  Object.keys(bufs).forEach((style, k) => {
-    const B = bufs[style]; bufs[style] = null; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2)); geo.setIndex(B.idx); geo.computeVertexNormals();
+  Object.keys(KERB).forEach((style, k) => {
+    const B = bufs[style] || { p: [0, 0, 0, 0, 0, 0, 0, 0, 0], uv: [0, 0, 0, 0, 0, 0], idx: [0, 1, 2] }; bufs[style] = null; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2)); geo.setIndex(B.idx); geo.computeVertexNormals();
     const tex = kerbTexture(style, 31 + k), mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, emissive: new THREE.Color(1, 0.72, 0.42), emissiveMap: tex, emissiveIntensity: 0 });
     nightGlow.push([mat, 0.42]); mats.push(mat);
     const mesh = new THREE.Mesh(geo, mat); mesh.name = 'kerb-path'; mesh.receiveShadow = true; mesh.userData.cuttable = true; scene.add(mesh);
@@ -141,21 +142,26 @@ export function buildKerbside(scene, S) {
     if (V.extra && !fleet.ok) for (const [g, m] of uberExtras()) { const x = new THREE.InstancedMesh(g, m, list.length); x.instanceMatrix = paint.instanceMatrix; x.name = 'kerb-uber'; x.userData.cuttable = true; x.frustumCulled = false; scene.add(x); }
     paint.name = 'kerb-paint'; dark.name = 'kerb-dark'; paint.castShadow = true; for (const m of [paint, dark]) { m.userData.cuttable = true; m.frustumCulled = false; scene.add(m); }
   }
-  let update = () => {}; const models = {};
+  let update = () => {}, add = () => {}, drop = () => {}; const models = {}, packs = new Map();
   if (fleet.ok) {      // the detailed models: only the cars near the eye are put into these meshes, and the list is made again when the eye has moved 30 m
-    const all = Object.values(cars).flat(), cell = 160, grid = new Map(), mat = fleetMaterial(NEAR, false), dm = swapDepth(NEAR), G = {}, mats = new Float32Array(all.length * 16), cols = new Float32Array(all.length * 3);
-    all.forEach((c, i) => { c.i = i; models[c.md.name] = (models[c.md.name] || 0) + 1; const k = Math.floor(c.x / cell) * 100003 + Math.floor(c.z / cell); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(c); e.set(c.pitch, c.yaw, 0); q.setFromEuler(e); M.compose(pos.set(c.x, c.y, c.z), q, one); M.toArray(mats, i * 16); col.setHex(c.hex); col.toArray(cols, i * 3); });
-    for (const name in models) { const md = fleet.models[name], cap = models[name], body = new THREE.InstancedMesh(md.geo, mat, cap); body.setColorAt(0, col); for (const b of [body.instanceMatrix, body.instanceColor]) b.setUsage(THREE.DynamicDrawUsage); body.castShadow = true; body.customDepthMaterial = dm; body.name = 'parked-' + name;
+    const cell = 160, grid = new Map(), mat = fleetMaterial(NEAR, false), dm = swapDepth(NEAR), G = {}, cellOf = c => Math.floor(c.x / cell) * 100003 + Math.floor(c.z / cell);
+    const enter = L => { const mats = new Float32Array(L.length * 16), cols = new Float32Array(L.length * 3); L.forEach((c, i) => { const k = cellOf(c); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(c); e.set(c.pitch, c.yaw, 0); q.setFromEuler(e); M.compose(pos.set(c.x, c.y, c.z), q, one); M.toArray(mats, i * 16); col.setHex(c.hex); col.toArray(cols, i * 3); c.m = mats.subarray(i * 16, i * 16 + 16); c.c = cols.subarray(i * 3, i * 3 + 3); }); };
+    const city = Object.values(cars).flat(); enter(city); for (const c of city) models[c.md.name] = (models[c.md.name] || 0) + 1;
+    const design = name => { const md = fleet.models[name], cap = Math.max(models[name] || 0, 500), body = new THREE.InstancedMesh(md.geo, mat, cap); body.setColorAt(0, col); for (const b of [body.instanceMatrix, body.instanceColor]) b.setUsage(THREE.DynamicDrawUsage); body.castShadow = true; body.customDepthMaterial = dm; body.name = 'parked-' + name;
       const more = md.type === 'uber' ? uberExtras(md).map(([g, m]) => { const x = new THREE.InstancedMesh(g, m, cap); x.instanceMatrix = body.instanceMatrix; x.name = 'parked-uber-marks'; return x; }) : [];
       for (const m of [body, ...more]) { m.count = 0; m.visible = false; m.userData.cuttable = true; m.frustumCulled = false; scene.add(m); }
-      G[name] = { parts: [body, ...more], m: body.instanceMatrix, c: body.instanceColor, n: 0 }; }
+      G[name] = { parts: [body, ...more], m: body.instanceMatrix, c: body.instanceColor, n: 0, cap }; };
+    for (const name in models) design(name);
     const last = new THREE.Vector3(1e9, 0, 0), R = NEAR + 45;
     update = cam => { const p = cam.position; fleetU.uEye.value.copy(p); if (p.distanceToSquared(last) < 900) return; last.copy(p);
       for (const n in G) G[n].n = 0;
       for (let cx = Math.floor((p.x - R) / cell); cx <= Math.floor((p.x + R) / cell); cx++) for (let cz = Math.floor((p.z - R) / cell); cz <= Math.floor((p.z + R) / cell); cz++) { const l = grid.get(cx * 100003 + cz); if (!l) continue;
-        for (const c of l) { const dx = c.x - p.x, dy = c.y - p.y, dz = c.z - p.z; if (dx * dx + dy * dy + dz * dz > R * R) continue; const g = G[c.md.name], j = g.n++; g.m.array.set(mats.subarray(c.i * 16, c.i * 16 + 16), j * 16); g.c.array.set(cols.subarray(c.i * 3, c.i * 3 + 3), j * 3); } }
+        for (const c of l) { const dx = c.x - p.x, dy = c.y - p.y, dz = c.z - p.z; if (dx * dx + dy * dy + dz * dz > R * R) continue; const g = G[c.md.name]; if (g.n >= g.cap) continue; const j = g.n++; g.m.array.set(c.m, j * 16); g.c.array.set(c.c, j * 3); } }
       for (const n in G) { const g = G[n]; for (const m of g.parts) { m.count = g.n; m.visible = g.n > 0; } for (const b of [g.m, g.c]) { b.clearUpdateRanges(); b.addUpdateRange(0, g.n * b.itemSize); b.needsUpdate = true; } } };
+    // the parked cars of a suburb pack (packlife.js): { x, y, z, yaw, pitch, md, hex }; far away they are drawn by the pack itself
+    add = (k, L) => { enter(L); for (const c of L) if (!G[c.md.name]) design(c.md.name); packs.set(k, L); last.set(1e9, 0, 0); };
+    drop = k => { const L = packs.get(k); if (!L) return; packs.delete(k); const gone = new Set(L); for (const q of new Set(L.map(cellOf))) { const l = grid.get(q).filter(c => !gone.has(c)); if (l.length) grid.set(q, l); else grid.delete(q); } last.set(1e9, 0, 0); };
   }
-  const list = Object.entries(cars).flatMap(([t, L]) => L.map(c => ({ x: c.x, z: c.z, tx: Math.sin(c.yaw), tz: Math.cos(c.yaw), hl: (c.md ? c.md.len : VT[t].len) / 2, hw: (c.md ? c.md.w : VT[t].w) / 2 })));
-  return { list, parked, uber: cars.uber.length, metres: Math.round(metres), update, models };
+  const solid = (c, t) => ({ x: c.x, z: c.z, tx: Math.sin(c.yaw), tz: Math.cos(c.yaw), hl: (c.md ? c.md.len : VT[t].len) / 2, hw: (c.md ? c.md.w : VT[t].w) / 2 }), list = Object.entries(cars).flatMap(([t, L]) => L.map(c => solid(c, t)));
+  return { list, parked, uber: cars.uber.length, metres: Math.round(metres), update, models, add, drop, solid, ...(KEEP ? { cars } : {}) };
 }

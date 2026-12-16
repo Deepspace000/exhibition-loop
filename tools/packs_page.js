@@ -20,7 +20,7 @@ export const pieces = scene => {      // [object, where it stands, its name card
 export function cards(scene) { return pieces(scene).map(([o, c, s]) => [s, c ? [Math.round(c.x), Math.round(c.z)] : null, o.userData.sq || '', o.userData.still ? 1 : 0]); }
 
 // ---------------------------------------------------------------- making the packs
-const SQ = 800, sq = (x, z) => Math.floor(x / SQ) + ',' + Math.floor(z / SQ), MOVING = /^(birds|ibis|buses|boat-|signal-lamps|planes|terrain|green-grove|platforms|water|pools)/;
+const SQ = 800, sq = (x, z) => Math.floor(x / SQ) + ',' + Math.floor(z / SQ), MOVING = /^(birds|ibis|buses|boat-|signal-lamps|signal-pedlamps|planes|terrain|green-grove|platforms|water|pools)/;
 const pix = new Map(); const look = t => { const im = t?.image; if (!im || !im.width) return ''; let k = pix.get(im); if (k === undefined) { try { const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 48, 48); k = hash(g.getImageData(0, 0, 48, 48).data.join()); } catch { k = '?'; } pix.set(im, k); } return k; };
 const full = new Map(), fullSig = m => { let k = full.get(m); if (k === undefined) full.set(m, k = matSig(m) + '#' + look(m.map) + '#' + look(m.emissiveMap)); return k; };
 const geoOf = o => o._tile?.full || o.geometry, stat = o => o.isMesh && !o.isSkinnedMesh && !o.children.length && !Array.isArray(o.material) && !MOVING.test(o.name);
@@ -39,9 +39,11 @@ export function elements(o, fn) {
 }
 const inside = (o, R) => { const s = o.isInstancedMesh ? (o.boundingSphere || (o.computeBoundingSphere(), o.boundingSphere)) : (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere)), c = s.center.clone().applyMatrix4(o.matrixWorld); return c.x + s.radius > R.x0 && c.x - s.radius < R.x1 && c.z + s.radius > R.z0 && c.z - s.radius < R.z1; };
 const boxOf = S => { const a = [...S].map(k => k.split(',').map(Number)); return { x0: Math.min(...a.map(q => q[0])) * SQ, x1: (Math.max(...a.map(q => q[0])) + 1) * SQ, z0: Math.min(...a.map(q => q[1])) * SQ, z1: (Math.max(...a.map(q => q[1])) + 1) * SQ }; };
+// A mesh that was built for one square belongs to that square whole, also where it reaches over the edge; anything else is sorted by its own place.
+const home = o => /,/.test(o.userData.sq || '') ? o.userData.sq : null;
 // everything the railway-only world already has inside these squares
 export function have(scene, squares, later) {
-  const S = new Set(squares), R = boxOf(S), K = []; const take = o => { if (stat(o) && inside(o, R)) elements(o, (i, k, x, z) => { if (S.has(sq(x, z))) K.push(k); }); };
+  const S = new Set(squares), R = boxOf(S), K = []; const take = o => { const own = home(o); if (stat(o) && (own || inside(o, R))) elements(o, (i, k, x, z) => { if (own || S.has(sq(x, z))) K.push(k); }); };
   const on = APP.squares.list(); for (const o of scene.children) if (!o.userData.sq || !/,/.test(o.userData.sq) || S.has(o.userData.sq)) take(o);
   for (const k of squares) if (!on.has(k) && later(k)) { for (const o of APP.squares.build(k)) take(o); APP.squares.remove(k); } return new Float64Array(K);
 }
@@ -61,12 +63,13 @@ const deflate = async p => new Uint8Array(await new Response(new Blob(p).stream(
 const KEEPU = ['cuttable', 'kind', 'per', 'reflect', 'fade'];
 export function maker(scene, squares, has, cards, later) {
   const S = new Set(squares), R = boxOf(S), H = new Set(has), kitB = kit(scene), buckets = new Map(), own = new Map(), lost = {}, stats = {}, done = new Map();
-  const matKey = o => { const s = fullSig(o.material), A = cards[o.name]; if (!A) return null; const B = kitB[o.name].m.filter(m => fullSig(m) === s), L = A.m.map((q, i) => q === s ? i : -1).filter(i => i >= 0); if (!L.length) return null; return L[Math.min(L.length - 1, Math.max(0, B.indexOf(o.material)))]; };
+  const matKey = o => { const s = fullSig(o.material), A = cards[o.name]; if (!A) return null; const B = kitB[o.name].m.filter(m => fullSig(m) === s), L = A.m.map((q, i) => q === s ? i : -1).filter(i => i >= 0); if (!L.length && /^(kerb-path|ballast)$/.test(o.name) && A.m.length === kitB[o.name].m.length) return kitB[o.name].m.indexOf(o.material);      // always made in the same order; their speckles come out a little different each time
+    if (!L.length) return null; return L[Math.min(L.length - 1, Math.max(0, B.indexOf(o.material)))]; };
   const take = o => {
-    if (!stat(o) || !inside(o, R)) return; let m = done.get(o.material.id + o.name), g = null; const A = cards[o.name];
+    const at = home(o); if (!stat(o) || !at && !inside(o, R)) return; let m = done.get(o.material.id + o.name), g = null; const A = cards[o.name];
     if (m === undefined) { m = matKey(o); if (m === null) { if (A && o.material.map?.image?.width > 1) { const id = hash(fullSig(o.material)), base = A.m.findIndex(q => q.split('|')[0] === o.material.type && q.split('#')[0].replace(/\d+,\d+/g, '') === matSig(o.material).replace(/\d+,\d+/g, '')); own.set(id, o.material); m = [Math.max(0, base), id]; } else { lost[o.name + ' ' + matSig(o.material).slice(0, 60)] = (lost[o.name + ' ' + matSig(o.material).slice(0, 60)] || 0) + 1; } } done.set(o.material.id + o.name, m); } if (m === null) return;
     if (o.isInstancedMesh) { g = A.g.indexOf(geoSig(geoOf(o))); if (g < 0) { lost['shape ' + o.name] = 1; return; } }
-    const L = new Map(); elements(o, (i, k, x, z) => { const q = sq(x, z); if (!S.has(q) || H.has(k)) return; let l = L.get(q); if (!l) L.set(q, l = []); l.push(i); });
+    const L = new Map(); elements(o, (i, k, x, z) => { const q = at || sq(x, z); if (!S.has(q) || H.has(k)) return; let l = L.get(q); if (!l) L.set(q, l = []); l.push(i); });
     for (const [q, l] of L) { const u = {}; for (const k of KEEPU) if (o.userData[k] !== undefined) u[k] = o.userData[k]; if (o.userData.band) u.band = { at: o.userData.band.at, far: o.userData.band.far }; const key = [o.name, JSON.stringify(m), g, o.receiveShadow, o.isInstancedMesh ? !!o.instanceColor : Object.entries(o.geometry.attributes).map(([k, a]) => k + a.itemSize).join(), JSON.stringify(u)].join('|'); let B = buckets.get(q); if (!B) buckets.set(q, B = new Map()); let b = B.get(key); if (!b) B.set(key, b = { o, m, g, u, parts: [] }); b.parts.push([o, l]); }
   };
   for (const o of scene.children) if (!/,/.test(o.userData.sq || '') || S.has(o.userData.sq)) take(o);

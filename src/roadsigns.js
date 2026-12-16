@@ -2,7 +2,7 @@
 // Signals: clustered from OSM traffic_signals nodes, two-phase cycle per junction, read by buildTraffic (life.js).
 // Signs: one canvas atlas, InstancedMesh plates facing oncoming drivers (never mirrored), poles on the left kerb.
 import * as THREE from 'three';
-import { settle, LITE } from './device.js';
+import { settle, LITE, KEEP } from './device.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { poleCheck } from './railclear.js';
 import { nearMap, W, grounds, outside, hAt, rng, kerbOf, KERB, onCarriageway, roadLift } from './world.js';
@@ -191,7 +191,7 @@ export function buildRoadSigns(scene, S, green) {
   // walkers' lights and push buttons on the kerbside posts
   const pb = mergeGeometries([col(new THREE.BoxGeometry(0.3, 0.6, 0.16), 0.03)]), pedBox = new THREE.InstancedMesh(pb, headMat, Math.max(1, pedI.length)), pedLamp = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.2), lampMat, Math.max(1, pedI.length * 2)), btn = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.28, 0.12), new THREE.MeshStandardMaterial({ color: 0xe0b21c, roughness: 0.6 }), Math.max(1, pedI.length));
   pedI.forEach((p, i) => { const x = p.x + p.ax * 0.26, z = p.z + p.az * 0.26; pedBox.setMatrixAt(i, setM(x, p.y, z, -p.tx, -p.tz, 1, 1, 1)); btn.setMatrixAt(i, setM(p.x - p.tx * 0.12, p.y - 1.3, p.z - p.tz * 0.12, -p.tx, -p.tz, 1, 1, 1)); for (const k of [0, 1]) { pedLamp.setMatrixAt(i * 2 + k, setM(x - p.tx * 0.085, p.y + (k ? -0.14 : 0.14), z - p.tz * 0.085, -p.tx, -p.tz, 1, 1, 1)); pedLamp.setColorAt(i * 2 + k, lc.setRGB(...(k ? C0[2] : C1[0]))); } p.j.peds[p.g].push(i); });
-  for (const m of [pedBox, pedLamp, btn]) { m.count = pedI.length * (m === pedLamp ? 2 : 1); m.name = 'signal-peds'; scene.add(m); if (pedI.length) m.computeBoundingSphere(); }
+  for (const m of [pedBox, pedLamp, btn]) { m.count = pedI.length * (m === pedLamp ? 2 : 1); m.name = m === pedLamp ? 'signal-pedlamps' : 'signal-peds'; scene.add(m); if (pedI.length) m.computeBoundingSphere(); }
   const setPeds = (j, g, st) => { for (const i of j.peds[g]) { const go = st === 2; pedLamp.setColorAt(i * 2, lc.setRGB(...(go ? C0[0] : C1[0]))); pedLamp.setColorAt(i * 2 + 1, lc.setRGB(...(go ? C1[2] : C0[2]))); } if (pedLamp.instanceColor) pedLamp.instanceColor.needsUpdate = true; };
   scene.add(armMesh); if (armI.length) armMesh.computeBoundingSphere();
   counts.junctions = junctions.length; counts.heads = nHead; counts.signalPoles = poleI.length; counts.mastArms = armI.length; counts.approaches = approaches.length;
@@ -446,7 +446,7 @@ export function buildRoadSigns(scene, S, green) {
   counts.signPoles = signPoleI.length;
 
   // ================================================================= signal clock
-  let t = 0;
+  let t = 0; const packs = new Map();
   const stateAt = (j, T) => {
     T = (T + j.off) % j.cyc; const g0 = j.G[0], g1 = j.G[1], e1 = g0 + A, e2 = e1 + RED, e3 = e2 + g1, e4 = e3 + A;
     if (T < g0) return [0, 2]; if (T < e1) return [1, 2]; if (T < e2) return [2, 2]; if (T < e3) return [2, 0]; if (T < e4) return [2, 1]; return [2, 2];
@@ -454,8 +454,19 @@ export function buildRoadSigns(scene, S, green) {
   function update(sdt, night = 0) {
     t += sdt;
     for (const j of junctions) { const s = stateAt(j, t); for (let gi = 0; gi < 2; gi++) { j.st[gi] = s[gi]; if (j.shown[gi] !== s[gi]) { j.shown[gi] = s[gi]; setLamps(j, gi, s[gi]); setPeds(j, gi, s[gi]); } } }
+    for (const q of packs.values()) for (const j of q.J) { const s = stateAt(j, t); for (let gi = 0; gi < 2; gi++) { j.st[gi] = s[gi]; if (j.shown[gi] !== s[gi]) { j.shown[gi] = s[gi]; for (const i of j.heads[gi]) for (let k = 0; k < 3; k++) q.lamps.setColorAt(i * 3 + k, lc.setRGB(...(k === (s[gi] === 0 ? 2 : s[gi] === 1 ? 1 : 0) ? C1[k] : C0[k]))); if (j.heads[gi].length) q.lamps.instanceColor.needsUpdate = true;
+      const go = s[gi] === 2; for (const i of j.peds[gi]) { q.walk.setColorAt(i * 2, lc.setRGB(...(go ? C0[0] : C1[0]))); q.walk.setColorAt(i * 2 + 1, lc.setRGB(...(go ? C1[2] : C0[2]))); } if (j.peds[gi].length) q.walk.instanceColor.needsUpdate = true; } } }
     for (const mm of roadSignMats) mm.emissiveIntensity = 0.5 * night;
   }
+  // ---- the lights of a suburb pack (packlife.js). J: the junctions [seconds of green for each direction, where in their round they start]; heads and peds: [x, y, z, direction x, z, junction, which of the two directions]
+  const lightsOf = (geo, L, per, at) => { if (!L.length) return null; const m = new THREE.InstancedMesh(geo, lampMat, L.length * per); L.forEach((h, i) => { for (let k = 0; k < per; k++) { m.setMatrixAt(i * per + k, at(h, k)); m.setColorAt(i * per + k, lc.setRGB(...C0[0])); } }); m.name = per === 3 ? 'signal-lamps' : 'signal-pedlamps'; m.matrixAutoUpdate = false; m.computeBoundingSphere(); scene.add(m); return m; };
+  function add(k, J, heads, peds) {
+    const q = { J: J.map(([a, b, off]) => ({ G: [a, b], cyc: a + b + 2 * (A + RED), off, st: [2, 2], shown: [-1, -1], heads: [[], []], peds: [[], []] })) };
+    heads.forEach((h, i) => q.J[h[5]].heads[h[6]].push(i)); peds.forEach((p, i) => q.J[p[5]].peds[p[6]].push(i));
+    q.lamps = lightsOf(lampGeo, heads, 3, (h, c) => setM(h[0] - h[3] * 0.04, h[1] + 0.4 - 0.4 * c, h[2] - h[4] * 0.04, -h[3], -h[4], 1, 1, 1)); q.walk = lightsOf(pedLamp.geometry, peds, 2, (p, c) => setM(p[0], p[1] + (c ? -0.14 : 0.14), p[2], -p[3], -p[4], 1, 1, 1));
+    packs.set(k, q); return q.J;
+  }
+  function drop(k) { const q = packs.get(k); if (!q) return; packs.delete(k); for (const m of [q.lamps, q.walk]) if (m) { scene.remove(m); m.dispose(); } }
   update(0, 0); HZ.length = 0; vmap.clear(); grid.clear();      // only needed to choose the places
-  return { update, approaches, junctions, counts, islands, poles: poleI, plates, faces, mats: roadSignMats, time: () => t, stateAt };
+  return { update, approaches, junctions, counts, islands, poles: poleI, plates, faces, add, drop, ...(KEEP ? { headI, pedI } : {}), mats: roadSignMats, time: () => t, stateAt };
 }

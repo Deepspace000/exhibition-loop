@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { hAt, resample, nightGlow } from './world.js';
 import { Kit } from './tipkit.js';
 import { LITE } from './device.js';
+import { need, roadsOf, areasOf } from './need.js';
 
 const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 const MARK = [['laundry', 1418, -3550], ['hendraA', 4655, -3707], ['hendraB', 4656, -3687], ['hendraC', 4687, -3684], ['college', 2487, -3862], ['collegeS', 2477, -3816], ['turrawan', 2575, -3755], ['judge', 1954, -1751], ['swim', 2579, -3911]];
@@ -27,10 +28,10 @@ export function prepMarks(S) {
   for (const b of S.buildings) if (SEEN[b.n] && !b.mk) Object.assign(b, SEEN[b.n]);
   for (const b of S.buildings) if (b.c === 'school' && !b.mk && inside(b.p, 4667, -3728)) { b.c = 'roof'; b.h = 3.2; }
   S.buildings.push({ h: 13, s: 'o', c: 'grandstand', p: STAND, sub: 'albion', mk: 'pace' });
-  for (const a of S.areas) if (/Albion Park Raceway/.test(a.n || '') || a.k === 'construction' && inside(a.p, 1385, -2850)) { if (a.k === 'construction') a.mill = 1; a.k = 'dry'; }
+  for (const a of areasOf(S)) if (/Albion Park Raceway/.test(a.n || '') || a.k === 'construction' && inside(a.p, 1385, -2850)) { if (a.k === 'construction') a.mill = 1; a.k = 'dry'; }
   for (const a of S.areas) if (a.k === 'pitch' && !a.n) { const x = mid(a.p, 0), z = mid(a.p, 1); if (x > 1770 && x < 2120 && z > -2015 && z < -1780) a.k = 'dry'; }      // the ground inside the paceway
   for (const b of S.buildings) if (inside(b.p, 2614, -3891)) { b.c = 'roof'; b.h = 3.2; } else if (!b.mk && Math.hypot(mid(b.p, 0) - 2548, mid(b.p, 1) + 3907) < 4) { b.c = 'school'; b.h = 3.8; } else if (!b.mk && inside(b.p, 2513, -3916)) { b.c = 'school'; b.h = 6.8; }
-  for (const r of S.roads) if (r.k === 'track' && mid(r.p, 0) > 1780 && mid(r.p, 0) < 2110 && mid(r.p, 1) > -2003 && mid(r.p, 1) < -1790) { r.w = 0.3; r.sand = 1; }      // the tracks inside the paceway are drawn below
+  for (const r of roadsOf(S)) if (r.k === 'track' && mid(r.p, 0) > 1780 && mid(r.p, 0) < 2110 && mid(r.p, 1) > -2003 && mid(r.p, 1) < -1790) { r.w = 0.3; r.sand = 1; need(S, 'roads', r); }      // the tracks inside the paceway are drawn below
   for (const p of LAWN) S.areas.push({ k: 'grass', n: 'Open ground', p });
   for (const [x, z, k] of [[4595, -3735, 1], [4592, -3717, 1.1], [4591, -3690, 0.8], [4628, -3684, 1.15], [4690, -3722, 1.3], [4684, -3738, 1.1], [4666, -3746, 0.8], [3072, -2870, 0.9], [3074, -2848, 1], [3073, -2822, 0.9], [3070, -2800, 0.9], [3022, -2832, 1.1], [2996, -2900, 1.1], [3012, -2890, 1]]) S.trees.push([x, z, 'fig', k]);
 }
@@ -161,7 +162,7 @@ export function buildMarks(scene, S) {
     const L = resample(O.map((q, i) => [mix(q[0], I[i][0], 0.6), mix(q[1], I[i][1], 0.6)]), 4), D = [0]; for (let i = 1; i < L.length; i++) D.push(D[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); run = { L, D, len: D.at(-1), pace: 1 };
     resample(closed(inner), 42).slice(0, -1).forEach(q => { const d = Math.hypot(C[0] - q[0], C[1] - q[1]), e = (C[0] - q[0]) / d, f = (C[1] - q[1]) / d, x = q[0] + e * 2.5, z = q[1] + f * 2.5, y = hAt(x, z); K.tube([[x, y, z], [x, y + 9, z], [x - e * 2.4, y + 9.5, z - f * 2.4]], 0.09, 5, 0xb4b8b9); N.box(x - e * 2.6, y + 9.35, z - f * 2.6, 0.5, 0.16, 0.9, Math.atan2(e, f), 0xe8ecee); });
     const ell = (cx, cz, a, b, r, p) => [...Array(73)].map((_, i) => { const t = i / 72 * 6.28319, c = Math.cos(t), s = Math.sin(t), x = Math.sign(c) * Math.abs(c) ** (2 / p) * a, z = Math.sign(s) * Math.abs(s) ** (2 / p) * b; return [cx + x * Math.cos(r) - z * Math.sin(r), cz + x * Math.sin(r) + z * Math.cos(r)]; });
-    const sand = S.roads.filter(r => r.sand), loops = sand.filter(r => r.p.length > 9 && Math.hypot(r.p[0][0] - r.p.at(-1)[0], r.p[0][1] - r.p.at(-1)[1]) < 1), east = loops.find(r => r.p.every(q => q[0] > 1880)), west = loops.find(r => r !== east), round = (p, n) => new THREE.CatmullRomCurve3(p.map(q => new THREE.Vector3(q[0], 0, q[1])), true).getSpacedPoints(n).map(v => [v.x, v.z]), dog = east ? round(ringOf(east.p), 90) : ell(1985, -1849, 83, 54, 0.2, 2.5);
+    const sand = roadsOf(S).filter(r => r.sand), loops = sand.filter(r => r.p.length > 9 && Math.hypot(r.p[0][0] - r.p.at(-1)[0], r.p[0][1] - r.p.at(-1)[1]) < 1), east = loops.find(r => r.p.every(q => q[0] > 1880)), west = loops.find(r => r !== east), round = (p, n) => new THREE.CatmullRomCurve3(p.map(q => new THREE.Vector3(q[0], 0, q[1])), true).getSpacedPoints(n).map(v => [v.x, v.z]), dog = east ? round(ringOf(east.p), 90) : ell(1985, -1849, 83, 54, 0.2, 2.5);
     for (const r of sand) if (r !== east && r !== west && r.p.length > 1) band(resample(r.p, 4), 4, 0x9d9482, 0.3, P0); band(west ? round(ringOf(west.p), 80) : ell(1843, -1930, 62, 63, 0, 2), 7, 0xb9b1a0, 0.34, P0); band(dog, 8, 0xc4bfb2, 0.36, P0);
     const side = e => dog.map((q, i) => { const a = dog[(i + 89) % 90], b = dog[(i + 1) % 90], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - (b[1] - a[1]) / d * e, q[1] + (b[0] - a[0]) / d * e]; }); fence(side(4.4), 1, WH, 5, [1], 0.045); fence(side(-4.4), 1, WH, 5, [1], 0.045);
     for (const [x, z] of [[1880.4, -1865], [2078, -1888], [2041, -1795], [1921, -1936]]) mast(x, z, 28, 1985, -1849, 4);
@@ -174,7 +175,7 @@ export function buildMarks(scene, S) {
   }
 
   // Allan Border Field: picket fence, pitch, sight screens, scoreboard, practice nets and four lighting towers
-  const AB = S.areas.filter(a => a.n === 'Allan Border Field').sort((a, b) => b.p.length - a.p.length)[0];
+  const AB = need(S, 'areas', areasOf(S).filter(a => a.n === 'Allan Border Field').sort((a, b) => b.p.length - a.p.length)[0]);
   if (AB) {
     const c = [1906, -2205], P = closed(ringOf(AB.p)).map(q => [mix(q[0], c[0], 0.035), mix(q[1], c[1], 0.035)]); fence(P, 1, WH, LITE ? 4 : 1.6, [1, 0.45], 0.035); if (!LITE) sheet(P, 0.12, 0.95, 0xeeeee8);
     pad([1907, -2219], [1905, -2191], 18, 0x7da04e, 0.1); for (let i = -3; i <= 3; i++) pad([1907 + i * 2.6, -2216], [1905.5 + i * 2.6, -2194], 2.3, i ? 0x9fae62 : 0xd2c08e, 0.14);
@@ -224,7 +225,7 @@ export function buildMarks(scene, S) {
     for (const [x, z] of [[2512.8, -3893.9], [2519.2, -3889.8], [2511.9, -3886.6], [2518, -3883.3], [2523.3, -3885.8]]) { const y = hAt(x, z); K.tube([[x, y, z], [x, y + 3.2, z]], 0.07, 6, 0xdfe2e2); K.cone(x, y + 2.7, z, 2.8, 0.06, 0.95, 6, 0x4f9aa8); K.box(x, y + 0.7, z, 1.6, 0.07, 1.6, 0.4, 0x9a7a54); } sign(2610, -3842, 1.7, 5, 1.1, 0.75, 'CLAYFIELD COLLEGE', '#14365f');
   }
   // where the Albion flour mill stood: a grassed block behind a fence, with a gravel track
-  const M = S.areas.find(a => a.mill); if (M) { const c = [1385, -2850], P = closed(ringOf(M.p)).map(q => { const d = Math.hypot(c[0] - q[0], c[1] - q[1]); return [q[0] + (c[0] - q[0]) / d * 1.2, q[1] + (c[1] - q[1]) / d * 1.2]; }); fence(P, 1.9, 0x8d9294, 3, [1], 0.03); sheet(P, 0.1, 1.8, 0x2c3a34); band(resample([[1384, -2888], [1377, -2866], [1372, -2845], [1364, -2822], [1360.5, -2800]], 3), 5, 0xa39c8c, 0.14); }
+  const M = need(S, 'areas', areasOf(S).find(a => a.mill)); if (M) { const c = [1385, -2850], P = closed(ringOf(M.p)).map(q => { const d = Math.hypot(c[0] - q[0], c[1] - q[1]); return [q[0] + (c[0] - q[0]) / d * 1.2, q[1] + (c[1] - q[1]) / d * 1.2]; }); fence(P, 1.9, 0x8d9294, 3, [1], 0.03); sheet(P, 0.1, 1.8, 0x2c3a34); band(resample([[1384, -2888], [1377, -2866], [1372, -2845], [1364, -2822], [1360.5, -2800]], 3), 5, 0xa39c8c, 0.14); }
 
   const mat = o => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, ...o }), lamp = mat({ emissive: 0xfff2d0, emissiveIntensity: 0 }); nightGlow.push([lamp, 2.2]);
   const track = mat({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: 0xfff0d8, emissiveIntensity: 0 }); track.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;'); }; nightGlow.push([track, 0.55]); const pm = P0.mesh(track, 'paceway track'); pm.castShadow = false; root.add(pm);      // floodlit at night

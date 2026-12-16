@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadPacks } from './packs.js';
+import { buildPackLife } from './packlife.js';
 import { PACKS } from './lines.js';
 import { buildCull } from './cull.js';
 import { tileWorld } from './tiles.js';
@@ -279,7 +280,7 @@ async function boot() {
   const fx = APP.nightfx = buildNightFx(scene, world.S); hooks.tick.push((sdt, dt) => fx.update(dt, env.night));
   const river = APP.river = buildRiver(scene, renderer, o => o.userData.reflect);
   hooks.tick.push((sdt, dt) => river.update(dt, APP.weather ? APP.weather.state.wind : 0.2, APP.weather ? APP.weather.state.rain : 0, env.night));
-  APP.power = buildPower(scene, world.S, APP.roadsigns.poles); hooks.tick.push(() => APP.power.update(camera)); buildStreetLights(scene, world.S, APP.power.list); delete APP.power.list; APP.lamps = buildLampLight(streetLamps.list, world.S.meta.bounds);
+  APP.power = buildPower(scene, world.S, APP.roadsigns.poles); hooks.tick.push(() => APP.power.update(camera)); buildStreetLights(scene, world.S, APP.power.list); delete APP.power.list; APP.lamps = buildLampLight(streetLamps.list, world.S.meta.bounds, renderer, PACKS === 'on' ? pick(3000, 800, 300) : 0);
   if (!KEEP) { const S = world.S; S.airfield = null; S._bg = S._sg = S.fronts = S.roadNodes = null; S.tunnelPlan?.near.clear(); packDeck(); S.streets = {}; for (const b of S.buildings) if (b.front) b.front = 1; }      // the plan itself goes; that a wall has a shop front is still needed when a square is built again       // only needed while building
   // the number of cars and people follows the hour and the weekday
   let crowdMin = null, crowdDay = null, crowdT = 0;
@@ -324,7 +325,6 @@ async function boot() {
   try { const m = await import('./audio.js'); APP.audio = m.buildAudio(APP); } catch (e) { console.error('sound not loaded', e); }
   try { const m = await import('./trainspace.js'); APP.trainSpace = m.clearTrainSpace(scene, APP.sim); } catch (e) { console.error('train space not checked', e); }
   APP.grounds = grounds; APP.squares.later = laterSquare;
-  if (PACKS === 'on') try { const pk = APP.packs = await loadPacks(scene, camera, controls, tiles, pick(4200, 2600, 1500), window.BTEL_V ? '?v=' + window.BTEL_V : ''); if (pk) { let pn = 0; hooks.tick.push(() => { if (!(APP.highUp?.level > 1) || ++pn % 20 === 0) pk.update(); }); } } catch (e) { console.error('packs not loaded', e); }
   if (SQ.later) { const lz = APP.lazy = lazySquares(scene, camera, controls, world.S, pick(4200, 2600, 1500)); let ln = 0; hooks.tick.push(() => { if (!(APP.highUp?.level > 1) || ++ln % 40 === 0) lz.update(); }); }
   { const r = +new URLSearchParams(location.search).get('squares'); if (r > 0) { const mg = APP.squares.manager = manageSquares(scene, camera, controls, r); hooks.tick.push(() => mg.update()); } }      // trial: see manageSquares
   try { const m = await import('./windows.js'); m.buildWindows(APP); } catch (e) { console.error('windows not loaded', e); }
@@ -352,6 +352,7 @@ async function boot() {
   try { buildSeaside(scene, world.S, APP); hooks.tick.push((sdt, dt) => updateSeaside(APP, camera, dt)); } catch (e) { console.error('beaches not built', e); }
   try { await loadRegion('?v=' + (window.BTEL_V || '')); APP.region = buildRegion(scene, world.S, APP); await (await import('./regionroads.js')).buildRegionRoads(APP, '?v=' + (window.BTEL_V || '')); } catch (e) { console.error('region map not loaded', e); }
   try { const I = (await import('./moreton.js')).buildMoreton(APP); const Q = (await import('./port.js')).buildPort(APP); const K = (await import('./coottha.js')).buildCoottha(APP); const BD = (await import('./bardon.js')).buildBardon(APP); try { (await import('./redair.js')).buildRedAir(APP); } catch (e) { console.error('Redcliffe airfield not set up', e); } (await import('./cutwall.js')).buildCutwall(scene).catch(e => console.error('cutting wall not built', e)); region.over = (x, z) => I.at(x, z) ?? Q.at(x, z) ?? K.at(x, z) ?? BD.at(x, z); if (APP.ride) (await import('./moretonride.js')).buildIsleRides(APP); } catch (e) { console.error('Moreton Island not set up', e); }
+  if (PACKS === 'on') try { const pk = APP.packs = await loadPacks(scene, camera, controls, tiles, pick(4200, 2600, 1500), window.BTEL_V ? '?v=' + window.BTEL_V : ''); if (pk) { const life = APP.packLife = await buildPackLife(APP, pk, window.BTEL_V ? '?v=' + window.BTEL_V : ''); let pn = 0; hooks.tick.push(() => { if (!(APP.highUp?.level > 1) || ++pn % 20 === 0) { pk.update(); life?.update(); } }); } } catch (e) { console.error('packs not loaded', e); }
   try { (await import('./highup.js')).buildHighUp(APP); } catch (e) { console.error('high view not set up', e); }
   try { (await import('./drive.js')).buildDrive(APP); } catch (e) { console.error('driving not loaded', e); }
   try { const m = await import('./dock.js'); m.buildDock(APP); APP.ride.onview.push(() => APP.views.sync()); } catch (e) { console.error('main panel not built', e); }

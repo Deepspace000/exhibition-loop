@@ -5,6 +5,7 @@ import { TOUCH } from './device.js';
 import { hAt, inMap } from './world.js';
 import { buildWalk } from './walkfree.js';
 import { cut } from './extras.js';
+import { more } from './nearby.js';
 
 export const VIEWS = [['orbit', 'Free'], ['cab', "Driver's cab"], ['front', 'Front, outside'], ['guard', "Guard's cab"], ['seat', 'Passenger window'], ['wheels', 'Wheels'], ['chase', 'Behind'], ['side', 'Alongside'],
   ['above', 'Above'], ['heli', 'Helicopter'], ['platform', 'Platform'], ['pass', 'Trackside'], ['cine', 'Cinematic'], ['walk', 'Walk inside'], ['free', 'Walk freely']];
@@ -22,7 +23,7 @@ export function buildViews(APP) {
   // ---- what blocks a sight line: buildings (footprint and height) and the ground
   const grid = new Map(), C = 40; S.buildings.forEach(o => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of o.p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } const e = { p: o.p, top: hAt((x0 + x1) / 2, (z0 + z1) / 2) + o.h + 1, y0: o.y0 ?? -1e9 };
     for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = i + ',' + j; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(e); } });
-  const solid = (x, y, z) => { if (y < hAt(x, z) + 0.8) return true; for (const o of grid.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || []) { if (y > o.top || y < o.y0) continue; let c = false; const p = o.p; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; if (c) return true; } return false; };
+  const solid = (x, y, z) => { if (y < hAt(x, z) + 0.8) return true; for (const L of [grid.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || [], more.buildings(x, z)]) for (const o of L) { if (y > o.top || y < o.y0) continue; let c = false; const p = o.p; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; if (c) return true; } return false; };
   // bridges, their piers, flyovers and station canopies, as 1 m blocks (made the first time a view needs them)
   let vox = null; const vk = (x, y, z) => (Math.floor(x) + 4096) * 67108864 + (Math.floor(z) + 4096) * 4096 + Math.floor(y) + 512;
   function voxels() {

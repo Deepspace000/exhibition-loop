@@ -58,7 +58,8 @@ export function buildControl(APP, DAYS) {
     const info = APP.renderer.info; if (el.hidden || tab !== 'stats') { info.autoReset = true; pic.on = false; return; } requestAnimationFrame(meter);
     info.autoReset = false; pic.tri = info.render.triangles; pic.calls = info.render.calls; info.reset(); pic.n++; const now = performance.now(); if (now - pic.t >= 1000) { pic.fps = pic.n * 1000 / (now - pic.t); pic.n = 0; pic.t = now; }
   };
-  const statsFixed = () => {
+  const statsFixed = APP.statsFixed = () => {
+    if (APP.packs?.all?.stats) return APP.packs.all.stats;      // only the suburbs near the view are in memory: the totals of the whole map were counted when the packs were made (tools/bake_life.py)
     const S = APP.world.S, G = APP.green?.counts || {}, R = APP.roadsigns?.counts || {}, P = APP.power || {}, St = APP.stations?.counts || {}, A = APP.airport?.F || {}, K = APP.kerb || {}, gr = Object.values(APP.graffiti?.count || {}).reduce((a, b) => a + b, 0);
     return [
       ['Roads', [['Roads', num(S.roads.length)], ['Length of all roads', km(lengthOf(S.roads))], ['Kerb', km(K.metres)], ['Parked cars', num(K.parked)], ['Parked Uber cars', num(K.uber)], ['Vehicle designs', num(APP.fleet?.list?.filter(m => m.share || m.park).length || 7)], ['Junctions with traffic lights', num(R.junctions)], ['Traffic lights', num(R.heads)], ['Traffic light poles', num(R.signalPoles)], ['Road signs', num(R.plates)],

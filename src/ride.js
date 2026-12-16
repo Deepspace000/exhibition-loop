@@ -8,12 +8,13 @@ import { seatCams, CAR, AIR } from './seatcams.js';
 import { makeCockpit, makeWindow } from './cockpit.js';
 import { body as planeBody } from './fleet.js';
 import { landAt, region } from './region.js';
+import { more } from './nearby.js';
 
 const DRIVE = /^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street|busway)(_link)?$/;
 // the streets within r metres of a place
 export function roadFinder(S) {
   const C = 200, grid = new Map(); for (const q of S.roads) if (DRIVE.test(q.k)) { const seen = new Set(), o = { p: q.p, w: q.w, k: q.k, low: q.layer < 0 || !!q.tn, big: /^(motorway|trunk|primary)/.test(q.k) }; for (const e of q.p) { const k = Math.floor(e[0] / C) * 10007 + Math.floor(e[1] / C); if (!seen.has(k)) { seen.add(k); (grid.get(k) || grid.set(k, []).get(k)).push(o); } } }
-  return (x, z, r) => { const out = new Set(); for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) for (const o of grid.get(i * 10007 + j) || []) out.add(o); return [...out]; };
+  return (x, z, r) => { const out = new Set(); for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) for (const o of grid.get(i * 10007 + j) || []) out.add(o); return [...out, ...more.roads(x, z, r)]; };
 }
 const turnTo = (a, b) => { const d = (b - a) % (Math.PI * 2); return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d; };
 

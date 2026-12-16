@@ -1,6 +1,7 @@
 // Walking outside: streets, parks, bridges, platforms and the railway itself. Used by the "Walk freely" view and when leaving a train on foot.
 import * as THREE from 'three';
 import { extraGround } from './extraground.js';
+import { more } from './nearby.js';
 import { hAt as hAt0, inMap as inMap0, deckAt, resample } from './world.js';
 // Mount Coot-tha stands on its own ground (coottha.js): there its height counts, and it is ground to walk on like the built suburbs.
 let EXT = null; const hAt = (x, z) => EXT?.(x, z) ?? hAt0(x, z), inMap = (x, z, pad) => inMap0(x, z, pad) || (EXT?.(x, z) ?? null) !== null;
@@ -24,7 +25,7 @@ export function buildWalk(APP) {
   const railBed = (c, x, z, y) => { let best = null; if (c) for (const r of c.r) if (r.tun) { const dx = r.b.x - r.a.x, dz = r.b.z - r.a.z, l = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - r.a.x) * dx + (z - r.a.z) * dz) / l)); if (Math.hypot(r.a.x + dx * u - x, r.a.z + dz * u - z) < r.w) { const d = r.a.y + (r.b.y - r.a.y) * u - 0.1; if (best === null || Math.abs(d - y) < Math.abs(best - y)) best = d; } } return best; };
   const inTunnel = (x, y, z) => { const g = hAt(x, z); let d = deckAt(x, z, y - 0.6); if (d !== null && d < g - 0.8 && Math.abs(d - y) < 0.9) return true; d = railBed(at(x, z), x, z, y); return d !== null && d < g - 0.8 && Math.abs(d - y) < 0.9; };
   const onRoad = (x, z, f) => { const d = deckAt(x, z, f - 0.6); return d !== null && Math.abs(d - f) < 0.06; };      // f is the surface of a drawn road
-  const wall = (x, y, z) => { for (const b of at(x, z)?.b || []) if (y + 1.7 > b.lo && y < b.hi - 0.5 && inside(b.p, x, z)) return !inTunnel(x, y, z); return false; };
+  const wall = (x, y, z) => { for (const b of at(x, z)?.b || []) if (y + 1.7 > b.lo && y < b.hi - 0.5 && inside(b.p, x, z)) return !inTunnel(x, y, z); for (const b of more.buildings(x, z)) if (!b.pass && y + 1.7 > b.lo && y < b.hi - 0.5 && inside(b.p, x, z)) return !inTunnel(x, y, z); return false; };
   // the highest surface that can be reached with one step from height y; null = nothing to stand on
   function floor(x, z, y) {
     let best = null; const t = h => { if (h !== null && h <= y + STEP && (best === null || h > best)) best = h; }, g = hAt(x, z), c = at(x, z);
@@ -48,7 +49,7 @@ export function buildWalk(APP) {
   const street = (x, z) => {
     { const e = EXT(x, z); if (e !== null) return { x, z, y: e + 0.1, d: 0 }; }      // on the mountain: start where you are (its roads are part of its ground)
     if (!streets) { streets = []; for (const r of S.roads) if (/^(primary|secondary|tertiary|residential|unclassified|living_street|pedestrian)$/.test(r.k) && !r.br && !(r.layer < 0)) { const P = resample(r.p, 6); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l, o = r.k === 'pedestrian' ? 0 : r.w / 2 + 1.4; for (const s of o ? [1, -1] : [1]) streets.push([a[0] + tz * o * s, a[1] - tx * o * s, tx, tz]); } } }
-    let best = null, bd = 1e9; for (const s of streets) { const d = Math.hypot(s[0] - x, s[1] - z); if (d >= bd) continue; const g = hAt(s[0], s[1]); if (g < 0.9 || wall(s[0], g, s[1]) || S.rails.some(r => r.kind !== 'tunnel' && r.pts.some(p => Math.hypot(p.x - s[0], p.z - s[1]) < 4))) continue; bd = d; best = { x: s[0], z: s[1], y: g + 0.1, tx: s[2], tz: s[3], d }; } return best;
+    let best = null, bd = 1e9; for (const L of [streets, more.starts(x, z)]) for (const s of L) { const d = Math.hypot(s[0] - x, s[1] - z); if (d >= bd) continue; const g = hAt(s[0], s[1]); if (g < 0.9 || wall(s[0], g, s[1]) || S.rails.some(r => r.kind !== 'tunnel' && r.pts.some(p => Math.hypot(p.x - s[0], p.z - s[1]) < 4))) continue; bd = d; best = { x: s[0], z: s[1], y: g + 0.1, tx: s[2], tz: s[3], d }; } return best;
   };
   const platform = (x, z, y) => {
     if (!plats) { plats = []; for (const pl of S.platforms) { const xs = pl.p.map(e => e[0]), zs = pl.p.map(e => e[1]); for (let a = Math.min(...xs); a < Math.max(...xs); a += 1.5) for (let b = Math.min(...zs); b < Math.max(...zs); b += 1.5) if (inside(pl.p, a, b) && edge(pl.p, a, b) > 1.2) plats.push([a, b, top(pl, a, b), pl]); } }
@@ -78,5 +79,6 @@ export function buildWalk(APP) {
     return null;
   };
   W.eye = out => out.set(W.x, W.y + EYE + Math.sin(W.bob) * 0.018, W.z);
+  W.train = train;      // the scooter asks too (hire.js)
   return W;
 }

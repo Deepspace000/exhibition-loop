@@ -17,3 +17,6 @@ export function streetGrid(S) {
   // the nearest street edge within 16 m: { d (from its kerb), ri }
   return S._sg = (x, z) => { let m = null; for (const s of g.get(k(Math.floor(x / C), Math.floor(z / C))) || []) { const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(s[0] + dx * t - x, s[1] + dz * t - z) - s[4]; if (!m || d < m.d) m = { d, ri: s[5] }; } return m && m.d < 16 ? m : null; };
 }
+// What the loaded suburb packs add to these answers (filled in by packlife.js): the buildings with a wall at a place ({ p, lo, hi, top, y0, pass }), whether a place is inside one, the nearest street edge, and the streets within r metres, places beside a street to start walking from, and whether a place lies in a park.
+export const more = { buildings: () => [], inside: () => false, street: () => null, roads: () => [], starts: () => [], park: () => false };
+export const inOutline = IN;
