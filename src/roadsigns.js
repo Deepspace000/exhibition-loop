@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { settle, LITE } from './device.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { poleCheck } from './railclear.js';
-import { W, grounds, outside, hAt, rng, kerbOf, KERB, onCarriageway, roadLift } from './world.js';
+import { nearMap, W, grounds, outside, hAt, rng, kerbOf, KERB, onCarriageway, roadLift } from './world.js';
 
 export const roadSignMats = [];
 const RANK = { motorway: 0, motorway_link: 0.5, trunk: 1, trunk_link: 1.5, primary: 2, primary_link: 2.5, secondary: 3, secondary_link: 3.5, tertiary: 4, tertiary_link: 4.5, unclassified: 5, residential: 6, living_street: 7 };
@@ -15,27 +15,26 @@ const A = 4, RED = 2;      // amber and all-red seconds
 export function buildRoadSigns(scene, S, green) {
   const onRail = poleCheck(S);
   const r = rng(913), V3 = THREE.Vector3, M4 = new THREE.Matrix4(), X = new V3(), Y = new V3(), Z = new V3();
-  const key = q => Math.round(q[0] * 2) + ',' + Math.round(q[1] * 2);
+  const key = q => Math.round(q[0] * 2) * 100003 + Math.round(q[1] * 2);
   const counts = {};
   const bump = k => counts[k] = (counts[k] || 0) + 1;
 
   // ---- hazard mask: buildings, water, rail, platforms (roads are not hazards here; poles sit just off them)
-  const SZ = 2048, GR = grounds().map(g => g.meta), HZ = [new Uint8Array(SZ * SZ * GR.length)]; GR.forEach((m, mi) => {
-  const hc = document.createElement('canvas'); hc.width = hc.height = SZ;
-  const hg = hc.getContext('2d', { willReadFrequently: true }), sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin);
-  const path = (p, close) => { hg.beginPath(); p.forEach((q, i) => i ? hg.lineTo((q[0] - m.xmin) * sx, (q[1] - m.zmin) * sz) : hg.moveTo((q[0] - m.xmin) * sx, (q[1] - m.zmin) * sz)); if (close) hg.closePath(); };
+  const SZ = 2048, GR = grounds().map(g => g.meta), HZ = [new Uint8Array(SZ * SZ * GR.length)], hc = document.createElement('canvas'), hg = hc.getContext('2d', { willReadFrequently: true }); hc.width = hc.height = SZ; GR.forEach((m, mi) => {
+  const sx = SZ / (m.xmax - m.xmin), sz = SZ / (m.zmax - m.zmin);
+  const nr = nearMap(m), path = (p, close) => { hg.beginPath(); p.forEach((q, i) => i ? hg.lineTo((q[0] - m.xmin) * sx, (q[1] - m.zmin) * sz) : hg.moveTo((q[0] - m.xmin) * sx, (q[1] - m.zmin) * sz)); if (close) hg.closePath(); };
   hg.fillStyle = '#000'; hg.fillRect(0, 0, SZ, SZ); hg.fillStyle = hg.strokeStyle = '#fff'; hg.lineJoin = 'round';
-  for (const a of S.areas) if (a.k === 'water' || a.k === 'pool' || a.k === 'railway') { path(a.p, true); hg.fill(); }
-  hg.lineWidth = 1.4 * sx; for (const b of S.buildings) { path(b.p, true); hg.fill(); hg.stroke(); }
+  for (const a of S.areas) if ((a.k === 'water' || a.k === 'pool' || a.k === 'railway') && nr(a.p)) { path(a.p, true); hg.fill(); }
+  hg.lineWidth = 1.4 * sx; for (const b of S.buildings) if (nr(b.p, 1)) { path(b.p, true); hg.fill(); hg.stroke(); }
   for (const pl of S.platforms) { path(pl.p, true); hg.fill(); }
-  hg.lineWidth = 9 * sx; for (const rl of S.rails) if (rl.kind !== 'tunnel') { hg.beginPath(); rl.pts.forEach((q, i) => i ? hg.lineTo((q.x - m.xmin) * sx, (q.z - m.zmin) * sz) : hg.moveTo((q.x - m.xmin) * sx, (q.z - m.zmin) * sz)); hg.stroke(); }
+  hg.lineWidth = 9 * sx; for (const rl of S.rails) if (rl.kind !== 'tunnel' && nr(rl.pts)) { hg.beginPath(); rl.pts.forEach((q, i) => i ? hg.lineTo((q.x - m.xmin) * sx, (q.z - m.zmin) * sz) : hg.moveTo((q.x - m.xmin) * sx, (q.z - m.zmin) * sz)); hg.stroke(); }
   outside(m, hg, x => (x - m.xmin) * sx, z => (z - m.zmin) * sz);
-  { const d = hg.getImageData(0, 0, SZ, SZ).data, o = HZ[0].subarray(mi * SZ * SZ, (mi + 1) * SZ * SZ); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; hc.width = hc.height = 1; } });
+  { const d = new Uint32Array(hg.getImageData(0, 0, SZ, SZ).data.buffer), o = HZ[0].subarray(mi * SZ * SZ, (mi + 1) * SZ * SZ), n = d.length; for (let i = 0; i < n; i++) o[i] = d[i]; } }); hc.width = hc.height = 1;
   const hazard = (x, z) => { for (let k = 0; k < GR.length; k++) { const m = GR[k], i = Math.floor((x - m.xmin) / (m.xmax - m.xmin) * SZ), j = Math.floor((z - m.zmin) / (m.zmax - m.zmin) * SZ); if (i >= 2 && j >= 2 && i < SZ - 2 && j < SZ - 2) return HZ[0][(k * SZ + j) * SZ + i] > 100; } return true; };
 
   // ---- road info and vertex index
   const RI = new Map(), vmap = new Map(), grid = new Map(), CELL = 25;
-  const gk = (x, z) => Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+  const gk = (x, z) => Math.floor(x / CELL) * 100003 + Math.floor(z / CELL);
   S.roads.forEach((rd, ri) => {
     const rk = RANK[rd.k]; if (rk === undefined || rd.layer < 0 || rd.br || rd.p.length < 2) return;
     const p = rd.p, D = [0]; for (let i = 1; i < p.length; i++) D.push(D[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
@@ -47,15 +46,15 @@ export function buildRoadSigns(scene, S, green) {
       if (!info.mot) { const g = gk(q[0], q[1]); let b = grid.get(g); if (!b) grid.set(g, b = []); b.push({ info, i }); }
     });
   });
-  const nearVerts = (x, z, rad) => { const out = []; const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), n = Math.ceil(rad / CELL); for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const l = grid.get((cx + a) + ',' + (cz + b)); if (l) for (const e of l) { const q = e.info.p[e.i], d = Math.hypot(q[0] - x, q[1] - z); if (d <= rad) out.push({ e, d }); } } return out.sort((p, q) => p.d - q.d); };
+  const nearVerts = (x, z, rad) => { const out = []; const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), n = Math.ceil(rad / CELL); for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const l = grid.get((cx + a) * 100003 + (cz + b)); if (l) for (const e of l) { const q = e.info.p[e.i], d = Math.hypot(q[0] - x, q[1] - z); if (d <= rad) out.push({ e, d }); } } return out.sort((p, q) => p.d - q.d); };
   const pointAt = (info, d) => {
     d = Math.min(Math.max(d, 0), info.L); let lo = 0, hi = info.n - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (info.D[mid] <= d) lo = mid; else hi = mid; }
     const a = info.p[lo], b = info.p[hi], L = Math.max(1e-6, info.D[hi] - info.D[lo]), f = (d - info.D[lo]) / L;
     return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, tx: (b[0] - a[0]) / L, tz: (b[1] - a[1]) / L };
   };
   // occupancy of poles (2 m)
-  const occ = new Map(), ok2 = (x, z) => { const cx = Math.floor(x / 2), cz = Math.floor(z / 2); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = occ.get((cx + a) + ',' + (cz + b)); if (l) for (const q of l) if (Math.hypot(q[0] - x, q[1] - z) < 1.6) return false; } return true; };
-  const occAdd = (x, z) => { const k = Math.floor(x / 2) + ',' + Math.floor(z / 2); let l = occ.get(k); if (!l) occ.set(k, l = []); l.push([x, z]); };
+  const occ = new Map(), ok2 = (x, z) => { const cx = Math.floor(x / 2), cz = Math.floor(z / 2); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = occ.get((cx + a) * 100003 + (cz + b)); if (l) for (const q of l) if (Math.hypot(q[0] - x, q[1] - z) < 1.6) return false; } return true; };
+  const occAdd = (x, z) => { const k = Math.floor(x / 2) * 100003 + Math.floor(z / 2); let l = occ.get(k); if (!l) occ.set(k, l = []); l.push([x, z]); };
   const onRoad = (x, z) => onCarriageway(S, x, z, 0.3);
   // kerb position: left of travel direction (dir) at road distance d; tries a few offsets to avoid hazards
   const kerb = (info, d, dir, offs = [1.3, 2.1, 3.0]) => {
@@ -97,6 +96,7 @@ export function buildRoadSigns(scene, S, green) {
   const par = sn.map((_, i) => i), find = i => par[i] === i ? i : (par[i] = find(par[i]));
   for (let i = 0; i < sn.length; i++) for (let j = i + 1; j < sn.length; j++) if (Math.hypot(sn[i].n.x - sn[j].n.x, sn[i].n.z - sn[j].n.z) < 35) par[find(i)] = find(j);
   const clusters = new Map(); sn.forEach((s, i) => { const k = find(i); if (!clusters.has(k)) clusters.set(k, []); clusters.get(k).push(s); });
+  const WALKN = S.roadnodes.filter(n => n.k === 'crossing' && n.c === 'traffic_signals');
   const junctions = [], approaches = [], sigPoint = [];
   const poleI = [], armI = [], headI = [], pedI = [];   // poleI {x,y,z,h,r}; armI {x,y,z,rx,rz,len}; headI {x,y,z,tx,tz,j,g}
   for (const list of clusters.values()) {
@@ -117,11 +117,14 @@ export function buildRoadSigns(scene, S, green) {
     };
     for (const s of list) vertex(s.v, s.n.dir);
     for (const o of nearVerts(cx, cz, 24)) { const e = o.e; if ((vmap.get(key(e.info.p[e.i])) || []).length >= 2 || e.i === 0 || e.i === e.info.n - 1) vertex(e); }
-    const arr = [...appr.values()]; if (arr.length < 2) continue;
+    let arr = [...appr.values()]; if (arr.length < 2) continue;
+    const WN = WALKN.filter(n => Math.abs(n.x - cx) <= 60 && Math.abs(n.z - cz) <= 60);
     for (const a of arr) {      // cars stop just short of the walking crossing where the map shows one
-      let b = null; for (const n of S.roadnodes) { if (n.k !== 'crossing' || n.c !== 'traffic_signals' || Math.abs(n.x - cx) > 60 || Math.abs(n.z - cz) > 60) continue; const v = (vmap.get(key([n.x, n.z])) || []).find(q => q.info === a.info); if (!v) continue; const d = a.info.D[v.i], e = Math.abs(d - a.d); if (e < 13 && (!b || e < b.e)) b = { d, e }; }
+      let b = null; for (const n of WN) { const v = (vmap.get(key([n.x, n.z])) || []).find(q => q.info === a.info); if (!v) continue; const d = a.info.D[v.i], e = Math.abs(d - a.d); if (e < 13 && (!b || e < b.e)) b = { d, e }; }
       if (b) a.d = Math.min(Math.max(b.d - a.dir * 3.0, 0.5), a.info.L - 0.5);
     }
+    for (const a of arr) { const q = S.lines2?.stopAt.get(a.ri + ':' + a.dir), I = q && RI.get(q.ri); if (!I) continue; a.info = I; a.ri = q.ri; a.dir = q.dir; a.d = Math.min(Math.max(q.d - 0, 0.5), I.L - 0.5); a.planned = true; }      // the stop line painted there
+    if (arr.filter(a => a.planned).length > 1) { const had = new Set(); arr = arr.filter(a => { const k = a.ri + ':' + a.dir; return a.planned && !had.has(k) && had.add(k); }); if (arr.length < 2) continue; }      // no stop lines or lights in the middle of the crossing
     const ref = arr.reduce((a, b) => b.info.hw > a.info.hw ? b : a), hdg = a => { const P = pointAt(a.info, a.d); return Math.atan2(P.tz * a.dir, P.tx * a.dir); };
     const th0 = hdg(ref);
     const hash = (a, b) => { const s = Math.sin(cx * a + cz * b) * 43758.5453; return s - Math.floor(s); };
@@ -261,7 +264,7 @@ export function buildRoadSigns(scene, S, green) {
     plates.push({ f, x: k.x - k.tx * 0.045, y: y0 + yc, z: k.z - k.tz * 0.045, nx: -k.tx, nz: -k.tz, w: f.w, h: f.h }); return true;
   };
   const caps = { speed: 360, stop: 120, give: 240, blade: LITE ? 400 : 2500, bus: 200, ped: 140, oneway: 70, noentry: 70 };
-  const sparse = (store, x, z, rad) => { const k = Math.floor(x / rad) + ',' + Math.floor(z / rad); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = store.get((Math.floor(x / rad) + a) + ',' + (Math.floor(z / rad) + b)); if (l) for (const q of l) if (Math.hypot(q[0] - x, q[1] - z) < rad) return false; } let l = store.get(k); if (!l) store.set(k, l = []); l.push([x, z]); return true; };
+  const sparse = (store, x, z, rad) => { const k = Math.floor(x / rad) * 100003 + Math.floor(z / rad); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = store.get((Math.floor(x / rad) + a) * 100003 + (Math.floor(z / rad) + b)); if (l) for (const q of l) if (Math.hypot(q[0] - x, q[1] - z) < rad) return false; } let l = store.get(k); if (!l) store.set(k, l = []); l.push([x, z]); return true; };
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const isJoinV = (info, i) => i === 0 || i === info.n - 1 || (vmap.get(key(info.p[i])) || []).length >= 2;
 

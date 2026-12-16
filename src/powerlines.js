@@ -10,7 +10,9 @@ import { pick, settle, slim } from './device.js';
 function timber() { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d'), r = rng(8); g.fillStyle = '#7d7367'; g.fillRect(0, 0, 64, 256); for (let i = 0; i < 420; i++) { const v = r() < 0.5 ? 40 : 175; g.fillStyle = `rgba(${v},${v * 0.94},${v * 0.86},${0.05 + r() * 0.14})`; g.fillRect(r() * 64, r() * 256, 1, 20 + r() * 110); } for (let i = 0; i < 7; i++) { g.fillStyle = 'rgba(25,20,15,.55)'; g.fillRect(r() * 64, r() * 200, 1.4, 30 + r() * 60); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return settle(t); }
 export function buildPower(scene, S, signalPoles = []) {
   const D = S.streets.power || {}, onRail = poleCheck(S), B = buildingGrid(S), r = rng(515), poles = [], ends = [], links = [];
-  const taken = (x, z) => signalPoles.some(q => Math.abs(q.x - x) < 1.6 && Math.abs(q.z - z) < 1.6);
+  // points sorted into squares, so a search looks only at what is near
+  const cells = C => { const m = new Map(); return { add(q) { const k = Math.floor(q.x / C) * 100003 + Math.floor(q.z / C); let l = m.get(k); if (!l) m.set(k, l = []); l.push(q); }, near(x, z, f) { const i = Math.floor(x / C), j = Math.floor(z / C); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = m.get((i + a) * 100003 + j + b); if (l) for (const q of l) if (f(q)) return true; } return false; } }; };
+  const SP = cells(16), PG = cells(16); for (const q of signalPoles) SP.add(q); const taken = (x, z) => SP.near(x, z, q => Math.abs(q.x - x) < 1.6 && Math.abs(q.z - z) < 1.6);
   const spot = (rd, s, sd, st) => {       // a clear place behind the kerb near this distance along the road
     for (const sh of [0, 3, -3, 6, -6, 10, -10]) { let d = s + sh, i = 1, a, b, L = 0; if (d < 0) continue; for (; i < rd.p.length; i++) { a = rd.p[i - 1]; b = rd.p[i]; L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; if (d <= L || i === rd.p.length - 1) break; d -= L; } if (d > L + 0.5) continue; const tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L;
       for (const o of [0.75, 1.3, 2.1]) { const k = rd.w / 2 + (st ? KERB[st].park + 0.25 : 0.3) + o, x = a[0] + tx * d - tz * k * sd, z = a[1] + tz * d + tx * k * sd; if (!inMap(x, z, 4) || onCarriageway(S, x, z, 0.35) || B.at(x, z) || onRail(x, z, hAt(x, z) - 0.5, hAt(x, z) + 11.5) || taken(x, z)) continue; return { x, z, y: hAt(x, z), tx, tz, sd }; } }
@@ -20,14 +22,14 @@ export function buildPower(scene, S, signalPoles = []) {
     const rd = S.roads[ri]; if (!rd) continue; const st = kerbOf(rd, S);
     for (const [s0, s1, sd, hv] of D[ri]) {
       const n = Math.max(1, Math.round((s1 - s0) / 37)), row = [];
-      for (let i = 0; i <= n; i++) { const s = s1 - s0 < 14 ? (s0 + s1) / 2 : s0 + (s1 - s0) * (n === 1 ? i : (i + 0.2) / (n + 0.4)); if (s1 - s0 < 14 && i) break; const q = spot(rd, s, sd, st); if (!q) continue; if (poles.some(p => Math.abs(p.x - q.x) < 15 && Math.abs(p.z - q.z) < 15)) continue; q.hv = hv; q.k = rd.k; q.id = poles.length; q.n = 0; poles.push(q); row.push(q); }
+      for (let i = 0; i <= n; i++) { const s = s1 - s0 < 14 ? (s0 + s1) / 2 : s0 + (s1 - s0) * (n === 1 ? i : (i + 0.2) / (n + 0.4)); if (s1 - s0 < 14 && i) break; const q = spot(rd, s, sd, st); if (!q) continue; if (PG.near(q.x, q.z, p => Math.abs(p.x - q.x) < 15 && Math.abs(p.z - q.z) < 15)) continue; q.hv = hv; q.k = rd.k; q.id = poles.length; q.n = 0; poles.push(q); PG.add(q); row.push(q); }
       for (let i = 1; i < row.length; i++) if (Math.hypot(row[i].x - row[i - 1].x, row[i].z - row[i - 1].z) < 75) { links.push([row[i - 1], row[i]]); row[i].n++; row[i - 1].n++; }
       if (row.length) { ends.push(row[0]); if (row.length > 1) ends.push(row.at(-1)); else ends.push(row[0]); }
     }
   }
   // join one stretch to the next
   const clear = (a, b) => { for (const f of [0.25, 0.4, 0.5, 0.6, 0.75]) { const h = B.at(a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f); if (h && h.h > 6.8) return false; } return true; }, cand = [], used = new Set(links.map(l => l[0].id * 1e5 + l[1].id));
-  for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) { const a = ends[i], b = ends[j], d = Math.hypot(a.x - b.x, a.z - b.z); if (a !== b && d > 9 && d < 62) cand.push([d, a, b]); }
+  const EG = cells(62); ends.forEach((b, j) => { EG.near(b.x, b.z, q => { const d = Math.hypot(q.a.x - b.x, q.a.z - b.z); if (q.a !== b && d > 9 && d < 62) cand.push([d, q.a, b, q.i * 1e6 + j]); return false; }); EG.add({ x: b.x, z: b.z, a: b, i: j }); }); cand.sort((a, b) => a[3] - b[3]);
   cand.sort((a, b) => a[0] - b[0]); for (const [, a, b] of cand) { const k = Math.min(a.id, b.id) * 1e5 + Math.max(a.id, b.id); if (a.n > 2 || b.n > 2 || a.n > 1 && b.n > 1 || used.has(k) || !clear(a, b)) continue; used.add(k); a.n++; b.n++; links.push([a, b]); }
   const live = poles.filter(p => p.n > 0);
   // ---- the poles

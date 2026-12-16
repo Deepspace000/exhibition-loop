@@ -1,7 +1,7 @@
 // The railway lines added to the first model, each with its suburbs, in its own file data/lines/<name>.json (made by tools/make_line.py).
 // Everything is added at the end of the lists of data/scene.json, so the numbers the rest of the program uses for the older roads, buildings and signals stay the same.
-export const LINES = ['doomben', 'toombul', 'airport', 'banyo', 'sandgate', 'geebung', 'carseldine', 'strathpine', 'petrie', 'kallangur', 'mangohill', 'rothwell', 'redcliffe', 'clontarf', 'deception', 'hays', 'brighton', 'bramble', 'milton', 'indro', 'chelmer', 'oxley', 'wacol', 'goodna', 'riverview', 'dinmore', 'booval', 'ipswich'];
-export const LINE_SIZE = 85.8e6;
+export const LINES = ['doomben', 'toombul', 'airport', 'banyo', 'sandgate', 'geebung', 'carseldine', 'strathpine', 'petrie', 'kallangur', 'mangohill', 'rothwell', 'redcliffe', 'clontarf', 'deception', 'hays', 'brighton', 'bramble', 'milton', 'indro', 'chelmer', 'oxley', 'wacol', 'goodna', 'riverview', 'dinmore', 'booval', 'ipswich', 'boggo', 'coorparoo', 'cannonhill', 'hemmant', 'wynnum', 'lota', 'birkdale', 'cleveland'];
+export const LINE_SIZE = 117.7e6;
 
 export async function fetchLines(v = '') {
   const air = LINES.includes('airport') ? fetch('data/airfield.json' + v).then(r => r.ok ? r.json() : null).catch(() => null) : null;

@@ -3,6 +3,10 @@
 # CFG['ROUTES']  for each route: {'after': [tracks past its end]} or {'before': [tracks ahead of its start]}, or a new route {'copy': id, 'after': [...]}; a track is a map id
 import copy
 LEN_ = 146.2; RT = {r['id']: copy.deepcopy(r) for r in S['routes']}; SIG0 = len(S['signals']); SIG = []; BRD = []; MRK = []; STX = {}
+END_ = {n: q for r in S['rails'] for n, q in ((r['n'][0], r['p'][0]), (r['n'][-1], r['p'][-1]))}
+for r in RT.values():      # the ends of the routes at the southern edge of the city take the number of the rail end there
+    for k_ in (0, -1):
+        if r['nid'][k_].endswith('xend'): p_ = r['pts'][k_]; n_ = min(END_, key=lambda n: math.hypot(END_[n][0] - p_[0], END_[n][2] - p_[2])); assert math.hypot(END_[n_][0] - p_[0], END_[n_][2] - p_[2]) < 2, (r['id'], p_, END_[n_]); r['nid'][k_] = str(n_)
 nset = {n for n in loose}
 for r in RT.values():      # the part of the old routes that reached past the old edge gets the new track heights
     nid = r['nid']
@@ -37,12 +41,18 @@ CODE = CFG['STATIONS']
 def chain(ws, start):      # the points of a list of tracks, starting at a point
     ids = [start]
     for w in ws:
+        if w not in ways and not any(r["id"] == w for r in S["rails"]): raise SystemExit(("no such track", w))
         q_ = ways[w]['n'] if w in ways else next(r['n'] for r in S['rails'] if r['id'] == w)
+        if ids[-1] not in q_ and not set(ids) & set(q_): raise SystemExit(('tracks do not meet', w, ids[-1], XY[ids[-1]], [(XY[q_[0]], q_[0]), (XY[q_[-1]], q_[-1])]))
         if ids[-1] not in q_: ids = ids[:max(i for i, n in enumerate(ids) if n in q_) + 1]      # the last track is left at a set of points part of the way along
         n = ways[w]['n'] if w in ways else next(r['n'] for r in S['rails'] if r['id'] == w); e = ids[-1]
         if e in (n[0], n[-1]): n = n if n[0] == e else n[::-1]
         else: k = n.index(e); n = n[k:] if w not in CFG.get('BACK', ()) else n[:k + 1][::-1]
         ids += n[1:]
+    k = 1
+    while k < len(ids) - 1:      # the map has a point out of order where two tracks meet: no going there and back
+        if ids[k - 1] == ids[k + 1]: print('there and back taken out at', [round(v) for v in XY[ids[k]]]); del ids[k:k + 2]; k = max(1, k - 1)
+        else: k += 1
     return ids
 def trim(ids, q):      # only the first stretch of a siding is used: hold = (name, code, metres of the last track kept, where the front of the train stops, from the start of the route piece for up trains, from the points for down trains)
     if not q.get('hold'): return ids
@@ -108,6 +118,8 @@ SIGN = collections.Counter(); XYN = {e['id']: gx(e) for e in RE if e['type'] == 
 for rid, q in CFG['ROUTES'].items():
     base = RT[q.get('copy', rid)] if q.get('copy', rid) in RT else None; up = bool(q.get('before')) or q.get('up', False)
     if q.get('copy'): base = copy.deepcopy(BASE0[q['copy']])
+    if q.get('at'):      # only the part of the copied route on this side of a place
+        k_ = min((i for i, n in enumerate(base['nid']) if n.isdigit()), key=lambda i: math.hypot(base['pts'][i][0] - q['at'][0], base['pts'][i][2] - q['at'][1])); base = cut(base, k_, base['dir'] == 'Down'); base = dict(base, stops=[q_ for q_ in base['stops'] if base['dir'] == 'Down' or q_['d0'] >= 0 and q_['d'] > 250])
     elif 'BASE0' not in globals(): BASE0 = {k: copy.deepcopy(v) for k, v in RT.items()}
     if q.get('after'): ids_ = trim(chain(q['after'], int(base['nid'][-1])), q); r = join(base, piece(ids_, rid, False, q['stops'], base, q.get('hold'), base['pts'][-16:]), base)
     else: ids_ = trim(chain(q['before'], int(base['nid'][0])), q)[::-1]; r = join(piece(ids_, rid, True, q['stops'], None, q.get('hold'), base['pts'][:16]), base, base)

@@ -25,8 +25,8 @@ export function buildLampLight(list, bounds) {
     for (let pz = Math.max(0, Math.floor((j0 - 1) / PG)); pz <= Math.min(nz - 1, Math.floor((j1 + 1) / PG)); pz++) for (let px = Math.max(0, Math.floor((i0 - 1) / PG)); px <= Math.min(nx - 1, Math.floor((i1 + 1) / PG)); px++) {      // each page has one place more on every side, so light runs on across its edge
       const x0 = px * PG - 1, z0 = pz * PG - 1, key = pz * nx + px; let p = pages.get(key);
       for (let j = Math.max(j0, z0); j <= Math.min(j1, z0 + Q - 1); j++) for (let i = Math.max(i0, x0); i <= Math.min(i1, x0 + Q - 1); i++) {
-        const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cz) * C; if (d > R) continue; if (!p) { pages.set(key, p = { F: new Float32Array(Q * Q * 3), G: new Float32Array(Q * Q), near: new Float32Array(Q * Q).fill(1e9) }); }
-        const k = (j - z0) * Q + i - x0, e = (l.p || 1) * Math.pow(1 + d * d / (H * H), -1.5) * (1 - d / R); p.F[k * 3] += l.c[0] * e; p.F[k * 3 + 1] += l.c[1] * e; p.F[k * 3 + 2] += l.c[2] * e; if (d < p.near[k]) { p.near[k] = d; p.G[k] = l.y; }
+        const ex = (i + 0.5 - cx) * C, ez = (j + 0.5 - cz) * C, d2 = ex * ex + ez * ez; if (d2 > R * R) continue; const d = Math.sqrt(d2), v = 1 + d2 / (H * H); if (!p) { pages.set(key, p = { F: new Float32Array(Q * Q * 3), G: new Float32Array(Q * Q), near: new Float32Array(Q * Q).fill(1e9) }); }
+        const k = (j - z0) * Q + i - x0, e = (l.p || 1) * 1 / (v * Math.sqrt(v)) * (1 - d / R); p.F[k * 3] += l.c[0] * e; p.F[k * 3 + 1] += l.c[1] * e; p.F[k * 3 + 2] += l.c[2] * e; if (d < p.near[k]) { p.near[k] = d; p.G[k] = l.y; }
       }
     }
   }

@@ -5,7 +5,7 @@ import { clamp } from './tipkit.js';
 const CONC = 0xc9c5b9, BEAM = 0x9a968c, DARK = 0x6f6c64, STEEL = 0x8d969a;
 
 export function overpass(c, i, w) {
-  const { K, F, line, up, yawOf, free, bed, fine, railAt, roadUnder, signs, trackIn } = c, l = line(i), hw = w / 2 + 0.3, n = Math.max(2, Math.round((w - 1) / 2.3)), gap = (w - 1.4) / (n - 1 || 1);
+  const { K, F, line, up, yawOf, free, bed, fine, railAt, roadUnder, signs, trackIn, twin } = c, l = line(i), hw = w / 2 + 0.3, n = Math.max(2, Math.round((w - 1) / 2.3)), gap = (w - 1.4) / (n - 1 || 1);
   // the slab, and girders under it wherever the deck is clear of the ground
   K.sweep(l, 0, l.L, (d, q) => { const D = up(q) < 2 ? Math.max(0.5, up(q) + 0.9) : 0.42; return [[hw, -0.06], [hw, -0.5], [hw - 0.35, -D], [-hw + 0.35, -D], [-hw, -0.5], [-hw, -0.06]]; }, 5, [CONC, 0xb0aca0, DARK, 0xb0aca0, CONC, 0x8a867c], (d, q) => up(q) < 0.15);
   const runs = []; let r0 = null; for (let d = 0; d <= l.L + 1.9; d += 2) { const ok = d <= l.L && up(l.at(d)) >= 2; if (ok && r0 === null) r0 = d; if (!ok && r0 !== null) { if (d - 2 - r0 > 5) runs.push([r0, Math.min(l.L, d - 2)]); r0 = null; } }
@@ -27,7 +27,7 @@ export function overpass(c, i, w) {
   // mesh screens above the tracks
   let s0 = null; for (let d = 0; d <= l.L + 1.4; d += 1.5) {
     const q = l.at(Math.min(d, l.L)), on = d <= l.L && railAt(q.x, q.z, q.y, w / 2 + 3); if (on && s0 === null) s0 = d;
-    if (!on && s0 !== null) { const a = Math.max(0, s0 - 4), b = Math.min(l.L, d + 3); s0 = null; for (const s of [-1, 1]) { const o = (hw + 0.2) * s; for (const h of fine ? [1.5, 1.95, 2.4, 2.85] : [2.85]) F.sweep(l, a, b, () => { const P = [[o + 0.03, h], [o + 0.03, h - 0.06], [o - 0.03, h - 0.06], [o - 0.03, h]]; return s > 0 ? P : P.reverse(); }, 6, STEEL); for (let e = a; e <= b; e += fine ? 0.75 : 3) { const p = l.at(e), big = Math.round((e - a) / 0.75) % 4 === 0; F.box(p.x + p.nx * o, p.y + 0.45, p.z + p.nz * o, big ? 0.1 : 0.03, 2.4, big ? 0.1 : 0.03, yawOf(p), STEEL); } } }
+    if (!on && s0 !== null) { const a = Math.max(0, s0 - 4), b = Math.min(l.L, d + 3); s0 = null; for (const s of [-1, 1]) { const o = (hw + 0.2) * s; if (twin(i, l, (a + b) / 2, hw * s)) continue; for (const h of fine ? [1.5, 1.95, 2.4, 2.85] : [2.85]) F.sweep(l, a, b, () => { const P = [[o + 0.03, h], [o + 0.03, h - 0.06], [o - 0.03, h - 0.06], [o - 0.03, h]]; return s > 0 ? P : P.reverse(); }, 6, STEEL); for (let e = a; e <= b; e += fine ? 0.75 : 3) { const p = l.at(e), big = Math.round((e - a) / 0.75) % 4 === 0; F.box(p.x + p.nx * o, p.y + 0.45, p.z + p.nz * o, big ? 0.1 : 0.03, 2.4, big ? 0.1 : 0.03, yawOf(p), STEEL); } } }
   }
   // a clearance sign where a road passes below
   let last = -99; for (let d = 2; d < l.L - 2; d += 2) { const q = l.at(d); if (d - last < 14) continue; const u = roadUnder(q.x, q.z, -1, true); if (!u || u.y > q.y - 4.6 || u.y < q.y - 11) continue; const cl = q.y - 1.25 - u.y; last = d; for (const s of [-1, 1]) signs.push([q.x + q.nx * (hw + 0.36) * s, q.y - 0.62, q.z + q.nz * (hw + 0.36) * s, Math.atan2(q.nx * s, q.nz * s), cl]); }

@@ -59,11 +59,11 @@ const wallKey = (i, a, q) => `${i}|${a[0]},${a[1]}|${q[0]},${q[1]}`;
 function sharedWalls(S) {
   if (S._shared) return S._shared; const fix = S._shared = new Map(), G = new Map(), E = [], C = 8;
   S.buildings.forEach((b, i) => { let p = b.p; if (p.length < 3) return; if (p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p = p.slice(0, -1); let A = 0; for (let k = 0; k < p.length; k++) { const q = p[(k + 1) % p.length]; A += p[k][0] * q[1] - q[0] * p[k][1]; } if (A < 0) p = p.slice().reverse();
-    for (let k = 0; k < p.length; k++) { const a = p[k], q = p[(k + 1) % p.length], L = Math.hypot(q[0] - a[0], q[1] - a[1]); if (L < 1) continue; const e = { i, a, q, L, tx: (q[0] - a[0]) / L, tz: (q[1] - a[1]) / L }; E.push(e); let last = ''; for (let s = 0; s <= L; s += 4) { const key = Math.floor((a[0] + e.tx * s) / C) + ',' + Math.floor((a[1] + e.tz * s) / C); if (key === last) continue; last = key; let g = G.get(key); if (!g) G.set(key, g = []); g.push(e); } } });
+    for (let k = 0; k < p.length; k++) { const a = p[k], q = p[(k + 1) % p.length], L = Math.hypot(q[0] - a[0], q[1] - a[1]); if (L < 1) continue; const e = { i, a, q, L, tx: (q[0] - a[0]) / L, tz: (q[1] - a[1]) / L }; E.push(e); let last = NaN; for (let s = 0; s <= L; s += 4) { const key = Math.floor((a[0] + e.tx * s) / C) * 100003 + Math.floor((a[1] + e.tz * s) / C); if (key === last) continue; last = key; let g = G.get(key); if (!g) G.set(key, g = []); g.push(e); } } });
   const top = b => b.p.reduce((s, q) => s + hAt(q[0], q[1]), 0) / b.p.length + b.h;
-  for (const e of E) { const b = S.buildings[e.i], mx = (e.a[0] + e.q[0]) / 2, mz = (e.a[1] + e.q[1]) / 2, ci = Math.floor(mx / C), cj = Math.floor(mz / C); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const g of G.get((ci + i) + ',' + (cj + j)) || []) {
+  for (const e of E) { const b = S.buildings[e.i], mx = (e.a[0] + e.q[0]) / 2, mz = (e.a[1] + e.q[1]) / 2, ci = Math.floor(mx / C), cj = Math.floor(mz / C); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = G.get((ci + i) * 100003 + cj + j); if (l) for (const g of l) {
     if (g.i === e.i || e.tx * g.tx + e.tz * g.tz < 0.999 || Math.abs((mz - g.a[1]) * g.tx - (mx - g.a[0]) * g.tz) > 0.12) continue; const o = S.buildings[g.i]; if (o.h > b.h || o.h === b.h && g.i > e.i) continue;
-    const f = q => (q[0] - g.a[0]) * g.tx + (q[1] - g.a[1]) * g.tz, s0 = f(e.a), s1 = f(e.q); if (s1 < 0.3 || s0 > g.L - 0.3) continue; fix.set(wallKey(e.i, e.a, e.q), s0 > -0.4 && s1 < g.L + 0.4 ? { up: top(o) } : { out: 0.12 }); } }
+    const f = q => (q[0] - g.a[0]) * g.tx + (q[1] - g.a[1]) * g.tz, s0 = f(e.a), s1 = f(e.q); if (s1 < 0.3 || s0 > g.L - 0.3) continue; fix.set(wallKey(e.i, e.a, e.q), s0 > -0.4 && s1 < g.L + 0.4 ? { up: top(o) } : { out: 0.12 }); } } }
   return fix;
 }
 export function buildBuildings(scene, S) {

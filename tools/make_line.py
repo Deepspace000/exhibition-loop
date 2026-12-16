@@ -12,7 +12,7 @@ from shapely.prepared import prep
 from shapely.strtree import STRtree
 HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, '..', 'data'); NAME = sys.argv[1]
 CFG = {}; exec(open(os.path.join(HERE, 'lines', NAME + '.py'), encoding='utf8').read(), CFG); SRC = os.path.join(D, CFG['FOLDER'])
-S = json.load(open(os.path.join(D, 'scene.json'), encoding='utf8')); M = S['meta']; CELL = CFG.get('CELL', 5); Q = round(CELL / 1.25); PREV = []
+S = json.load(open(os.path.join(D, 'linesrc', '_scene.json'), encoding='utf8')); M = S['meta']; CELL = CFG.get('CELL', 5); Q = round(CELL / 1.25); PREV = []
 for n_ in CFG.get('ON', []):      # the sections built before this one, joined the same way as src/lines.js does
     L_ = json.load(open(os.path.join(D, 'linesrc', n_ + '.json'), encoding='utf8')); PREV.append(L_); assert L_['base'] == dict(roads=len(S['roads']), signals=len(S['signals']), buildings=len(S['buildings'])), 'rebuild ' + n_
     for r in S['rails']:
@@ -85,7 +85,8 @@ if PREV:      # tracks the last section cut off at its edge go on here under the
         for side in (0, -1):
             n = r['n'][side]
             if r['id'] not in full_ or n < 8900000000000 and n in (full_[r['id']][0], full_[r['id']][-1]) or not PG.buffer(6).contains(Point(XY[n])): continue
-            f_ = full_[r['id']]; f_ = f_ if side == -1 else f_[::-1]; k_ = f_.index(n if n < 8900000000000 else r['n'][-2 if side == -1 else 1]); rest = [n] + f_[k_ + 1:]
+            f_ = full_[r['id']]; sh_ = [f_.index(m) for m in r['n'] if m in f_]; f_ = f_ if len(sh_) < 2 or sh_[0] < sh_[-1] else f_[::-1]; f_ = f_ if side == -1 else f_[::-1];      # the map may run the track the other way by now
+            k_ = f_.index(next(m for m in (r['n'][::-1] if side == -1 else r['n']) if m in f_)); rest = [n] + f_[k_ + 1:]
             for e in RE:
                 if e['type'] == 'way' and e['id'] == r['id']:
                     for a_, q_ in zip(e['nodes'], e['geometry']): XY.setdefault(a_, gx(q_))
@@ -121,7 +122,7 @@ for n in range(N):
     for x in range(len(adj[n])):
         for k in range(x + 1, len(adj[n])):
             a, la = adj[n][x]; b, lb = adj[n][k]
-            if ((P[a] - P[n]) / la) @ ((P[b] - P[n]) / lb) < -.9: term([a, n, b], [1 / la, -1 / la - 1 / lb, 1 / lb], 260 * EVEN)      # EVEN: how strongly the track is kept to long, even grades instead of following each rise of the ground
+            if (P[a] - P[n]) @ (P[b] - P[n]) < -.9 * max(.1, math.dist(P[a], P[n]) * math.dist(P[b], P[n])): term([a, n, b], [1 / la, -1 / la - 1 / lb, 1 / lb], 260 * EVEN)      # EVEN: how strongly the track is kept to long, even grades instead of following each rise of the ground
 for a, b in cKDTree(P).query_pairs(8): term([a, b], [1, -1], .02)
 y = spsolve(coo_matrix((V + list(w_ + 1e-7), (I + list(range(N)), J + list(range(N)))), shape=(N, N)).tocsc(), w_ * tgt); Y = {n: float(y[i]) for n, i in ix.items()}
 print('rails', len(ways), 'points', N, 'rail above ground', np.percentile((y - g0)[~fixed], [0, 5, 50, 95, 100]).round(2), 'steepest %', round(max(abs(y[a] - y[b]) / l * 100 for a in adj for b, l in adj[a] if l > 8), 2))
@@ -165,8 +166,8 @@ out['railnodes'] = [dict(id=n, r=t['railway'], x=r2(XY[n][0]), z=r2(XY[n][1]), y
 rt = cKDTree(P)
 for e in RE:
     t = e.get('tags', {})
-    if e['type'] == 'node' and t.get('railway') == 'station' and t.get('name') in CFG['STATIONS']:
-        x, z = gx(e); out['railnodes'].append(dict(id=e['id'], r='station', x=r2(x), z=r2(z), y=r2(y[rt.query((x, z))[1]]), name=t['name'], ref='', t={}))
+    if e['type'] == 'node' and t.get('railway') == 'station' and {'North Wynnum': 'Wynnum North'}.get(t.get('name'), t.get('name')) in CFG['STATIONS']:
+        x, z = gx(e); out['railnodes'].append(dict(id=e['id'], r='station', x=r2(x), z=r2(z), y=r2(y[rt.query((x, z))[1]]), name={'North Wynnum': 'Wynnum North'}.get(t['name'], t['name']), ref='', t={}))
 out['platforms'] = []; PL = {}
 for e in RE:
     t = e.get('tags', {})
@@ -174,6 +175,13 @@ for e in RE:
     p = [gx(q) for q in e['geometry']]; cx, cz = np.mean(p, 0)
     if not pn.contains(Point(cx, cz)): continue
     st = min(CFG['STATIONS'], key=lambda s: min(math.hypot(q['x'] - cx, q['z'] - cz) for q in out['railnodes'] if q['r'] == 'station' and q['name'] == s)); ref = CFG.get('REF', {}).get(e['id'], t.get('ref', ''))
+    if e['nodes'][0] != e['nodes'][-1]:      # only the edge is in the map: the platform is drawn beside its track, as wide as there is room
+        pl_ = LineString(p); m_ = max(2, round(pl_.length / 8)); TL_ = [LineString([XY[n] for n in w['n']]) for w in list(ways.values()) + [r for r in S['rails'] if r['id'] in EDGE] if len(w['n']) > 1]; near, dirs = [], []
+        for k in range(m_ + 1):
+            q = pl_.interpolate(k / m_, normalized=True); l = min(TL_, key=lambda l: l.distance(q)); c = l.interpolate(l.project(q)); g_ = math.dist((c.x, c.y), (q.x, q.y)); u = ((q.x - c.x) / g_, (q.y - c.y) / g_); near.append((c.x + u[0] * 1.62, c.y + u[1] * 1.62)); dirs.append(u)
+        wide = CFG.get('WIDE', 4.5)
+        while wide > 1.4 and any(l.distance(Point(a[0] + u[0] * wide, a[1] + u[1] * wide)) < 1.7 for a, u in zip(near, dirs) for l in TL_): wide -= .2
+        p = near + [(a[0] + u[0] * wide, a[1] + u[1] * wide) for a, u in zip(near, dirs)][::-1] + near[:1]; print('platform beside its track', st, ref, 'length', round(pl_.length), 'width', round(wide, 1))
     out['platforms'].append(dict(ref=ref, name=f'{st} station, platform {ref}', layer=0, y=r2(np.median([y[rt.query(q)[1]] for q in p])), p=[[r2(a), r2(b)] for a, b in p])); PL[st, ref] = p
 for st, (ra, ta), (rb, tb), p0, p1 in CFG.get('ISLANDS', []):      # island platforms drawn from the tracks on both sides
     side = []

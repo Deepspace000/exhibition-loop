@@ -3,15 +3,15 @@ import * as THREE from 'three';
 import { hAt, resample, roadLine, rng } from './world.js';
 import { Kit } from './tipkit.js';
 import { slim } from './device.js';
-const OK = /^(residential|unclassified|tertiary|secondary|primary|living_street)$/, C = 24; let PLAN = [], G = new Map(); const key = (x, z) => Math.floor(x / C) + ',' + Math.floor(z / C);
+const OK = /^(residential|unclassified|tertiary|secondary|primary|living_street)$/, C = 24; let PLAN = [], G = new Map(); const key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);
 const put = (M, k, v) => { let l = M.get(k); if (!l) M.set(k, l = []); l.push(v); };
 // is this place on a street island (or within pad of one)?
-export const onIsland = (x, z, pad = 0) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of G.get((Math.floor(x / C) + i) + ',' + (Math.floor(z / C) + j)) || []) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + pad) return true; return false; };
+export const onIsland = (x, z, pad = 0) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of G.get((Math.floor(x / C) + i) * 100003 + (Math.floor(z / C) + j)) || []) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + pad) return true; return false; };
 export function prepIslands(S) {
   PLAN = []; G = new Map(); const E = new Map(), A = new Map(), L = [];
   S.roads.forEach((r, ri) => { if (r.br || r.tn || r.layer || !OK.test(r.k)) return; const p = resample(r.p, 2), n = p.length, pair = r.ow && r.n && r.w > 4; if (n < 2) return;
     const P = p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [q[0], q[1], (b[0] - a[0]) / l, (b[1] - a[1]) / l, r, ri]; }); for (const q of P) { put(A, key(q[0], q[1]), q); if (pair) put(E, key(q[0], q[1]), q); } if (pair) L.push([r, ri, p, P]); });
-  const round = (M, x, z, f) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of M.get((Math.floor(x / C) + i) + ',' + (Math.floor(z / C) + j)) || []) f(q); };
+  const round = (M, x, z, f) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of M.get((Math.floor(x / C) + i) * 100003 + (Math.floor(z / C) + j)) || []) f(q); };
   for (const [r, ri, p, P] of L) {
     const hw = r.w / 2; let run = []; const end = () => { if (run.length > 4) PLAN.push({ r, ri, p, run }); run = []; };
     P.forEach((q, i) => {      // traffic keeps left, so the other half of the street is on the right

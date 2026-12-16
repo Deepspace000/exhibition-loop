@@ -17,6 +17,7 @@ import { prepMarks } from './localmarks.js';
 import { prepBay } from './bayside.js';
 import { prepNorth } from './northside.js';
 import { prepIpswich } from './ipswich.js';
+import { prepEast } from './eastside.js';
 import { prepPeninsula } from './peninsula.js'; import { prepIslands } from './islands.js'; import { WIDTHS } from './streetwidths.js'; import { prepHospital } from './hospital.js'; import { prepHarbour } from './harbour.js'; import { prepSeaside, groundSeaside } from './seaside.js'; import { prepCBD } from './cbd.js';
 import { prepTerminals } from './terminals.js';
 import { prepSouth } from './southbris.js';
@@ -28,13 +29,18 @@ export { buildingUniforms };
 export const W = { meta: null, H: null, H0: null, more: [] };      // the ground of the first model, and of each line added to it ({ meta, H, H0 })
 export const grounds = () => [W, ...W.more];
 
-function decodeGrid(b64) {
+function decodeGrid(b64, k = 10) {
   const bin = atob(b64), n = bin.length / 2, a = new Float32Array(n);
-  for (let i = 0; i < n; i++) { let v = bin.charCodeAt(i * 2) | (bin.charCodeAt(i * 2 + 1) << 8); if (v > 32767) v -= 65536; a[i] = v / 10; }
+  for (let i = 0; i < n; i++) { let v = bin.charCodeAt(i * 2) | (bin.charCodeAt(i * 2 + 1) << 8); if (v > 32767) v -= 65536; a[i] = v / k; }
   return a;
 }
+let MORE = null, MORE_N = -1; const NONE = [];      // which added sections of the map lie over each 250 m square
+function moreAt(x, z) {
+  if (MORE_N !== W.more.length) { MORE = new Map(); MORE_N = W.more.length; for (const g of W.more) { const q = g.meta; for (let i = Math.floor(q.xmin / 250); i <= Math.floor(q.xmax / 250); i++) for (let j = Math.floor(q.zmin / 250); j <= Math.floor(q.zmax / 250); j++) { const k = i * 100003 + j, l = MORE.get(k); if (l) l.push(g); else MORE.set(k, [g]); } } }
+  return MORE.get(Math.floor(x / 250) * 100003 + Math.floor(z / 250)) || NONE;
+}
 function sampleGrid(key, x, z) {
-  let m = W.meta, G = W[key]; if (z < m.zmin || x < m.xmin || x > m.xmax) for (const g of W.more) { const q = g.meta; if (x >= q.xmin && x <= q.xmax && z >= q.zmin && z <= q.zmax) { const own = !g.own || g.own[Math.min(q.nz - 1, (z - q.zmin) / q.cell | 0) * q.nx + Math.min(q.nx - 1, (x - q.xmin) / q.cell | 0)]; if (own || m === W.meta) { m = q; G = g[key]; } if (own) break; } }
+  let m = W.meta, G = W[key]; if (z < m.zmin || x < m.xmin || x > m.xmax || z > m.zmax) for (const g of moreAt(x, z)) { const q = g.meta; if (x >= q.xmin && x <= q.xmax && z >= q.zmin && z <= q.zmax) { const own = !g.own || g.own[Math.min(q.nz - 1, (z - q.zmin) / q.cell | 0) * q.nx + Math.min(q.nx - 1, (x - q.xmin) / q.cell | 0)]; if (own || m === W.meta) { m = q; G = g[key]; } if (own) break; } }
   let fx = (x - m.xmin) / m.cell, fz = (z - m.zmin) / m.cell;
   fx = Math.min(Math.max(fx, 0), m.nx - 1.001); fz = Math.min(Math.max(fz, 0), m.nz - 1.001);
   const i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, o = j * m.nx + i;
@@ -59,10 +65,33 @@ function inPoly(p, x, z) {
 export function crossRow(p, z) { const X = []; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z)) X.push((p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]); return X.sort((a, b) => a - b); }
 
 // the edge of the model: the outline of the city and every line joined to it (meta.outline)
+let RIM = null, RIMOF = null;      // the pieces of the outline: by 100 m row, and by 100 m square for the distance to the edge
+function rimOf(T) {
+  if (RIMOF === T) return RIM; const row = new Map(), sq = new Map(), add = (m, k, e) => { const l = m.get(k); if (l) l.push(e); else m.set(k, [e]); };
+  for (let i = 0, j = T.length - 1; i < T.length; j = i++) { const a = T[j], b = T[i], e = [a[0], a[1], b[0], b[1]], f = v => Math.floor(v / 100), x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), z0 = Math.min(a[1], b[1]), z1 = Math.max(a[1], b[1]);
+    for (let k = f(z0); k <= f(z1); k++) add(row, k, e); for (let p = f(x0 - 100); p <= f(x1 + 100); p++) for (let q = f(z0 - 100); q <= f(z1 + 100); q++) add(sq, p * 100003 + q, e); }
+  RIMOF = T; return RIM = { row, sq };
+}
 export function inMap(x, z, pad = 0) {
-  const m = W.meta, T = m.outline; if (x > m.xmin + pad && x < m.xmax - pad && z > m.zmin + pad && z < m.edge - pad) return true; if (!inPoly(T, x, z)) return false;
+  const m = W.meta, T = m.outline; if (x > m.xmin + pad && x < m.xmax - pad && z > m.zmin + pad && z < m.edge - pad) return true;
+  const R = rimOf(T); let c = false; for (const e of R.row.get(Math.floor(z / 100)) || NONE) if ((e[3] > z) !== (e[1] > z) && x < (e[0] - e[2]) * (z - e[3]) / (e[1] - e[3]) + e[2]) c = !c; if (!c) return false;
+  if (pad && pad <= 100) { for (const [ax, az, bx, bz] of R.sq.get(Math.floor(x / 100) * 100003 + Math.floor(z / 100)) || NONE) { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), ex = ax + dx * t - x, ez = az + dz * t - z; if (ex * ex + ez * ez < pad * pad) return false; } return true; }
   if (pad) for (let i = 0, j = T.length - 1; i < T.length; j = i++) { const a = T[j], dx = T[i][0] - a[0], dz = T[i][1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < pad) return false; }
   return true;
+}
+// is this shape near this section of the map? (so a section's picture is not painted with the shapes of all the others)
+const BOXES = new WeakMap();
+export function nearMap(m, pad = 60) {
+  return (p, small) => { if (small) { const q = p[0]; return q && q[0] > m.xmin - 300 && q[0] < m.xmax + 300 && q[1] > m.zmin - 300 && q[1] < m.zmax + 300; }
+    let b = BOXES.get(p); if (!b) { b = [1e9, -1e9, 1e9, -1e9]; for (const q of p) { const x = q.x ?? q[0], z = q.z ?? q[1]; if (x < b[0]) b[0] = x; if (x > b[1]) b[1] = x; if (z < b[2]) b[2] = z; if (z > b[3]) b[3] = z; } BOXES.set(p, b); } return b[1] > m.xmin - pad && b[0] < m.xmax + pad && b[3] > m.zmin - pad && b[2] < m.zmax + pad; };
+}
+// the box round a shape [x0, x1, z0, z1], remembered; and the buildings whose first corner lies within r metres of a place, in the order of the list
+export function boxOf(p) { let b = BOXES.get(p); if (!b) { b = [1e9, -1e9, 1e9, -1e9]; for (const q of p) { const x = q.x ?? q[0], z = q.z ?? q[1]; if (x < b[0]) b[0] = x; if (x > b[1]) b[1] = x; if (z < b[2]) b[2] = z; if (z > b[3]) b[3] = z; } BOXES.set(p, b); } return b; }
+let BN = null, BNOF = null, BNL = 0;
+export function buildingsNear(S, x, z, r) {
+  if (BNOF !== S.buildings || BNL !== S.buildings.length) { BN = new Map(); BNOF = S.buildings; BNL = BNOF.length; BNOF.forEach((b, i) => { const k = Math.floor(b.p[0][0] / 200) * 100003 + Math.floor(b.p[0][1] / 200), l = BN.get(k); if (l) l.push(i); else BN.set(k, [i]); }); }
+  const o = []; for (let i = Math.floor((x - r - 20) / 200); i <= Math.floor((x + r + 20) / 200); i++) for (let j = Math.floor((z - r - 20) / 200); j <= Math.floor((z + r + 20) / 200); j++) { const l = BN.get(i * 100003 + j); if (l) for (const q of l) o.push(q); }
+  return o.sort((a, b) => a - b).map(i => S.buildings[i]);
 }
 // paints everything outside an added line's ground (for the maps of where things may stand)
 export function outside(m, g, X, Z) { if (!m.poly) return; g.beginPath(); for (const [x, z] of [[m.xmin - 50, m.zmin - 50], [m.xmax + 50, m.zmin - 50], [m.xmax + 50, m.zmax + 50], [m.xmin - 50, m.zmax + 50]]) g.lineTo(X(x), Z(z)); g.closePath(); m.poly.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[1])) : g.moveTo(X(q[0]), Z(q[1]))); g.closePath(); g.fill('evenodd'); }
@@ -202,7 +231,10 @@ export function groundMaterial(m, map, glow, rail) {
         float rm = texture2D(uRail, vMapUv).r + (d4.b - 0.5) * 0.5 + (d3.r - 0.5) * 0.25, rk = smoothstep(0.34, 0.56, rm);
         if (rk > 0.001) { vec3 y1 = texture2D(uYard, wp / 5.0).rgb, y2 = texture2D(uYard, wp.yx / 13.7 + 0.31).rgb; float wd = smoothstep(0.5, 0.64, d2.b * 0.55 + d4.b * 0.45 + (d1.r - 0.5) * 0.28) * smoothstep(1.1, 0.62, rm);
           vec3 yard = y1 * vec3(1.42, 1.36, 1.28) * (0.62 + 1.7 * y2.g) * (0.78 + 0.44 * d2.b); yard = mix(yard, vec3(0.085, 0.125, 0.035) * (0.5 + d1.r), wd * 0.85);
-          diffuseColor.rgb = mix(diffuseColor.rgb, yard, rk); } }`);
+          diffuseColor.rgb = mix(diffuseColor.rgb, yard, rk); }
+        float bank = smoothstep(0.86, 0.72, normalize(vGN).y + (d4.b - 0.5) * 0.1);      // a steep bank is grass and earth, whatever is painted above or below it
+        if (bank > 0.001) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.085, 0.125, 0.035) * (0.5 + d1.r), vec3(0.2, 0.16, 0.115) * (0.5 + d3.r), smoothstep(0.35, 0.7, d2.b * 0.5 + d4.b * 0.5 + rk * 0.35)), bank); }`);
+    sh.fragmentShader = 'varying vec3 vGN;\n' + sh.fragmentShader; sh.vertexShader = 'varying vec3 vGN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGN = normal;');
   };
   mat.emissiveMap = glow; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0; return mat;
 }
@@ -273,8 +305,8 @@ export const KERB = {
 const BIG = new Set(['primary', 'secondary', 'trunk']), SMALL = new Set(['residential', 'unclassified', 'living_street', 'tertiary']);
 let denseGrid = null;
 export function isDense(S, x, z) {       // true in built-up blocks (tall buildings nearby)
-  if (!denseGrid) { denseGrid = new Map(); for (const b of S.buildings) if (b.h >= 17) { const q = b.p[0], k = Math.floor(q[0] / 60) + ',' + Math.floor(q[1] / 60); denseGrid.set(k, (denseGrid.get(k) || 0) + 1); } }
-  let n = 0; const gx = Math.floor(x / 60), gz = Math.floor(z / 60); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += denseGrid.get((gx + i) + ',' + (gz + j)) || 0;
+  if (!denseGrid) { denseGrid = new Map(); for (const b of S.buildings) if (b.h >= 17) { const q = b.p[0], k = Math.floor(q[0] / 60) * 100003 + Math.floor(q[1] / 60); denseGrid.set(k, (denseGrid.get(k) || 0) + 1); } }
+  let n = 0; const gx = Math.floor(x / 60), gz = Math.floor(z / 60); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += denseGrid.get((gx + i) * 100003 + (gz + j)) || 0;
   return n >= 3;
 }
 export function kerbOf(r, S) {           // which kerbside layout a road gets, or null
@@ -295,10 +327,10 @@ export function onCarriageway(S, x, z, pad = 0, skip = -1) {
     S.roads.forEach((o, oi) => {
       if (o.br || o.layer || WALK.has(o.k)) return; const st = kerbOf(o, S), hw = o.w / 2 + (st ? KERB[st].park : 0);
       for (let i = 0; i < o.p.length - 1; i++) { const a = o.p[i], b = o.p[i + 1], sg = [a[0], a[1], b[0], b[1], hw, oi];
-        for (let gx = Math.floor(Math.min(a[0], b[0]) / C) - 1; gx <= Math.floor(Math.max(a[0], b[0]) / C) + 1; gx++) for (let gz = Math.floor(Math.min(a[1], b[1]) / C) - 1; gz <= Math.floor(Math.max(a[1], b[1]) / C) + 1; gz++) { const k = gx + ',' + gz; let l = roadGrid.get(k); if (!l) roadGrid.set(k, l = []); l.push(sg); } }
+        for (let gx = Math.floor(Math.min(a[0], b[0]) / C) - 1; gx <= Math.floor(Math.max(a[0], b[0]) / C) + 1; gx++) for (let gz = Math.floor(Math.min(a[1], b[1]) / C) - 1; gz <= Math.floor(Math.max(a[1], b[1]) / C) + 1; gz++) { const k = gx * 100003 + gz; let l = roadGrid.get(k); if (!l) roadGrid.set(k, l = []); l.push(sg); } }
     });
   }
-  for (const g of roadGrid.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || []) {
+  for (const g of roadGrid.get(Math.floor(x / C) * 100003 + Math.floor(z / C)) || []) {
     if (g[5] === skip) continue; const dx = g[2] - g[0], dz = g[3] - g[1], t = Math.max(0, Math.min(1, ((x - g[0]) * dx + (z - g[1]) * dz) / (dx * dx + dz * dz || 1)));
     if (Math.hypot(g[0] + dx * t - x, g[1] + dz * t - z) < g[4] + pad) return true;
   }
@@ -354,12 +386,12 @@ function buildRoads(scene, S) {
       let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
       if (i) d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (!foot) gap = junctionGap(r, d);
       // a street lies on the ground at both of its edges, so it tilts with a slope and meets the kerb and the footpath on either side. Where the ground between the edges bulges, both edges go up by the same amount.
-      let up = 0; if (!r.tn && !r.br) { const px = pts[i][0], pz = pts[i][1], eA = hAt(px + tz * hw, pz - tx * hw), eB = hAt(px - tz * hw, pz + tx * hw); for (const f of [0.25, 0.5, 0.75]) up = Math.max(up, hAt(px - tz * hw * (2 * f - 1), pz + tx * hw * (2 * f - 1)) - (eB * f + eA * (1 - f))); }
+      let up = 0; if (!r.tn && !r.br && !YL) { const px = pts[i][0], pz = pts[i][1], eA = hAt(px + tz * hw, pz - tx * hw), eB = hAt(px - tz * hw, pz + tx * hw); for (const f of [0.25, 0.5, 0.75]) up = Math.max(up, hAt(px - tz * hw * (2 * f - 1), pz + tx * hw * (2 * f - 1)) - (eB * f + eA * (1 - f))); }
       for (const s of [-1, 1]) {
         const x = pts[i][0] - tz * hw * s, z = pts[i][1] + tx * hw * s;
         let y;
         if (r.tn) y = YL[i] + 0.4; else if (r.br) { y = Math.max(YL[i], r.hy || r.vy ? hAt(pts[i][0], pts[i][1]) : hAt(x, z)) + 0.5; }
-        else y = Math.max(hAt(x, z) + up, YL ? YL[i] : -99) + lift;
+        else { y = Math.max(hAt(x, z) + up, YL ? YL[i] : -99) + lift; if (r.low) for (const q of r.low) if (Math.abs(d - q[0]) < q[1]) { y -= 0.05; break; } }      // a side street's end lies just under the main street, so the main street's stripes run on
         grp.push(x, y, z, 0, 1, 0, s < 0 ? 0 : 1, d / 12); if (!foot) grp.ex.push(hw, code, gap, hw * s, d);
         if (!r.br && !r.tn && (YL || !PATH.has(r.k))) sk[s < 0 ? 0 : 1].push([x, y, z, hAt(x, z), tz * -s, tx * s]);
       }
@@ -383,8 +415,12 @@ function buildRoads(scene, S) {
   };
   if (!ROADMATS) { const o = { roughness: .93, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: new THREE.Color(1, 0.7, 0.4), emissiveIntensity: 0 }; ROADMATS = { m1: roadMaterial(o), m2: roadMaterial({ ...o, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), path: new THREE.MeshStandardMaterial({ ...o, color: 0xb9b4a8, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), edge: new THREE.MeshStandardMaterial({ color: 0x8e8b85, roughness: 0.95, side: THREE.DoubleSide }) }; nightGlow.push([ROADMATS.m1, 0.9], [ROADMATS.m2, 0.9]); }
   if (!SQ.only) { for (const g of sets.values()) addDeck(g.plain); for (const g of sets.values()) addDeck(g.marked); TRI = TRI.slice(0, nTri * 9); for (const r of S.rails) delete r.sk; }      // the drawn road surface that cars are set down on: made once, kept for the whole map
+  // where two streets run side by side above the ground, the slot between them is closed with a strip of road
+  const closeSlots = G => { const { p, n } = G.SK, A = G.plain; A.ex = A.ex || []; A.idx = A.idx || []; const far = (x, y, z, u, v) => { if (deckAt(x + u * 0.25, z + v * 0.25, y) !== null) return null; for (let t = 0.6; t < 5; t += 0.4) { const h = deckAt(x + u * t, z + v * t, y); if (h !== null) return Math.abs(h - y) < 0.9 ? [x + u * (t + 0.1), h, z + v * (t + 0.1)] : null; } return null; };
+    for (let o = 0; o < p.length; o += 12) { const a = [p[o], p[o + 1], p[o + 2]], b = [p[o + 3], p[o + 4], p[o + 5]], c = far(...a, n[o], n[o + 2]), d = far(...b, n[o + 3], n[o + 5]); if (!c || !d) continue; const base = A.length / 8; for (const q of [a, b, c, d]) { A.push(q[0], q[1] - 0.01, q[2], 0, 1, 0, 0, 0); A.ex.push(1e4, 7 * 512, 99, q[0] % 800, q[2] % 800); } const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0; A.idx.push(...(up ? [0, 1, 2, 1, 3, 2] : [0, 2, 1, 1, 2, 3]).map(i => base + i)); } };
   for (const [key, G] of sets) {
     if (!SQ.only && SQ.later?.(key)) continue;      // roads of the far suburbs are made when the view comes near, like their houses
+    if (G.SK.p.length) closeSlots(G);
     if (G.SK.p.length) { const SK = G.SK, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(SK.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(SK.n, 3)); g.setIndex(SK.i); const m = new THREE.Mesh(g, ROADMATS.edge); m.name = 'road-edge'; m.receiveShadow = true; m.userData.cuttable = true; m.userData.sq = key; m.userData.kind = 'road-edge'; scene.add(m); }
     mk(G.plain, ROADMATS.m1, key, 'roads-plain'); mk(G.marked, ROADMATS.m2, key, 'roads-marked'); mk(G.path, ROADMATS.path, key, 'roads-path');
   }
@@ -405,13 +441,13 @@ export async function buildWorld(scene) {
       if (q.n !== n || q.k !== (k + 1000000007) % 1000000007) { console.warn('roof colours do not match the map file: run tools/make_roofs.py', id); return; } for (let i = 0; i < n; i++) if (q.c[i] && !S.buildings[at + i].rc) S.buildings[at + i].ra = q.c[i]; };      // a colour mapped by hand wins
     put('scene', 0, S.lines.length ? S.lines[0].at.buildings : S.buildings.length); S.lines.forEach((L, i) => put(L.id, L.at.buildings, (S.lines[i + 1] ? S.lines[i + 1].at.buildings : S.buildings.length) - L.at.buildings)); }
 
-  W.more = S.lines.map(L => { const H = decodeGrid(L.height), H0 = H.slice(), b = s => { const t = atob(s); return Uint8Array.from(t, c => c.charCodeAt(0)).buffer; }, at = new Uint32Array(b(L.h0[0])), v = new Int16Array(b(L.h0[1])); at.forEach((o, i) => { H0[o] = v[i] / 10; }); return { id: L.id, meta: L.meta, H, H0 }; }); for (const L of S.lines) delete L.height, delete L.h0;
+  W.more = S.lines.map(L => { const k = L.meta.hs || 10, H = decodeGrid(L.height, k), H0 = H.slice(), b = s => { const t = atob(s); return Uint8Array.from(t, c => c.charCodeAt(0)).buffer; }, at = new Uint32Array(b(L.h0[0])), v = new Int16Array(b(L.h0[1])); at.forEach((o, i) => { H0[o] = v[i] / k; }); return { id: L.id, meta: L.meta, H, H0 }; }); for (const L of S.lines) delete L.height, delete L.h0;
   if (W.more.length > 1) for (const g of W.more) { const q = g.meta, a = g.own = new Uint8Array(q.nx * q.nz), c = q.cell; for (let j = 0; j < q.nz; j++) { const X = crossRow(q.poly, q.zmin + (j + 0.5) * c); for (let w = 0; w + 1 < X.length; w += 2) for (let i = Math.max(0, Math.ceil((X[w] - q.xmin) / c - 0.5)); i < q.nx && q.xmin + (i + 0.5) * c < X[w + 1]; i++) for (const [u, v] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (i + u >= 0 && i + u < q.nx && j + v >= 0 && j + v < q.nz) a[(j + v) * q.nx + i + u] = 1; } }      // which squares of ground belong to which section
-  W.meta = S.meta; W.H = decodeGrid(S.height); W.H0 = decodeGrid(S.height0);
+  W.meta = S.meta; W.H = decodeGrid(S.height, S.meta.hs); W.H0 = decodeGrid(S.height0, S.meta.hs);
   { const T = TERMINALS.map(t => [(t[2] - 153.027) * 98782.386, -(t[1] + 27.455) * 110750]);      // the ferry terminals have their own pontoons and bridges: end the mapped walkways at the bank
     for (const r of S.roads) if (/footway|path|steps|pedestrian/.test(r.k) && r.p.some(q => T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 60))) { const wet = r.p.map(q => hAt(q[0], q[1]) < 0.45 && T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 75)); if (!wet.includes(true)) continue; let a = 0, b = r.p.length; while (a < b && wet[a]) a++; while (b > a && wet[b - 1]) b--; if (b - a < 2) { r.layer = -1; delete r.br; } else if (!r.br) { if (Array.isArray(r.vy) && r.vy.length === r.p.length) r.vy = r.vy.slice(a, b); if (!r.vy || Array.isArray(r.vy)) r.p = r.p.slice(a, b); } } }
 
-  prepBusway(S); prepMarks(S); prepBay(S); prepNorth(S); prepPeninsula(S); prepHospital(S); prepIpswich(S); prepHarbour(S); prepTerminals(S); prepCBD(S); levelStory(S); prepareCrossings(S); widen(S); prepareStreets(S, st); prepIslands(S); planFronts(S); prepSeaside(S); lowerWater(S); groundSeaside(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
+  prepBusway(S); prepMarks(S); prepBay(S); prepNorth(S); prepPeninsula(S); prepHospital(S); prepIpswich(S); prepEast(S); prepHarbour(S); prepTerminals(S); prepCBD(S); levelStory(S); prepareCrossings(S); widen(S); prepareStreets(S, st); prepIslands(S); planFronts(S); prepSeaside(S); lowerWater(S); groundSeaside(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
   const terrain = buildTerrain(scene, S);      // the ground of the lines outside the city: farground.js
   buildWater(scene, S);
   buildRoads(scene, S); squareMaker(sc => buildRoads(sc, S));

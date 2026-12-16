@@ -3,14 +3,15 @@
 import * as THREE from 'three';
 import { Folk, makeStaff, POSE } from './people.js';
 import { cabCrew } from './trains.js';
-import { rng, hAt } from './world.js';
+import { rng, hAt, boxOf } from './world.js';
 
 export function buildStaff(APP) {
   const { scene, renderer } = APP, P = APP.life.people, folk = P.folk, r = rng(1857), S = APP.world.S, hired = { platform: 0, track: 0 };
   // ---- station staff: one for every 60 metres of platform, standing where a passenger would have stood
   const inside = (p, x, z) => { let q = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) q = !q; return q; };
+  const free = P.standing.filter(q => q[3] === 'platform');
   for (const pl of S.platforms) {
-    const here = P.standing.filter(q => q[3] === 'platform' && q[4] < 1 && inside(pl.p, q[0], q[2])); if (!here.length) continue; const took = [];
+    const B = boxOf(pl.p), here = free.filter(q => q[0] >= B[0] && q[0] <= B[1] && q[2] >= B[2] && q[2] <= B[3] && q[4] < 1 && inside(pl.p, q[0], q[2])); if (!here.length) continue; const took = [];
     for (let t = 0; t < 60 && took.length < Math.min(3, Math.max(2, Math.round(here.length / 45))); t++) { const q = here[r() * here.length | 0]; if (took.some(o => Math.hypot(o[0] - q[0], o[2] - q[2]) < 22)) continue; q[4] = -1; q[6] = makeStaff(r, took.length === 2 ? 'works' : 'porter'); took.push(q); hired.platform++; }
   }
   // ---- track workers: two or three beside some of the equipment rooms

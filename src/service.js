@@ -10,7 +10,7 @@ const classOf = (T, set) => T.kind === 'NGR' ? 'NGR' : set < 200 ? 'IMU' : 'SMU'
 
 import { trainLoad } from './crowds.js';
 
-const ORDER = ['IP', 'EI', 'BV', 'BU', 'EV', 'DI', 'RV', 'RB', 'GO', 'GA', 'WC', 'RL', 'DA', 'OX', 'CQ', 'SW', 'GV', 'CM', 'ID', 'TA', 'TW', 'AU', 'MI', 'SBK', 'SBE', 'RS', 'C', 'FV', 'BH', 'EX', 'AL', 'WO', 'EJ', 'CF', 'HD', 'AS', 'DO', 'TO', 'NU', 'IN', 'DM', 'NG', 'VI', 'SU', 'GE', 'ZI', 'CD', 'BLH', 'ST', 'BR', 'LA', 'PE', 'KA', 'MU', 'MH', 'ME', 'RO', 'KI', 'BD', 'BY', 'ND', 'BL', 'NB', 'DG', 'SG', 'SC'];      // south to north
+const ORDER = ['IP', 'EI', 'BV', 'BU', 'EV', 'DI', 'RV', 'RB', 'GO', 'GA', 'WC', 'RL', 'DA', 'OX', 'CQ', 'SW', 'GV', 'CM', 'ID', 'TA', 'TW', 'AU', 'MI', 'CV', 'OR', 'WP', 'BK', 'TH', 'LO', 'ML', 'WL', 'WY', 'WN', 'LI', 'HE', 'MR', 'CH', 'MO', 'NP', 'CP', 'BN', 'DP', 'BG', 'SBK', 'SBE', 'RS', 'C', 'FV', 'BH', 'EX', 'AL', 'WO', 'EJ', 'CF', 'HD', 'AS', 'DO', 'TO', 'NU', 'IN', 'DM', 'NG', 'VI', 'SU', 'GE', 'ZI', 'CD', 'BLH', 'ST', 'BR', 'LA', 'PE', 'KA', 'MU', 'MH', 'ME', 'RO', 'KI', 'BD', 'BY', 'ND', 'BL', 'NB', 'DG', 'SG', 'SC'];      // south to north
 export function buildService(APP) {
   const { sim, env, hooks, world } = APP, S = world.S, routes = Object.values(sim.routes).filter(R => R.svc), mod = (a, n) => ((a % n) + n) % n;
   let seed = 4711; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -56,6 +56,7 @@ export function buildService(APP) {
     else if (kind === 'leave') say(kind, T, `${T.run} to ${T.dest} has left the map`);
   };
   for (const T of sim.trains) init(T, false);
+  sim.onSwap = (T, n, off) => { if (!T.log) return; T.log = new Map([...T.log].map(([i, g]) => [i + n, g])); T.plan = { ...T.plan, i: T.plan.i + n, d: T.plan.d + off }; T.start.d += off; };      // the train goes on by its other route
   sim.onSync = () => { news.length = 0; };
   // after a jump to another time, the trains already on the map carry the load of that time
   const repack = () => { for (const T of sim.trains) if (T.cap) { const k = T.R.loop ? 0.5 : Math.min(1, T.d / T.R.L); T.pax = Math.round(T.cap * (load(T, false) * (1 - k) + load(T, true) * k)); spread(T); T.packed = (T.packed || 0) + 1; } };
@@ -75,6 +76,10 @@ export function buildService(APP) {
       if (sim.queue) { let n = 0; for (const q of sim.queue[R.id] || []) { const a = q.trip.stops[s.st]; if (a == null) continue; out.push({ t: Math.max(0, a - sim.off - sim.t), dest: q.trip.dest, plat: s.plat }); if (++n > 4) break; } }
       else if (!R.loop && R.svc.offset < 1e9) for (let n = 0; n < 3; n++) { const t = Math.max(0, R.lastSpawn + R.svc.headway * (n + 1) - sim.t) + cum(R, s.d) + (k + 1) * EXTRA + R.stops.slice(0, k).reduce((a, q) => a + dwell(q.st), 0), d = R.svc.dests[(R.seq + n) % R.svc.dests.length]; out.push({ t, dest: d[0], plat: s.plat }); }
     });
+    if (sim.later) {      // trains that come here after changing to their second route
+      for (const T of sim.trains) { const s = sim.later(T.trip, T.R.id).find(q => q.st === st); if (s) out.push({ t: Math.max(0, T.trip.stops[st] - sim.off - sim.t + Math.max(0, late(T))), dest: T.dest, plat: s.plat, T, late: late(T) }); }
+      for (const id in sim.queue || {}) { let n = 0; for (const q of sim.queue[id]) { if (q.trip.stops[st] == null) continue; const s = sim.later(q.trip, id.replace('+', '')).find(q => q.st === st); if (s) { out.push({ t: Math.max(0, q.trip.stops[st] - sim.off - sim.t), dest: q.trip.dest, plat: s.plat }); if (++n > 4) break; } } }
+    }
     return out.sort((a, b) => a.t - b.t).slice(0, max);
   }
   function timetable(T) {
@@ -83,6 +88,7 @@ export function buildService(APP) {
       if (T.sch && T.sch[i] == null && i < T.sch.length) continue; const s = T.R.stop(i), g = T.log.get(i), b = T.R.loop && i < T.plan.i ? (g ? g.arr - g.late : null) : plan(T, i), at = T.state === 'dwell' && i === T.si, done = i < T.si;
       out.push({ s, i, booked: b == null ? '' : clock(b), actual: g ? clock(g.arr) : done ? '' : clock(sim.t + eta(T, i)), done, at, late: g ? g.late : done || b == null ? 0 : Math.max(0, sim.t + eta(T, i) - b) });
     }
+    for (const [k, s] of (sim.later?.(T.trip, T.R.id) || []).entries()) { const t = T.trip.stops[s.st] - sim.off; out.push({ s, i: n + k, booked: clock(t), actual: clock(t + Math.max(0, late(T))), done: false, at: false, late: Math.max(0, late(T)) }); }
     return out;
   }
   const stations = () => { const m = new Map(); for (const R of routes) for (const s of R.stops) if (!s.hid) m.set(s.st, s.name); return [...m].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])); };

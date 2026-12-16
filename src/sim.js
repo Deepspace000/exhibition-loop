@@ -32,9 +32,14 @@ const SERVICES = {
   // trains between the north side and Springfield: as MAIN, but by the Springfield branch from Darra
   MS_DN: { headway: 1800, offset: 1e12, label: 'Down Main', dests: [['T2 Caboolture', '1', ['NGR', 'IMU']]] },
   MS_UP: { headway: 1800, offset: 1e12, label: 'Up Main', dests: [['T2 Springfield Central', 'K', ['NGR', 'IMU']]] },
+  // the Cleveland line, from Roma Street. Trains from Shorncliffe, the airport and Northgate change over to it at South Bank (changeLeg below). CL1, CL2: by the platform at Cleveland. short: some trains end or start on the way
+  CL1_UP: { headway: 1800, offset: 1e12, label: 'Cleveland', dests: [['T4 Cleveland', '8', ['NGR', 'IMU']]], turns: 'CL1_DN', grp: 'CL', short: true },
+  CL2_UP: { headway: 1800, offset: 1e12, label: 'Cleveland', dests: [['T4 Cleveland', '8', ['NGR', 'IMU']]], turns: 'CL2_DN', grp: 'CL', short: true },
+  CL1_DN: { headway: 1800, offset: 1e12, label: 'Cleveland', dests: [['T4 Shorncliffe', 'A', ['NGR', 'IMU']]], grp: 'CL', short: true },
+  CL2_DN: { headway: 1800, offset: 1e12, label: 'Cleveland', dests: [['T4 Shorncliffe', 'A', ['NGR', 'IMU']]], grp: 'CL', short: true },
   LOOP: { headway: 420, offset: 0, max: 2, label: 'Exhibition loop', dests: [['EX Exhibition', 'N', ['NGR', 'IMU']]] },
 };
-const DWELL = { TA: 26, ID: 34, MI: 28, AU: 26, TW: 32, RS: 45, C: 45, FV: 30, BH: 30, EX: 40, SBE: 35, SBK: 35, AL: 28, WO: 28, EJ: 35, CF: 25, HD: 25, AS: 25, DO: 150, TO: 28, NU: 28, IN: 35, DM: 240, NG: 30, NGS: 60, VI: 26, SU: 25, GE: 26, ZI: 28, CD: 28, BLH: 26, ST: 30, BR: 26, LA: 26, PE: 40, KA: 28, MU: 28, MH: 28, ME: 28, RO: 28, KI: 240, BD: 25, BY: 28, ND: 25, BL: 28, NB: 25, DG: 25, SG: 35, SC: 240 };
+const DWELL = { BG: 34, DP: 26, BN: 26, CP: 28, NP: 25, MO: 26, CH: 28, MR: 25, HE: 24, LI: 24, WN: 24, WY: 25, WL: 28, ML: 28, LO: 25, TH: 25, BK: 28, WP: 25, OR: 25, CV: 240, TA: 26, ID: 34, MI: 28, AU: 26, TW: 32, RS: 45, C: 45, FV: 30, BH: 30, EX: 40, SBE: 35, SBK: 35, AL: 28, WO: 28, EJ: 35, CF: 25, HD: 25, AS: 25, DO: 150, TO: 28, NU: 28, IN: 35, DM: 240, NG: 30, NGS: 60, VI: 26, SU: 25, GE: 26, ZI: 28, CD: 28, BLH: 26, ST: 30, BR: 26, LA: 26, PE: 40, KA: 28, MU: 28, MH: 28, ME: 28, RO: 28, KI: 240, BD: 25, BY: 28, ND: 25, BL: 28, NB: 25, DG: 25, SG: 35, SC: 240 };
 const ASPECT = ['R', 'Y', 'YY', 'G'];
 
 export async function initSim(APP) {
@@ -77,6 +82,8 @@ export async function initSim(APP) {
     R.sigS = j => r.loop ? R.sg[mod(j, nS)].s : (j < nS ? R.sg[j].s : -1);
     R.stopD = i => r.loop ? r.stops[mod(i, nP)].d + Math.floor(i / nP) * L : (i < nP ? r.stops[i].d : Infinity);
     R.stop = i => r.loop ? r.stops[mod(i, nP)] : r.stops[i];
+    // the crossings at both ends of Roma Street are the busiest place on the map: no lower than 40 km/h, so that each train is soon out of the way
+    const busy = (x, z) => x > -1520 && x < -560 && z > 900 && z < 1420; if (!r.eased) { r.eased = true; r.ms = r.ms.map((v, i) => r.pts[i] && busy(r.pts[i][0], r.pts[i][2]) ? Math.max(40, v) : v); } for (const b of S.boards) if (b.v < 40 && busy(b.x, b.z)) b.v = 40;
     R.msAt = d => r.ms[Math.min(r.ms.length - 1, R.idx(r.loop ? mod(d, L) : Math.min(Math.max(d, 0), L)))] / 3.6;
     R.sg.forEach((g, j) => { const sg = S.signals[g.s]; if (!sg.prim) { sg.prim = { R, j }; } });
   }
@@ -100,7 +107,10 @@ export async function initSim(APP) {
   }
   const via = new Map(); for (const R of Object.values(sim.routes)) for (const id of R.nid) { let v = via.get(id); if (!v) via.set(id, v = new Set()); v.add(R.id); }
   // single track worked in both directions: from where a line and its return line first share a point, to where they part
-  for (const R of Object.values(sim.routes)) { if (!sim.routes[R.svc?.turns]) continue; R.back = sim.routes[R.svc.turns]; R.back.isBack = true; R.singles = []; for (const B of [R.back, sim.routes[R.svc.meets]]) { if (!B) continue; const a = new Map(B.nid.map((n, k) => [n, k])); B.singles ||= []; for (let i = 0; i < R.N; i++) { if (!a.has(R.nid[i])) continue; let j = i; while (j + 1 < R.N && a.has(R.nid[j + 1])) j++; const p = a.get(R.nid[i]), q = a.get(R.nid[j]); if (R.D[j] - R.D[i] > 100) { const key = B.id + Math.min(p, q) + '-' + Math.max(p, q); R.singles.push({ key, a: R.D[i], b: j === R.N - 1 ? R.L : R.D[j] }); if (!B.singles.some(s => s.key === key)) B.singles.push({ key, a: Math.min(B.D[p], B.D[q]), b: Math.max(B.D[p], B.D[q]) }); } i = j; } } }
+  for (const R of Object.values(sim.routes)) { if (!sim.routes[R.svc?.turns]) continue; R.back = sim.routes[R.svc.turns]; R.back.isBack = true; R.singles = []; if (R.svc.grp) continue; for (const B of [R.back, sim.routes[R.svc.meets]]) { if (!B) continue; const a = new Map(B.nid.map((n, k) => [n, k])); B.singles ||= []; for (let i = 0; i < R.N; i++) { if (!a.has(R.nid[i])) continue; let j = i; while (j + 1 < R.N && a.has(R.nid[j + 1])) j++; const p = a.get(R.nid[i]), q = a.get(R.nid[j]); if (R.D[j] - R.D[i] > 100) { const key = B.id + Math.min(p, q) + '-' + Math.max(p, q); R.singles.push({ key, a: R.D[i], b: j === R.N - 1 ? R.L : R.D[j] }); if (!B.singles.some(s => s.key === key)) B.singles.push({ key, a: Math.min(B.D[p], B.D[q]), b: Math.max(B.D[p], B.D[q]) }); } i = j; } } }
+  // the Cleveland line: single track from Lota, with places to pass. Every piece that is used both ways and by the same lines is one token
+  { const G = Object.values(sim.routes).filter(R => R.svc?.grp), up = new Set(), dn = new Set(); for (const R of G) for (const n of R.nid) (R.dir === 'Up' ? up : dn).add(n);
+    for (const R of G) { R.singles = []; const key = n => up.has(n) && dn.has(n) ? [...via.get(n)].sort().join() : ''; for (let i = 0; i < R.N; i++) { const k = key(R.nid[i]); if (!k) continue; let j = i; while (j + 1 < R.N && key(R.nid[j + 1]) === k) j++; if (R.D[j] - R.D[i] > 100) R.singles.push({ key: [R.nid[i], R.nid[j]].sort().join('-'), a: R.D[i], b: j === R.N - 1 ? R.L : R.D[j] }); i = j; } } }
   const alone = (R, a, b) => (R.singles || []).filter(s => b > s.a && a < s.b);      // the pieces of single track between two places
   const junction = (R, j) => {      // does the block after signal j meet another line?
     const n = R.sg.length, k = R.loop ? mod(j, n) : j, c = R.jn ||= []; if (c[k] !== undefined) return c[k];
@@ -173,6 +183,16 @@ export async function initSim(APP) {
   // which stops a timetabled train calls at, and when it leaves them (in simulation seconds)
   function book(T, trip) { T.trip = trip; T.sch = T.R.stops.map(s => trip.stops[s.st] == null ? null : trip.stops[s.st] - sim.off); hop(T); }
   const hop = T => { if (T.sch) while (T.si < T.R.stops.length && T.sch[T.si] == null && !(T.R.back && T.si === T.R.stops.length - 1)) T.si++; };
+  // a train to or from Cleveland goes over to its other route at South Bank: the tracks there are the same, only the numbers along them change
+  const SWAP = 'SBK', legAt = (T, R) => T.trip.legs.indexOf(R.id);
+  function changeLeg(T) {
+    const A = T.R, B = sim.routes[T.trip.legs[legAt(T, A) + 1]]; if (!B || legAt(T, A) < 0) return; const ia = A.stops.findIndex(s => s.st === SWAP), ib = B.stops.findIndex(s => s.st === SWAP); if (T.d < A.stopD(ia) - 1) return;
+    const off = B.stopD(ib) - A.stopD(ia), ds = ib - ia, had = []; for (let j = T.sj; j < T.A; j++) had.push(A.sigS(j));
+    A.count--; B.count++; B.seq++; T.R = B; T.d += off; T.si += ds; T.sch = B.stops.map(s => T.trip.stops[s.st] == null ? null : T.trip.stops[s.st] - sim.off); if (T.state === 'run') hop(T);
+    T.sj = 0; while (B.sigD(T.sj) < T.d) T.sj++; T.A = T.sj; while (had.length && had[T.A - T.sj] === B.sigS(T.A) && B.sigS(T.A) >= 0) T.A++; T.tok = null; sim.onSwap?.(T, ds, off);
+  }
+  // the stops a train still makes after it has changed over
+  sim.later = (trip, id) => { const l = trip?.legs, B = l && sim.routes[l[l.indexOf(id) + 1]]; return B && l.includes(id) ? B.stops.slice(B.stops.findIndex(s => s.st === SWAP) + 1).filter(s => trip.stops[s.st] != null) : []; };
   function spawn(R, d0 = 2, trip = null) {
     const svc = R.svc, dest = trip ? destOf(trip.dest) : svc.dests[R.seq % svc.dests.length], kind = pick(dest[2]);
     let model, c1, sets;
@@ -232,9 +252,12 @@ export async function initSim(APP) {
   };
   const stay = T => { const d = DWELL[T.R.stop(T.si).st] || 30, late = T.sch?.[T.si] != null ? sim.t + d - T.sch[T.si] : 0; return late > 20 ? Math.max(20, d - late * 0.3) : d; };      // a late train stops for less time
   const PAD = 25, HOLD = 240, spawnAt = (R, trip) => { const i = R.stops.findIndex(s => trip.stops[s.st] != null); if (i < 0) return null; const here = /^(SUB|DB|AIR|SH)_DN$/.test(R.id) && R.stops[i].st === 'RS', t = trip.stops[R.stops[i].st] - sim.off; return { trip, i, here, t: here ? t - 100 : t - (DWELL[R.stops[i].st] || 30) - PAD - R.runTo(R.stopD(i)) }; };      // here: starts from the platform at Roma Street
-  function queueUp() { const all = sim.table(); sim.queue = {}; for (const R of Object.values(sim.routes)) if (R.svc && !R.loop) sim.queue[R.id] = (all[R.id] || []).filter(q => q.t > sim.t + sim.off - 7200 && q.t < sim.t + sim.off + 90000).map(q => spawnAt(R, q)).filter(q => q && q.t >= sim.t - 1).sort((a, b) => a.t - b.t); }
+  function queueUp() { const all = sim.table(); sim.queue = {}; for (const R of Object.values(sim.routes)) if (R.svc && !R.loop) { sim.queue[R.id] = []; if (R.svc.short) sim.queue[R.id + '+'] = []; }
+    for (const id in all) for (const q of all[id]) if (q.t > sim.t + sim.off - 7200 && q.t < sim.t + sim.off + 90000) for (const l of q.legs) { const R = sim.routes[l], s = R && spawnAt(R, q); if (!s || s.t < sim.t - 1) continue;      // already past its first route: it starts on the second
+      const short = R.svc.short && R.dir === 'Down' && s.i > 0; if (short) { s.here = true; s.t = s.trip.stops[R.stops[s.i].st] - sim.off - 60; } sim.queue[R.id + (short ? '+' : '')].push(s); break; }
+    for (const k in sim.queue) sim.queue[k].sort((a, b) => a.t - b.t); }
   function bringIn() {
-    for (const R of Object.values(sim.routes)) { const Q = sim.queue[R.id]; if (!Q) continue; if (R.isBack) { startBack(R, Q); continue; }
+    for (const id in sim.queue) { const R = sim.routes[id.replace('+', '')], Q = sim.queue[id]; if (R.isBack && !id.endsWith('+')) { startBack(R, Q); continue; }
       while (Q.length && sim.t - Q[0].t > 900) Q.shift();      // could not get in for a quarter of an hour: cancelled
       const q = Q[0]; if (!q || q.t > sim.t) continue; const d = q.here ? R.stopD(q.i) : 2;
       if (q.here ? [...R.range(d - 170, d + 40)].some(id => taken(id, null)) : !entryFree(R, R.sigD(1) + 60)) continue; Q.shift();
@@ -268,17 +291,19 @@ export async function initSim(APP) {
     rebuildOwn();
     // fairness: a train held for more than 75 s books the next blocks, so later trains cannot keep taking the junction ahead of it.
     // Trains already on those blocks may carry on, and the booking lapses now and then in case it is in somebody's way.
-    const booked = new Map(), order = sim.trains.slice().sort((a, b) => (b.wait || 0) - (a.wait || 0));
+    const HELD = 110, booked = new Map(), order = sim.trains.slice().sort((a, b) => (b.wait || 0) - (a.wait || 0));
     for (const T of order) {
-      if (!(T.wait > 75) || T.state !== 'run' || (T.wait - 75) % 240 > 180 || sim.held.has(T.R.sigS(T.A))) continue;
+      if (!(T.wait > HELD) || T.state !== 'run' || (T.wait - HELD) % 900 > 885 || sim.held.has(T.R.sigS(T.A))) continue;
       const R = T.R, a = R.sigD(T.A); if (a === Infinity || a - T.d > 60) continue; let b = R.sigD(T.A + 1); if (b !== Infinity && junction(R, T.A)) b = R.sigD(T.A + 2);
       const ids = R.range(a - 1, b === Infinity ? R.L + 50 : b - 1), free = new Set([T]); for (const id of ids) for (const q of sim.blockers(id, T)) free.add(q);
-      if ([...free].some(q => q !== T && (q.state === 'dwell' && q.dwell > 15 || q.wait > 20))) continue;      // its way is shut by a train that is standing: others may use the junction meanwhile
+      if ([...free].some(q => q !== T && (T.wait > 180 ? q.state === 'dwell' && q.dwell > 60 || q.wait > T.wait : q.state === 'dwell' && q.dwell > 15 || q.wait > 20))) continue;      // its way is shut by a train that is standing: others may use the junction meanwhile
+      const not = id => booked.has(id) && !booked.get(id).has(T); if (ids.some(id => not(id) || [...foul.get(id) || []].some(not))) continue;      // one booking at a time for each junction
       for (const id of ids) booked.set(id, free);
-      break;                                          // one booking at a time
     }
-    const isBooked = (id, T) => { if (!booked.size || T.tok?.size) return false;      // a train on single track must always be let out
+    sim.booked = booked; const isBooked = (id, T) => { if (!booked.size || T.tok?.size) return false;      // a train on single track must always be let out
       const f = booked.get(id); if (f && !f.has(T)) return true; for (const y of foul.get(id) || []) { const g = booked.get(y); if (g && !g.has(T)) return true; } return false; };
+    const waiting = order.filter(q => q.wait > 15 && q.state === 'run' && q.R.sigD(q.A) - q.d < 60 && junction(q.R, q.A)).map(q => { const R = q.R, a = R.sigD(q.A), b = R.sigD(q.A + 1), s = new Set(); for (const id of R.range(a - 1, b === Infinity ? R.L + 50 : b - 1)) { s.add(id); for (const y of foul.get(id) || []) s.add(y); } return [q, s]; });
+    const wantedBy = (T, R, a, b) => waiting.length && waiting.some(([q, s]) => q !== T && q.R.dir + q.R.id !== R.dir + R.id && R.range(a - 1, b === Infinity ? R.L + 50 : b - 1).some(id => s.has(id)));
     // route setting: extend each train's movement authority signal by signal
     for (const T of order) {
       const R = T.R;
@@ -289,11 +314,12 @@ export async function initSim(APP) {
         const sd = R.sigD(T.A); if (sd === Infinity || sd - T.d > LOOKAHEAD) break;
         const off = T.state === 'dwell' && T.dwell < 12 && R.stopD(T.si) < sd; let ns = T.si; if (off) { ns++; if (T.sch) while (ns < R.stops.length && T.sch[ns] == null) ns++; }      // about to leave: the next stop counts, so the signal past that one stays at stop
         const st = R.stopD(ns);
+        if (sd - T.d > 60 + T.v * T.v / 1.1 && T.state === 'run' && junction(R, T.A)) { const need = wantedBy(T, R, sd, R.sigD(T.A + 1)); if (need) break; }      // another train stands waiting for this crossing: do not claim it from far away
         if (st < sd) break;            // starter stays at stop until nearly ready to depart
         const nxt = R.sigD(T.A + 1), blk = R.range(sd - 1, nxt === Infinity ? R.L + 50 : nxt - 1);
         if (R.back && T.si === R.stops.length - 1 && R.stopD(T.si) < sd) break;      // the end of the line: the train goes back from here
-        const far = nxt !== Infinity && st > nxt && junction(R, T.A) ? R.sigD(T.A + 2) : nxt, one = alone(R, sd, far === Infinity ? R.L : far); if (one.some(s => { if (T.tok?.has(s.key)) return false; const on = R.singles.find(q => q.a > s.b); return sim.trains.some(q => q !== T && (q.tok?.has(s.key) || on && q.R === R && q.d > s.b && q.d - q.len < on.a + 400)); })) break;      // also wait while the passing place beyond is still full
-        if (blk.some(id => taken(id, T) || isBooked(id, T)) || T.sch && T.wait < 100 && giveWay(T, blk)) break;
+        const far = nxt !== Infinity && st > nxt && junction(R, T.A) ? R.sigD(T.A + 2) : nxt, one = alone(R, sd, far === Infinity ? R.L : far); if (one.some(s => { if (T.tok?.has(s.key)) return false; const on = R.singles.find(q => q.a > s.b); return sim.trains.some(q => q !== T && (q.tok?.has(s.key) || on && (q.R === R || R.svc.grp && q.R.svc.grp === R.svc.grp && q.R.dir === R.dir) && q.d > s.b && q.d - q.len < on.a + 400 || on && R.svc.grp && on.a - s.b < 80 && q.tok?.has(on.key))); })) break;      // also wait while the passing place beyond is still full
+        if (blk.some(id => taken(id, T) || isBooked(id, T)) || T.sch && T.wait < 45 && giveWay(T, blk)) break;
         for (const s of one) (T.tok ||= new Set()).add(s.key);      // has the single track to itself
         // a signal in front of a junction only clears if the train can also get off the junction on the far side, so queues never block each other for good
         if (nxt !== Infinity && st > nxt && junction(R, T.A)) {
@@ -317,9 +343,11 @@ export async function initSim(APP) {
     }
     // driving
     for (const T of sim.trains) {
+      if (T.trip?.legs?.length > 1) changeLeg(T);
       const R = T.R, sp = T.model.spec, brk = 0.72;
       if (T.man && T.state === 'run') { sim.drive(T, dt, R.stopD(T.si) - T.d, R.sigD(T.A) - T.d, stay); if (T.tok?.size) for (const s of R.singles || []) if (T.tok.has(s.key) && T.d - T.len > s.b + 5) T.tok.delete(s.key); T.wait = T.v < 0.1 && T.state === 'run' ? T.wait + dt : 0; continue; }      // the player is driving (drive.js)
       if (T.state === 'dwell') { const m = T.man; if (!m) T.dwell -= dt; else if (m.open) { m.served = true; T.dwell = Math.max(6.5, T.dwell - dt); } else if (m.served) T.dwell = Math.min(T.dwell, 6) - dt; else T.dwell = Math.max(T.dwell, 6.5); if (T.sch) T.dwell = Math.max(T.dwell, heldTo(T)); if (T.dwell <= 0 && R.back && T.si === R.stops.length - 1) { if (T.store) T.gone = true; else turn(T); continue; }      // a train that is not needed again soon goes out of service in the siding
+      if (T.dwell <= 0 && R.svc.short && R.dir === 'Up' && T.sch && T.si < R.stops.length - 1 && !T.sch.slice(T.si + 1).some(v => v != null)) { if ((T.endT = (T.endT || 0) + 1) < 9 && (APP.follow === T || T.model.cars[0].obj.position.distanceTo(APP.camera.position) < 300)) T.dwell = 10; else T.gone = true; continue; }      // ends on the way (Cannon Hill, Manly): out of service there
       if (T.dwell <= 0) { T.state = 'run'; T.si++; hop(T); sim.onEvent?.('depart', T); } else continue; }
       let vmax = Math.min(R.msAt(T.d), sp.vmax);
       const lim = (dist, vt) => { vmax = Math.min(vmax, Math.sqrt(vt * vt + 2 * brk * Math.max(0, dist))); };
@@ -348,7 +376,7 @@ export async function initSim(APP) {
   sim.sync = () => {
     const f = APP.follow, fr = f && sim.trains.includes(f) ? f.R : null, ft = f?.trip?.id; APP.follow = null;
     for (const T of sim.trains) { scene.remove(T.model.group); sim.onEvent?.('leave', T, true); } sim.trains.length = 0; for (const R of Object.values(sim.routes)) { R.lastSpawn = -1e9; R.count = R.seq = 0; } own.clear();
-    sim.off = clockSec() - AHEAD - sim.t; sim.day = env.day ?? 3; queueUp(); sim.quiet = true; for (let t = 0; t < AHEAD; t += 0.5) step(0.5); sim.quiet = false; for (const T of sim.trains) place(T);
+    sim.off = clockSec() - AHEAD - sim.t; sim.day = env.day ?? 3; queueUp(); sim.quiet = true; for (let t = 0; t < AHEAD - 300; t++) step(1); for (let t = 0; t < 300; t += 0.5) step(0.5); sim.quiet = false; for (const T of sim.trains) place(T);
     if (f) APP.follow = sim.trains.find(T => ft && T.trip?.id === ft) || sim.trains.filter(T => T.R === fr)[0] || sim.trains[0] || null; sim.onSync?.();
   };
   const drift = () => { const d = mod(clockSec() - (sim.t + sim.off), 86400); return d > 43200 ? d - 86400 : d; }; let wait = 0, free = false, was = 0;
@@ -381,7 +409,7 @@ export async function initSim(APP) {
     el.style.left = ((v3.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - v3.y) / 2 * innerHeight) + 'px';
     el.style.pointerEvents = onclick ? 'auto' : 'none'; el.style.cursor = onclick ? 'pointer' : ''; el.onclick = onclick || null;
   }
-  const stations = [['Ipswich', 'IP3'], ['East Ipswich', 'EI2'], ['Booval', 'BV2'], ['Bundamba', 'BU2'], ['Ebbw Vale', 'EV2'], ['Dinmore', 'DI2'], ['Riverview', 'RV2'], ['Redbank', 'RB2'], ['Goodna', 'GO2'], ['Gailes', 'GA2'], ['Wacol', 'WC2'], ['Richlands', 'RL2'], ['Darra', 'DA4'], ['Oxley', 'OX3'], ['Corinda', 'CQ4'], ['Sherwood', 'SW2'], ['Graceville', 'GV2'], ['Chelmer', 'CM2'], ['Indooroopilly', 'ID2'], ['Taringa', 'TA2'], ['Toowong', 'TW2'], ['Auchenflower', 'AU2'], ['Milton', 'MI2'], ['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1'], ['South Brisbane', 'SBE2'], ['South Bank', 'SBK2'], ['Albion', 'AL2'], ['Wooloowin', 'WO2'], ['Eagle Junction', 'EJ2'], ['Clayfield', 'CF1'], ['Hendra', 'HD1'], ['Ascot', 'AS1'], ['Doomben', 'DO1'], ['Toombul', 'TO2'], ['Nundah', 'NU2'], ['International Airport', 'IN2'], ['Domestic Airport', 'DM2'], ['Northgate', 'NG2'], ['Virginia', 'VI3'], ['Sunshine', 'SU3'], ['Geebung', 'GE3'], ['Zillmere', 'ZI3'], ['Carseldine', 'CD3'], ['Bald Hills', 'BLH3'], ['Strathpine', 'ST3'], ['Bray Park', 'BR3'], ['Lawnton', 'LA3'], ['Petrie', 'PE2'], ['Kallangur', 'KA2'], ['Murrumba Downs', 'MU2'], ['Mango Hill', 'MH2'], ['Mango Hill East', 'ME2'], ['Rothwell', 'RO2'], ['Kippa-Ring', 'KI2'], ['Bindha', 'BD2'], ['Banyo', 'BY2'], ['Nudgee', 'ND2'], ['Boondall', 'BL2'], ['North Boondall', 'NB2'], ['Deagon', 'DG2'], ['Sandgate', 'SG1'], ['Shorncliffe', 'SC1']].map(([n, k]) => {
+  const stations = [['Cleveland', 'CV2'], ['Ormiston', 'OR1'], ['Wellington Point', 'WP1'], ['Birkdale', 'BK1'], ['Thorneside', 'TH1'], ['Lota', 'LO1'], ['Manly', 'ML1'], ['Wynnum Central', 'WL1'], ['Wynnum', 'WY1'], ['Wynnum North', 'WN1'], ['Lindum', 'LI1'], ['Hemmant', 'HE1'], ['Murarrie', 'MR1'], ['Cannon Hill', 'CH1'], ['Morningside', 'MO1'], ['Norman Park', 'NP1'], ['Coorparoo', 'CP1'], ['Buranda', 'BN1'], ['Dutton Park', 'DP2'], ['Boggo Road', 'BG7'], ['Ipswich', 'IP3'], ['East Ipswich', 'EI2'], ['Booval', 'BV2'], ['Bundamba', 'BU2'], ['Ebbw Vale', 'EV2'], ['Dinmore', 'DI2'], ['Riverview', 'RV2'], ['Redbank', 'RB2'], ['Goodna', 'GO2'], ['Gailes', 'GA2'], ['Wacol', 'WC2'], ['Richlands', 'RL2'], ['Darra', 'DA4'], ['Oxley', 'OX3'], ['Corinda', 'CQ4'], ['Sherwood', 'SW2'], ['Graceville', 'GV2'], ['Chelmer', 'CM2'], ['Indooroopilly', 'ID2'], ['Taringa', 'TA2'], ['Toowong', 'TW2'], ['Auchenflower', 'AU2'], ['Milton', 'MI2'], ['Roma Street', 'RS9'], ['Central', 'C3'], ['Fortitude Valley', 'FV2'], ['Bowen Hills', 'BH2'], ['Exhibition', 'EX1'], ['South Brisbane', 'SBE2'], ['South Bank', 'SBK2'], ['Albion', 'AL2'], ['Wooloowin', 'WO2'], ['Eagle Junction', 'EJ2'], ['Clayfield', 'CF1'], ['Hendra', 'HD1'], ['Ascot', 'AS1'], ['Doomben', 'DO1'], ['Toombul', 'TO2'], ['Nundah', 'NU2'], ['International Airport', 'IN2'], ['Domestic Airport', 'DM2'], ['Northgate', 'NG2'], ['Virginia', 'VI3'], ['Sunshine', 'SU3'], ['Geebung', 'GE3'], ['Zillmere', 'ZI3'], ['Carseldine', 'CD3'], ['Bald Hills', 'BLH3'], ['Strathpine', 'ST3'], ['Bray Park', 'BR3'], ['Lawnton', 'LA3'], ['Petrie', 'PE2'], ['Kallangur', 'KA2'], ['Murrumba Downs', 'MU2'], ['Mango Hill', 'MH2'], ['Mango Hill East', 'ME2'], ['Rothwell', 'RO2'], ['Kippa-Ring', 'KI2'], ['Bindha', 'BD2'], ['Banyo', 'BY2'], ['Nudgee', 'ND2'], ['Boondall', 'BL2'], ['North Boondall', 'NB2'], ['Deagon', 'DG2'], ['Sandgate', 'SG1'], ['Shorncliffe', 'SC1']].map(([n, k]) => {
     for (const R of Object.values(sim.routes)) { const s = R.stops.find(s => s.st + s.plat === k); if (s) { const p = R.pos(s.d - 70, new THREE.Vector3()); return { n, p }; } }
   }).filter(Boolean);
   sim.stations = stations;

@@ -6,9 +6,17 @@ from shapely.geometry import LineString, Polygon, MultiPolygon, Point, box
 from shapely.ops import linemerge, polygonize, unary_union, polylabel
 from shapely.prepared import prep
 from shapely import STRtree
-D = 'data/region/'; L = lambda n: json.load(open(D + n + '.json', encoding='utf8'))['elements']
+D = 'data/region/'; 
+def L(n):      # both halves of the download, each thing once
+    a = {}
+    for f in (n, n + '_s'):
+        for e in json.load(open(D + f + '.json', encoding='utf8'))['elements']:
+            k = (e['type'], e['id'])
+            if k not in a or len(e.get('members', [])) > len(a[k].get('members', [])): a[k] = e
+    return list(a.values())
+
 X = lambda lon: (lon - 153.027) * 98782.386; Z = lambda lat: -(lat + 27.455) * 110750; XY = lambda g: [(X(p['lon']), Z(p['lat'])) for p in g]
-B = (-57000, -54750, 52500, 38250); BOX = box(*B); CELL = 250
+B = (-57000, -54750, 52500, 80250); BOX = box(*B); CELL = 250
 def poly(e):      # an area of the map as a shape
     if e['type'] == 'way':
         p = XY(e['geometry']); return Polygon(p).buffer(0) if len(p) > 3 and p[0] == p[-1] else None

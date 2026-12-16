@@ -51,8 +51,8 @@ export function buildTip(scene, S) {
   const lines = new Map(), line = i => { let l = lines.get(i); if (!l) lines.set(i, l = roadFn(S, i)); return l; };
   // every elevated deck, so columns, rails and boats can stay clear of them
   const columns = [], G = new Map(), C = 24, deckIds = ids(r => r.br && r.hy), small = ids(r => r.br && !r.hy && r.k !== 'steps' && !(r.layer < 0)).filter(i => !bridged.has(i));
-  for (const i of ids(r => r.br && !(r.layer < 0))) { const l = line(i), hw = R[i].w / 2; for (let d = 0; d <= l.L; d += 2.5) { const q = l.at(d), k = Math.floor(q.x / C) + ',' + Math.floor(q.z / C); let a = G.get(k); if (!a) G.set(k, a = []); a.push([q.x, q.z, q.y, hw, i]); } }
-  const decks = (x, z, pad, f) => { const a = Math.floor(x / C), b = Math.floor(z / C); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of G.get((a + i) + ',' + (b + j)) || []) if (Math.hypot(q[0] - x, q[1] - z) < q[3] + pad && (!f || f(q))) return q; return null; };
+  for (const i of ids(r => r.br && !(r.layer < 0))) { const l = line(i), hw = R[i].w / 2; for (let d = 0; d <= l.L; d += 2.5) { const q = l.at(d), k = Math.floor(q.x / C) * 100003 + Math.floor(q.z / C); let a = G.get(k); if (!a) G.set(k, a = []); a.push([q.x, q.z, q.y, hw, i]); } }
+  const decks = (x, z, pad, f) => { const a = Math.floor(x / C), b = Math.floor(z / C); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of G.get((a + i) * 100003 + (b + j)) || []) if (Math.hypot(q[0] - x, q[1] - z) < q[3] + pad && (!f || f(q))) return q; return null; };
   const bed = (x, z) => { const h = hAt(x, z); return h < 0.3 ? -4 : h - 0.8; }, up = q => q.y - 0.5 - hAt(q.x, q.z), yawOf = q => Math.atan2(q.tx, q.tz);
   const side = (s, P) => s > 0 ? P : P.slice().reverse();
 
@@ -62,10 +62,13 @@ export function buildTip(scene, S) {
     streetLamps.list.push({ x: x + q.nx * dir * 2.9, y: q.y, z: z + q.nz * dir * 2.9, c: streetLamps.colour(x, z, 'motorway'), h: 8.8 });
     lamp.box(x + q.nx * dir * 2.9, q.y + 8.78, z + q.nz * dir * 2.9, 0.3, 0.1, 0.9, Math.atan2(q.nx, q.nz), 0xffffff);
   };
+  // two bridges side by side at the same height: how wide the gap between them is (null = no neighbour). Such a pair has no railings in the middle of the road, only a strip that fills the gap
+  const twin = (i, l, d, o) => { const q = l.at(d), s = Math.sign(o); for (let t = 0.6; t < 4.2; t += 0.6) { const e = decks(q.x + q.nx * (o + s * t), q.z + q.nz * (o + s * t), 0.1, e => e[4] !== i && Math.abs(e[2] - q.y) < 1.2); if (e) return [t, e[4], e[2] - q.y]; } return null; };
   const walls = (i, hw, lamps = true) => {
     const l = line(i), n = Math.ceil(l.L / 2.5);
+    if (!lamps) for (const s of [-1, 1]) for (let k = 0; k < n; k++) { const a = k * 2.5, b = Math.min(l.L, a + 2.5), u = twin(i, l, a, hw * s), v = twin(i, l, b, hw * s); if (!u || !v || u[1] < i || R[u[1]].w <= 5) continue; const p = l.at(a), q = l.at(b), P = (r, o, h) => [r.x + r.nx * o * s, r.y + h, r.z + r.nz * o * s], A = [P(p, hw - 0.1, 0.12), P(p, hw + u[0] + 0.3, 0.12 + u[2]), P(q, hw + v[0] + 0.3, 0.12 + v[2]), P(q, hw - 0.1, 0.12)]; if (s > 0) A.reverse(); K.quad(...A, 0xb5b1a6); K.quad(...A.map(v => [v[0], v[1] - 0.5, v[2]]).reverse(), 0x9a968c); }
     for (const s of [-1, 1]) {
-      const open = d => { const q = l.at(d), o = (hw + 0.9) * s, x = q.x + q.nx * o, z = q.z + q.nz * o; return !!decks(x, z, 0.2, e => e[4] !== i && Math.abs(e[2] - q.y) < 1.5) || up(q) < 1.1 && onCarriageway(S, x, z, 0.4); };
+      const open = d => { if (!lamps && twin(i, l, d, hw * s)) return true; const q = l.at(d), o = (hw + 0.9) * s, x = q.x + q.nx * o, z = q.z + q.nz * o; return !!decks(x, z, 0.2, e => e[4] !== i && Math.abs(e[2] - q.y) < 1.5) || up(q) < 1.1 && onCarriageway(S, x, z, 0.4); };
       let run = null;
       const flush = e => {
         if (run !== null && e - run > 3) {
@@ -81,8 +84,8 @@ export function buildTip(scene, S) {
   };
   // ---- Riverside Expressway: slim pale green girders on round white columns
   const railGround = new Set(); for (const rl of S.rails) if (rl.kind !== 'tunnel') for (const p of rl.pts) railGround.add(Math.round(p.x / 8) + ',' + Math.round(p.z / 8));
-  const BG = new Map(); for (const b of S.buildings) { const q = b.p[0]; if (q[1] < 1400 || q[0] < -900 || q[0] > 500) continue; const k = Math.floor(q[0] / 60) + ',' + Math.floor(q[1] / 60); let a = BG.get(k); if (!a) BG.set(k, a = []); a.push(b); }
-  const inBuilding = (x, z) => { const a = Math.floor(x / 60), b = Math.floor(z / 60); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of BG.get((a + i) + ',' + (b + j)) || []) if (inPoly(q.p, x, z)) return true; return false; };
+  const BG = new Map(); for (const b of S.buildings) { const q = b.p[0]; if (q[1] < 1400 || q[0] < -900 || q[0] > 500) continue; const k = Math.floor(q[0] / 60) * 100003 + Math.floor(q[1] / 60); let a = BG.get(k); if (!a) BG.set(k, a = []); a.push(b); }
+  const inBuilding = (x, z) => { const a = Math.floor(x / 60), b = Math.floor(z / 60); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of BG.get((a + i) * 100003 + (b + j)) || []) if (inPoly(q.p, x, z)) return true; return false; };
   const tun = []; S.rails.forEach(r => { for (let i = 0; i < r.pts.length; i++) { const p = r.pts[i], q = r.pts[i + 1] || p, n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 2)); for (let k = 0; k < n; k++) tun.push([mix(p.x, q.x, k / n), mix(p.y, q.y, k / n), mix(p.z, q.z, k / n), r.kind === 'tunnel']); } });
   const TG = new Map(), TC = 16; for (const p of tun) { const k = Math.floor(p[0] / TC) * 100003 + Math.floor(p[2] / TC); let l = TG.get(k); if (!l) TG.set(k, l = []); l.push(p); }      // the track points by 16 m cell, so a search looks only nearby
   const tunSome = (x, z, r, f) => { const i0 = Math.floor((x - r) / TC), i1 = Math.floor((x + r) / TC), j0 = Math.floor((z - r) / TC), j1 = Math.floor((z + r) / TC); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const l = TG.get(i * 100003 + j); if (l) for (const p of l) if (f(p)) return true; } return false; };
@@ -123,12 +126,12 @@ export function buildTip(scene, S) {
   for (const i of deckIds) if (!isRoad.has(i) && !special.has(i) && !bridged.has(i)) { const big = R[i].w > 5; thin(i, R[i].w / 2 + 0.15, big ? 1 : 0.4, big ? CONC : 0xc9c6bc, big ? 26 : 16); }
 
   // ---- every other small bridge and overpass: a real deck with side beams, edge walls or rails, and columns
-  const RX = new Map(), RC = 10; for (const p of tun) if (!p[3]) { const k = Math.floor(p[0] / RC) + ',' + Math.floor(p[2] / RC); let a = RX.get(k); if (!a) RX.set(k, a = []); a.push(p); }
-  const railAt = (x, z, y, r) => { const a = Math.floor(x / RC), b = Math.floor(z / RC), n = Math.ceil(r / RC); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const p of RX.get((a + i) + ',' + (b + j)) || []) if (y - p[1] > 4 && y - p[1] < 14 && Math.hypot(p[0] - x, p[2] - z) < r) return true; return false; };
+  const RX = new Map(), RC = 10; for (const p of tun) if (!p[3]) { const k = Math.floor(p[0] / RC) * 100003 + Math.floor(p[2] / RC); let a = RX.get(k); if (!a) RX.set(k, a = []); a.push(p); }
+  const railAt = (x, z, y, r) => { const a = Math.floor(x / RC), b = Math.floor(z / RC), n = Math.ceil(r / RC); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const p of RX.get((a + i) * 100003 + (b + j)) || []) if (y - p[1] > 4 && y - p[1] < 14 && Math.hypot(p[0] - x, p[2] - z) < r) return true; return false; };
   const roadUnder = (x, z, pad) => onCarriageway(S, x, z, pad) ? { y: hAt(x, z) } : null;
   // is there a track inside a box: half length across the road, half length along it, and between two heights
   const trackIn = (q, x, z, u, v, y0, y1) => tunSome(x, z, u + v, p => { const dx = p[0] - x, dz = p[2] - z; return Math.abs(dx) < u + v && Math.abs(dz) < u + v && Math.abs(dx * q.nx + dz * q.nz) < u && Math.abs(dx * q.tx + dz * q.tz) < v && p[1] + 5.2 > y0 && p[1] < y1; });
-  const signs = [], OP = { trackIn, K, F, line, up, yawOf, free, bed, fine, railAt, roadUnder, signs };
+  const signs = [], OP = { trackIn, K, F, line, up, yawOf, free, bed, fine, railAt, roadUnder, signs, twin };
   for (const i of small) {
     const l = line(i), w = R[i].w; if (l.L < 5) continue; let high = 0; for (let d = 0; d <= l.L; d += 4) high = Math.max(high, up(l.at(d))); if (high < 1.2) continue;
     if (w <= 5) { thin(i, w / 2 + 0.15, 0.45, 0xb9b6ab, 18); continue; }

@@ -107,10 +107,10 @@ function makeGroup(S, ids) {
 
 // things on the ground that a pier must not land on (streets and railways beneath a viaduct)
 export function makeBlocker(S) {
-  const cell = 8, m = new Map(), add = (x, z) => { const k = Math.floor(x / cell) + ',' + Math.floor(z / cell); (m.get(k) || m.set(k, []).get(k)).push([x, z]); };
+  const cell = 8, m = new Map(), add = (x, z) => { const k = Math.floor(x / cell) * 100003 + Math.floor(z / cell); (m.get(k) || m.set(k, []).get(k)).push([x, z]); };
   for (const r of S.roads) { if (r.br || (r.layer || 0) < 0 || r.w < 4) continue; for (const q of resample(r.p, 6)) add(q[0], q[1]); }
   for (const r of S.rails) { if (r.kind === 'bridge' || r.kind === 'tunnel') continue; for (let i = 0; i < r.p.length; i++) add(r.p[i][0], r.p[i][2]); }
-  return (x, z, rad) => { const gx = Math.floor(x / cell), gz = Math.floor(z / cell); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of m.get((gx + i) + ',' + (gz + j)) || []) if (Math.hypot(q[0] - x, q[1] - z) < rad) return true; return false; };
+  return (x, z, rad) => { const gx = Math.floor(x / cell), gz = Math.floor(z / cell); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of m.get((gx + i) * 100003 + (gz + j)) || []) if (Math.hypot(q[0] - x, q[1] - z) < rad) return true; return false; };
 }
 
 // ------------------------------------------------------------------ sweeping a box section along a line

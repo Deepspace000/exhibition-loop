@@ -5,7 +5,7 @@ import { treeGeo, treeMat } from './trees.js';
 import { moorings, loadBoats, boatMaterial, hullOf } from './boatkit.js';
 import * as THREE from 'three';
 import { inHarbour, harbourFolk } from './harbour.js';
-import { hAt, nightGlow, deckAt } from './world.js';
+import { hAt, nightGlow, deckAt, buildingsNear } from './world.js';
 import { Kit, inPoly, ccw, grow } from './tipkit.js';
 import { LITE } from './device.js';
 import { streetLamps } from './extras.js';
@@ -14,7 +14,7 @@ import { HEIGHTS, OUTLINES } from './redheights.js';
 import { pines, traced } from './seaside.js';
 
 const has = (S, id = 'redcliffe') => S.lines?.some(l => (l.id || l) === id), SEA = 0.25;
-const find = (S, x, z) => S.buildings.find(b => Math.abs(b.p[0][0] - x) < 520 && Math.abs(b.p[0][1] - z) < 520 && inPoly(b.p, x, z));
+const find = (S, x, z) => buildingsNear(S, x, z, 520).find(b => Math.abs(b.p[0][0] - x) < 520 && Math.abs(b.p[0][1] - z) < 520 && inPoly(b.p, x, z));
 const PALE = 0xe9ebe9, STEEL = 0x6f777d, YEL = 0xf2a91d, GLASS = 0x86b3b3, ROOF = 0x9fa9b2, SOFF = 0xe9e8e2, DARK = 0x4c505a, RED = 0xd8402c, WH = 0xf4f2ec, CONC = 0xbcbab2;
 
 // ---- the stations. N, S: the two lift towers (N on the side of the car park). hall: the big roof over the gates; back: the small roof on the other side; can: roofs along the platforms [from, to, width]
@@ -179,7 +179,7 @@ export function buildPeninsula(scene, S, APP) {
   const moor = (x, z, yaw, l, kind) => { const dx = Math.sin(yaw), dz = Math.cos(yaw); for (let t = -l / 2 + 0.6; t <= l / 2 - 0.6; t += 2) if (hAt(x + dx * t, z + dz * t) > 0 || !off(x + dx * t, z + dz * t, 1.3) || !spot(x + dx * t, z + dz * t, 1.7)) return false; for (let t = -l / 2 + 1; t <= l / 2 - 1; t += 2) free.push([x + dx * t, z + dz * t, 1.7]); boats[kind].push([x, SEA, z, yaw, l / (kind === 'trawler' ? 15.5 : 9.6), kind === 'trawler' ? 0xffffff : HUE[rnd() * HUE.length | 0]]); return true; };
   for (const p of PIERS) {
     const y = 0.85; let P = p.p; if (!p.c) { const w = (p.w || 1.8) / 2; for (let i = 0; i + 1 < P.length; i++) { const F = frame(P[i], P[i + 1]), c = F.at(F.L / 2, 0); if (F.L > 0.5) B.box(c[0], y - 0.4, c[1], w * 2, 0.4, F.L, F.yaw, 0xc9c6bc); } } else if (P.length > 2) { try { B.prism(P, y - 0.4, y, 0xa9a69c, 0xcbc8be); } catch (e) { void e; } }
-    const n = P.length; for (let i = 0; i < n - (p.c ? 0 : 1); i++) { const a = P[i], b = P[(i + 1) % n], F = frame(a, b); if (F.L < 6.5) continue; if (F.L <= 22) for (const d of p.c ? [-2.1, 2.1] : [-2.9, 2.9]) { const l = Math.min(14, F.L * (0.85 + rnd() * 0.3)), c = F.at(F.L / 2, d); if (rnd() < 0.86) moor(c[0], c[1], F.yaw + (rnd() < 0.5 ? Math.PI : 0), Math.max(6.5, l), rnd() < 0.62 ? 'yacht' : 'cruiser'); } if (F.L > 22 && !p.c && a[0] > 7650 && a[0] < 8200 && a[1] < -28690 && a[1] > -29250) for (let s = 4; s < F.L - 3; s += 4.6) for (const d of [-1, 1]) { const l = 9 + rnd() * 4, c = F.at(s, d * (l / 2 + 1.4)); if (rnd() < 0.82) moor(c[0], c[1], F.yaw + 1.5708 * (rnd() < 0.5 ? 1 : -1), l, rnd() < 0.66 ? 'yacht' : 'cruiser'); }
+    const n = P.length; for (let i = 0; i < n - (p.c ? 0 : 1); i++) { const a = P[i], b = P[(i + 1) % n], F = frame(a, b); if (F.L < 6.5) continue; if (F.L <= 22) for (const d of p.c ? [-2.1, 2.1] : [-2.9, 2.9]) { const l = Math.min(14, F.L * (0.85 + rnd() * 0.3)), c = F.at(F.L / 2, d); if (rnd() < 0.86) moor(c[0], c[1], F.yaw + (rnd() < 0.5 ? Math.PI : 0), Math.max(6.5, l), rnd() < 0.62 ? 'yacht' : 'cruiser'); } if (F.L > 22 && !p.c && (a[0] > 7650 && a[0] < 8200 && a[1] < -28690 && a[1] > -29250 || a[0] > 15840 && a[0] < 16445 && a[1] > -290 && a[1] < 450 && !/Jetty/.test(p.n))) for (let s = 4; s < F.L - 3; s += 4.6) for (const d of [-1, 1]) { const l = 9 + rnd() * 4, c = F.at(s, d * (l / 2 + 1.4)); if (rnd() < 0.82) moor(c[0], c[1], F.yaw + 1.5708 * (rnd() < 0.5 ? 1 : -1), l, rnd() < 0.66 ? 'yacht' : 'cruiser'); }
       if (F.L > 10) for (let s = 3; s < F.L; s += 24) { const c = F.at(s, 0); B.tube([[c[0], -4, c[1]], [c[0], 3.2, c[1]]], 0.17, 5, 0xe8e6de); } }
   }
   if (has(S)) {      // yachts at anchor off the beaches

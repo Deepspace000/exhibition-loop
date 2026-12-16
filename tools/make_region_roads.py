@@ -2,7 +2,7 @@
 # Run after tools/fetch_region_roads.py:  python tools/make_region_roads.py
 import json, glob, math, struct, re, collections, numpy as np
 from shapely.geometry import LineString, box
-X = lambda lon: (lon - 153.027) * 98782.386; Z = lambda lat: -(lat + 27.455) * 110750; BOX = box(-57000, -54750, 52500, 38250)
+X = lambda lon: (lon - 153.027) * 98782.386; Z = lambda lat: -(lat + 27.455) * 110750; BOX = box(-57000, -54750, 52500, 80250)
 CLS = ['service', 'living_street', 'residential', 'unclassified', 'road', 'busway', 'tertiary_link', 'tertiary', 'secondary_link', 'secondary', 'primary_link', 'primary', 'trunk_link', 'trunk', 'motorway_link', 'motorway']
 W = {}
 for f in sorted(glob.glob('data/region/roads/*.json')):
@@ -31,7 +31,7 @@ print(len(W), 'ways,', tun, 'in tunnels or left out')
 # a bridge over a road or a railway stands clear of it; the roads that lead to it climb up to it at 1 in 18
 import heapq
 from shapely import STRtree
-RAIL = [LineString([(X(q['lon']), Z(q['lat'])) for q in e['geometry']]) for e in json.load(open('data/region/rail.json', encoding='utf8'))['elements'] if len(e.get('geometry') or []) > 1 and e['tags'].get('bridge') in (None, 'no') and e['tags'].get('tunnel') in (None, 'no')]
+RAIL = [LineString([(X(q['lon']), Z(q['lat'])) for q in e['geometry']]) for f_ in ('rail', 'rail_s') for e in json.load(open(f'data/region/{f_}.json', encoding='utf8'))['elements'] if len(e.get('geometry') or []) > 1 and e['tags'].get('bridge') in (None, 'no') and e['tags'].get('tunnel') in (None, 'no')]
 low = [LineString(p) for k, p in R if not k[3] & 2] + RAIL; T = STRtree(low); lift = {}; seg = collections.defaultdict(list); G = 1 / 18; nb = 0
 for k, p in R:
     if not k[3] & 2:

@@ -1,7 +1,7 @@
 import json, subprocess, sys, time, os
 S,W,N,E = [float(x) for x in sys.argv[1:5]] if len(sys.argv)>4 else (-27.474,153.008,-27.436,153.046)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', os.environ.get('FOLDER', 'doom'))
-EPS = ["https://overpass-api.de/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+EPS = ["https://overpass-api.de/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://overpass.kumi.systems/api/interpreter"]
 def run(q):
     for attempt in range(int(os.environ.get('TRIES', '4'))):
         for ep in EPS:

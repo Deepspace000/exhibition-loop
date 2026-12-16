@@ -4,7 +4,7 @@ import csv, io, re, sys, json, zipfile, collections, datetime, urllib.request, o
 src = sys.argv[1] if len(sys.argv) > 1 else None
 if not src: src = io.BytesIO(urllib.request.urlopen(urllib.request.Request('https://gtfsrt.api.translink.com.au/GTFS/SEQ_GTFS.zip', headers={'User-Agent': 'map-research/1.0'}), timeout=300).read())
 z = zipfile.ZipFile(src); rd = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8-sig'))
-NAME = {'Ipswich': 'IP', 'East Ipswich': 'EI', 'Booval': 'BV', 'Bundamba': 'BU', 'Ebbw Vale': 'EV', 'Dinmore': 'DI', 'Riverview': 'RV', 'Redbank': 'RB', 'Goodna': 'GO', 'Gailes': 'GA', 'Wacol': 'WC', 'Richlands': 'RL', 'Oxley': 'OX', 'Darra': 'DA', 'Chelmer': 'CM', 'Graceville': 'GV', 'Sherwood': 'SW', 'Corinda': 'CQ', 'Taringa': 'TA', 'Indooroopilly': 'ID', 'South Bank': 'SBK', 'South Brisbane': 'SBE', 'Roma Street': 'RS', 'Milton': 'MI', 'Auchenflower': 'AU', 'Toowong': 'TW', 'Central': 'C', 'Fortitude Valley': 'FV', 'Bowen Hills': 'BH', 'Albion': 'AL', 'Wooloowin': 'WO', 'Eagle Junction': 'EJ', 'Clayfield': 'CF', 'Hendra': 'HD', 'Ascot': 'AS', 'Doomben': 'DO', 'Windsor': 'WI', 'Toombul': 'TO', 'Nundah': 'NU', 'International Airport': 'IN', 'Domestic Airport': 'DM', 'Northgate': 'NG', 'Virginia': 'VI', 'Sunshine': 'SU', 'Geebung': 'GE', 'Zillmere': 'ZI', 'Carseldine': 'CD', 'Bald Hills': 'BLH', 'Strathpine': 'ST', 'Bray Park': 'BR', 'Lawnton': 'LA', 'Petrie': 'PE', 'Kallangur': 'KA', 'Murrumba Downs': 'MU', 'Mango Hill': 'MH', 'Mango Hill East': 'ME', 'Rothwell': 'RO', 'Kippa-Ring': 'KI', 'Bindha': 'BD', 'Banyo': 'BY', 'Nudgee': 'ND', 'Boondall': 'BL', 'North Boondall': 'NB', 'Deagon': 'DG', 'Sandgate': 'SG', 'Shorncliffe': 'SC'}
+NAME = {'Cleveland': 'CV', 'Ormiston': 'OR', 'Wellington Point': 'WP', 'Birkdale': 'BK', 'Thorneside': 'TH', 'Lota': 'LO', 'Manly': 'ML', 'Wynnum Central': 'WL', 'Wynnum': 'WY', 'Wynnum North': 'WN', 'Lindum': 'LI', 'Hemmant': 'HE', 'Murarrie': 'MR', 'Cannon Hill': 'CH', 'Morningside': 'MO', 'Norman Park': 'NP', 'Coorparoo': 'CP', 'Buranda': 'BN', 'Dutton Park': 'DP', 'Boggo Road': 'BG', 'Ipswich': 'IP', 'East Ipswich': 'EI', 'Booval': 'BV', 'Bundamba': 'BU', 'Ebbw Vale': 'EV', 'Dinmore': 'DI', 'Riverview': 'RV', 'Redbank': 'RB', 'Goodna': 'GO', 'Gailes': 'GA', 'Wacol': 'WC', 'Richlands': 'RL', 'Oxley': 'OX', 'Darra': 'DA', 'Chelmer': 'CM', 'Graceville': 'GV', 'Sherwood': 'SW', 'Corinda': 'CQ', 'Taringa': 'TA', 'Indooroopilly': 'ID', 'South Bank': 'SBK', 'South Brisbane': 'SBE', 'Roma Street': 'RS', 'Milton': 'MI', 'Auchenflower': 'AU', 'Toowong': 'TW', 'Central': 'C', 'Fortitude Valley': 'FV', 'Bowen Hills': 'BH', 'Albion': 'AL', 'Wooloowin': 'WO', 'Eagle Junction': 'EJ', 'Clayfield': 'CF', 'Hendra': 'HD', 'Ascot': 'AS', 'Doomben': 'DO', 'Windsor': 'WI', 'Toombul': 'TO', 'Nundah': 'NU', 'International Airport': 'IN', 'Domestic Airport': 'DM', 'Northgate': 'NG', 'Virginia': 'VI', 'Sunshine': 'SU', 'Geebung': 'GE', 'Zillmere': 'ZI', 'Carseldine': 'CD', 'Bald Hills': 'BLH', 'Strathpine': 'ST', 'Bray Park': 'BR', 'Lawnton': 'LA', 'Petrie': 'PE', 'Kallangur': 'KA', 'Murrumba Downs': 'MU', 'Mango Hill': 'MH', 'Mango Hill East': 'ME', 'Rothwell': 'RO', 'Kippa-Ring': 'KI', 'Bindha': 'BD', 'Banyo': 'BY', 'Nudgee': 'ND', 'Boondall': 'BL', 'North Boondall': 'NB', 'Deagon': 'DG', 'Sandgate': 'SG', 'Shorncliffe': 'SC'}
 LINE = dict(CA=1, IP=1, NA=1, RW=1, GY=1, SP=2, RP=2, DB=3, SH=4, CL=4, BD=5, VL=5, FG=6, BN=6)
 feed = next(rd('feed_info.txt')); D = lambda s: datetime.date(int(s[:4]), int(s[4:6]), int(s[6:])); d0, d1 = D(feed['feed_start_date']), D(feed['feed_end_date']); nd = (d1 - d0).days + 1
 routes = {r['route_id']: r['route_short_name'] for r in rd('routes.txt') if r['route_type'] == '2'}; trips = {t['trip_id']: t for t in rd('trips.txt') if t['route_id'] in routes}
@@ -22,7 +22,7 @@ out = {}; skipped = collections.Counter()
 for t, L in st.items():
     L.sort(); P = [x[2] for x in L]; plat = {x[2]: x[3] for x in L}; code = routes[trips[t]['route_id']]
     if 'C' not in P and 'DO' not in P and 'DM' not in P and 'SC' not in P: skipped['not here'] += 1; continue
-    O = ['IP', 'EI', 'BV', 'BU', 'EV', 'DI', 'RV', 'RB', 'GO', 'GA', 'WC', 'RL', 'DA', 'OX', 'CQ', 'SW', 'GV', 'CM', 'ID', 'TA', 'TW', 'AU', 'MI', 'SBK', 'SBE', 'RS', 'C', 'FV', 'BH', 'WI', 'AL', 'WO', 'EJ', 'CF', 'HD', 'AS', 'DO', 'TO', 'NU', 'IN', 'DM', 'NG', 'VI', 'SU', 'GE', 'ZI', 'CD', 'BLH', 'ST', 'BR', 'LA', 'PE', 'KA', 'MU', 'MH', 'ME', 'RO', 'KI', 'BD', 'BY', 'ND', 'BL', 'NB', 'DG', 'SG', 'SC']; n = [O.index(p) for p in P if p in O]
+    O = ['IP', 'EI', 'BV', 'BU', 'EV', 'DI', 'RV', 'RB', 'GO', 'GA', 'WC', 'RL', 'DA', 'OX', 'CQ', 'SW', 'GV', 'CM', 'ID', 'TA', 'TW', 'AU', 'MI', 'CV', 'OR', 'WP', 'BK', 'TH', 'LO', 'ML', 'WL', 'WY', 'WN', 'LI', 'HE', 'MR', 'CH', 'MO', 'NP', 'CP', 'BN', 'DP', 'BG', 'SBK', 'SBE', 'RS', 'C', 'FV', 'BH', 'WI', 'AL', 'WO', 'EJ', 'CF', 'HD', 'AS', 'DO', 'TO', 'NU', 'IN', 'DM', 'NG', 'VI', 'SU', 'GE', 'ZI', 'CD', 'BLH', 'ST', 'BR', 'LA', 'PE', 'KA', 'MU', 'MH', 'ME', 'RO', 'KI', 'BD', 'BY', 'ND', 'BL', 'NB', 'DG', 'SG', 'SC']; n = [O.index(p) for p in P if p in O]
     if len(n) < 2: skipped['one stop'] += 1; continue
     down = n[-1] > n[0]; side = 'SBE' in P or 'SBK' in P
     if 'DM' in P or 'IN' in P: R = 'AIR_DN' if down else 'AIR_UP'
@@ -37,12 +37,15 @@ for t, L in st.items():
     else: R = 'MAIN_DN' if down else 'MAIN_UP'
     if R in ('MAIN_DN', 'MAIN_UP', 'MX_UP') and 'RL' in P: R = 'MS_DN' if down else 'MS_UP'      # to and from Springfield
     if R[:2] in ('KR', 'KS', 'KM', 'KN'): L = [q for q in L if q[2] not in ('WC', 'IP', 'EI', 'BV', 'BU', 'EV', 'DI', 'RV', 'RB', 'GO', 'GA')]      # the few between Kippa-Ring and Ipswich follow the others here
+    if 'BN' in P:      # the Cleveland line: two routes one after the other, changing at South Bank; CL1 and CL2 by the platform at Cleveland
+        if R[:3] in ('SH_', 'AIR', 'SUB'): k = 'CL' + (plat.get('CV') or '1') + R[-3:]; R = k + '/' + R if down else R + '/' + k
+        else: L = [q for q in L if q[2] not in O[O.index('CV'):O.index('DP')]]      # a few to Doomben and Ferny Grove: they leave the map at Boggo Road
     to = re.sub(r' station.*', '', trips[t]['trip_headsign']).replace('Domestic Airport', 'Brisbane Airport').replace('International Airport', 'Brisbane Airport'); no = LINE.get(code[2:]) or LINE.get(code[:2]) or 1
     if to == 'Bowen Hills' and down is False: to = 'Roma Street'
     run = [(p, m) for _, m, p, _ in L if p in O and p != 'WI']
     far = 4 if 'NG' in P else 16
-    if R == 'SUB_DN': run.append(('NGS', run[-1][1] + far))
-    if R == 'SUB_UP': run.insert(0, ('NGS', run[0][1] - far))
+    if R.endswith('SUB_DN'): run.append(('NGS', run[-1][1] + far))
+    if R.startswith('SUB_UP'): run.insert(0, ('NGS', run[0][1] - far))
     k = (R, no, to, code[2:], tuple(run)); out.setdefault(k, set()).update(days.get(trips[t]['service_id'], ()))
 sets, dest, T = {}, {}, []
 for (R, no, to, c, L), s in sorted(out.items(), key=lambda q: (q[0][0], q[0][4][0][1])):

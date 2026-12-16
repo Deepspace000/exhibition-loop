@@ -8,7 +8,7 @@ import { buildBuses, BUS } from './buses.js';
 import { fleet, fleetMaterial, modelForRoad, paintOf } from './vehicles.js';
 import { Folk, makeLook } from './people.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { W, deckAt, hAt, deckLine, roadLine, rng, resample, roadLift, kerbOf, KERB } from './world.js';
+import { W, buildingsNear, deckAt, hAt, deckLine, roadLine, rng, resample, roadLift, kerbOf, KERB } from './world.js';
 
 // ---------------------------------------------------------------- signs (real names, original lettering)
 const SIGN_STYLES = [
@@ -19,7 +19,9 @@ const SIGN_STYLES = [
 export const signMats = [];
 export function buildSigns(scene, S, railPts) {
   const items = [], r = rng(4242);
-  const nearestRail = (x, z) => { let b = null, bd = 1e9; for (const p of railPts) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < bd) { bd = d; b = p; } } return b; };
+  const RX = new Map(), BX = new Map(), put = (m, x, z, c, v) => { const k = Math.floor(x / c) * 100003 + Math.floor(z / c), l = m.get(k); if (l) l.push(v); else m.set(k, [v]); }; for (const p of railPts) put(RX, p[0], p[1], 300, p); S.buildings.forEach((b, i) => put(BX, b.p[0][0], b.p[0][1], 90, i));
+  const nearestRail = (x, z) => { let b = null, bd = 1e18; const ci = Math.floor(x / 300), cj = Math.floor(z / 300);      // ring after ring of 300 m squares, until nothing nearer can follow
+    for (let n = 0; n < 400 && (n - 1) * (n - 1) * 90000 <= bd; n++) for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j += Math.abs(i) === n || !n ? 1 : 2 * n) { const l = RX.get((ci + i) * 100003 + cj + j); if (l) for (const p of l) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < bd) { bd = d; b = p; } } } return b; };
   const seen = new Set();
   S.buildings.forEach(b => {
     if (!b.n || b.p.length < 3 || seen.has(b.n) || /^Building \d+$/.test(b.n)) return; seen.add(b.n);
@@ -38,8 +40,8 @@ export function buildSigns(scene, S, railPts) {
   // shop and venue names: hang the sign on the nearest wall
   for (const poi of S.pois) {
     if (seen.has(poi.n) || S.frontNames?.has(poi.n)) continue; seen.add(poi.n);
-    let best = null;
-    for (const b of S.buildings) {
+    let best = null; const near = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = BX.get((Math.floor(poi.x / 90) + i) * 100003 + Math.floor(poi.z / 90) + j); if (l) near.push(...l); } near.sort((a, b) => a - b);
+    for (const bi of near) { const b = S.buildings[bi];
       const q0 = b.p[0]; if (Math.abs(q0[0] - poi.x) > 90 || Math.abs(q0[1] - poi.z) > 90) continue;
       for (let i = 0; i < b.p.length; i++) {
         const a = b.p[i], q = b.p[(i + 1) % b.p.length], dx = q[0] - a[0], dz = q[1] - a[1], L2 = dx * dx + dz * dz; if (L2 < 9) continue;
@@ -139,7 +141,7 @@ export const lifeMats = { head: new THREE.MeshBasicMaterial({ color: 0x000000, t
 
 export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
   const r = rng(77), CLS = { motorway: 22, motorway_link: 14, trunk: 16, trunk_link: 12, primary: 14, primary_link: 11, secondary: 13, secondary_link: 11, tertiary: 12, tertiary_link: 10, residential: 9, unclassified: 9, living_street: 5, busway: 14 };
-  const roads = [], joins = new Map(), key = q => Math.round(q[0] * 2) + ',' + Math.round(q[1] * 2);
+  const roads = [], joins = new Map(), key = q => Math.round(q[0] * 2) * 100003 + Math.round(q[1] * 2);
   let ri = -1;
   for (const rd of S.roads) {
     ri++; const acc = S.accessRoads?.get(ri) || 0, v = CLS[rd.k] || (acc ? 8 : 0); if (!v || rd.layer < 0 && !rd.tn) continue;
@@ -160,8 +162,8 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
   }
   if (rs) { const byRi = new Map(roads.map(R => [R.ri, R])); for (const a of rs.approaches.concat(cx ? cx.approaches : [])) { const R = byRi.get(a.ri); if (R && !R.loop && (a.dir > 0 || !R.ow)) R.sg.push(a); } }
   {     // bus stops: on the left-hand side of the nearest road
-    const cell = new Map(); for (const R of roads) { R.st = []; if (/residential|motorway|service/.test(R.k) || R.loop) continue; R.pts.forEach((p, i) => { const k = Math.floor(p[0] / 20) + ',' + Math.floor(p[1] / 20); let a = cell.get(k); if (!a) cell.set(k, a = []); a.push([R, i]); }); }
-    for (const q of S.roadnodes) if (q.k === 'bus_stop') { let b = null, bd = 15; const i0 = Math.floor(q.x / 20), j0 = Math.floor(q.z / 20); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const [R, k] of cell.get(i + ',' + j) || []) { const p = R.pts[k], d = Math.hypot(p[0] - q.x, p[1] - q.z) - (R.k === 'busway' ? 1 : 0); if (d < bd) { bd = d; b = [R, k]; } }
+    const cell = new Map(); for (const R of roads) { R.st = []; if (/residential|motorway|service/.test(R.k) || R.loop) continue; R.pts.forEach((p, i) => { const k = Math.floor(p[0] / 20) * 100003 + Math.floor(p[1] / 20); let a = cell.get(k); if (!a) cell.set(k, a = []); a.push([R, i]); }); }
+    for (const q of S.roadnodes) if (q.k === 'bus_stop') { let b = null, bd = 15; const i0 = Math.floor(q.x / 20), j0 = Math.floor(q.z / 20); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const [R, k] of cell.get(i * 100003 + j) || []) { const p = R.pts[k], d = Math.hypot(p[0] - q.x, p[1] - q.z) - (R.k === 'busway' ? 1 : 0); if (d < bd) { bd = d; b = [R, k]; } }
       if (!b) continue; const [R, k] = b, a = R.pts[Math.max(0, k - 1)], c = R.pts[Math.min(R.pts.length - 1, k + 1)], dir = R.ow || (q.x - R.pts[k][0]) * (c[1] - a[1]) - (q.z - R.pts[k][1]) * (c[0] - a[0]) > 0 ? 1 : -1, d = Math.max(14, Math.min(R.L - 14, R.D[k])); if (R.L > 40 && !R.st.some(s => s.dir === dir && Math.abs(s.d - d) < 25)) R.st.push({ d, dir, n: q.n }); }
   }
   for (const R of roads) { R.pk = /residential|service|living/.test(R.k); R.bw = R.k === 'busway'; } const CBD = /Victoria Bridge|Adelaide Street|North Quay|Melbourne Street|Roma Street/;
@@ -338,7 +340,7 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
 // how far people can spread out on a street closed to cars: up to the building fronts, 8 m at most
 function mallWidth(S, pts) {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-  const near = S.buildings.filter(b => b.p.some(q => q[0] > x0 - 40 && q[0] < x1 + 40 && q[1] > z0 - 40 && q[1] < z1 + 40)).map(b => b.p), inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; }, W = [];
+  const near = buildingsNear(S, (x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + 340).filter(b => b.p.some(q => q[0] > x0 - 40 && q[0] < x1 + 40 && q[1] > z0 - 40 && q[1] < z1 + 40)).map(b => b.p), inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; }, W = [];
   for (let i = 0; i < pts.length - 1; i += 2) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; let w = 1; for (; w < 9; w += 0.5) if (near.some(p => inside(p, a[0] + nx * w, a[1] + nz * w) || inside(p, a[0] - nx * w, a[1] - nz * w))) break; W.push(w); }
   W.sort((a, b) => a - b); return Math.max(1.2, (W[W.length >> 2] || 2) - 1);
 }
@@ -348,7 +350,8 @@ export function buildPeople(scene, S, stationOf, green) {
   const { onTrack } = railClear(S);
   const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
   const plats = S.platforms.filter(pl => !(pl.layer < 0)).map(pl => ({ p: pl.p, x0: Math.min(...pl.p.map(q => q[0])), x1: Math.max(...pl.p.map(q => q[0])), z0: Math.min(...pl.p.map(q => q[1])), z1: Math.max(...pl.p.map(q => q[1])) }));
-  const barred = (x, z) => onTrack(x, hAt(x, z), z, 3.6) || plats.some(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && inside(q.p, x, z));
+  const PX = new Map(); for (const q of plats) for (let i = Math.floor(q.x0 / 60); i <= Math.floor(q.x1 / 60); i++) for (let j = Math.floor(q.z0 / 60); j <= Math.floor(q.z1 / 60); j++) { const k = i * 100003 + j; let l = PX.get(k); if (!l) PX.set(k, l = []); l.push(q); }
+  const barred = (x, z) => onTrack(x, hAt(x, z), z, 3.6) || !!PX.get(Math.floor(x / 60) * 100003 + Math.floor(z / 60))?.some(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && inside(q.p, x, z));
   const road = streetGrid(S), keepOff = L => L.flatMap(p => {
     const off = p.side ? [0, p.sgn * (p.side + 0.6)] : [0, p.mall || 0.8, -(p.mall || 0.8)], fine = [];
     for (let i = 0; i < p.pts.length - 1; i++) { const a = p.pts[i], b = p.pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l, n = Math.ceil(l / 2.5); let ok = true; for (let j = 0; j <= n && ok; j++) for (const o of off) if (barred(a[0] + (b[0] - a[0]) * j / n + nx * o, a[1] + (b[1] - a[1]) * j / n + nz * o)) { ok = false; break; } fine.push(ok); }
@@ -413,8 +416,8 @@ export function buildPeople(scene, S, stationOf, green) {
   // everyone on a platform stands exactly on its surface, also where it slopes
   const ground = mesh => {
     const P = mesh?.geometry.attributes.position, I = mesh?.geometry.index, G = new Map(); if (!P) return; const n = I ? I.count : P.count, at = i => I ? I.getX(i) : i; mesh.updateMatrixWorld(); const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-    for (let i = 0; i < n; i += 3) { for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P, at(i + k)).applyMatrix4(mesh.matrixWorld); const [a, b, c] = v, D = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z); if (Math.abs(D) < 1e-4 || Math.max(a.y, b.y, c.y) - Math.min(a.y, b.y, c.y) > 2) continue; const T = [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, D]; for (let x = Math.floor(Math.min(a.x, b.x, c.x) / 6); x <= Math.floor(Math.max(a.x, b.x, c.x) / 6); x++) for (let z = Math.floor(Math.min(a.z, b.z, c.z) / 6); z <= Math.floor(Math.max(a.z, b.z, c.z) / 6); z++) { const k = x + ',' + z; let l = G.get(k); if (!l) G.set(k, l = []); l.push(T); } }
-    for (const p of standing) if (p[3] === 'platform') { let best = null; for (const T of G.get(Math.floor(p[0] / 6) + ',' + Math.floor(p[2] / 6)) || []) { const u = ((T[5] - T[8]) * (p[0] - T[6]) + (T[6] - T[3]) * (p[2] - T[8])) / T[9], w = ((T[8] - T[2]) * (p[0] - T[6]) + (T[0] - T[6]) * (p[2] - T[8])) / T[9]; if (u < -0.001 || w < -0.001 || u + w > 1.001) continue; const y = u * T[1] + w * T[4] + (1 - u - w) * T[7]; if (Math.abs(y - p[1]) < 1.3 && (best === null || y > best)) best = y; } if (best !== null) p[1] = best; }
+    for (let i = 0; i < n; i += 3) { for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P, at(i + k)).applyMatrix4(mesh.matrixWorld); const [a, b, c] = v, D = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z); if (Math.abs(D) < 1e-4 || Math.max(a.y, b.y, c.y) - Math.min(a.y, b.y, c.y) > 2) continue; const T = [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, D]; for (let x = Math.floor(Math.min(a.x, b.x, c.x) / 6); x <= Math.floor(Math.max(a.x, b.x, c.x) / 6); x++) for (let z = Math.floor(Math.min(a.z, b.z, c.z) / 6); z <= Math.floor(Math.max(a.z, b.z, c.z) / 6); z++) { const k = x * 100003 + z; let l = G.get(k); if (!l) G.set(k, l = []); l.push(T); } }
+    for (const p of standing) if (p[3] === 'platform') { let best = null; for (const T of G.get(Math.floor(p[0] / 6) * 100003 + Math.floor(p[2] / 6)) || []) { const u = ((T[5] - T[8]) * (p[0] - T[6]) + (T[6] - T[3]) * (p[2] - T[8])) / T[9], w = ((T[8] - T[2]) * (p[0] - T[6]) + (T[0] - T[6]) * (p[2] - T[8])) / T[9]; if (u < -0.001 || w < -0.001 || u + w > 1.001) continue; const y = u * T[1] + w * T[4] + (1 - u - w) * T[7]; if (Math.abs(y - p[1]) < 1.3 && (best === null || y > best)) best = y; } if (best !== null) p[1] = best; }
   };
   const shift = f => { for (const p of standing) p[1] += f(p[0], p[1], p[2]); };
   const place = L => { for (const e of L) standing.push([e[0], e[1], e[2], 'city', r() * 0.6, e[3]]); };      // people put somewhere by hand

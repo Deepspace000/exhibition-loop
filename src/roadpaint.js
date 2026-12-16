@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { hAt, deckAt, rng, resample, kerbOf, inMap } from './world.js';
 import { pick, settle } from './device.js';
+import { planLines } from './roadlines.js';
 
 const FOOT = new Set(['footway', 'cycleway', 'path', 'steps', 'pedestrian', 'track', 'corridor', 'bridleway']);
 const LEVEL = { motorway: 9, trunk: 8, primary: 7, secondary: 6, tertiary: 5, busway: 5, residential: 3, unclassified: 3, living_street: 2 };
@@ -26,25 +27,19 @@ export function prepareStreets(S, D) {
   }
   const C = 20, sg = new Map(); for (const n of S.roadnodes) if (n.k === 'traffic_signals') { const k = Math.floor(n.x / C) + ',' + Math.floor(n.z / C); let l = sg.get(k); if (!l) sg.set(k, l = []); l.push(n); }
   const lit = (x, z) => { const a = Math.floor(x / C), b = Math.floor(z / C); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const n of sg.get((a + i) + ',' + (b + j)) || []) if (Math.hypot(n.x - x, n.z - z) < 18) return true; return false; };
-  for (const l of nodes.values()) {
-    if (l.length < 2) continue; const main = l.filter(e => lv(S.roads[e.ri].k) >= 2), br = main.reduce((a, e) => a + (e.end ? 1 : 2), 0); if (br < 3) continue; const sig = lit(l[0].x, l[0].z);
-    for (const e of main) {
-      const r = S.roads[e.ri]; let half = 0;
-      for (const o of main) { if (o === e || o.ri === e.ri) continue; const q = S.roads[o.ri], sin = Math.abs(e.tx * o.tz - e.tz * o.tx); if (sin < 0.42) continue; if (!e.end && !sig && lv(q.k) < lv(r.k)) continue; if (!e.end && !sig && main.every(m => m.ri === e.ri || m.end)) continue; half = Math.max(half, q.w / 2 / Math.max(sin, 0.6) + (sig ? 3.2 : 0.6)); }      // side streets do not break the lines of a bigger road
-      if (half) (r.jn = r.jn || []).push([e.s, half]);
-    }
-  }
+  planLines(S, nodes, lv, lit, key);
 }
 // how far each drawn point of a road is from the nearest junction mouth (negative inside it)
 export const junctionGap = (r, s) => { let d = 99; for (const [at, half] of r.jn || []) d = Math.min(d, Math.abs(s - at) - half); return d; };
-export const roadCode = (r, S, ri) => { const n = r.ln || [0, 0, 0], edge = (/^(motorway|trunk)/.test(r.k) && (r.br || r.k.startsWith('motorway')) || r.k.startsWith('motorway')) && !kerbOf(r, S) ? 1 : 0; return Math.min(7, n[0]) + Math.min(7, n[1]) * 8 + Math.min(3, n[2]) * 64 + edge * 256 + (r.hy && r.k === 'busway' ? 6 : ri % 37) * 512; };
+const tones = new Map(), toneOf = r => { const n = r.n || r.k; let h = tones.get(n); if (h === undefined) { h = 7; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % 9973; tones.set(n, h %= 37); } return h; };      // all the pieces of one street have the same shade
+export const roadCode = (r, S, ri) => { const n = r.ln || [0, 0, 0], edge = (/^(motorway|trunk)/.test(r.k) && (r.br || r.k.startsWith('motorway')) || r.k.startsWith('motorway')) && !kerbOf(r, S) ? 1 : 0; return Math.min(7, n[0]) + Math.min(7, n[1]) * 8 + Math.min(3, n[2]) * 64 + edge * 256 + (r.hy && r.k === 'busway' ? 6 : toneOf(r)) * 512; };
 
 function asphaltTexture() {       // 8 m of road: stone grain, sealed cracks and worn places. Middle grey = no change.
   const N = pick(1024, 512, 256), c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), r = rng(31), k = N / 1024; g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
   const wrap = f => { for (const a of [-N, 0, N]) for (const b of [-N, 0, N]) { g.save(); g.translate(a, b); f(); g.restore(); } };
-  for (let i = 0; i < 26; i++) { const x = r() * N, y = r() * N, R = (60 + r() * 150) * k, d = r() < 0.5; wrap(() => { const q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, d ? 'rgba(60,60,60,.16)' : 'rgba(190,190,190,.14)'); q.addColorStop(1, 'rgba(128,128,128,0)'); g.fillStyle = q; g.fillRect(x - R, y - R, 2 * R, 2 * R); }); }
+  for (let i = 0; i < 26; i++) { const x = r() * N, y = r() * N, R = (60 + r() * 150) * k, d = r() < 0.5; wrap(() => { const q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, d ? 'rgba(110,110,110,.10)' : 'rgba(146,146,146,.10)'); q.addColorStop(1, 'rgba(128,128,128,0)'); g.fillStyle = q; g.fillRect(x - R, y - R, 2 * R, 2 * R); }); }
   const im = g.getImageData(0, 0, N, N), d = im.data; for (let i = 0; i < d.length; i += 4) { const v = (r() - 0.5) * 46 + (r() < 0.035 ? 58 : 0) - (r() < 0.05 ? 44 : 0); d[i] = d[i + 1] = d[i + 2] = d[i] + v; } g.putImageData(im, 0, 0);
-  for (let i = 0; i < 5; i++) { const P = []; let x = r() * N, y = r() * N, a = r() * 6.3; for (let j = 0; j < 16; j++) { P.push([x, y]); a += (r() - 0.5) * 1.1; x += Math.cos(a) * 30 * k; y += Math.sin(a) * 30 * k; } const seal = i < 2; wrap(() => { g.strokeStyle = seal ? 'rgba(62,62,64,.5)' : 'rgba(60,60,62,.45)'; g.lineWidth = (seal ? 4 : 1.4) * k; g.lineJoin = 'round'; g.beginPath(); P.forEach((q, j) => j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); }); }
+  for (let i = 0; i < 2; i++) { const P = []; let x = r() * N, y = r() * N, a = r() * 6.3; for (let j = 0; j < 16; j++) { P.push([x, y]); a += (r() - 0.5) * 1.1; x += Math.cos(a) * 30 * k; y += Math.sin(a) * 30 * k; } const seal = false; wrap(() => { g.strokeStyle = seal ? 'rgba(62,62,64,.5)' : 'rgba(90,90,92,.3)'; g.lineWidth = (seal ? 4 : 1.4) * k; g.lineJoin = 'round'; g.beginPath(); P.forEach((q, j) => j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); }); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return settle(t);
 }
 let uAsph = null;
@@ -59,12 +54,10 @@ export function roadMaterial(opts) {
       ` + sh.fragmentShader.replace('#include <map_fragment>', `
       { float c = vCode, nF = mod(c, 8.0), nB = mod(floor(c / 8.0), 8.0), nC = mod(floor(c / 64.0), 4.0), edge = mod(floor(c / 256.0), 2.0), id = floor(c / 512.0), n = nF + nB + nC, x = vRd.x, y = vRd.y;
         float fx = max(fwidth(x), 0.004), fy = max(fwidth(y), 0.004), g1 = texture2D(uAsph, vRd / 8.0).r, g2 = texture2D(uAsph, vec2(y, x) / 27.0 + id * 0.173).r;
-        float tone = mix(0.075, 0.155, rdH(vec2(id, 3.7))), lw = n > 0.5 ? vHw * 2.0 / n : vHw, u = fract((x + vHw) / lw);
-        vec2 pc = vec2(floor((x + vHw) / lw), floor(y / 9.0 + rdH(vec2(floor((x + vHw) / lw), id)))); float ph = rdH(pc + id * 1.7), py = fract(y / 9.0 + rdH(vec2(pc.x, id)));
-        float patchy = ph > 0.86 && py < 0.35 + 0.6 * rdH(pc.yx) ? (ph > 0.94 ? 1.22 : 0.74) : 1.0;                                  // repaired squares, darker or lighter than the rest
+        float tone = mix(0.107, 0.114, rdH(vec2(id, 3.7))), lw = n > 0.5 ? vHw * 2.0 / n : vHw, u = fract((x + vHw) / lw);
         float wear = 1.0 + 0.10 * (smoothstep(0.17, 0.0, abs(u - 0.26)) + smoothstep(0.17, 0.0, abs(u - 0.74))) - 0.13 * smoothstep(0.2, 0.0, abs(u - 0.5));      // tyre tracks and the oily strip between them
         float gut = 1.0 - 0.18 * smoothstep(0.55, 0.0, vHw - abs(x));
-        vec3 col = vec3(tone) * vec3(1.0, 1.005, 1.025) * mix(1.0, g1 * 2.0, clamp(0.06 / fx, 0.25, 1.0)) * (0.6 + 0.8 * g2) * patchy * wear * gut;
+        vec3 col = vec3(tone) * vec3(1.0, 1.005, 1.025) * mix(1.0, g1 * 2.0, clamp(0.06 / fx, 0.25, 1.0)) * (0.88 + 0.24 * g2) * mix(1.0, wear * gut, smoothstep(0.0, 6.0, vJ));
         float on = clamp(vJ / max(fwidth(vJ), 0.02) + 0.5, 0.0, 1.0), solid = 1.0 - step(16.0, vJ), ya = fract(y / 12.0) * 12.0, dash = mix(rdLine(ya - 4.0, 3.0, fy), 0.25, clamp(fy / 6.0 - 0.3, 0.0, 1.0)), pt = 0.0;
         if (n > 1.5) for (float i = 1.0; i < 7.5; i += 1.0) {
           if (i > n - 0.5) break; float d = x + vHw - i * lw; bool mid = nB > 0.5 && (nC > 0.5 ? (abs(i - nF) < 0.5 || abs(i - nF - nC) < 0.5) : abs(i - nF) < 0.5);
@@ -76,7 +69,7 @@ export function roadMaterial(opts) {
         diffuseColor.rgb = mix(col, vec3(0.74, 0.735, 0.70), clamp(pt, 0.0, 1.0)); }`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb;');
   };
-  m.customProgramCacheKey = () => 'roadpaint1'; return m;
+  m.customProgramCacheKey = () => 'roadpaint4'; return m;
 }
 
 // Stop lines, crossings, turn arrows and bus-lane words, laid on top of the road
@@ -107,19 +100,26 @@ export function buildRoadMarks(scene, S, RS) {
     const k = ri + ':' + dir; if (done.has(k)) return; done.add(k); const T = S.streets.turn?.[ri]?.[dir > 0 ? 'f' : 'b']; if (!T) return; const q = T.split('|').map(CODE), { lw } = lanesOf(r, dir), L = len(r), run = dir > 0 ? stop : L - stop;
     for (const back of [7, 32, 70]) { if (run < back + 4) break; const p = at(r, stop - dir * back), tx = p.tx * dir, tz = p.tz * dir; q.forEach((ce, j) => { if (!ce) return; const o = laneAt(r, j, lw); quad(p.x + tz * o, p.z - tx * o, tx, tz, Math.min(1.9, lw * 0.6), 4.6, ce); stats.arrows++; }); }
   };
+  // a line across the half of the street that comes in (all of a one-way street)
+  const bar = (r, d, dir, t, dash) => { const { k, lw } = lanesOf(r, dir), p = at(r, d), tx = p.tx * dir, tz = p.tz * dir, w = k * lw - 0.3, o = r.w / 2 - w / 2 - 0.15; stats.stop++; if (!dash) return quad(p.x + tz * o, p.z - tx * o, tx, tz, w, t, 0);
+    const n = Math.max(1, Math.round((w + 0.6) / 1.2)), g = w / (n - 0.5); stats.stop--; stats.give++; for (let i = 0; i < n; i++) { const q = r.w / 2 - 0.15 - g * (i + 0.25); quad(p.x + tz * q, p.z - tx * q, tx, tz, g / 2, t, 0); } };
+  const PL = S.lines2; for (const q of PL.stop) bar(S.roads[q.ri], q.d, q.dir, q.t); for (const q of PL.give) bar(S.roads[q.ri], q.d, q.dir, q.t, 1);
+  for (const q of PL.walk) { for (const s of [-1.5, 1.5]) quad(q.x + q.tx * s, q.z + q.tz * s, q.tx, q.tz, q.w - 0.2, 0.15, 0); stats.cross++; }
+  for (const q of PL.mid) for (let t = q.a; t < q.b - 0.1; t += 1.5) { const l = Math.min(1.5, q.b - t), p = q.point(q.A, t + l / 2); quad(p.x, p.z, p.tx, p.tz, 0.12, l + 0.02, 0); }
   for (const a of RS.approaches) {
-    const r = S.roads[a.ri]; if (r.br) continue; const { k, lw } = lanesOf(r, a.dir), p = at(r, a.d + a.dir * 0.8), tx = p.tx * a.dir, tz = p.tz * a.dir, w = k * lw - 0.35, o = r.w / 2 - w / 2 - 0.12; quad(p.x + tz * o, p.z - tx * o, tx, tz, w, 0.42, 0); stats.stop++; arrows(r, a.ri, a.dir, a.d);
+    const r = S.roads[a.ri]; if (!a.planned && !r.br) bar(r, a.d + a.dir * 0.8, a.dir, 0.45); if (!r.br) arrows(r, a.ri, a.dir, a.d);
   }
   for (const ri in S.streets.turn || {}) { const r = S.roads[ri]; if (!r || r.br || r.layer < 0) continue; for (const d of [1, -1]) if (S.streets.turn[ri][d > 0 ? 'f' : 'b'] && !done.has(ri + ':' + d)) arrows(r, +ri, d, d > 0 ? len(r) - 1 : 1); }
   // walking crossings: two lines at traffic lights, bars where walkers have right of way
   const near = (x, z) => { const l = S.roadNodes.get(key([x, z])); if (!l) return null; return l.filter(e => lv(S.roads[e.ri].k) >= 2 && !S.roads[e.ri].br).sort((a, b) => lv(S.roads[b.ri].k) - lv(S.roads[a.ri].k))[0]; };
   const seen = new Set();
   for (const n of S.roadnodes) {
+    if (PL.used.has(n)) continue;
     if (n.k === 'crossing') { const e = near(n.x, n.z), id = Math.round(n.x) + ',' + Math.round(n.z); if (!e || seen.has(id)) continue; seen.add(id); const r = S.roads[e.ri], w = r.w - 0.3;
-      if (n.c === 'traffic_signals') { for (const s of [-1.5, 1.5]) quad(n.x + e.tx * s, n.z + e.tz * s, e.tx, e.tz, w, 0.16, 0); stats.cross++; }
-      else if (n.c === 'zebra' || n.c === 'uncontrolled' || n.c === 'marked') { for (let o = -w / 2 + 0.4; o < w / 2; o += 1.15) quad(n.x - e.tz * o, n.z + e.tx * o, e.tx, e.tz, 0.58, 3.2, 0); stats.zebra++; } }
+      if (n.c === 'traffic_signals') { for (const s of [-1.5, 1.5]) quad(n.x + e.tx * s, n.z + e.tz * s, e.tx, e.tz, w, 0.15, 0); stats.cross++; }
+      else if (n.c === 'zebra' || n.c === 'uncontrolled' || n.c === 'marked') { { const c = Math.max(2, Math.round((w + 0.6) / 1.2)), g = w / (c - 0.5); for (let i = 0; i < c; i++) { const o = -w / 2 + g * (i + 0.25); quad(n.x - e.tz * o, n.z + e.tx * o, e.tx, e.tz, g / 2, 3, 0); } } stats.zebra++; } }
     else if (n.k === 'give_way' || n.k === 'stop') { const e = near(n.x, n.z); if (!e) continue; const r = S.roads[e.ri]; if (r.k === 'service') continue; let dir = n.dir === 'backward' ? -1 : n.dir === 'forward' || r.ow ? 1 : e.s > len(r) / 2 ? 1 : -1; const w = r.ow ? r.w : r.w / 2, tx = e.tx * dir, tz = e.tz * dir;
-      if (n.k === 'stop') { const o = r.w / 2 - w / 2; quad(n.x + tz * o, n.z - tx * o, tx, tz, w - 0.3, 0.4, 0); } else for (let o = 0.5; o < w - 0.3; o += 1.2) { const q = r.w / 2 - o; quad(n.x + tz * q, n.z - tx * q, tx, tz, 0.6, 0.3, 0); } stats.give++; }
+      void w; void tx; void tz; bar(r, e.s, dir, 0.3, n.k !== 'stop'); }
   }
   for (const ri in S.streets.bus || {}) { const r = S.roads[ri]; if (!r || r.br) continue; const { lw } = lanesOf(r, 1), L = len(r); for (const j of S.streets.bus[ri]) for (let d = 18; d < L - 12; d += 70) { const p = at(r, d), q = at(r, d + 4.2), o = laneAt(r, j, lw); quad(p.x + p.tz * o, p.z - p.tx * o, p.tx, p.tz, 2.3, 2.6, 9); quad(q.x + q.tz * o, q.z - q.tx * o, q.tx, q.tz, 2.3, 2.6, 8); stats.words++; } }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); const nr = new Int8Array(P.length / 3 * 4); for (let i = 1; i < nr.length; i += 4) nr[i] = 127; geo.setAttribute('normal', new THREE.BufferAttribute(nr, 4, true)); geo.setIndex(I);

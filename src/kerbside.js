@@ -2,7 +2,7 @@
 import { onIsland } from './islands.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { deckLine, hAt, rng, seedAt, resample, nightGlow, kerbOf, KERB } from './world.js';
+import { boxOf, deckLine, hAt, rng, seedAt, resample, nightGlow, kerbOf, KERB } from './world.js';
 import { VT, uberExtras } from './life.js';
 import { pick } from './device.js';
 import { fleet, fleetU, fleetMaterial, swapPatch, swapDepth, modelForKerb, paintOf } from './vehicles.js';
@@ -45,8 +45,8 @@ export function buildKerbside(scene, S) {
   // buildings by grid cell, so nothing is parked inside one
   const grid = new Map(), cell = 40;
   S.buildings.forEach(b => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of b.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
-    for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++) for (let gz = Math.floor(z0 / cell); gz <= Math.floor(z1 / cell); gz++) { const k = gx + ',' + gz; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(b.p); } });
-  const inBld = (x, z) => { const a = grid.get(Math.floor(x / cell) + ',' + Math.floor(z / cell)); if (!a) return false;
+    for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++) for (let gz = Math.floor(z0 / cell); gz <= Math.floor(z1 / cell); gz++) { const k = gx * 100003 + gz; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(b.p); } });
+  const inBld = (x, z) => { const a = grid.get(Math.floor(x / cell) * 100003 + Math.floor(z / cell)); if (!a) return false;
     for (const p of a) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; if (c) return true; } return false; };
   // every drivable road at ground level, in a grid, so kerbs and parked cars stay clear of side streets and driveways
   const WALKK = { footway: 1, path: 1, steps: 1, cycleway: 1, pedestrian: 1, bridleway: 1 }, segs = new Map(), CELL = 30;
@@ -54,11 +54,11 @@ export function buildKerbside(scene, S) {
     if (o.br || o.layer || WALKK[o.k]) return;
     for (let i = 0; i < o.p.length - 1; i++) {
       const a = o.p[i], b = o.p[i + 1], sg = [a[0], a[1], b[0], b[1], o.w / 2, oi];
-      for (let gx = Math.floor(Math.min(a[0], b[0]) / CELL) - 1; gx <= Math.floor(Math.max(a[0], b[0]) / CELL) + 1; gx++) for (let gz = Math.floor(Math.min(a[1], b[1]) / CELL) - 1; gz <= Math.floor(Math.max(a[1], b[1]) / CELL) + 1; gz++) { const k = gx + ',' + gz; let l = segs.get(k); if (!l) segs.set(k, l = []); l.push(sg); }
+      for (let gx = Math.floor(Math.min(a[0], b[0]) / CELL) - 1; gx <= Math.floor(Math.max(a[0], b[0]) / CELL) + 1; gx++) for (let gz = Math.floor(Math.min(a[1], b[1]) / CELL) - 1; gz <= Math.floor(Math.max(a[1], b[1]) / CELL) + 1; gz++) { const k = gx * 100003 + gz; let l = segs.get(k); if (!l) segs.set(k, l = []); l.push(sg); }
     }
   });
   const onOther = (x, z, self, pad) => {
-    for (const g of segs.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) || []) {
+    for (const g of segs.get(Math.floor(x / CELL) * 100003 + Math.floor(z / CELL)) || []) {
       if (g[5] === self) continue; const dx = g[2] - g[0], dz = g[3] - g[1], t = Math.max(0, Math.min(1, ((x - g[0]) * dx + (z - g[1]) * dz) / (dx * dx + dz * dz || 1)));
       if (Math.hypot(g[0] + dx * t - x, g[1] + dz * t - z) < g[4] + pad) return true;
     }
@@ -117,7 +117,7 @@ export function buildKerbside(scene, S) {
       const f = r() < 0.7 ? 1 : -1, md = fleet.ok ? modelForKerb(r()) : null, type = md ? md.type : PICK[(r() * PICK.length) | 0], hl = (md ? md.len : VT[type].len) / 2, ya = hAt(x + ux * hl * f, z + uz * hl * f), yb = hAt(x - ux * hl * f, z - uz * hl * f);
       cars[type].push({ x, y: (ya + yb) / 2 + 0.05, z, yaw: Math.atan2(ux * f, uz * f) + (r() - 0.5) * 0.05, pitch: -Math.atan2(ya - yb, hl * 2), md, hex: md ? paintOf(md, r()) : null }); parked++; return true;
     };
-    for (const [o, oi] of aisles) { if (!o.p.some(q => q[0] > x0 - 40 && q[0] < x1 + 40 && q[1] > z0 - 40 && q[1] < z1 + 40)) continue;
+    for (const [o, oi] of aisles) { const ob = boxOf(o.p); if (ob[0] > x1 + 40 || ob[1] < x0 - 40 || ob[2] > z1 + 40 || ob[3] < z0 - 40 || !o.p.some(q => q[0] > x0 - 40 && q[0] < x1 + 40 && q[1] > z0 - 40 && q[1] < z1 + 40)) continue;
       for (let i = 0; i < o.p.length - 1; i++) { const A = o.p[i], B = o.p[i + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 3) continue; const tx = (B[0] - A[0]) / L, tz = (B[1] - A[1]) / L; for (let d = 1.6; d < L - 1; d += 2.62) for (const s of [-1, 1]) bay(A[0] + tx * d - tz * s * 5.7, A[1] + tz * d + tx * s * 5.7, -tz * s, tx * s, oi, 2.2); } }
     if (!took.length) for (let i = 0; i < a.p.length - 1; i++) { const A = a.p[i], B = a.p[i + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 6) continue; const tx = (B[0] - A[0]) / L, tz = (B[1] - A[1]) / L, s = inP(a.p, (A[0] + B[0]) / 2 - tz, (A[1] + B[1]) / 2 + tx) ? 1 : -1; for (let d = 1.6; d < L - 1; d += 2.62) bay(A[0] + tx * d - tz * s * 2.7, A[1] + tz * d + tx * s * 2.7, tz * s, -tx * s, -1, 1); }
   }
@@ -144,7 +144,7 @@ export function buildKerbside(scene, S) {
   let update = () => {}; const models = {};
   if (fleet.ok) {      // the detailed models: only the cars near the eye are put into these meshes, and the list is made again when the eye has moved 30 m
     const all = Object.values(cars).flat(), cell = 160, grid = new Map(), mat = fleetMaterial(NEAR, false), dm = swapDepth(NEAR), G = {}, mats = new Float32Array(all.length * 16), cols = new Float32Array(all.length * 3);
-    all.forEach((c, i) => { c.i = i; models[c.md.name] = (models[c.md.name] || 0) + 1; const k = Math.floor(c.x / cell) + ',' + Math.floor(c.z / cell); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(c); e.set(c.pitch, c.yaw, 0); q.setFromEuler(e); M.compose(pos.set(c.x, c.y, c.z), q, one); M.toArray(mats, i * 16); col.setHex(c.hex); col.toArray(cols, i * 3); });
+    all.forEach((c, i) => { c.i = i; models[c.md.name] = (models[c.md.name] || 0) + 1; const k = Math.floor(c.x / cell) * 100003 + Math.floor(c.z / cell); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(c); e.set(c.pitch, c.yaw, 0); q.setFromEuler(e); M.compose(pos.set(c.x, c.y, c.z), q, one); M.toArray(mats, i * 16); col.setHex(c.hex); col.toArray(cols, i * 3); });
     for (const name in models) { const md = fleet.models[name], cap = models[name], body = new THREE.InstancedMesh(md.geo, mat, cap); body.setColorAt(0, col); for (const b of [body.instanceMatrix, body.instanceColor]) b.setUsage(THREE.DynamicDrawUsage); body.castShadow = true; body.customDepthMaterial = dm; body.name = 'parked-' + name;
       const more = md.type === 'uber' ? uberExtras(md).map(([g, m]) => { const x = new THREE.InstancedMesh(g, m, cap); x.instanceMatrix = body.instanceMatrix; x.name = 'parked-uber-marks'; return x; }) : [];
       for (const m of [body, ...more]) { m.count = 0; m.visible = false; m.userData.cuttable = true; m.frustumCulled = false; scene.add(m); }
@@ -152,7 +152,7 @@ export function buildKerbside(scene, S) {
     const last = new THREE.Vector3(1e9, 0, 0), R = NEAR + 45;
     update = cam => { const p = cam.position; fleetU.uEye.value.copy(p); if (p.distanceToSquared(last) < 900) return; last.copy(p);
       for (const n in G) G[n].n = 0;
-      for (let cx = Math.floor((p.x - R) / cell); cx <= Math.floor((p.x + R) / cell); cx++) for (let cz = Math.floor((p.z - R) / cell); cz <= Math.floor((p.z + R) / cell); cz++) { const l = grid.get(cx + ',' + cz); if (!l) continue;
+      for (let cx = Math.floor((p.x - R) / cell); cx <= Math.floor((p.x + R) / cell); cx++) for (let cz = Math.floor((p.z - R) / cell); cz <= Math.floor((p.z + R) / cell); cz++) { const l = grid.get(cx * 100003 + cz); if (!l) continue;
         for (const c of l) { const dx = c.x - p.x, dy = c.y - p.y, dz = c.z - p.z; if (dx * dx + dy * dy + dz * dz > R * R) continue; const g = G[c.md.name], j = g.n++; g.m.array.set(mats.subarray(c.i * 16, c.i * 16 + 16), j * 16); g.c.array.set(cols.subarray(c.i * 3, c.i * 3 + 3), j * 3); } }
       for (const n in G) { const g = G[n]; for (const m of g.parts) { m.count = g.n; m.visible = g.n > 0; } for (const b of [g.m, g.c]) { b.clearUpdateRanges(); b.addUpdateRange(0, g.n * b.itemSize); b.needsUpdate = true; } } };
   }
