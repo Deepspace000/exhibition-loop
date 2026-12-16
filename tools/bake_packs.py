@@ -18,7 +18,7 @@ def page(p, mode):
 D = base64.b64decode
 with sync_playwright() as p:
     t = time.time(); b, g = page(p, 'bare'); kit = g.evaluate('PP.kitCards(APP.scene)'); HA = {i: (D(a), D(c)) for i, a, c in g.evaluate('PP.heights().map(([i,a,c])=>[i,b64(a),b64(c)])')}
-    sets['have'] = D(g.evaluate('S=>b64(PP.have(APP.scene,S,APP.squares.later))', squares)); print('railway world', round(time.time() - t), 's', len(sets['have']) // 8, 'pieces in these squares'); b.close()
+    sets['have'] = D(g.evaluate('S=>b64(PP.have(APP.scene,S,APP.squares.later))', only or squares)); print('railway world', round(time.time() - t), 's', len(sets['have']) // 8, 'pieces in these squares', flush=True); b.close()
     t = time.time(); b, g = page(p, '0'); print('full world', round(time.time() - t), 's')
     import array
     for i, a, c in g.evaluate('PP.heights().map(([i,a,c])=>[i,b64(a),b64(c)])'):      # ground that a street or a pond has changed
@@ -27,20 +27,33 @@ with sync_playwright() as p:
         for new, old in zip((D(a), D(c)), HA[i]):
             N, O = array.array('f', new), array.array('f', old); at = [k for k in range(len(N)) if abs(N[k] - O[k]) > 0.01]; q['dh'] += [base64.b64encode(array.array('I', at).tobytes()).decode(), base64.b64encode(array.array('h', [round(N[k] * 100) for k in at]).tobytes()).decode()]; print(i, 'ground points changed', len(at))
         json.dump(q, open(f, 'w', encoding='utf8'), separators=(',', ':'), ensure_ascii=False)
-    g.evaluate("([S,C])=>fetch('/__have.bin').then(r=>r.arrayBuffer()).then(b=>{window.MK=PP.maker(APP.scene,S,new Float64Array(b),C,APP.squares.later)})", [squares, kit])
-    idx = {'squares': {}, 'sheets': {}, 'kit': {}}; tot = 0
+    idx = {'squares': {}, 'sheets': {}, 'kit': {}}; stats = {}; lost = {}; tot = 0; todo = list(only or squares); fails = 0
     if only: idx = json.load(open(out + '/index.json'))
-    for k in only or squares:
-        r = g.evaluate('k=>MK.make(k)', k)
-        if not r: idx['squares'].pop(k, None); continue
-        z = D(r); open(f"{out}/{k.replace(',', '_')}.bin", 'wb').write(z); idx['squares'][k] = len(z); tot += len(z)
-    print(len(idx['squares']), 'packs', round(tot / 1e6, 1), 'MB', round(time.time() - t), 's')
-    R = g.evaluate('({own:[...new Set(MK.own)],lost:MK.lost,stats:MK.stats})'); print('not found in the city:', R['lost']); print('; '.join(f'{k} {v[0]} {v[1]//1000}k' for k, v in sorted(R['stats'].items(), key=lambda q: -q[1][1])[:40]))
-    for i in g.evaluate('MK.sheetIds()'):
-        s = g.evaluate('i=>MK.sheet(i)', i); idx['sheets'][i] = [1, 1 if s[1] else 0]
-        for w, n in zip(s, ('', '-night')):
-            if w: Image.open(io.BytesIO(D(w))).save(f'{out}/{i}{n}.webp', quality=86, method=6)
+    while todo:      # a fresh page for every group: the whole map fills most of the memory a page may have
+        part = todo[:30]
+        try:
+            g.evaluate("([S,C])=>fetch('/__have.bin').then(r=>r.arrayBuffer()).then(b=>{window.MK=PP.maker(APP.scene,S,new Float64Array(b),C,APP.squares.later)})", [part, kit]); got = {}
+            for k in part: got[k] = g.evaluate('k=>MK.make(k)', k)
+            R = g.evaluate('({own:MK.sheetIds(),lost:MK.lost,stats:MK.stats})'); pics = {i: g.evaluate('i=>MK.sheet(i)', i) for i in R['own'] if i not in idx['sheets']}
+        except Exception as e:
+            fails += 1; print('again', part[0], str(e)[:80], flush=True)
+            if fails > 4: raise
+            try: b.close()
+            except Exception: pass
+            b, g = page(p, '0'); continue
+        for k, r in got.items():
+            f = f"{out}/{k.replace(',', '_')}.bin"; idx['squares'].pop(k, None)
+            if r: z = D(r); open(f, 'wb').write(z); idx['squares'][k] = len(z); tot += len(z)
+        for i, q in pics.items():
+            same = q[1] == q[0]; idx['sheets'][i] = [1, 2 if same else 1 if q[1] else 0]      # 2: at night the same picture
+            for w, n in zip(q, ('', '-night')):
+                if w and not (n and same): Image.open(io.BytesIO(D(w))).save(f'{out}/{i}{n}.webp', quality=86, method=6)
+        for k, v in R['stats'].items(): q = stats.setdefault(k, [0, 0]); q[0] += v[0]; q[1] += v[1]
+        for k, v in R['lost'].items(): lost[k] = lost.get(k, 0) + v
+        todo = todo[30:]; print(len(todo), 'squares left', round(tot / 1e6, 1), 'MB', round(time.time() - t), 's', flush=True)
+        b.close(); b, g = page(p, '0') if todo or not only else (b, g)
+    print(len(idx['squares']), 'packs', round(tot / 1e6, 1), 'MB'); print('not found in the city:', lost); print('; '.join(f'{k} {v[0]} {v[1]//1000}k' for k, v in sorted(stats.items(), key=lambda q: -q[1][1])[:40]))
     if not only:
         for i in names:
             for s, n in zip(g.evaluate('i=>APP.ground.bake(i).map(c=>c.toDataURL("image/png").split(",")[1])', i), ('', '-night')): f = f'{out}/ground/{i}{n}.webp'; Image.open(io.BytesIO(D(s))).convert('RGB').save(f, quality=80, method=4); print(f, os.path.getsize(f) // 1000, 'KB')
-    idx['kit'] = {n: [len(kit[n]['m']), len(kit[n]['g'])] for n in R['stats'] if n in kit}; json.dump(idx, open(out + '/index.json', 'w'), separators=(',', ':')); b.close()
+    idx['kit'] = {n: [len(kit[n]['m']), len(kit[n]['g'])] for n in {**idx['kit'], **stats} if n in kit}; json.dump(idx, open(out + '/index.json', 'w'), separators=(',', ':')); b.close()

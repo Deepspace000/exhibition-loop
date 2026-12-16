@@ -23,7 +23,7 @@ export function joinLines(S, streets, lines) {
       // Milton reaches into the old city map: the city's own buildings and trees inside the model make way for it
       for (let i = 0; i < city.b; i++) { const b = S.buildings[i], p = b.p; if (b.lm || p.length < 3) continue; let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } if (S.modelled(x / p.length, z / p.length)) b.lm = 1; }
       for (let i = 0; i < city.t; i++) { const t = S.trees[i]; if (S.modelled(t[0], t[1])) t.gone = 1; } }      // the suburbs that are a finished model (src/west.js): its houses, gardens and tree places are used, the game plants nothing of its own there
-    if (L.slim) L.meta.pic = L.id;
+    if (L.slim) { L.meta.pic = L.id; const x = S.far ||= { tunnels: [], open: [], roofs: [] }; for (const k in x) x[k].push(...(L.extra?.[k] || [])); }      // road tunnels and station shelters of a packed line: built with the city, because they cut the ground or belong to a platform
     S.lines.push({ slim: L.slim, dh: L.dh, id: L.id, title: L.title, meta: L.meta, height: L.height, h0: L.h0, at: { ...at }, tracks: L.tracks, footbridges: L.footbridges, shore: L.shore });
   }
 }

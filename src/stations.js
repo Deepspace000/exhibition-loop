@@ -303,7 +303,7 @@ export function buildStations(APP) {
   const cenPlan = centralPlan(P), ejPlan = centralPlan(P, SITES.junction), LS = buildLineStations(P, Acc, (x, z, y) => nearRail(x, z, y)), noRoom = (x, z) => cenPlan.taken(x, z) || ejPlan.taken(x, z) || LS.taken(x, z);
   const openP = P.filter(q => !q.under && q.main);
   const ER = [];       // existing roof slabs over open-air platforms
-  S.buildings.forEach((b, bi) => {
+  [...S.buildings, ...(S.far?.roofs || [])].forEach((b, bi) => {
     if (b.lm || !(b.c === 'roof' || b.c === 'shelter' || b.c === 'carport') || b.p.length < 3 || b.mh) return;
     let p = b.p.slice(); if (polyArea(p) < 0) p.reverse(); let cx = 0, cz = 0, base = 0; for (const q of p) { cx += q[0]; cz += q[1]; base += hAt(q[0], q[1]); } cx /= p.length; cz /= p.length; base /= p.length;
     let near = false; for (const q of openP) if (cx > q.x0 - 40 && cx < q.x1 + 40 && cz > q.z0 - 40 && cz < q.z1 + 40 && dpoly(q.p, cx, cz) < 30) { near = true; break; } if (!near) return;

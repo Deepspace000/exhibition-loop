@@ -8,7 +8,8 @@ const FT = new Set(['footway', 'cycleway', 'path', 'steps', 'pedestrian']), high
 // Finds the portals and marks the ground squares that would hang in their openings. Call before the ground is built.
 export function planRoadTunnels(S) {
   const GR = grounds(), open = new Set(), ends = [], lines = []; S.roads.forEach(r => { if (!r.tn) { open.add(key(r.p[0])); open.add(key(r.p[r.p.length - 1])); } });
-  S.roads.forEach((r, ri) => {
+  for (const q of S.far?.open || []) open.add(key(q));
+  [...S.roads, ...(S.far?.tunnels || [])].forEach((r, ri) => {
     if (!r.tn || !r.vy) return; const pts = resample(r.p, 5), Y = deckLine(r, pts), P = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return { x: p[0], z: p[1], y: Y[i] + 0.4, tx: (b[0] - a[0]) / L, tz: (b[1] - a[1]) / L }; });
     let d = 0; P.forEach((p, i) => { if (i) d += Math.hypot(p.x - P[i - 1].x, p.z - P[i - 1].z); p.d = d; }); lines.push({ r, ri, P, w: r.w / 2 + (FT.has(r.k) ? 0.25 : 0.9), h: high(r) });
     for (const e of [0, 1]) { const p = P[e ? P.length - 1 : 0]; if (!open.has(key([p.x, p.z]))) continue; const k = e ? -1 : 1, o = P[e ? 0 : P.length - 1]; ends.push({ far: open.has(key([o.x, o.z])) ? d / 2 + 1.5 : 99, p, dx: p.tx * k, dz: p.tz * k, w: r.w / 2 + (FT.has(r.k) ? 0.25 : 0.9), h: high(r), n: FT.has(r.k) ? '' : r.n || '' }); }
