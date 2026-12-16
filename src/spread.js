@@ -6,7 +6,7 @@ const SIZE = 300, AT = 420, SMALL = { Understory: 700, Bloom: 450, Basalt: 900 }
 let BALL = null;
 export const ball = () => { if (BALL) return BALL; BALL = new THREE.IcosahedronGeometry(1, 0); BALL.deleteAttribute('uv'); const p = BALL.attributes.position, n = BALL.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.set(p.getX(i) * 0.45, p.getY(i) * 0.45 + 1, p.getZ(i) * 0.45).normalize(); n.setXYZ(i, v.x, v.y, v.z); } return BALL; };      // 20 triangles, lit like a crown of leaves from above
 // the mean colour of a tree's leaves
-function leafColour(o) {
+export function leafColour(o) {
   const g = o.geometry, p = g.attributes.position, c = g.attributes.color, uv = g.attributes.uv, m = o.material, s = [0, 0, 0], b = [0, 0, 0]; let n = 0, nb = 0, px = null, W = 0, H = 0; const im = m.map?.image;
   if (im && uv) try { const cv = document.createElement('canvas'); W = cv.width = 64; H = cv.height = 64; const q = cv.getContext('2d', { willReadFrequently: true }); q.drawImage(im, 0, 0, W, H); px = q.getImageData(0, 0, W, H).data; } catch (e) { px = null; }
   const lin = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; g.computeBoundingBox(); const y0 = g.boundingBox.max.y * 0.4;

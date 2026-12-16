@@ -31,7 +31,7 @@ export function buildWalk(APP) {
     let best = null; const t = h => { if (h !== null && h <= y + STEP && (best === null || h > best)) best = h; }, g = hAt(x, z), c = at(x, z);
     { const d = deckAt(x, z, y - 0.6); if (d !== null && d < g - 0.25 && d > y - 0.9) return g - d > 1 ? d : d + (g + 0.2 - d) * (1 - (g - d)) / 0.75; }      // the road of a tunnel or an underpass, where it has gone under the ground: it counts before the ground above it
     { const d = railBed(c, x, z, y); if (d !== null && d < g - 0.25 && d > y - 0.9 && d <= y + STEP) return g - d > 1 ? d : d + (g + 0.2 - d) * (1 - (g - d)) / 0.75; }      // the same in a railway tunnel
-    if (g > 0.6) t(g + 0.2); t(deckAt(x, z, y - 0.6)); let h = y; for (let k = 0; k < 3 && best === null; k++) { h -= 3; t(deckAt(x, z, h)); }
+    if (g > 0.6 || APP.nudgee?.wade(x, z)) t(g + (g > 0.6 ? 0.2 : 0.05)); t(deckAt(x, z, y - 0.6)); let h = y; for (let k = 0; k < 3 && best === null; k++) { h -= 3; t(deckAt(x, z, h)); }
     if (c) { for (const d of c.d) if (inside(d.p, x, z)) t(d.y); for (const pl of c.p) if (inside(pl.p, x, z)) t(top(pl, x, z)); for (const r of c.r) { const dx = r.b.x - r.a.x, dz = r.b.z - r.a.z, l = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - r.a.x) * dx + (z - r.a.z) * dz) / l)); if (Math.hypot(r.a.x + dx * u - x, r.a.z + dz * u - z) < r.w) t(r.a.y + (r.b.y - r.a.y) * u - 0.1); } }
     if (best === null && y < g - 0.3 && g + 0.2 <= y + 2.4) for (let k = 0; k < 16; k++) { const r = k < 8 ? 2.5 : 5, d = deckAt(x + Math.cos(k * 0.7854) * r, z + Math.sin(k * 0.7854) * r, y - 0.6); if (d !== null && Math.abs(d - y) < 0.9) return g + 0.2; }      // the end of a tunnel road that stops a little under the ground: one tall step up and out
     return best;
