@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildCull } from './cull.js';
 import { tileWorld } from './tiles.js';
 import { buildSquare, removeSquare, squaresOf, squareFixer, squareGone, squareMaker, manageSquares, lazySquares, laterSquare, SQ } from './squares.js';
 if (!/[?&]allsquares\b/.test(location.search)) SQ.later = laterSquare;      // before the city is built
@@ -140,9 +141,9 @@ const TiltShift = {
     void main(){
       float d = abs(vUv.y - focus), r = strength * smoothstep(band, band + 0.4, d);
       if (r < 0.35) { vec3 c = texture2D(tDiffuse, vUv).rgb; gl_FragColor = vec4(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, sat), 1.0); return; }      // sharp here: one look is enough
-      vec3 acc = vec3(0.0); float tw = 0.0;
+      vec3 acc = vec3(0.0); float tw = 0.0, n = clamp(ceil(r * r * 0.9), 9.0, float(TAPS));      // a small blur needs fewer looks
       for (int i = 0; i < TAPS; i++) {
-        float fi = float(i), a = fi * 2.39996323, rad = sqrt((fi + 0.5) / float(TAPS)) * r;
+        float fi = float(i), a = fi * 2.39996323, rad = sqrt((fi + 0.5) / n) * r; if (fi >= n) break;
         vec3 c = texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * rad / res).rgb;
         float w = 1.0 + 2.0 * max(0.0, dot(c, vec3(0.3333)) - 1.0); acc += c * w; tw += w;
       }
@@ -292,7 +293,7 @@ async function boot() {
   await gnd.now(); let gn = 0; hooks.tick.push(() => { if (!(APP.highUp?.level > 1) || ++gn % 20 === 0) gnd.update(); });
   await groundPacked();
   APP.squares = { build: k => buildSquare(scene, k), remove: k => removeSquare(scene, k), list: () => squaresOf(scene) };
-  const tiles = APP.tiles = tileWorld(scene, green.LOW); tiles.detail = pick(1, 0.55, 0.35); squareFixer(m => { if (m.isInstancedMesh) tiles.add(m); }); squareGone(k => tiles.drop(k)); squareMaker(sc => buildGreen(sc, world.S));
+  const tiles = APP.tiles = tileWorld(scene, green.LOW); tiles.detail = pick(1, 0.55, 0.35); squareFixer(m => { if (m.isInstancedMesh) tiles.add(m); }); squareGone(k => tiles.drop(k)); squareMaker(sc => buildGreen(sc, world.S)); const cull = APP.cull = buildCull(scene, tiles, river.inMirror);
   addButton('Cutaway', () => (APP.views?.cutWas ?? cut.uCut.value) > 0.5, v => { if (APP.views?.cutWas != null) APP.views.cutWas = v ? 1 : 0; else cut.uCut.value = v ? 1 : 0; }, 'x');      // on foot the ground is always closed
   addButton('Tilt-shift', () => env.tilt, v => env.tilt = v, 't');
   { const b = document.createElement('button'); b.textContent = 'Level crossing'; b.title = 'Show the next level crossing'; b.onclick = () => { APP.follow = null; APP.views?.set('orbit'); const X = xing.look(camera, controls); APP.shell?.toast?.(X.name, 3500); b.blur(); }; $('buttons').appendChild(b); }
@@ -377,14 +378,15 @@ async function boot() {
     for (const g of nightGlow) g[0].emissiveIntensity = g[1] * env.night;
     streetLamps.mat.color.setScalar(6 * env.night); lampLight.lampOn.value = env.night > 0.15 ? 5 * env.night : 0;
     if (shadeT-- <= 0) { renderer.shadowMap.needsUpdate = true; shadeT = pick(1, 2); trim(); } pace(dt);      // shadows are redrawn every second frame (every third on a tablet)
-    cullTrains(); scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once a frame, not again for the shadows and the reflection
-    APP.moreton?.before(composer, basePass, dt); river.before(camera); composer.render(); river.after();
+    cullTrains(); cull.begin(camera, renderer.shadowMap.needsUpdate ? sun : null); try { scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once a frame, not again for the shadows and the reflection
+    APP.moreton?.before(composer, basePass, dt); river.before(camera); composer.render(); river.after(); } finally { cull.end(); }
   };
   // tablets: if the picture is not smooth, draw it a little smaller (never below 0.6 of the chosen quality)
   const trim = () => { for (const T of APP.sim?.trains || []) for (const c of T.model.cars) { const far = c.obj.position.distanceToSquared(camera.position) > TRIM * TRIM; if (far !== !!c.far) { c.far = far; const k = c.obj.children[0].children; k[3].visible = k[4].visible = !far; } const e = c.obj.position.distanceTo(camera.position); for (const [q, m] of c.small || []) q.layers.mask = e < m ? 2 : 0; } };      // wheels and small parts under far trains
   // cars outside the picture (with room for their shadows) are not drawn and their parts are not moved
   const cF = new THREE.Frustum(), cM = new THREE.Matrix4(), cullTrains = () => { camera.updateMatrixWorld(); cF.setFromProjectionMatrix(cM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const L = cF.planes[0], R = cF.planes[1]; for (const T of APP.sim?.trains || []) for (const c of T.model.cars) { const o = c.obj, p = o.position, b = o.children[0]; if (!c.culler) { c.culler = true; c.small = []; b.traverse(q => { if (q.isMesh) { const g = q.geometry, n = (g.index ? g.index.count : g.attributes.position?.count || 0) / 3; if (n < 420) { q.layers.set(1); c.small.push([q, /Plane|Circle|Cylinder/.test(g.type) ? 600 : 1500]); } } }); camera.layers.enable(1); const f = b.updateMatrixWorld; b.updateMatrixWorld = function (k) { if (this.visible) f.call(this, k); }; } b.visible = p.distanceToSquared(camera.position) < 40000 || o.visible && L.distanceToPoint(p) > -45 && R.distanceToPoint(p) > -45; } };
-  const TRIM = pick(650, 360); let paceTold = false, shadeT = 0, pT = 0, pN = 0; const pace = dt => { if (document.hidden || dt > 0.099) { pT = pN = 0; return; } pT += dt; if (++pN && pT > 4) { const slow = pN / pT < (TOUCH ? 26 : 40); if (slow && (APP.autoScale ?? 1) > 0.62) { APP.autoScale = (APP.autoScale ?? 1) * 0.85; tiles.detail *= 0.85; APP.shell?.applyQuality?.(); } else if (slow && !TOUCH && PC !== 'low' && !paceTold) { paceTold = true; APP.shell?.toast?.('The picture is not smooth on this computer. In Settings, under Detail, choose ' + (PC === 'high' ? 'Middle' : 'Low') + '.', 12000); } pT = pN = 0; } };
+  const TRIM = pick(650, 360); let paceTold = false, shadeT = 0, pT = 0, pN = 0; const pace = dt => { if (document.hidden || dt > 0.099) { pT = pN = 0; return; } pT += dt; if (++pN && pT > 4) { const slow = pN / pT < (TOUCH ? 26 : 40); const fps = pN / pT; if (APP.scaleTry) { const q = APP.scaleTry; APP.scaleTry = null; if (fps < q * 1.1) { APP.autoScale = 1; APP.noScale = performance.now() + 180000; APP.shell?.applyQuality?.(); } }      // a smaller picture did not help: the graphics card is not the brake, so give the sharp picture back
+    if (slow && !(APP.noScale > performance.now()) && (APP.autoScale ?? 1) > 0.62) { APP.scaleTry = fps; APP.autoScale = (APP.autoScale ?? 1) * 0.85; tiles.detail = Math.max(pick(0.6, 0.3, 0.2), tiles.detail * 0.85); APP.shell?.applyQuality?.(); } else if (slow && !TOUCH && PC !== 'low' && !paceTold) { paceTold = true; APP.shell?.toast?.('The picture is not smooth on this computer. In Settings, under Detail, choose ' + (PC === 'high' ? 'Middle' : 'Low') + '.', 12000); } pT = pN = 0; } };
   renderer.setAnimationLoop(frame); running();
   APP.frame = (n = 3) => { for (let i = 0; i < n; i++) frame(performance.now()); renderer.getContext().finish(); return n; };   // for testing in a hidden tab
 }

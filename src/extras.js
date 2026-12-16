@@ -174,6 +174,7 @@ export function buildStreetLights(scene, S, timber = []) {       // timber: powe
   // the colour of each lamp, and its light on the ground
   const tint = (m, i, x, y, z, k, h) => { const c = lampColour(x, z, k); m.setColorAt(i, new THREE.Color(...c)); streetLamps.list.push({ x, y, z, c, h, p: h > 9 ? 1.1 : 0.9 }); };
   pos.forEach((p, i) => tint(head, i, p[0] + p[3] * arml(p), p[1], p[2] + p[4] * arml(p), p[5], top(p))); twin.forEach((p, i) => { for (const s of [0, 1]) { const o = s ? 2.3 : -2.3; tint(th, i * 2 + s, p[0] + p[3] * o, p[1], p[2] + p[4] * o, p[5], 10.7); } });
+  [pole, arm, head, tp, ta, th].forEach((m, i) => { m.name = ['lamp-pole', 'lamp-arm', 'lamp-head'][i % 3]; });      // named, so that they are cut into map squares (tiles.js)
   for (const m of [pole, arm, head, tp, ta, th]) { m.userData.cuttable = true; scene.add(m); }
   return pos.length + twin.length;
 }

@@ -365,12 +365,13 @@ export function buildGreen(scene, S) {
   const E = new THREE.Euler(0, 0, 0, 'YXZ'); let wi = 0;
   function update(dt, t, cam) {
     for (const f of flocks) { f.th += f.w * dt; }
-    birds.forEach((b, i) => {
-      const f = b.f, K = b.K, a = f.th + b.ph, R = f.R + b.dr + Math.sin(t * 0.3 + b.s) * (K[11] ? 0.6 : 4), s = K[3], beat = K[10] ? 0.3 + 0.7 * THREE.MathUtils.smoothstep(Math.sin(t * 0.45 + b.s * 0.3 + f.th * 0.2), -0.2, 0.4) : 1;      // big birds beat a few times, then glide
+    if (!flocks.sorted) { flocks.sorted = true; birds.forEach((b, i) => (b.f.birds ||= []).push(i)); }
+    for (const f of flocks) { if (!f.birds || cam && dt && (Math.abs(f.x - cam.position.x) > 1500 || Math.abs(f.z - cam.position.z) > 1500)) continue; for (const i of f.birds) {      // a flock too far off to be seen is left alone
+      const b = birds[i], K = b.K, a = f.th + b.ph, R = f.R + b.dr + Math.sin(t * 0.3 + b.s) * (K[11] ? 0.6 : 4), s = K[3], beat = K[10] ? 0.3 + 0.7 * THREE.MathUtils.smoothstep(Math.sin(t * 0.45 + b.s * 0.3 + f.th * 0.2), -0.2, 0.4) : 1;      // big birds beat a few times, then glide
       P.set(f.x + Math.cos(a) * R, f.y + b.dy + Math.sin(t * 0.6 + b.s) * (K[11] ? 0.5 : 1.8), f.z + Math.sin(a) * R);
       Q.setFromAxisAngle(UP, Math.atan2(-Math.sin(a) * f.w, Math.cos(a) * f.w));
       M.compose(P, Q, Sc.set(s, s * (0.15 + 0.75 * beat * Math.sin(t * K[4] + b.s)), s)); bm.setMatrixAt(i, M);
-    });
+    } }
     bm.instanceMatrix.needsUpdate = true;
     if (walkers.length) {      // each ibis now and then turns a little, steps forward, and bends down to peck
       const cx = cam ? cam.position.x : 0, cz = cam ? cam.position.z : 0, far = cam ? (cam.position.y > 260 ? 0 : 240) : 1e9; let n = 0;      // only the ibis near the camera are moved and drawn

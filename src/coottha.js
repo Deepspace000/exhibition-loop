@@ -2,6 +2,7 @@
 // plain map there. Astra's own trees leave broad openings; the forest between them is planted here with the game's detailed trees (trees.js):
 // full models close by, lighter ones further off, and a 20-triangle shape for the far slopes.
 import * as THREE from 'three';
+import { spread } from './spread.js';
 import { region } from './region.js';
 import { setMask } from './placemask.js';
 import { LITE } from './device.js';
@@ -28,7 +29,7 @@ export function buildCoottha(APP) {
       for (const r of J.mask) { g.beginPath(); r.forEach((p, i) => g[i ? 'lineTo' : 'moveTo']((p[0] - b[0]) / (b[2] - b[0]) * (N - 8) + 4, (p[1] - b[1]) / (b[3] - b[1]) * (N - 8) + 4)); g.closePath(); g.fill(); }
       const px = g.getImageData(0, 0, N, N).data; grid = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) grid[i] = px[i * 4]; const tx = new THREE.DataTexture(grid, N, N, THREE.RedFormat); tx.minFilter = tx.magFilter = THREE.LinearFilter; tx.needsUpdate = true;
       const kx = (N - 8) / N / (b[2] - b[0]), kz = (N - 8) / N / (b[3] - b[1]); U.set(b[0] - 4 / N / kx, b[1] - 4 / N / kz, kx, kz);
-      Object.assign(K, { mt, state: 'ready', on: true }); scene.add(mt.root); mt.root.updateMatrixWorld(true); setMask('coottha', J.mask); region.addNames?.(J.places);
+      Object.assign(K, { mt, state: 'ready', on: true }); scene.add(mt.root); mt.root.updateMatrixWorld(true); K.spread = spread(mt.root); K.spread.update(camera.position); setMask('coottha', J.mask); region.addNames?.(J.places);
       try { forest = plant(new DataView(TB)); } catch (e) { console.error('Mount Coot-tha forest not planted', e); }
     } catch (e) { K.state = 'failed'; console.error('Mount Coot-tha not loaded', e); }
   }
@@ -69,6 +70,7 @@ export function buildCoottha(APP) {
   hooks.tick.push((sdt, dt) => {
     if ((t -= dt) > 0) return; t = 0.25; const c = camera.position, d = cootGap(c.x, c.z); if (d < 3500 && c.y < 6000 && K.state === 'off') load(); if (!mt || K.state !== 'ready') return;
     const v = d < 14000 && c.y < 14000; if (mt.root.visible !== v) { mt.root.visible = v; if (forest) forest.group.visible = v; setMask('coottha', v ? J.mask : null); K.on = v; }
+    if (v) K.spread?.update(c);
     if (v && forest) forest.update(c);
   });
   return K;

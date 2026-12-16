@@ -61,17 +61,23 @@ export function buildRiver(scene, renderer, keep = () => false) {
   const vcam = new THREE.PerspectiveCamera(), plane = new THREE.Plane(), cp = new THREE.Vector4(), q = new THREE.Vector4();
   const N = new THREE.Vector3(0, 1, 0), P0 = new THREE.Vector3(0, WATER_Y, 0), cw = new THREE.Vector3(), view = new THREE.Vector3(), look = new THREE.Vector3(), tgt = new THREE.Vector3(), rot = new THREE.Matrix4();
   const EVERY = pick(1, 1, 2), WIDE = 1.22;       // drawn with every picture and wider than the screen, so it never lags behind or runs out at the edges
-  let kids = 0, age = 0, skip = 0, hide = null, busy = false, on = true, ready = false;
+  // Is any water really seen, or is it all behind houses? The graphics card counts it while the water is drawn (after everything solid), and the answer comes a picture or two later.
+  const gl = renderer.getContext(), Q = { q: null, wait: false, open: false, no: 0 }, lastM = new THREE.Matrix4(); let odd = 0; mesh.renderOrder = 2;
+  const ask = camera => { if (camera === vcam || Q.wait || !gl.beginQuery || !ready) return; try { Q.q ||= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED, Q.q); Q.open = Q.wait = true; } catch (e) { Q.open = false; } };
+  const told = () => { if (!Q.wait || Q.open) return; if (gl.isContextLost()) { Q.q = null; Q.wait = false; Q.no = 0; return; } if (!gl.getQueryParameter(Q.q, gl.QUERY_RESULT_AVAILABLE)) return; Q.no = gl.getQueryParameter(Q.q, gl.QUERY_RESULT) ? 0 : Q.no + 1; Q.wait = false; };
+  mesh.onAfterRender = () => { if (Q.open) { gl.endQuery(gl.ANY_SAMPLES_PASSED); Q.open = false; } };
+  let cull0 = null, kids = 0, age = 0, skip = 0, hide = null, busy = false, on = true, ready = false;
   // a few points on the water, to know if any of it is in the picture: without water in view the mirror picture is not drawn
   const wet = (() => { mesh.updateMatrixWorld(); const P = mesh.geometry.attributes.position, I = mesh.geometry.index, n = I ? I.count : P.count, seen = new Map(), v = [0, 1, 2].map(() => new THREE.Vector3()); for (let i = 0; i < n; i += 3) { for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P, I ? I.getX(i + k) : i + k).applyMatrix4(mesh.matrixWorld); const L = Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0])), m = Math.min(40, Math.ceil(L / 60)); for (let a = 0; a <= m; a++) for (let b = 0; a + b <= m; b++) { const c = m - a - b, d = m || 1, x = (v[0].x * a + v[1].x * b + v[2].x * c) / d, y = (v[0].y * a + v[1].y * b + v[2].y * c) / d, z = (v[0].z * a + v[1].z * b + v[2].z * c) / d, q = Math.round(x / 60) + ',' + Math.round(z / 60); if (!seen.has(q)) seen.set(q, [x, y, z]); } } return [...seen.values()]; })();
   const fr = new THREE.Frustum(), fm = new THREE.Matrix4(), inView = camera => { fr.setFromProjectionMatrix(fm.multiplyMatrices(camera.projectionMatrix, fm.copy(camera.matrixWorld).invert())); const p = fr.planes; for (const q of wet) { let ok = true; for (let i = 0; i < 4 && ok; i++) { const n = p[i].normal; ok = n.x * q[0] + n.y * q[1] + n.z * q[2] + p[i].constant > -62; } if (ok) return true; } return false; };
-  const SMALL = /^(ballast|trench|track|rails|road|platform|kerb|mall|green-(trunk|bed|hedge|fence|flower|shrub)|gore|power|buildings-(signs|fronts)|people|crossing|racecourses|escalators|central|stations|tunnels|junction)/, sph = new THREE.Sphere();
+  const SMALL = /^(far tree|street islands|parking bays|cut-side|road-marks|road-barriers|ballast|trench|track|rails|road|platform|kerb|mall|green-(trunk|bed|hedge|fence|flower|shrub)|gore|power|buildings-(signs|fronts)|people|crossing|racecourses|escalators|central|stations|tunnels|junction)/, sph = new THREE.Sphere();
   const dryLand = o => { if (!o.isMesh || !o.geometry?.attributes.position || o.parent !== scene) return false; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); return sph.radius < 1500 && !wet.some(q => Math.hypot(q[0] - sph.center.x, q[2] - sph.center.z) < sph.radius + 380); };      // too far from any water to be mirrored in it
-  mesh.onBeforeRender = (rnd, scn, camera) => { if (!ready) mirror(rnd, scn, camera); };
+  const dull = o => (o.isInstancedMesh || o.isPoints || o.isSprite || o.isLine || SMALL.test(o.name) || dryLand(o)) && !keep(o);      // not worth mirroring
+  mesh.onBeforeRender = (rnd, scn, camera) => { if (!ready) mirror(rnd, scn, camera); ask(camera); };
   const mirror = (rnd, scn, camera) => {
     if (busy || !on || camera === vcam) return; if (hide && (++skip % EVERY || window.APP?.tunnelDark > 0.5)) return;
     cw.setFromMatrixPosition(camera.matrixWorld); if (cw.y < WATER_Y + 0.2) return;
-    if (!hide || (++age > 150 && scn.children.length !== kids) || age > 1500) { hide = []; kids = scn.children.length; age = 0; scn.traverse(o => { if ((o.isInstancedMesh || o.isPoints || o.isSprite || o.isLine || SMALL.test(o.name) || dryLand(o)) && !keep(o)) hide.push(o); }); }
+    const C = scn.userData.cull?.on ? scn.userData.cull : null, num = C ? C.version : scn.children.length; if (!hide || C !== cull0 || (++age > 150 && num !== kids) || age > 1500) { hide = []; cull0 = C; kids = num; age = 0; const take = o => { if (dull(o)) hide.push(o); }; if (C) for (const o of C.loose) o.traverse(take); else scn.traverse(take); }
     view.subVectors(P0, cw).reflect(N).negate().add(P0);
     rot.extractRotation(camera.matrixWorld); look.set(0, 0, -1).applyMatrix4(rot).add(cw);
     tgt.subVectors(P0, look).reflect(N).negate().add(P0);
@@ -84,11 +90,12 @@ export function buildRiver(scene, renderer, keep = () => false) {
     pm[2] = cp.x; pm[6] = cp.y; pm[10] = cp.z + 1 - 0.003; pm[14] = cp.w;
     busy = true; const was = hide.map(o => o.visible); hide.forEach(o => { o.visible = false; }); mesh.visible = false;
     const tgt0 = rnd.getRenderTarget(), sh0 = rnd.shadowMap.autoUpdate, sh1 = rnd.shadowMap.needsUpdate, xr = rnd.xr.enabled; rnd.xr.enabled = false; rnd.shadowMap.autoUpdate = false; rnd.shadowMap.needsUpdate = false;
-    rnd.setRenderTarget(rt); rnd.state.buffers.depth.setMask(true); if (rnd.autoClear === false) rnd.clear(); rnd.render(scn, vcam); rnd.setRenderTarget(soft); rnd.render(capScene, capCam);
+    rnd.setRenderTarget(rt); rnd.state.buffers.depth.setMask(true); if (rnd.autoClear === false) rnd.clear(); const list = scn.children; if (C?.busy) scn.children = C.mirror; rnd.render(scn, vcam); scn.children = list; rnd.setRenderTarget(soft); rnd.render(capScene, capCam);
     rnd.xr.enabled = xr; rnd.shadowMap.autoUpdate = sh0; rnd.shadowMap.needsUpdate = sh1; rnd.setRenderTarget(tgt0);
     mesh.visible = true; hide.forEach((o, i) => { o.visible = was[i]; }); busy = false;
   };
   // drawn before the main picture: inside it, the graphics library sets up every material twice
-  const before = camera => { ready = false; if (!on || !mesh.visible) return; camera.updateMatrixWorld(); if (inView(camera)) mirror(renderer, scene, camera); ready = true; }, after = () => { ready = false; };
-  return { uniforms: U, mesh, target: rt, before, after, update(dt, wind = 0.2, rain = 0, night = 0) { U.uNt.value = night; U.uT.value += dt * (0.6 + 1.6 * wind); U.uChop.value = 0.7 + 1.1 * wind; U.uRain.value = rain; }, set enabled(v) { on = v; U.uReflK.value = v ? 1 : 0; }, get enabled() { return on; } };
+  const before = camera => { ready = false; if (!on || !mesh.visible) return; camera.updateMatrixWorld(); told(); const rest = lastM.equals(camera.matrixWorld) && renderer.shadowMap.needsUpdate && odd < 1; odd = rest ? 1 : 0; lastM.copy(camera.matrixWorld);      // a view that stands still: every second picture, in turn with the shadows
+    if (Q.no < 6 && !rest && inView(camera)) { mirror(renderer, scene, camera); R.drawn++; } ready = true; }, after = () => { ready = false; };
+  const R = { uniforms: U, mesh, target: rt, drawn: 0, hidden: () => Q.no, before, after, inMirror: o => !dull(o), update(dt, wind = 0.2, rain = 0, night = 0) { U.uNt.value = night; U.uT.value += dt * (0.6 + 1.6 * wind); U.uChop.value = 0.7 + 1.1 * wind; U.uRain.value = rain; }, set enabled(v) { on = v; U.uReflK.value = v ? 1 : 0; }, get enabled() { return on; } }; return R;
 }

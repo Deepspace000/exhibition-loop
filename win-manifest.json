@@ -1,5 +1,5 @@
 {
- "version": "0.38.0",
+ "version": "0.39.0",
  "shell": 1,
  "files": {
   "bardon/Bardon.js": {
@@ -655,8 +655,8 @@
    "sha256": "d2562029edfa34d44583f1e9e60a4bc22d4d8627bf73256c7b786954a6c89bea"
   },
   "index.html": {
-   "size": 12358,
-   "sha256": "312ea8f06fdbe4b19ef0c2e02eb7dad518d8f220867bd7283f0e0946ea4a9ec1"
+   "size": 12444,
+   "sha256": "f04eda1505138b7aac5ed4c6709294bdbd73bb2074c221c0e9b6dce10354ebe6"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -2343,8 +2343,8 @@
    "sha256": "d085bc7f586e572b395fa5e007d81d963cfa9c55f5f2eadb78ae48db6b151e6e"
   },
   "src/bardon.js": {
-   "size": 5010,
-   "sha256": "40be25ce20385f2865a3caf9500a8310dfd3f308665681bd4abb73cbc45b3329"
+   "size": 5138,
+   "sha256": "b07a16cbdcc1098ca089446a52e19673483ee5a16fe3b03e307128ef1ade53fa"
   },
   "src/barriers.js": {
    "size": 4564,
@@ -2407,8 +2407,8 @@
    "sha256": "1ea780c75fd460ab4f8955b9a88536fecb17f0fba4b68e6e78381447c45b57c1"
   },
   "src/coottha.js": {
-   "size": 9472,
-   "sha256": "d2ec3fbc1a8946f3ac6fc534e2d900991b63cc46433e04e6667792f2e6664501"
+   "size": 9604,
+   "sha256": "d18ab118cd4be057c08e04a288cf319eca10f7a5f197d82276c934fa110320b5"
   },
   "src/crossings.js": {
    "size": 18971,
@@ -2417,6 +2417,10 @@
   "src/crowds.js": {
    "size": 5088,
    "sha256": "e2d728759884cf5f675657ce9520c52732e534794dc96d9878de36e789ced58d"
+  },
+  "src/cull.js": {
+   "size": 7125,
+   "sha256": "e959577f4ed4383a7766fb27e6234420b1f0ab837ef995a77fc2c4a59ecd5534"
   },
   "src/cutwall.js": {
    "size": 1180,
@@ -2459,8 +2463,8 @@
    "sha256": "f4c72dde009431aeaedbdb5002770126ad94156473d0d9385b6a88e067fe177d"
   },
   "src/extras.js": {
-   "size": 19655,
-   "sha256": "f03d5191ab7638874b5d17778905e09a20bd5df947fd013d86d470b50b5aa883"
+   "size": 19832,
+   "sha256": "a640c1f937d1084c706f4f83552bc77b04c58f73585fa1175a23b7a830fe218c"
   },
   "src/farground.js": {
    "size": 8383,
@@ -2495,8 +2499,8 @@
    "sha256": "16d002ee5b14403e49be64384d9f2776190122b266494f817e46670e27f55c88"
   },
   "src/green.js": {
-   "size": 52802,
-   "sha256": "6ec5a9ec7a90af9dcd6867c474660747ea08fab568effa512426f5e9e12d9f5a"
+   "size": 53111,
+   "sha256": "2e943c0647e38f23176085f12b5522a520f909c939abd4470422b65e0a8e6d1c"
   },
   "src/groundpack.js": {
    "size": 2478,
@@ -2539,8 +2543,8 @@
    "sha256": "3e7476134bbfe79ac2208eaa5388ef7d5aca171977a9f0270495f2adcfe81d32"
   },
   "src/kerbside.js": {
-   "size": 21291,
-   "sha256": "8335b79d8cfd5f704d5ff00810c81bee05ea39a196bb67c84f4f3f32e10f74c2"
+   "size": 21316,
+   "sha256": "c353e0a06c361d31c46bcba977a443cb518a104e7c94b94e8857e77ea5d1adcf"
   },
   "src/lampcolour.js": {
    "size": 1192,
@@ -2559,8 +2563,8 @@
    "sha256": "4392a36fd32094589330710ecaba2c6fb48a5e1c3e5350a67efd38a3c9724077"
   },
   "src/life.js": {
-   "size": 54540,
-   "sha256": "dc9dbc169c1a3a2b7b4951d2e6827b8e3e5647c52e1388d2772805d22a8ccd7b"
+   "size": 55313,
+   "sha256": "092643b52573ab1df93dc6402608792f52c54178626413e6c7d6125b7df67c48"
   },
   "src/lines.js": {
    "size": 3632,
@@ -2575,8 +2579,8 @@
    "sha256": "329adf482abdf5de456c8a38936735eeeeb6c4bc2c6ba745a9239d947968d71c"
   },
   "src/main.js": {
-   "size": 47941,
-   "sha256": "055aa99a95c4ee15bb6a83546335162aa1f301693adf95f60cdac12f75b72ae8"
+   "size": 48654,
+   "sha256": "5fe256db65edab3084c651f6de2d1521df454e2b19f0d2efefe1d2341c117864"
   },
   "src/mall.js": {
    "size": 18498,
@@ -2691,8 +2695,8 @@
    "sha256": "9fbe7b8d102cd48d737c095d59f7cd2b593fed71c3294b51caa4c4127d1d9f0d"
   },
   "src/river.js": {
-   "size": 12285,
-   "sha256": "e9a77a0815150e767cfc122352fdbc643aca45d3c45a7707807c8355a51961fe"
+   "size": 13980,
+   "sha256": "1bd77731c5711b486f0d534826c19f2339ad7615d773ad01713743e36e0701fb"
   },
   "src/riverboats.js": {
    "size": 3403,
@@ -2746,6 +2750,10 @@
    "size": 21242,
    "sha256": "b32419fba56dd34f710e42adf10aac6bea25056c301a4e95171ccbd90a23eab2"
   },
+  "src/spread.js": {
+   "size": 4977,
+   "sha256": "c2492af9004ee59a8da6311b80664d4c3ce000276e65087030534dde5498af90"
+  },
   "src/squares.js": {
    "size": 6489,
    "sha256": "9c36d0062a0b3701d01e6ce69468ce02ba414a9e668a2c5c794351544ab766e3"
@@ -2779,8 +2787,8 @@
    "sha256": "c774d75a0d526ed296c9c9e4557d4ff00cdef7d22ca1e333311d0014c93d8fd1"
   },
   "src/tiles.js": {
-   "size": 5039,
-   "sha256": "b49c366224505b3e89d3ec3c459918b16da8fdeeb1ed075b79858d58be612024"
+   "size": 6042,
+   "sha256": "dffacff33c68ce9fb174fa06ad8c3f0e711f038188f709b4be52f7b4345a51be"
   },
   "src/timetable.js": {
    "size": 2057,

@@ -172,7 +172,7 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
   const inCity = R => { const p = R.pts[R.pts.length >> 1]; return Math.hypot(p[0] - UBER.city[0], p[1] - UBER.city[1]) < UBER.city[2]; }, atAir = R => { const p = R.pts[R.pts.length >> 1]; return Math.hypot(p[0] - UBER.air[0], p[1] - UBER.air[1]) < UBER.air[2]; };
   const okU = R => !R.bw && !/motorway/.test(R.k) && R.L > 20, cityRoads = roads.filter(R => okU(R) && inCity(R)), airRoads = roads.filter(R => okU(R) && atAir(R));
   const pickFor = v => { if (v.type === 'uber') { const u = r(), A = u < 0.45 ? cityRoads : u < 0.75 ? airRoads : null; if (A?.length) for (let t = 0; t < 40; t++) { const R = A[(r() * A.length) | 0]; if (r() < R.L / 150) return R; } } if (v.type !== 'bus') { for (let t = 0; t < 40; t++) { const R = pickRoad(); if (fits(v, R)) return R; } return pickRoad(); } const A = v.bus === 'metro' ? metroRoads : busRoads; for (let t = 0; t < 60; t++) { const R = A[(r() * A.length) | 0]; if (fits(v, R) && r() < R.L * (R.k === 'busway' ? R.ri === 783 ? 4 : 1.4 : R.rank) / 260) return R; } return A[0]; };
-  const tot = roads.reduce((a, b) => a + b.wgt, 0), pickRoad = () => { let t = r() * tot; for (const rd of roads) { t -= rd.wgt; if (t <= 0) return rd; } return roads[0]; };
+  let tot = 0; const upTo = Float64Array.from(roads, R => tot += R.wgt), pickRoad = () => { const t = r() * tot; let a = 0, b = roads.length - 1; while (a < b) { const m = (a + b) >> 1; if (upTo[m] < t) a = m + 1; else b = m; } return roads[a]; };      // found by halving, so a longer list of roads costs nothing
   const lane = (R, dir, was) => {       // the middle of one of the painted lanes, measured left from the middle of the road
     const n = S.roads[R.ri].ln || [0, 0, 0], T = n[0] + n[1] + n[2]; if (!T || R.loop) return R.ow ? 0 : Math.min(R.w / 4, 3.4);
     const k = R.ow || dir > 0 ? n[0] : n[1], lw = R.w / T; if (!k) return Math.min(R.w / 4, 3.4); let j = (r() * k) | 0; if (was !== undefined && r() < 0.75) j = Math.min(k - 1, Math.max(0, Math.round((R.w / 2 - was) / lw - 0.5))); return R.w / 2 - lw * (j + 0.5); };
@@ -392,6 +392,7 @@ export function buildPeople(scene, S, stationOf, green) {
   // ---- only people near the camera are drawn (they are a fraction of a pixel further out)
   const folk = new Folk(scene), MAX = 9000, NEAR = 600, lev = { city: 0.5, bars: 0.5, street: 0.5, park: 0.5, platform: 0.5 }, LOOKS = {}; for (const z in lev) LOOKS[z] = Array.from({ length: 300 }, () => makeLook(r, z)); let frame = 0, clock = 0; const near = [], lastC = [1e9, 1e9];
   const fr = new THREE.Frustum(), fm = new THREE.Matrix4(), v3 = new THREE.Vector3();
+  const stood = new Map(); let stoodN = -1, stoodT = 0;
   const seen = (x, y, z) => { for (let i = 0; i < 4; i++) if (fr.planes[i].distanceToPoint(v3.set(x, y, z)) < -6) return false; return true; };
   function update(dt, t, camera) {
     const cam = camera && camera.position; if (camera) { camera.updateMatrixWorld(); fr.setFromProjectionMatrix(fm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
@@ -411,7 +412,10 @@ export function buildPeople(scene, S, stationOf, green) {
       if (folk.n < MAX) { const L = LOOKS[w.z][i % 300]; folk.add(L, w.x, gy + 0.28, w.zz, Math.atan2(tx * w.dir, tz * w.dir) + (go && sh !== w.to ? Math.sign(w.to - sh) * w.dir * 0.5 : 0), go ? 1 : 0, w.d * w.dir * 4.8 / L.h + i + 6283.19); }
     }
     step.end();
-    if (!high) for (let i = 0; i < standing.length; i++) { const p = standing[i]; if (p[4] > lev[p[3]] || Math.abs(p[0] - cx) > NEAR || Math.abs(p[2] - cz) > NEAR || cam && !seen(p[0], p[1], p[2])) continue; const v = (i * 0.377) % 1; folk.add(p[6] || LOOKS[p[3]][(i * 7) % 300], p[0], p[1], p[2], p[5], v < 0.3 ? 4 : 0, 0, (v * 13 % 1 - 0.5) * 0.7); }
+    if (standing.length !== stoodN || ++stoodT > 900) {      // everybody who stands still, by squares of 200 m, so only those close by are looked at
+      stood.clear(); stoodN = standing.length; stoodT = 0; for (let i = 0; i < stoodN; i++) { const p = standing[i], k = Math.floor(p[0] / 200) * 100003 + Math.floor(p[2] / 200); let l = stood.get(k); if (!l) stood.set(k, l = []); l.push(i); }
+    }
+    if (!high) for (let a = Math.floor((cx - NEAR) / 200); a <= Math.floor((cx + NEAR) / 200); a++) for (let b = Math.floor((cz - NEAR) / 200); b <= Math.floor((cz + NEAR) / 200); b++) for (const i of stood.get(a * 100003 + b) || []) { const p = standing[i]; if (p[4] > lev[p[3]] || Math.abs(p[0] - cx) > NEAR || Math.abs(p[2] - cz) > NEAR || cam && !seen(p[0], p[1], p[2])) continue; const v = (i * 0.377) % 1; folk.add(p[6] || LOOKS[p[3]][(i * 7) % 300], p[0], p[1], p[2], p[5], v < 0.3 ? 4 : 0, 0, (v * 13 % 1 - 0.5) * 0.7); }
   }
   // everyone on a platform stands exactly on its surface, also where it slopes
   const ground = mesh => {

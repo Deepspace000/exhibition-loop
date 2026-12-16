@@ -128,7 +128,7 @@ export function buildKerbside(scene, S) {
     const B = bufs[style]; bufs[style] = null; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2)); geo.setIndex(B.idx); geo.computeVertexNormals();
     const tex = kerbTexture(style, 31 + k), mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, emissive: new THREE.Color(1, 0.72, 0.42), emissiveMap: tex, emissiveIntensity: 0 });
     nightGlow.push([mat, 0.42]); mats.push(mat);
-    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.userData.cuttable = true; scene.add(mesh);
+    const mesh = new THREE.Mesh(geo, mat); mesh.name = 'kerb-path'; mesh.receiveShadow = true; mesh.userData.cuttable = true; scene.add(mesh);
   });
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), one = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3(), col = new THREE.Color();
   const paintMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.15 }), darkMat = new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.2, metalness: 0.6 });

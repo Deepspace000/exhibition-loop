@@ -1,6 +1,7 @@
 // Bardon: Astra's model (bardon/, copied by tools/make_bardon.py). Loaded when the camera comes near; its ground takes the place of the plain map
 // there, and its height grid (2.5 m) is the ground for walking and riding. The market in Norman Buchan Park stands on Sundays only.
 import * as THREE from 'three';
+import { spread } from './spread.js';
 import { region } from './region.js';
 import { setMask } from './placemask.js';
 import { LITE } from './device.js';
@@ -20,7 +21,7 @@ export function buildBardon(APP) {
       const b = J.box, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.fillStyle = '#fff';
       for (const r of J.mask) { g.beginPath(); r.forEach((p, i) => g[i ? 'lineTo' : 'moveTo']((p[0] - b[0]) / (b[2] - b[0]) * (N - 8) + 4, (p[1] - b[1]) / (b[3] - b[1]) * (N - 8) + 4)); g.closePath(); g.fill(); }
       const px = g.getImageData(0, 0, N, N).data; grid = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) grid[i] = px[i * 4]; const kx = (N - 8) / N / (b[2] - b[0]), kz = (N - 8) / N / (b[3] - b[1]); U.set(b[0] - 4 / N / kx, b[1] - 4 / N / kz, kx, kz);
-      Object.assign(K, { model: bd, state: 'ready', on: true }); scene.add(bd.root); bd.root.updateMatrixWorld(true); setMask('bardon', J.mask); region.addNames?.(J.places);
+      Object.assign(K, { model: bd, state: 'ready', on: true }); scene.add(bd.root); bd.root.updateMatrixWorld(true); K.spread = spread(bd.root); K.spread.update(camera.position); setMask('bardon', J.mask); region.addNames?.(J.places);
     } catch (e) { K.state = 'failed'; console.error('Bardon not loaded', e); }
   }
   const inside = (x, z) => { const i = Math.floor((x - U.x) * U.z * N), j = Math.floor((z - U.y) * U.w * N); return i >= 0 && j >= 0 && i < N && j < N && grid[j * N + i] > 128; };
@@ -33,7 +34,7 @@ export function buildBardon(APP) {
   K.go = () => { if (K.state === 'off' || K.state === 'failed') load(); };
   hooks.tick.push((sdt, dt) => {
     if ((t -= dt) > 0) return; t = 0.12; const c = camera.position, d = bardonGap(c.x, c.z); if (d < 3500 && c.y < 6000 && K.state === 'off') load(); if (!bd || K.state !== 'ready') return;
-    const v = d < 5000 && c.y < 9000; if (bd.root.visible !== v) { bd.root.visible = v; setMask('bardon', v ? J.mask : null); K.on = v; last.x = 1e9; }
+    const v = d < 5000 && c.y < 9000; if (bd.root.visible !== v) { bd.root.visible = v; setMask('bardon', v ? J.mask : null); K.on = v; last.x = 1e9; } if (v) K.spread?.update(c);
     if (!v) return; if (bd.layers.market) bd.layers.market.visible = (env?.day ?? 3) === 0;
     if (c.distanceToSquared(last) > 1 || Math.abs(camera.quaternion.dot(lq)) < 0.9999) { last.copy(c); lq.copy(camera.quaternion); far.copy(camera); far.far = Math.min(camera.far, 4200 + c.y); far.updateProjectionMatrix(); bd.cull(far, 60); const fine = d < 600 && c.y < 900; if (fine !== wasFine) { wasFine = fine; for (const o of small) o.visible = fine; } }      // only the houses, plants and trees in view are drawn
   });
