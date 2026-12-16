@@ -1,5 +1,5 @@
 {
- "version": "0.39.0",
+ "version": "0.39.1",
  "shell": 1,
  "files": {
   "bardon/Bardon.js": {
@@ -656,7 +656,7 @@
   },
   "index.html": {
    "size": 12444,
-   "sha256": "f04eda1505138b7aac5ed4c6709294bdbd73bb2074c221c0e9b6dce10354ebe6"
+   "sha256": "05f0561e6f89ec3314b527843810b7ca27706ecf9229c47df26e1044be20177d"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -1092,7 +1092,7 @@
   },
   "moreton/src/features.js": {
    "size": 141918,
-   "sha256": "3f20509be7de9c8cb3d42e44fbf618b14c6afbcefefe50cae5e35825acec521a"
+   "sha256": "524c1f2c49d24119073979a2b9d8169f11b572718d3311c68a697b8a224024ed"
   },
   "moreton/src/folk.js": {
    "size": 38945,
