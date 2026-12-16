@@ -1,0 +1,17 @@
+# pictures of the same places with the old source (folder) and the new one: python tools/perf/shotcmp.py <out> [old folder]
+import sys,os,json,base64,io
+from playwright.sync_api import sync_playwright
+out=sys.argv[1]; old=sys.argv[2] if sys.argv[2:] else None
+V=[('indro','[-5120,60,5400],[-5035,20,5190]',10.5),('city','[-500,120,1500],[-100,20,1100]',10.5),('street','[60,12,900],[10,9,800]',10.5),('cleveland','[23450,60,7800],[23539,8,7659]',10.5),('high','[0,900,3200],[0,0,0]',10.5),('veryhigh','[4000,6000,9000],[4000,0,0]',10.5),('river','[1350,40,900],[700,10,200]',10.5),('riverwide','[-900,200,2600],[-300,10,1300]',10.5),('coottha','[-6600,420,3300],[-5600,60,2300]',10.5),('bardon','[-4300,160,2200],[-4650,60,1200]',10.5),('citynight','[-500,320,2200],[-100,20,900]',20.5),('redcliffe','[9100,60,-25200],[8700,10,-25800]',10.5)]
+if os.environ.get('ONLY'): V=[v for v in V if v[0] in os.environ['ONLY'].split(',')]
+JS="""([c,h])=>{const [p,t]=JSON.parse('['+c+']');SH.cam(p,t,2);SH.setTime(h,{cloud:0.2,wind:0.3})}"""
+PRE="""()=>{const A=APP;A.autoScale=1;A.shell?.applyQuality?.();window.MEAS=async(n=20)=>{const gl=A.renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2'),fin=gl.finish.bind(gl);A.frame(12);gl.finish=()=>{};let cpu=[];const qs=[];const t0=performance.now();for(let i=0;i<n;i++){const q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,q);const t=performance.now();A.frame(1);cpu.push(performance.now()-t);gl.endQuery(ext.TIME_ELAPSED_EXT);qs.push(q);fin();await 0}const all=(performance.now()-t0)/n;gl.finish=fin;await new Promise(r=>setTimeout(r,200));let g=0,k=0;for(const q of qs)if(gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE)){g+=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;k++}const I=A.renderer.info;I.autoReset=false;I.reset();A.frame(4);I.autoReset=true;return {all:+all.toFixed(1),gpu:+(g/k).toFixed(1),calls:I.render.calls>>2,Mtri:+(I.render.triangles/4e6).toFixed(1),hid:A.river.hidden?.()}};
+window.PIC=()=>{const A=APP,T=A.hooks.tick,k=[...T];T.length=0;A.frame(8);const u=A.renderer.domElement.toDataURL('image/jpeg',0.95);T.push(...k);return u}}"""
+with sync_playwright() as p:
+    b=p.chromium.launch(channel='chrome',headless=True,args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist','--enable-webgl-developer-extensions']); g=b.new_page(viewport={'width':1920,'height':1080}); er=[]; g.on('pageerror',lambda e:er.append(str(e)[:300])); g.on('console',lambda m:er.append(m.text[:300]) if m.type=='error' else 0)
+    if old:
+        g.route('**/src/*.js*',lambda r:(lambda f: r.fulfill(body=open(f,encoding='utf8').read(),content_type='text/javascript') if os.path.exists(f) else r.continue_())(os.path.join(old,r.request.url.split('/')[-1].split('?')[0])))
+    g.goto('http://localhost:8079/index.html?nomenu'); g.wait_for_function('!!window.APP?.shell',timeout=400000); g.wait_for_timeout(4000); g.evaluate("(async()=>{window.SH=await import('/tools/shots.js')})()"); g.evaluate(PRE); R={}
+    for n,c,h in V:
+        g.evaluate(JS,[c,h]); g.wait_for_timeout(20000); g.evaluate('()=>APP.renderer.setAnimationLoop(null)'); g.evaluate("()=>{APP.autoScale=1;APP.shell?.applyQuality?.()}"); R[n]=g.evaluate('MEAS()'); open(f'tools/perf/{out}_{n}.jpg','wb').write(base64.b64decode(g.evaluate('PIC()').split(',')[1])); print(n,R[n],flush=True); g.evaluate('()=>{const f=()=>APP.frame(1);APP.renderer.setAnimationLoop(f)}')
+    json.dump(R,open(f'tools/perf/{out}.json','w')); print(list(dict.fromkeys(er))[:6]); b.close()

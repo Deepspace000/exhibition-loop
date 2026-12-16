@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { loadPacks } from './packs.js';
+import { PACKS } from './lines.js';
 import { buildCull } from './cull.js';
 import { tileWorld } from './tiles.js';
 import { buildSquare, removeSquare, squaresOf, squareFixer, squareGone, squareMaker, manageSquares, lazySquares, laterSquare, SQ } from './squares.js';
@@ -11,7 +13,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { buildWorld, hAt, buildingUniforms } from './world.js';
+import { buildWorld, hAt, grounds, buildingUniforms } from './world.js';
 import { buildTrack } from './track.js';
 import { level, describe, MOMENTS, NAMES as DAYNAMES } from './crowds.js';
 import { fitPlatforms, warpPlatforms } from './platfit.js';
@@ -321,6 +323,8 @@ async function boot() {
   try { const m = await import('./photo.js'); APP.photo = m.buildPhoto(APP, resize); } catch (e) { console.error('photo button not loaded', e); }
   try { const m = await import('./audio.js'); APP.audio = m.buildAudio(APP); } catch (e) { console.error('sound not loaded', e); }
   try { const m = await import('./trainspace.js'); APP.trainSpace = m.clearTrainSpace(scene, APP.sim); } catch (e) { console.error('train space not checked', e); }
+  APP.grounds = grounds; APP.squares.later = laterSquare;
+  if (PACKS === 'on') try { const pk = APP.packs = await loadPacks(scene, camera, controls, tiles, pick(4200, 2600, 1500), window.BTEL_V ? '?v=' + window.BTEL_V : ''); if (pk) { let pn = 0; hooks.tick.push(() => { if (!(APP.highUp?.level > 1) || ++pn % 20 === 0) pk.update(); }); } } catch (e) { console.error('packs not loaded', e); }
   if (SQ.later) { const lz = APP.lazy = lazySquares(scene, camera, controls, world.S, pick(4200, 2600, 1500)); let ln = 0; hooks.tick.push(() => { if (!(APP.highUp?.level > 1) || ++ln % 40 === 0) lz.update(); }); }
   { const r = +new URLSearchParams(location.search).get('squares'); if (r > 0) { const mg = APP.squares.manager = manageSquares(scene, camera, controls, r); hooks.tick.push(() => mg.update()); } }      // trial: see manageSquares
   try { const m = await import('./windows.js'); m.buildWindows(APP); } catch (e) { console.error('windows not loaded', e); }

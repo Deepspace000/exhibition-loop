@@ -60,10 +60,11 @@ export async function buildFarGround(scene, S, camera, controls, v = '') {
   st.update = () => {
     if (!cur && tick++ % 15 === 0) { for (const q of L) if (q.real && dist(q) > keep) { drop(q); break; } next(); }
     if (!cur || cur.wait) return; const t = performance.now(), max = cur.d < 400 ? 24 : 6;      // a place right under the view: hurry
-    do { const s0 = performance.now(), r = cur.it.next(), ms = performance.now() - s0; cur.n = (cur.n || 0) + 1; if (ms > st.slow[0]) st.slow = [Math.round(ms), cur.q.id, cur.n]; if (r.done) { const c = cur, v = r.value; c.wait = true; Promise.resolve(v.ready).then(() => { show(c.q, v); cur = null; }); break; } } while (performance.now() - t < max);
+    do { const s0 = performance.now(), r = cur.it.next(), ms = performance.now() - s0; cur.n = (cur.n || 0) + 1; if (ms > st.slow[0]) st.slow = [Math.round(ms), cur.q.id, cur.n]; if (!r.done && r.value?.then) { const c = cur, go = () => { c.wait = false; }; c.wait = true; r.value.then(go, go); break; }      // a picture is still on its way
+      if (r.done) { const c = cur, v = r.value; c.wait = true; Promise.resolve(v.ready).then(() => { show(c.q, v); cur = null; }); break; } } while (performance.now() - t < max);
     st.worst = Math.max(st.worst, performance.now() - t);
   };
-  st.now = async () => { while (next()) { const c = cur; let r; do r = c.it.next(); while (!r.done); cur = null; await r.value.ready; show(c.q, r.value); } };      // behind the loading screen: everything that is near, at once
+  st.now = async () => { while (next()) { const c = cur; let r; do { r = c.it.next(); if (!r.done && r.value?.then) await r.value.catch(() => {}); } while (!r.done); cur = null; await r.value.ready; show(c.q, r.value); } };      // behind the loading screen: everything that is near, at once
   st.busy = () => !!cur && cur.d < 900;
   st.bake = id => { const it = paintSteps(S, L.find(q => q.id === id).g.meta, true); let r; do r = it.next(); while (!r.done); return r.value; };      // for tools/bake_far.py: the two drawings themselves
   return st;
