@@ -47,6 +47,14 @@ for (const [names, mix] of [['annerley fairfield yeronga tarragindi greenslopes'
   ['stapylton yatala gilberton norwell kingsholme willowvale', { brick: 50, queens: 14, cottage: 12, modern: 24 }],
   ['ormeau ormeauhills pimpama coomera uppercoomera', { brick: 34, modern: 60, mission: 6 }],
   ['oxenford helensvale gaven pacificpines parkwood arundel coombabah', { brick: 46, mission: 14, modern: 32, eighties: 8 }],
+  // the Ferny Grove line: Queenslanders on the hills of Wilston, Newmarket and Alderley; postwar timber and fibro houses from Enoggera to Mitchelton; brick homes of the 1960s to 80s at Keperra, Arana Hills and Ferny Grove; new estates at Upper Kedron
+  ['grange wilston newmarket windsor kelvingrove ashgrove lutwyche', { queens: 48, interwar: 24, cottage: 14, brick: 6, modern: 8 }],
+  ['alderley gordonpark', { queens: 34, interwar: 26, cottage: 22, brick: 10, modern: 8 }],
+  ['enoggera gaythorne stafford', { queens: 18, interwar: 20, cottage: 36, brick: 14, fibro: 6, modern: 6 }],
+  ['mitchelton evertonpark', { queens: 12, interwar: 16, cottage: 38, brick: 20, fibro: 6, modern: 8 }],
+  ['keperra', { cottage: 26, interwar: 6, fibro: 8, brick: 46, eighties: 8, modern: 6 }],
+  ['evertonhills aranahills fernyhills', { cottage: 4, brick: 64, eighties: 24, modern: 8 }],
+  ['fernygrove', { brick: 62, eighties: 20, modern: 16, queens: 2 }], ['upperkedron', { brick: 24, modern: 74, queens: 2 }],
   ['hopeisland varsitylakes robina', { modern: 46, mission: 30, brick: 24 }],
   ['nerang ashmore molendinar carrara highlandpark', { brick: 48, mission: 12, eighties: 20, modern: 14, cottage: 6 }],
   ['merrimac worongary mudgeeraba reedycreek burleighheads', { brick: 42, mission: 18, modern: 30, eighties: 10 }]]) for (const n of names.split(' ')) MIX[n] ??= mix;

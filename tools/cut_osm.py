@@ -2,8 +2,8 @@
 python tools/cut_osm.py <australia.osm.pbf> [section ...]      writes the same files as fetch_doomben.py and the first half of fetch_line2.py; needs the osmium package"""
 import json, os, pickle, re, sys, time
 import osmium, numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from goldline import SEC, grid, lat, lon
-F = sys.argv[1]; PK = os.path.join(os.path.dirname(F), 'corridor.pickle'); BOX = (-28.25, 152.90, -27.40, 153.56); t0 = time.time()
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import importlib; LN = os.environ.get('LINE', 'goldline'); L_ = importlib.import_module(LN); SEC, grid, lat, lon = L_.SEC, L_.grid, L_.lat, L_.lon      # LINE=fernyline: the list of sections of another line
+F = sys.argv[1]; PK = os.path.join(os.path.dirname(F), 'corridor.pickle' if LN == 'goldline' else LN + '.pickle'); BOX = getattr(L_, 'BOX', (-28.25, 152.90, -27.40, 153.56)); t0 = time.time()
 if not os.path.exists(PK):
     P, N, WY, RL = {}, [], {}, []
     for n in osmium.FileProcessor(F, osmium.osm.NODE):
@@ -40,7 +40,7 @@ def cut(g, S_, W_, N_, E_):      # does a line touch the box
         if ok and a <= b: return True
     return False
 for n in sys.argv[2:] or SEC:
-    x0, z0, x1, z1 = grid(n); s, w, e_, o = lat(z1) - 3e-4, lon(x0) - 3e-4, lat(z0) + 3e-4, lon(x1) + 3e-4; D = os.path.join('data', 'goldline', n); os.makedirs(D, exist_ok=True); hit = lambda b: (b[:, 2] >= s) & (b[:, 0] <= e_) & (b[:, 3] >= w) & (b[:, 1] <= o)
+    x0, z0, x1, z1 = grid(n); s, w, e_, o = lat(z1) - 3e-4, lon(x0) - 3e-4, lat(z0) + 3e-4, lon(x1) + 3e-4; D = os.path.join('data', getattr(L_, 'FOLDER', 'goldline'), n); os.makedirs(D, exist_ok=True); hit = lambda b: (b[:, 2] >= s) & (b[:, 0] <= e_) & (b[:, 3] >= w) & (b[:, 1] <= o)
     ws = [W[i] for i in np.nonzero(hit(wb))[0] if cut(W[i]['geometry'], s, w, e_, o)]; rs = [RL[i] for i in np.nonzero(hit(rb))[0] if any(m.get('geometry') and cut(m['geometry'], s, w, e_, o) for m in RL[i]['members'])]; ns = [N[i] for i in np.nonzero((nb[:, 0] >= s) & (nb[:, 0] <= e_) & (nb[:, 1] >= w) & (nb[:, 1] <= o))[0]]
     has = lambda *k: (lambda q: any(a in q['tags'] for a in k)); rail = lambda q: q['tags'].get('railway', 'tram') != 'tram'; pt = lambda q: q['tags'].get('public_transport', '')
     out = dict(rail=[q for q in ws if rail(q) or pt(q) == 'platform'] + [q for q in ns if rail(q) or re.search('platform|station|stop_position', pt(q))] + [q for q in rs if pt(q) == 'stop_area'],

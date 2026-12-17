@@ -359,6 +359,7 @@ async function boot() {
   try { await (await import('./wildwood.js')).buildWildwood(APP); } catch (e) { console.error('forests of the islands not set up', e); }
   try { (await import('./themeparks.js')).buildThemeParks(APP); } catch (e) { console.error('parks of the Gold Coast not set up', e); }
   try { (await import('./coastcity.js')).buildCoastCity(APP); } catch (e) { console.error('Gold Coast buildings not set up', e); }
+  try { (await import('./tramway.js')).buildTramway(APP); } catch (e) { console.error('tramway museum not set up', e); }
   try { (await import('./churches.js')).buildChurches(APP); } catch (e) { console.error('churches not set up', e); }
   if (PACKS === 'on') try { const pk = APP.packs = await loadPacks(scene, camera, controls, tiles, pick(4200, 2600, 1500), window.BTEL_V ? '?v=' + window.BTEL_V : ''); if (pk) { const life = APP.packLife = await buildPackLife(APP, pk, window.BTEL_V ? '?v=' + window.BTEL_V : ''); let pn = 0; hooks.tick.push(() => { if (!(APP.highUp?.level > 1) || ++pn % 20 === 0) { pk.update(); life?.update(); } }); } } catch (e) { console.error('packs not loaded', e); }
   try { (await import('./highup.js')).buildHighUp(APP); } catch (e) { console.error('high view not set up', e); }

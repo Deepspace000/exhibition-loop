@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hAt, deckAt, addDeck, resample } from './world.js';
 
 const SITES = [
+  { name: 'Wilston Road, Newmarket', at: [-1672.9, -2547.1], pub: true }, { name: 'South Pine Road, Alderley', at: [-2701.7, -3635.9], pub: true }, { name: 'Prospect Road, Gaythorne', at: [-4575.2, -4542.7], pub: true }, { name: 'Osborne Road, Mitchelton', at: [-4923.7, -4738.9], pub: true }, { name: 'Blackwood Street, Mitchelton', at: [-5180.5, -4905.4], pub: true }, { name: 'Glen Holm Street, Mitchelton', at: [-5389.9, -5203.9], pub: true }, { name: 'Dawson Parade, Grovely', at: [-6429, -5492], pub: true }, { name: 'Samford Road, Ferny Grove, westbound', at: [-8606.9, -5536], pub: true }, { name: 'Samford Road, Ferny Grove, eastbound', at: [-8626.5, -5553.3], pub: true }, { name: 'Arbor Street, Ferny Grove, northbound', at: [-8921.6, -5810], pub: true }, { name: 'Arbor Street, Ferny Grove, southbound', at: [-8913.7, -5803.8], pub: true },
   { name: 'Countess Street access, near Roma Street', at: [-1063, 998], shunt: [39, 53] },
   { name: 'Mayne yard, Breakfast Creek side', at: [880.5, -1646], shunt: [11, 13, 411, 31] },
   { name: 'Mayne, on the Exhibition line', at: [845, -1175] },

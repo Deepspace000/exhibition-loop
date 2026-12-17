@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "manifest": "node tools/make_manifest.js",
-    "pack": "electron-packager . \"Brisbane Trains - Exhibition Loop\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=\"^/(dist|itch|art|tools|research|shots|\\.claude)\" --ignore=\"^/data/(overture_buildings|scene\\.base|buildings\\.json|roads\\.json|landuse\\.json|rail\\.json|dem|tip|doom|qld_|bcc_|osm_|streets/|aerial|air/|shorn|petrie|redcliffe|redb|west/|indro/|busway/|chelmer|oxley|wacol|goodna|riverview|dinmore|booval|ipswich|gcplan|goldline|boggo|coorparoo|cannonhill|hemmant|wynnum|lota|birkdale|cleveland|deepbay|bribie|whitepatch|even/|linesrc|lines/|packraw|rail/|region/|walls_raw|graffiti_raw|loop_path|SUMMARY)\""
+    "pack": "electron-packager . \"Brisbane Trains - Exhibition Loop\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=\"^/(dist|itch|art|tools|research|shots|\\.claude)\" --ignore=\"^/data/(overture_buildings|scene\\.base|buildings\\.json|roads\\.json|landuse\\.json|rail\\.json|dem|tip|doom|qld_|bcc_|osm_|streets/|aerial|air/|shorn|petrie|redcliffe|redb|west/|indro/|busway/|chelmer|oxley|wacol|goodna|riverview|dinmore|booval|ipswich|gcplan|goldline|ferny/|boggo|coorparoo|cannonhill|hemmant|wynnum|lota|birkdale|cleveland|deepbay|bribie|whitepatch|even/|linesrc|lines/|packraw|rail/|region/|walls_raw|graffiti_raw|loop_path|SUMMARY)\""
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

@@ -95,7 +95,7 @@ if PREV:      # tracks the last section cut off at its edge go on here under the
         out_ = [k for k, n in enumerate(w['n']) if n not in CY and not pn.contains(Point(XY[n]))]
         if out_: w['n'] = w['n'][:out_[0]] if w['n'][0] in CY else w['n'][out_[-1] + 1:]
     print('tracks taken up at the seam', {k: ways[9000000000000 + k]['name'] for k in EDGE})
-loose = set() if PREV else {n for r in S['rails'] for n, q in zip(r['n'], r['p']) if q[2] < M['zmin'] - 1 and pn.contains(Point(q[0], q[2]))}      # ends of the city's tracks that reach into this section: their height is worked out again
+loose = set() if PREV and not CFG.get('LOOSE') else {n for r in S['rails'] for n, q in zip(r['n'], r['p']) if q[2] < M['zmin'] - 1 and pn.contains(Point(q[0], q[2]))}      # ends of the city's tracks that reach into this section: their height is worked out again
 allw = list(ways.values()) + [dict(id=r['id'], n=r['n'], kind=r['kind'], layer=r['layer'], city=1) for r in S['rails'] if any(n in loose for n in r['n'])]
 ids = sorted({n for w in allw for n in w['n']}); ix = {n: i for i, n in enumerate(ids)}; P = np.array([XY[n] for n in ids]); N = len(ids); cnt = collections.Counter()
 for w in allw:
@@ -166,15 +166,15 @@ out['railnodes'] = [dict(id=n, r=t['railway'], x=r2(XY[n][0]), z=r2(XY[n][1]), y
 rt = cKDTree(P)
 for e in RE:
     t = e.get('tags', {})
-    if e['type'] == 'node' and t.get('railway') == 'station' and {'North Wynnum': 'Wynnum North'}.get(t.get('name'), t.get('name')) in CFG['STATIONS']:
+    if e['type'] == 'node' and t.get('railway') == 'station' and {'North Wynnum': 'Wynnum North'}.get(t.get('name'), t.get('name')) in CFG['STATIONS'] and e['id'] not in {q['id'] for q in S['railnodes']}:
         x, z = gx(e); out['railnodes'].append(dict(id=e['id'], r='station', x=r2(x), z=r2(z), y=r2(y[rt.query((x, z))[1]]), name={'North Wynnum': 'Wynnum North'}.get(t['name'], t['name']), ref='', t={}))
-out['platforms'] = []; PL = {}
+out['platforms'] = []; PL = {tuple(q['name'].split(' station, platform ')): [tuple(a) for a in q['p']] for q in S['platforms'] if ' station, platform ' in q['name'] and q['name'].split(' station, ')[0] in CFG['STATIONS']}      # a station at the edge may be built already
 for e in RE:
     t = e.get('tags', {})
     if e['type'] != 'way' or t.get('railway') != 'platform' or 'geometry' not in e or e['id'] in CFG.get('NOPLAT', ()): continue
     p = [gx(q) for q in e['geometry']]; cx, cz = np.mean(p, 0)
     if not pn.contains(Point(cx, cz)): continue
-    st = min(CFG['STATIONS'], key=lambda s: min(math.hypot(q['x'] - cx, q['z'] - cz) for q in out['railnodes'] if q['r'] == 'station' and q['name'] == s)); ref = CFG.get('REF', {}).get(e['id'], t.get('ref', ''))
+    st = min(CFG['STATIONS'], key=lambda s: min(math.hypot(q['x'] - cx, q['z'] - cz) for q in out['railnodes'] + S['railnodes'] if q['r'] == 'station' and q['name'] == s)); ref = CFG.get('REF', {}).get(e['id'], t.get('ref', ''))
     if e['nodes'][0] != e['nodes'][-1]:      # only the edge is in the map: the platform is drawn beside its track, as wide as there is room
         pl_ = LineString(p); m_ = max(2, round(pl_.length / 8)); TL_ = [LineString([XY[n] for n in w['n']]) for w in list(ways.values()) + [r for r in S['rails'] if r['id'] in EDGE] if len(w['n']) > 1]; near, dirs = [], []
         for k in range(m_ + 1):
