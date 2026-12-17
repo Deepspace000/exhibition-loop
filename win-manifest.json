@@ -1,5 +1,5 @@
 {
- "version": "0.48.3",
+ "version": "0.48.4",
  "shell": 1,
  "files": {
   "bardon/Bardon.js": {
@@ -4100,7 +4100,7 @@
   },
   "index.html": {
    "size": 14484,
-   "sha256": "17b227b2e28d661d1c9a8dc11410edeb03dec285e64fd0f4e16c83a946ca1289"
+   "sha256": "69dea47f50059ce2b13115b057fab664247a6bec6475a06961d441ab9a7c7201"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -9219,8 +9219,8 @@
    "sha256": "29fb28cea3c164fcb521a56ae321f27c522fb9020204002cb9daaeb841dbec3d"
   },
   "style.css": {
-   "size": 37895,
-   "sha256": "5ded0d1660a77347a5a5cf621234acd89aee87c0af1a59115b752a0ae6e88989"
+   "size": 38157,
+   "sha256": "aa63656ac07782e70a26e799c2c8931d1b8473094d259dfbb1c1a2580c812a4d"
   },
   "woods/boondall.png": {
    "size": 6719,
