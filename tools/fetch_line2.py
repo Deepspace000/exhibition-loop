@@ -4,6 +4,7 @@ import json, os, sys, subprocess, urllib.request, urllib.parse, io, time, math, 
 from PIL import Image
 K = sys.argv[1]; S, W, N, E = sys.argv[2:6]; x0, z0, x1, z1 = map(float, sys.argv[6:10]); D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', K); B = f'{S},{W},{N},{E}'
 def osm(q, name):
+    if os.environ.get("NOOSM"): return      # cut out of one file by tools/cut_osm.py
     for k in range(6):
         for u in ('https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'):
             try:

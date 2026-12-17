@@ -202,6 +202,8 @@ for st, ref, tn, p0, p1, wide, (hx_, hz_) in CFG.get('SIDES', []):      # side p
         if nx_ * (hx_ - c.x) + nz_ * (hz_ - c.y) < 0: nx_, nz_ = -nx_, -nz_
         near.append((c.x + nx_ * 1.62, c.y + nz_ * 1.62)); far.append((c.x + nx_ * (1.62 + wide), c.y + nz_ * (1.62 + wide)))
     p = near + far[::-1] + near[:1]; out['platforms'].append(dict(ref=ref, name=f'{st} station, platform {ref}', layer=0, y=r2(np.median([y[rt.query(q)[1]] for q in near])), p=[[r2(a), r2(b)] for a, b in p])); PL[st, ref] = p
+for st, ref, ids in CFG.get('PLATFILL', []):      # the map cuts the station building out of the platform: fill the hole
+    q_ = next(q for q in out['platforms'] if q['name'] == f'{st} station, platform {ref}'); f_ = max(geoms(unary_union([Polygon(q_['p']).buffer(.05)] + [Polygon([gx(a) for a in e['geometry']]).buffer(.05) for e in load('buildings') if e['id'] in ids])), key=lambda g: g.area).buffer(-.05); q_['p'] = [[r2(a), r2(b)] for a, b in f_.exterior.coords]; PL[st, ref] = q_['p']; print('platform filled', st, ref, round(f_.area), 'square metres')
 print('platforms', [q['name'].replace(' station, platform', '') for q in out['platforms']])
 G = collections.defaultdict(dict)
 for w in list(ways.values()) + S['rails']:

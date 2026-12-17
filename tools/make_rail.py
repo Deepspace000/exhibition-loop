@@ -10,8 +10,8 @@ ends = {key(r['p'][e]) for f in ['data/scene.json'] + [f'data/lines/{n}.json' fo
 # the level crossings (SITES in src/crossings.js): their streets are needed with the railway
 sites = [(m[0] or m[1], float(m[2]), float(m[3]), (float(m[4]), float(m[5])) if m[4] else None) for m in re.findall(r"""name: (?:'([^']*)'|"([^"]*)"), at: \[([-\d.]+), ([-\d.]+)\], pub: true(?:, node: \[([-\d.]+), ([-\d.]+)\])?""", open('src/crossings.js', encoding='utf8').read())]
 seg = lambda x, z, a, b: math.dist((x, z), [a[i] + (b[i] - a[i]) * max(0, min(1, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / (math.dist(a, b) ** 2 or 1))) for i in (0, 1)])
-big = lambda r: r['w'] > 7 and re.match('motorway|trunk|primary|secondary|tertiary|residential|unclassified|living', r['k']) and '_link' not in r['k']
-def crossing(r, s): return big(r) and (min(math.dist(r['p'][0], s[3]), math.dist(r['p'][-1], s[3])) < 1.5 if s[3] else min((seg(s[1], s[2], a, b) for a, b in zip(r['p'], r['p'][1:])), default=99) < 4)
+big = lambda r: r['w'] > 6.4 and re.match('motorway|trunk|primary|secondary|tertiary|residential|unclassified|living', r['k']) and '_link' not in r['k']
+def crossing(r, s): return big(r) and (min(math.dist(r['p'][0], s[3]), math.dist(r['p'][-1], s[3])) < 1.5 if s[3] else min((seg(s[1], s[2], a, b) for a, b in zip(r['p'], r['p'][1:])), default=99) < 7)
 print(len(sites), 'public level crossings')
 keep = {k: {tuple(q) for q in L} for k, L in json.load(open('tools/need.json')).items()} if os.path.exists('tools/need.json') else {}      # what hand-made places look up (tools/find_need.py)
 for n in names:

@@ -36,7 +36,7 @@ It is then joined to the game by somebody who knows the rest of the code.
 
 ### B. A map section made with the tools
 
-Only for larger areas, and only after agreeing on the list of suburbs, because each section depends on all sections before it. Deliver `tools/lines/<name>.py`, the raw downloads in their own `data/<folder>/`, a house mix for each suburb in `src/suburbs.js`, and the names for GO TO in `src/places.js`. Stop after `python tools/make_line.py <name>` works. Do not run the long steps (`even_roads`, `bake_packs`, `bake_life`). They are run once for everything, when the work is joined.
+Only for larger areas, and only after agreeing on the list of suburbs, because each section depends on all sections before it. Deliver `tools/lines/<name>.py`, the raw downloads in their own `data/<folder>/`, a house mix for each suburb in `src/suburbs.js`, and the names for GO TO in `src/places.js`. Stop after `python tools/make_line.py <name>` works. Do not run the long steps (`even_roads`, `bake_new`). They are run once for everything, when the work is joined.
 
 ## Position and size
 

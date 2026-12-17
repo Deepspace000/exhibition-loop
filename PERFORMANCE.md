@@ -207,13 +207,21 @@ python tools/join_packs.py
 
 This is needed after any change to the map data of a line, or to a module that builds houses, streets or trees. `data/packraw` is the workshop and is not published. `?packs=0` shows the game with everything worked out, for comparing.
 
+### Packing new sections only (since the Gold Coast line)
+
+```
+python tools/bake_new.py <new section> ...     (server on port 8079; about 45 minutes for 19 sections)
+```
+
+The whole map no longer fits in one browser page, so this is now the way to do it. It finds the neighbours itself, opens a few sections at a time with `?keep&packs=0&full=a,b` and ends with `join_packs.py`. `FROM=far`, `need`, `packs` or `life` starts again at that step. `?packs=0&keep&full=<section>` is also the quick way to look at one changed section before it is packed. Each run adds the new sections to the totals in `data/packraw/index.json`, so put the old totals back before a second run.
+
 ### Still open
 
 1. **Ground heights** stay in memory for every section and make up most of the railway files. They could be split into squares too.
 2. **The far view.** Beyond about 4 km a suburb is only its painted ground. A light far version of each square would help.
 3. **The city itself** (about 10,000 buildings) is still worked out at every start. This is most of what is left of the start.
 4. A pack names materials by their order in the city. If a builder changes that order, old packs show wrong materials. The game warns only when the counts differ.
-5. Making the packs needs the full world in one browser page. With many more suburbs the maker must load one section and its neighbours at a time.
+5. (Done: `tools/bake_new.py`.) Making the packs needed the full world in one browser page.
 6. Hosting: see section 5.
 
 ## 5. The plan for every suburb

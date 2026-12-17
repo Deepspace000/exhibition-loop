@@ -105,7 +105,7 @@ def piece(ids, rid, up, refs, like, hold=None, ext=()):      # a stretch of rout
         k = min(range(1, len(d) - 1), key=lambda k: abs(d[k] - x) + (99 if c and any(0 < q['d'] + 3 - d[k] < 30 for q in stops) else 0)); key = (nid[k - 1], nid[k])
         if any(s[0] == k for s in sg): continue
         if key not in STX:
-            p = pts[k]; h = at(d[k] - .5)[1]; a = at(max(0, d[k] - 80))[0]; st = min(CFG['STATIONS'], key=lambda s: min((math.hypot(v['x'] - p[0], v['z'] - p[2]) for v in out['railnodes'] if v['r'] == 'station' and v['name'] == s), default=1e9)); pre = CFG['SIGPFX'][st]
+            p = pts[k]; h = at(d[k] - .5)[1]; a = at(max(0, d[k] - 80))[0]; st = min(CFG['STATIONS'], key=lambda s: min((math.hypot(v['x'] - p[0], v['z'] - p[2]) for v in out['railnodes'] if v['r'] == 'station' and v['name'] == s), default=1e9), default=''); pre = CFG['SIGPFX'].get(st) or next(iter(CFG['SIGPFX'].values()))
             real = next((t['ref'].split(';')[0].replace(' ', '') for n, t in tags.items() if t.get('railway') == 'signal' and t.get('ref') and n in XYN and math.dist(XYN[n], (p[0], p[2])) < 30 and '?' not in t['ref']), None); SIGN[pre, up] += 2; nm = f'{pre}{SIGN[pre, up] + (0 if up else 1):02d}'
             if real and real not in {s['name'] for s in SIG}: nm = real
             STX[key] = SIG0 + len(SIG); SIG.append(dict(name=nm, x=p[0], y=p[1], z=p[2], hx=round(h[0], 3), hz=round(h[1], 3), ctl=1 if c else 0, real=1 if real == nm else 0, tun=0, ax=r2(a[0]), ay=r2(a[1]), az=r2(a[2])))
@@ -115,6 +115,7 @@ def piece(ids, rid, up, refs, like, hold=None, ext=()):      # a stretch of rout
     print('  ', rid, round(L), 'm, stops', [(q['st'], q['plat'], round(q['d1'] - q['d0'])) for q in stops], 'signals', len(sg), 'steepest %', round(max(abs(a[1] - b[1]) / max(8, l2 - l1) * 100 for a, b, l1, l2 in zip(pts, pts[1:], d, d[1:])), 1))
     return dict(pts=pts, nid=nid, ms=ms, tun=[0] * len(ms), sigs=sg, stops=stops)
 SIGN = collections.Counter(); XYN = {e['id']: gx(e) for e in RE if e['type'] == 'node'}
+if any(q.get('copy') for q in CFG['ROUTES'].values()) and next(iter(CFG['ROUTES'].values())).get('copy'): BASE0 = {k: copy.deepcopy(v) for k, v in RT.items()}
 for rid, q in CFG['ROUTES'].items():
     base = RT[q.get('copy', rid)] if q.get('copy', rid) in RT else None; up = bool(q.get('before')) or q.get('up', False)
     if q.get('copy'): base = copy.deepcopy(BASE0[q['copy']])

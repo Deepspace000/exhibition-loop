@@ -20,6 +20,12 @@ def rings(e, roles=('outer', '')):
                 seg.pop(i); go = True; break
         o.append(cur)
     return o
+from shapely.geometry.polygon import orient
+def slit(o):      # one outline for a lake with islands: from the bank to each island, round it and back
+    c = [tuple(q) for q in orient(o).exterior.coords]; H = [[tuple(q) for q in h.coords] for h in orient(o).interiors if Polygon(h).area > 40]
+    while H:
+        d, i, j, h = min(((c[i][0] - h[j][0]) ** 2 + (c[i][1] - h[j][1]) ** 2, i, j, n) for n, h in enumerate(H) for i in range(len(c)) for j in range(len(h) - 1)); h = H.pop(h); c = c[:i + 1] + h[j:-1] + h[:j + 1] + c[i:]
+    return c
 WET = unary_union([Polygon(a['p']).buffer(0) for a in S['areas'] if a['k'] == 'water']).buffer(.3)      # water the city already has
 NEARTRACK = unary_union([LineString([XY[n] for n in w['n']]) for w in allw if len(w['n']) > 1]).buffer(CFG.get('BALLAST', 0)); A = []; T = []; POI = []; ZONE = {'retail': [], 'industrial': [], 'commercial': []}; TRACKS = []
 for e in load('landuse'):
@@ -43,8 +49,9 @@ for e in load('landuse'):
         if len(p) < 4: continue
         q = Polygon(p).buffer(0).intersection(PG); q = q.difference(WET) if k == 'water' else q
         if k == 'railway' and CFG.get('BALLAST'): q = q.intersection(NEARTRACK).simplify(.4)      # station forecourts are mapped as railway land: stones only near the tracks, grass on the rest
+        if k == 'water' and CFG.get('ISLES'): q = q.difference(unary_union([Polygon(h).buffer(0) for h in rings(e, ('inner',)) if len(h) > 3]))
         for o in geoms(q):
-            if o.geom_type == 'Polygon' and o.area > 6: A.append(dict(k=k, n=t.get('name', ''), p=[[r1(a), r1(b)] for a, b in o.exterior.coords]))
+            if o.geom_type == 'Polygon' and o.area > 6: A.append(dict(k=k, n=t.get('name', ''), p=[[r1(a), r1(b)] for a, b in (slit(o) if k == 'water' else o.exterior.coords)]))
 if CFG.get('SEA'):      # the bay: the coast line has the water on its right hand
     from shapely.ops import polygonize, linemerge
     cl_ = [LineString([gx(q) for q in e['geometry']]) for e in load('landuse') if e['type'] == 'way' and e.get('tags', {}).get('natural') == 'coastline' and len(e.get('geometry', [])) > 1]
@@ -114,6 +121,10 @@ for f_ in json.load(open(os.path.join(SRC, 'overture_buildings.geojson'), encodi
         b = dict(h=r1(h), s=src, c=cl, p=[[r1(a), r1(z)] for a, z in ring[:-1]])
         if nm: b['n'] = nm
         if pr.get('roof_shape') or t.get('roof:shape'): b['rs'] = pr.get('roof_shape') or t['roof:shape']
+        if CFG.get('ISLES') and (cl in ('roof', 'shelter', 'transportation') or not cl and not b.get('rs') and any(p.distance(q) < 12 for p in PLP)):      # roofs and plain buildings of a station are flat, not houses
+            b['rs'] = 'flat'; b['s'] = 'o'; b['h'] = min(b['h'], 4.6)
+            if cl == 'transportation': b['c'] = 'roof'
+            elif not cl: b['c'] = 'commercial'
         if len(poly) > 1: b['holes'] = [[[r1(a), r1(z)] for a, z in [xz(v[1], v[0]) for v in hole][:-1]] for hole in poly[1:]]
         s = next((k for k, p in SUB if p.contains(pt)), '')
         if s: b['sub'] = s
