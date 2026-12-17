@@ -1,5 +1,5 @@
 {
- "version": "0.48.0",
+ "version": "0.48.1",
  "shell": 1,
  "files": {
   "bardon/Bardon.js": {
@@ -4100,7 +4100,7 @@
   },
   "index.html": {
    "size": 14333,
-   "sha256": "d5779e65df87f1fa583c0a32e0ce98de548b23d9a84b4f627c160408ec80f00a"
+   "sha256": "efab4a59dcfd445b2e3660169739c55fa1d2ed3cabedc2bb769370cb91391dd5"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -6291,8 +6291,8 @@
    "sha256": "c812a6e87207b01781d6f261eb2762e707489e1390a8dad05cc1c7e58e381fad"
   },
   "src/main.js": {
-   "size": 51996,
-   "sha256": "d496294b7cabc2b3d0ffb4682909697cfb2e82141bd8eb0ad198dd0a44c5dc3e"
+   "size": 52139,
+   "sha256": "607bbc09f9baf5b29efc376b4a26604e4c0c8d2e8984fd183d760ba79e2f1f7b"
   },
   "src/mall.js": {
    "size": 18498,

@@ -118,7 +118,7 @@ function updateSun() {
   hemi.intensity = 0.13 + 0.07 * day; hemi.color.setRGB(THREE.MathUtils.lerp(0.25, 0.74, day), THREE.MathUtils.lerp(0.33, 0.83, day), 1);
   hemi.groundColor.setRGB(0.42 * day + 0.04, 0.4 * day + 0.04, 0.34 * day + 0.05);
   renderer.toneMappingExposure = THREE.MathUtils.lerp(1.1, 0.45, day) * (el > -3 ? 1 + 0.12 * buildingUniforms.uGold.value : 1);
-  stars.material.opacity = env.night * 0.9;
+  stars.material.opacity = env.night * 0.9; stars.position.set(camera.position.x, 0, camera.position.z);      // the star dome goes where the camera goes (it ended before the Gold Coast)
   const fogDay = new THREE.Color(0xb4d0ee), fogDusk = new THREE.Color(0xe3a878), fogNight = new THREE.Color(0x0c1530);
   scene.fog.color.copy(fogNight).lerp(fogDusk, THREE.MathUtils.smoothstep(el, -8, 2)).lerp(fogDay, THREE.MathUtils.smoothstep(el, 2, 18));
   const key = Math.round(el * 2) + ':' + Math.round(Math.atan2(east, north) * 30);
