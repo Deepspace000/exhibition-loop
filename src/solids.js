@@ -2,7 +2,7 @@
 // Read from the drawn shapes themselves. Only the few square metres round the walker are looked at. Stairs can be climbed, and an escalator carries you.
 import * as THREE from 'three';
 
-const NAMES = /^(station-solid|busway stations|south brisbane|albert bridge$|bridge-story-(steel|conc)|riverwalk|ferry (terminal|ramp) |places solid|bayside solid|northside solid|peninsula solid|east side$|old Ipswich$|arts|hospital$|mall-(steel|stone))/, OPEN = /lamp|light|glow|ground|netting/;
+const NAMES = /^(station-solid|busway stations|south brisbane|albert bridge$|bridge-story-(steel|conc)|riverwalk|ferry (terminal|ramp) |places solid|bayside solid|northside solid|peninsula solid|east side$|old Ipswich$|arts|hospital$|mall-(steel|stone)|Gold Coast · (Large|Detailed|Varsity))/, OPEN = /lamp|light|glow|ground|netting/;
 const CELL = 8, LOW = 0.42, TALL = 1.65, R = 0.27, T30 = Math.tan(Math.PI / 6), COS = Math.cos(Math.PI / 6);
 
 export function buildSolids(APP) {

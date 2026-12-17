@@ -60,6 +60,7 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 - Hire scooters in the inner city. Walk up to one and press Enter, or pick one from the menu, and ride it anywhere.
 - Ducks on the lakes, lagoons and creeks.
 - Walk inside any train, get off at a station, walk the platforms and the streets, and get on another train. Cars stop for you.
+- The whole Gold Coast from Alberton to Coolangatta: about 190,000 houses and 900 towers, with Q1 and 57 other well-known towers, lit windows at night, and gardens, palms, beach-front pines and forests around them.
 - 28 churches of Brisbane, from St John's Cathedral and the Cathedral of St Stephen to St Nicholas Russian Orthodox Cathedral, each in its own place, with lit windows at night.
 - Nudgee and Nudgee Beach, with tides, sand flats, the boardwalk and the golf course.
 - Level crossings with flashing lights and boom gates: Zillman Road at Hendra, Nudgee Road near Doomben, one on the Exhibition line at Mayne and two on sidings, where a works locomotive crosses. Cars wait at the stop line.
@@ -124,6 +125,7 @@ Sounds: recordings from freesound.org (CC0) and, for rain and thunder, Wikimedia
 - Depth of Moreton Bay (`data/bay.png`): Queensland Government elevation service, © State of Queensland, CC BY 4.0. Made by `tools/fetch_bay.py` and `tools/make_bay.py`.
 - North Stradbroke Island (`stradbroke/`): modelled by Astra on OpenStreetMap lines (ODbL), with coastline, heights and vegetation maps © State of Queensland (CC BY 4.0), ESA WorldCover (CC BY 4.0) and DEA Intertidal © Geoscience Australia (CC BY 4.0).
 - Hamilton, Bulimba, Balmoral and Teneriffe (`riverbends/`): modelled by Astra on OpenStreetMap lines and Overture Maps buildings (both ODbL, the second including Microsoft and Esri data), with boundaries and heights © State of Queensland (CC BY 4.0). House fronts, colours and gardens are an interpretation, not a record.
+- The Gold Coast buildings (`goldcoast/`): modelled for this game by Astra. Sources and licences: `goldcoast/CREDITS.md`. Where its trees stand: `tools/make_gcwoods.py`, from OpenStreetMap. The kinds of trees are an interpretation.
 - Where the trees stand on North Stradbroke Island and Bribie Island (`woods/`): made from ESA WorldCover 2021 (CC BY 4.0; contains modified Copernicus Sentinel data) by `tools/make_woods.py`. The kinds of trees are an interpretation.
 - Moreton Island (`moreton/`): copied from the Moreton Island Simulator by `tools/make_moreton.py`. Imagery: Sentinel-2 cloudless by EOX (Copernicus data 2016). Aerial photos and elevation: © State of Queensland (Department of Natural Resources and Mines, Manufacturing and Regional and Rural Development). Map data © OpenStreetMap contributors.
 - Roof colours: read from Queensland Government aerial photos (State Remotely Sensed Image Library), © State of Queensland, CC BY-NC (free for non-commercial use). Only one colour per building is kept; the photos themselves are not part of the game. If the game is ever sold, remove `data/roofs.json` (the game then picks roof colours itself, as before) or get permission.

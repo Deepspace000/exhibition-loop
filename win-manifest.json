@@ -1,5 +1,5 @@
 {
- "version": "0.46.0",
+ "version": "0.47.0",
  "shell": 1,
  "files": {
   "bardon/Bardon.js": {
@@ -3554,6 +3554,338 @@
    "size": 8600,
    "sha256": "f785f661a6cd93b67630ce0feda3e346039ff6c2d54dd9e905a414ea91b6054a"
   },
+  "goldcoast/CREDITS.md": {
+   "size": 7636,
+   "sha256": "362feb22d8bc0f22027697e24f5ddfd91e85cc1df0a571a7bc3df019be41126b"
+  },
+  "goldcoast/GoldCoast.js": {
+   "size": 17302,
+   "sha256": "2088ce2bb11ecf8ce7b07b78b7d0f220cb9fa4020674138523722134cf9941d9"
+  },
+  "goldcoast/data/10_16.gcb": {
+   "size": 133464,
+   "sha256": "a91dd8f6e60e770a4fce89abdd909afcdc4870bdddcb854969a99494cdf692c3"
+  },
+  "goldcoast/data/2_7.gcb": {
+   "size": 40,
+   "sha256": "392975fdf532229188d117d067c634cf524002a2891e8d338211c8c824431214"
+  },
+  "goldcoast/data/3_10.gcb": {
+   "size": 1640,
+   "sha256": "b7cb31d55551a5e127699a0284dce73b33f747d5befbc696b3a35387b41a8d09"
+  },
+  "goldcoast/data/3_11.gcb": {
+   "size": 135,
+   "sha256": "9ef826d2140fed563e4720a689c4cd3dc08b86a6d0b44858cbc556523d9b340f"
+  },
+  "goldcoast/data/3_15.gcb": {
+   "size": 1298,
+   "sha256": "c45098fc7ca0c34db62d537c462cf904a90a94cbc024a5c7320b161be3f8846b"
+  },
+  "goldcoast/data/3_16.gcb": {
+   "size": 2377,
+   "sha256": "3e237e2ee16aa6eb53726eeee12e6cf016aae1aeaaa23b2f22ab620f6ab596f1"
+  },
+  "goldcoast/data/3_17.gcb": {
+   "size": 40,
+   "sha256": "85f482fd0f4013c7784f8a6832378faf3197df99cdf93deda1e6eef915372367"
+  },
+  "goldcoast/data/3_6.gcb": {
+   "size": 46714,
+   "sha256": "561377e66d7b5574e58f999d827d57ea3c94b8e9787964a88055cc4ce7e3069c"
+  },
+  "goldcoast/data/3_7.gcb": {
+   "size": 38786,
+   "sha256": "655d8238b0081ae0d5312cfbd43565bc8c8af7b842802dff41c69c032d0c3175"
+  },
+  "goldcoast/data/3_8.gcb": {
+   "size": 12893,
+   "sha256": "830256bc1ff803985c228de85c29b54b8ae136f2d018ce32280d00c2e9f46dc9"
+  },
+  "goldcoast/data/3_9.gcb": {
+   "size": 10982,
+   "sha256": "e67d8eecfe5501cfdab916ef15fc10b7585e4b75703afc2c15be90776e047392"
+  },
+  "goldcoast/data/4_10.gcb": {
+   "size": 42692,
+   "sha256": "82053a8ae5ea7fd68c9d3047c6e4f449100d544f5817e783a10961ac68e46736"
+  },
+  "goldcoast/data/4_11.gcb": {
+   "size": 36423,
+   "sha256": "15dce7fe0f9a7c690f95c4dfa19f0359dd802f79fba3c4407aa9b236d5f03ce9"
+  },
+  "goldcoast/data/4_12.gcb": {
+   "size": 27742,
+   "sha256": "eae71910275015c52a0615157de0079ef4395f021f0c940af8ba66c397173bfa"
+  },
+  "goldcoast/data/4_13.gcb": {
+   "size": 10485,
+   "sha256": "e1f5110e95c6492af807c0c474e36e5bee4d459213c4d2f0c2c9668a349ab4eb"
+  },
+  "goldcoast/data/4_14.gcb": {
+   "size": 3971,
+   "sha256": "d1f47ac5e3964ce39b987b2cbff82cc7d93d5561aa7ae887822575bb841076a3"
+  },
+  "goldcoast/data/4_15.gcb": {
+   "size": 2291,
+   "sha256": "f0af3c8c2999739fdc477b0282e11ae4d7fec76149707c60a0ebec49349a46b3"
+  },
+  "goldcoast/data/4_16.gcb": {
+   "size": 8383,
+   "sha256": "796bef5ed8fb23fd5c797304ec6b9e13f7e3bf1aa09568686ac439cc4eed2168"
+  },
+  "goldcoast/data/4_17.gcb": {
+   "size": 7932,
+   "sha256": "43dad64ea0078eb0f2e40b555e2922839aeba9ff9b5cdd8933fb88c72cc5b59f"
+  },
+  "goldcoast/data/4_18.gcb": {
+   "size": 1496,
+   "sha256": "b24c0ccb5c4c425e821a7e4738780ab815beb8449110f56f30fa291cef0aacf5"
+  },
+  "goldcoast/data/4_5.gcb": {
+   "size": 18987,
+   "sha256": "972ce9aa9d7a8c8df6bea28fe6a85adcc8aa8200b931e2ebd67bd98f7fc7293c"
+  },
+  "goldcoast/data/4_6.gcb": {
+   "size": 217457,
+   "sha256": "940152ea014768c2d192f9f0f949e0bf8e8faa6a943be5ac99bb60a7abcdcccc"
+  },
+  "goldcoast/data/4_7.gcb": {
+   "size": 275997,
+   "sha256": "5466675df40a466958cc2b6f8b0e0f72c3482ae8b39b956fbb151441676a606b"
+  },
+  "goldcoast/data/4_8.gcb": {
+   "size": 67007,
+   "sha256": "a237d7cc4665b4484aa5987f9e3c6e498f99cd9c3fb90d71ba6b7a04d7e56972"
+  },
+  "goldcoast/data/4_9.gcb": {
+   "size": 28455,
+   "sha256": "5b08da3d54c4924363496bf266263a9c846a2dc3b5cb48542f376b089d0b7a56"
+  },
+  "goldcoast/data/5_10.gcb": {
+   "size": 229259,
+   "sha256": "8172a9ba97a05007b5fa8db8b45b8723bdf4d03d8c8ce53ffbbb5422b05bb531"
+  },
+  "goldcoast/data/5_11.gcb": {
+   "size": 114254,
+   "sha256": "1850ff737f29c3e5cd578e95724013fd2eb0e867140cd7d2007dfed3bc227a95"
+  },
+  "goldcoast/data/5_12.gcb": {
+   "size": 107539,
+   "sha256": "3067cc4d3a1933a157dcaac0ee67015dddb70b0640045f5f1643fe36bfb2ed86"
+  },
+  "goldcoast/data/5_13.gcb": {
+   "size": 49509,
+   "sha256": "0787972292d74107839798e5370f3669da17c6224c8de7ea22740f8dfe786af7"
+  },
+  "goldcoast/data/5_14.gcb": {
+   "size": 5563,
+   "sha256": "9b016818ced27812029d16eb4accf994251ebf1b77bafaba2a18ab71ee412bc2"
+  },
+  "goldcoast/data/5_15.gcb": {
+   "size": 7653,
+   "sha256": "270b829b636f47a9957b31e8e09cdfdcf99101b3d17c771719b09312b8981f33"
+  },
+  "goldcoast/data/5_16.gcb": {
+   "size": 3582,
+   "sha256": "199c03a70e13dcbb58664cf9ff14b8653a6ea423b5854549b02b4838a67b063d"
+  },
+  "goldcoast/data/5_17.gcb": {
+   "size": 3369,
+   "sha256": "89ed612d80f86b7b66d0db905c702a01bae28d425bf0e2113f2a7eda9674e478"
+  },
+  "goldcoast/data/5_5.gcb": {
+   "size": 5264,
+   "sha256": "96dc2dbafa67476607733a2859cdb8ec45ab46ac288c44518b743defe77d61d8"
+  },
+  "goldcoast/data/5_6.gcb": {
+   "size": 23495,
+   "sha256": "7d8a9f3fa5290f3a358ee6a8d3a8df049d3d7ca9569c732389d4307e87878b00"
+  },
+  "goldcoast/data/5_7.gcb": {
+   "size": 34667,
+   "sha256": "85966e3b7db0dc2b2b1b7254142a2aef8f903bcc52d269f4d97c4e6a9b557857"
+  },
+  "goldcoast/data/5_8.gcb": {
+   "size": 175603,
+   "sha256": "c5ded38f1597877b93594e403286381f9cb49240106c3e970b207ff8ecaf7d86"
+  },
+  "goldcoast/data/5_9.gcb": {
+   "size": 232770,
+   "sha256": "938bb30abc0919fcd64884940021c905ce5ac855513b0dea60d44ea6fb7ad1f0"
+  },
+  "goldcoast/data/6_10.gcb": {
+   "size": 167170,
+   "sha256": "9ae82fb39d7db80cd5a04bd7a4a48c95184c5258dc383c7d03e65367c93c2174"
+  },
+  "goldcoast/data/6_11.gcb": {
+   "size": 256121,
+   "sha256": "304acb7ea18779fca8ef4d9921087283a1b6cc5e393f3041cfaee27e966b06d6"
+  },
+  "goldcoast/data/6_12.gcb": {
+   "size": 373490,
+   "sha256": "acf5fcc9e3ddb2ac88bbc2d083ff61092394104bf5148d912819098d3323c40c"
+  },
+  "goldcoast/data/6_13.gcb": {
+   "size": 200747,
+   "sha256": "5d57f7b2e786a62ce1e958bd243cc62182d1435ef329bf9a6c5fec3ab2432d1a"
+  },
+  "goldcoast/data/6_14.gcb": {
+   "size": 190735,
+   "sha256": "9d78030836a046323732aebac0a18de3b78e0a6bf16e855f847ecb46b6f4b868"
+  },
+  "goldcoast/data/6_15.gcb": {
+   "size": 49772,
+   "sha256": "beecb7d71b657ced259168aec2cca961d233f327c28d3dba4a5650973fba20c1"
+  },
+  "goldcoast/data/6_16.gcb": {
+   "size": 10756,
+   "sha256": "26dd2b1d793857ecc7e82248df34ae067f0434e6b3a83c730178d595bb1e9799"
+  },
+  "goldcoast/data/6_17.gcb": {
+   "size": 2698,
+   "sha256": "e4f5117065287e2d076ef6ad48634318191cbd552a22d87062ccd8de20ce05e0"
+  },
+  "goldcoast/data/6_18.gcb": {
+   "size": 442,
+   "sha256": "42a67b03fbeea319dbdaa3b949aff8a171481ec44151c17afd0c148d1898818f"
+  },
+  "goldcoast/data/6_5.gcb": {
+   "size": 3618,
+   "sha256": "bbfc17a2d2a26e494bde318646c1ccc42d419638993ca7bd0cceb7d88b0f804e"
+  },
+  "goldcoast/data/6_6.gcb": {
+   "size": 29639,
+   "sha256": "fffd6f13757938e5a7f24d181aa650aa2cbed721579aa60cd26336229c7d9033"
+  },
+  "goldcoast/data/6_7.gcb": {
+   "size": 19987,
+   "sha256": "012cad7e81b8e15a23707fbc0e23674d5d8a75ea3f3e0f0bdce123f18e363df2"
+  },
+  "goldcoast/data/6_8.gcb": {
+   "size": 111626,
+   "sha256": "d80c4674b6b84cb056bebdb4f96251a259d5d0fd8d6786cac8d725e856fd1394"
+  },
+  "goldcoast/data/6_9.gcb": {
+   "size": 340135,
+   "sha256": "8df547ce0aa13a60390c7eaef52235cc6d5169fe95a70a998616c3867fb6ce7c"
+  },
+  "goldcoast/data/7_10.gcb": {
+   "size": 359042,
+   "sha256": "5aa1252348a252ff64dbd6a7dcc09aff88a467a63309a6fb70a8855da5c9db9e"
+  },
+  "goldcoast/data/7_11.gcb": {
+   "size": 854056,
+   "sha256": "f5fac036f6a11b467de8cadaa2d213448b21c87ad8d7195f94275000681c9e34"
+  },
+  "goldcoast/data/7_12.gcb": {
+   "size": 597167,
+   "sha256": "7f44510885f7d0b0bf1d6a7cdbc62b3e2492d752b80db7e45eebf1b42ca18d9e"
+  },
+  "goldcoast/data/7_13.gcb": {
+   "size": 270157,
+   "sha256": "22a02fc8ba2cc5ebcacb47b2cf63e2efa13260b987ff0319b24d4cb0bce4c639"
+  },
+  "goldcoast/data/7_14.gcb": {
+   "size": 2505863,
+   "sha256": "32d4228d5ad85db39a1c1b575a7e36791b83b25957fb1e563392c699616667b5"
+  },
+  "goldcoast/data/7_15.gcb": {
+   "size": 121610,
+   "sha256": "076c37d36ccd17de5f66942a069ceb7b485aa4929fcc9efce490e872f62e7948"
+  },
+  "goldcoast/data/7_16.gcb": {
+   "size": 42596,
+   "sha256": "ba44924974633cba859eb1521fed22fdf1e04711a9eb61c29f582f71864dd607"
+  },
+  "goldcoast/data/7_17.gcb": {
+   "size": 19266,
+   "sha256": "6a43d1e9d5b6502c1da19174479d3f41faa6f5d6796bc71300d1520a0b36d894"
+  },
+  "goldcoast/data/7_18.gcb": {
+   "size": 258,
+   "sha256": "7903306ec8a5c4d3bbd611993045d2b7662f08349323c3323141612fe93e9629"
+  },
+  "goldcoast/data/7_7.gcb": {
+   "size": 14369,
+   "sha256": "f638fc05581922401c3e9ea1ec666e19bc70e9f7c2529e4da723d62c5f7f4884"
+  },
+  "goldcoast/data/7_8.gcb": {
+   "size": 16872,
+   "sha256": "9650da8df99f6de4d1d021c47071092eaacaf39fd30fba74742057508812f502"
+  },
+  "goldcoast/data/7_9.gcb": {
+   "size": 169636,
+   "sha256": "893571557bd1ab80f5a88dcb83bb78213fee50b588f631ecc2e2f13ec753409c"
+  },
+  "goldcoast/data/8_10.gcb": {
+   "size": 1288,
+   "sha256": "e1e5037b5aa948937bf9c3f24a89432edb1392d687a26457f29c9b411de517de"
+  },
+  "goldcoast/data/8_11.gcb": {
+   "size": 114956,
+   "sha256": "bea152093b2a67af5164e69ee9b320ecb6ff3cec7ea9ec61118f8adccdf5bbdc"
+  },
+  "goldcoast/data/8_12.gcb": {
+   "size": 1323674,
+   "sha256": "be83bb04d7ee3a451fe19031caf71e3ea41267772381d09a1e74e6566a6b9b75"
+  },
+  "goldcoast/data/8_13.gcb": {
+   "size": 946781,
+   "sha256": "e41c3158bf1e9ff4672812767eb99adbcb68e5f8e0c3715f7da755bb3b533578"
+  },
+  "goldcoast/data/8_14.gcb": {
+   "size": 1591253,
+   "sha256": "700b9ca2cae846182b5934228b2626c428bcb8f427a688af34cad093ebd32439"
+  },
+  "goldcoast/data/8_15.gcb": {
+   "size": 253074,
+   "sha256": "a8f6c725c51ba3977c4caba146dbb3b0747ebc6fceea7085bd5cb69716a40029"
+  },
+  "goldcoast/data/8_16.gcb": {
+   "size": 105298,
+   "sha256": "e00540e04e70e460e07e708ab63b10f136249eee334f5a44f67f92c6f9017a64"
+  },
+  "goldcoast/data/8_17.gcb": {
+   "size": 2134,
+   "sha256": "108464c20ad8c750c1f7b46ceac0a1c2226352602f62f309f9feb3e6c7fe88ed"
+  },
+  "goldcoast/data/8_7.gcb": {
+   "size": 182,
+   "sha256": "c9741d050f0ea84aa411be982972514b87acd2245979dba7d188ce14463440e7"
+  },
+  "goldcoast/data/8_8.gcb": {
+   "size": 1985,
+   "sha256": "d29f143f0cdf075bfb2c08788bd17f0895078118f22fb3c9928420979135681f"
+  },
+  "goldcoast/data/8_9.gcb": {
+   "size": 306,
+   "sha256": "58a227d933991d1e47d8027c8f55c54d71ac8fcc8a7186984d3f4f27066a87e9"
+  },
+  "goldcoast/data/9_14.gcb": {
+   "size": 85,
+   "sha256": "013f1acb03a20c35f8909cd3b0b9d7ab3f2ba26f754dcd2f6182c6df27de5372"
+  },
+  "goldcoast/data/9_15.gcb": {
+   "size": 221340,
+   "sha256": "5a13e19663e24c3c8b75ee4abb503b69239209981c8e68ada3e9fc1e464967b2"
+  },
+  "goldcoast/data/9_16.gcb": {
+   "size": 91109,
+   "sha256": "2fb47ed4731cc8c1f0d69330d45899d9342d378ba688268101452c82fd62cef9"
+  },
+  "goldcoast/data/facades.png": {
+   "size": 556504,
+   "sha256": "7fbc36462a8143ceaa0af9f0acbfb748da7ce0574cce9adaff7ff466cfa977f5"
+  },
+  "goldcoast/data/forms.gcb": {
+   "size": 1852,
+   "sha256": "378b2ad830c65ba1931f8209e710681954816e4f08cb97e4ecbb93ae7340dad1"
+  },
+  "goldcoast/data/index.bin": {
+   "size": 50528,
+   "sha256": "9e0c98a775660293558d03903c4362da4ae0dff103f129d9a963dcca45542b3b"
+  },
   "icons/icon-180.png": {
    "size": 43599,
    "sha256": "7cd6f9d1c519e6d5bf8c1d2c668d78efb1d483a0b7026eb4aeddaac497f08f76"
@@ -3575,8 +3907,8 @@
    "sha256": "0522478465c0acf49fa7dbbe99dd01449cab650eb125249454d5b733f017043c"
   },
   "index.html": {
-   "size": 14235,
-   "sha256": "db2627d76f204cfedae7d9a5c88220f83fb8b21b17b13ff981b72f4a2a63bbfd"
+   "size": 14286,
+   "sha256": "fa93a7dc06d87f964a629fb664ae77a4aa6bf4ac357665b03616009e5f1868bb"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -5558,6 +5890,10 @@
    "size": 8945,
    "sha256": "994fbed8fc44001624198b5e12ebe3214a34af8bb2e1486bb9923d463b108c53"
   },
+  "src/coastcity.js": {
+   "size": 1978,
+   "sha256": "dce50619f814606a2a4c346bd7478dc9766c45aca93f5ceccaf7a19292e926a6"
+  },
   "src/cockpit.js": {
    "size": 16672,
    "sha256": "5ee630b97275fa2ddcf7e94a556864dbe3ba3fc5c9231067932f3ab0c244af26"
@@ -5751,8 +6087,8 @@
    "sha256": "a39f8d87c1341a28668d760ebde4be3ab20ea57d7bbae8d2c33221049faf13e5"
   },
   "src/litter.js": {
-   "size": 2077,
-   "sha256": "7692d4fcc0514a3cbbd379380f87abc5b76f99cce16f19213d62ba9b7ab15360"
+   "size": 2076,
+   "sha256": "c8b388e88b70a5953b4d9d82168a7cb8e45dcc12435a99ace70015c655b4dd61"
   },
   "src/livery.js": {
    "size": 22156,
@@ -5763,8 +6099,8 @@
    "sha256": "c812a6e87207b01781d6f261eb2762e707489e1390a8dad05cc1c7e58e381fad"
   },
   "src/main.js": {
-   "size": 51744,
-   "sha256": "de2beba93c84ab36c31ef2ff61959d3ecd0792a015231f282fc3267090facc4a"
+   "size": 51875,
+   "sha256": "b732762170115eb0ee0aa3ca5ebefe2dddf1ef16cede18c91d72b1273c5a24eb"
   },
   "src/mall.js": {
    "size": 18498,
@@ -5799,8 +6135,8 @@
    "sha256": "9108e7d0ba1cd988b9ac17dbae1ccbbd7aacaee6a74558ae88fbabbbfa934759"
   },
   "src/nudgee.js": {
-   "size": 15819,
-   "sha256": "a4dec23ff4799d1e1b9dbee632d808f0a7275e8c61e900568f3b1a945147a664"
+   "size": 16576,
+   "sha256": "db0b0b33c6cec6ca6c0c3af8f0f860aa0142ba8565b9229346a55ee2353a74fc"
   },
   "src/overpass.js": {
    "size": 6453,
@@ -5851,8 +6187,8 @@
    "sha256": "94f5310ab49b57197c2d21b54293fe316a9edc3b71f67dca34182980a8d57615"
   },
   "src/places.js": {
-   "size": 12965,
-   "sha256": "d625824f3c2c16a84a4c0ff75276ed7fea7d99899c890e86c425151f4f064afc"
+   "size": 13441,
+   "sha256": "0586322ca7f880aeaaf4c151c04e8843adf10bd98ebde2c4369d150336a978d1"
   },
   "src/planes.js": {
    "size": 17741,
@@ -5899,8 +6235,8 @@
    "sha256": "946aa61ef5f7e1bb17dbdcbba6b9ea09b797b3b081e5bbe93f5b66386c2e8095"
   },
   "src/region.js": {
-   "size": 25924,
-   "sha256": "5661b11012c1669b5e501ab630a1a466a93bb37920209818078df348b3ae5986"
+   "size": 26098,
+   "sha256": "9cbf9cead9b5ec9f3e130b5ef21b3662ee9b773da2f4a41cf4aadcb51c8ff89d"
   },
   "src/regionroads.js": {
    "size": 20098,
@@ -5975,8 +6311,8 @@
    "sha256": "c192c844f27befefa86c1f00ab58fb6d64ca655eed1ff3faefd82eaffc960ba8"
   },
   "src/shell.js": {
-   "size": 30266,
-   "sha256": "317697baef5f7dbc95040f9927e3dc97b61ebccd87c0e30e0b699bc21887264d"
+   "size": 30443,
+   "sha256": "2f82a424216e6549d5280873a75cf1131154a985e80c7fec5273ce95a7067572"
   },
   "src/shoppaint.js": {
    "size": 12337,
@@ -5987,8 +6323,8 @@
    "sha256": "47e91fe5e1a88bd992506200ae5725ab119cce4775af21740f45ee7db94de9aa"
   },
   "src/solids.js": {
-   "size": 8577,
-   "sha256": "7bf2f9ef09a721e0d42fd83bcda8ed399eff840b74c13d3cf5f9ca41acc53b3b"
+   "size": 8616,
+   "sha256": "e965885e8679177eeba1ce981a740830d6be7b36c150688919ca35c6df0f4e28"
   },
   "src/southbris.js": {
    "size": 21242,
@@ -6107,8 +6443,8 @@
    "sha256": "20632ed981a6384d9095737278e404e180a675efb7a0062380641a8cce458cbd"
   },
   "src/walkfree.js": {
-   "size": 14867,
-   "sha256": "f7356970a0b453ffabe90b098d4e5d61eb431a4a5a714fdbaf12999293f45631"
+   "size": 14898,
+   "sha256": "4a4fd450193aa98fd1c557a43b27031a44ccf7b95182c61483a20e2a59eddb88"
   },
   "src/weather.js": {
    "size": 25058,
@@ -6127,8 +6463,8 @@
    "sha256": "7f837d9a4df668b0f063221c24fd47dcf624b31e9c52b31faff0a2d3b6b70af4"
   },
   "src/wildwood.js": {
-   "size": 13570,
-   "sha256": "f767efb1601d5e7400502c23f22c21a3791ba74d1d4be690f252857b9800b122"
+   "size": 18690,
+   "sha256": "dc792ebb89980b743de810024bc42a655b6dabb069bc07d66d8c7b36e4409fc4"
   },
   "src/windows.js": {
    "size": 7867,
@@ -8691,12 +9027,20 @@
    "sha256": "4ba252e2ae380941144cd09535dac303a0ff308a37884f88b303dbfcb9cf28e8"
   },
   "woods/boondall.png": {
-   "size": 3201,
-   "sha256": "1ad05c5379ba79b6753aa570beaf076ba27d78e1fd2356f626658f86918e4a11"
+   "size": 6719,
+   "sha256": "3c4a50f1803c8e32dcfbd3ae1b2703db9a8e63c58915a965b88af7038c8b81da"
   },
   "woods/bribie.png": {
    "size": 88639,
    "sha256": "b07a899f3ddad8e5c408b4db6bf52f1f01b1d4b492a6112b25b7f3a9216b9c43"
+  },
+  "woods/gcnorth.png": {
+   "size": 498603,
+   "sha256": "5f1152c506f16a1800bdfc8d0d4f4158f78abecec28c0736350f1ca3472b63a2"
+  },
+  "woods/gcsouth.png": {
+   "size": 753286,
+   "sha256": "5dfb71e591b6b52bf8d88eb4a8d7d4ae1e32b54c86d77e99458da49acbface6e"
   },
   "woods/north.png": {
    "size": 146347,
@@ -8707,8 +9051,8 @@
    "sha256": "d1fc8beeb626b95f6720fb60251bcd1ff0c04395e477393b75d26de1eef62635"
   },
   "woods/woods.json": {
-   "size": 222,
-   "sha256": "c00dcc0950da3075c14897035c1ae93459214d8a85ea68b17c0d97e9db7fe483"
+   "size": 298,
+   "sha256": "83adf009a9930d7df9c11253fb6e069e8a05d5a0a618019d31ea0e3144a011e7"
   }
  }
 }

@@ -117,4 +117,6 @@ The files of `data/lines` are only read by the tools, never by the game, so they
 
     git ls-files -z | xargs -0 stat -c %s | awk '{s+=$1}END{print s/1e6}'
 
-The forest between Boondall and the Gateway Motorway comes from `tools/make_boondall.py` (`woods/boondall.png`).
+The forest between Boondall and the Gateway Motorway comes from `tools/make_boondall.py` (`woods/boondall.png`), and so does the land between the Kedron Brook Floodway and the airport.
+
+The Gold Coast outside the railway suburbs (`goldcoast/`, shown by `src/coastcity.js`) leaves out every house that lies inside a built suburb (`inMap`). After a new suburb is built there, run `python tools/make_gcwoods.py` again, so that its trees leave the new suburb free too.
