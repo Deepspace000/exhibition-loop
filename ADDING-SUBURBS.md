@@ -110,3 +110,11 @@ Measure in a real window at 3840x2160 with the frame rate limit off, not in head
 | Night, rain, street level and view from above looked at | yes |
 | Nothing stands in a street, on the railway or in the water | yes |
 | No errors in the console | yes |
+
+## What is published (0.46.0)
+
+The files of `data/lines` are only read by the tools, never by the game, so they are no longer in the repository (it must stay under 1 GB for GitHub Pages; 0.45.0 was 1,191 MB, 0.46.0 is 940 MB). `tools/pack_lines.py` makes them from `data/linesrc`. Check the size before every release:
+
+    git ls-files -z | xargs -0 stat -c %s | awk '{s+=$1}END{print s/1e6}'
+
+The forest between Boondall and the Gateway Motorway comes from `tools/make_boondall.py` (`woods/boondall.png`).

@@ -2,7 +2,7 @@
   "name": "brisbane-trains-exhibition-loop",
   "productName": "Brisbane Trains - Exhibition Loop",
   "author": "Bickering Goat Studios",
-  "version": "0.45.0",
+  "version": "0.46.0",
   "description": "A living 3D diorama of Brisbane's inner-city railway, built from map data.",
   "main": "electron/main.js",
   "license": "MIT",

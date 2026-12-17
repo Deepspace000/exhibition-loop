@@ -5,7 +5,7 @@ import gzip, json, math, os, sys
 import cv2, numpy as np, shapely as sh
 from shapely.geometry import LineString, Polygon, box
 from scipy.ndimage import distance_transform_edt as edt, gaussian_filter
-R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); D, O, S, C = R + '/data', R + '/woods', sys.argv[1], 12; os.makedirs(O, exist_ok=True); info = {}
+R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); D, O, S, C = R + '/data', R + '/woods', sys.argv[1], 12; os.makedirs(O, exist_ok=True); info = {k: v for k, v in (json.load(open(O + '/woods.json')) if os.path.exists(O + '/woods.json') else {}).items() if k == 'boondall'}      # that one is made by make_boondall.py
 rat, off = np.array([98782.386 / 98837, 110750 / 110805]), np.array([42772.773138, 23811.25])      # from the model's own metres to ours
 def save(name, G, x, z, c):
     cv2.imwrite(f'{O}/{name}.png', G, [cv2.IMWRITE_PNG_COMPRESSION, 9]); info[name] = [round(x, 1), round(z, 1), c[0], c[1], G.shape[1], G.shape[0]]; print(name, G.shape, {i: round((G == i).sum() * c[0] * c[1] / 1e4) for i in range(8)}, 'ha', os.path.getsize(f'{O}/{name}.png') // 1024, 'KB')
