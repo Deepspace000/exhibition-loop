@@ -273,3 +273,8 @@ Wait at least 45 seconds after the start before measuring speed, because nearby 
 - Text in the game and on the page is plain and literal.
 - Raw downloaded map data stays out of the repository (see `.gitignore`).
 - Small things are made only near the camera: `src/railbits.js` builds the trackside in squares of 100 m, 2.5 ms a frame, and drops them behind it. `src/doorskin.js` and the `station bits` of `src/stationbits.js` follow the same idea. Hidden objects that stay in the scene still cost time in every picture, so take them out.
+
+## See-through train windows (0.44.0)
+`src/seeglass.js`: cars within 95 m (scaled by the lens, at most 16) swap to a shell with holes for the glass, plus one dark glass mesh, seats, passengers, cab and driver. Further cars keep painted windows. `APP.interiors.glass.off = true` turns it off for measuring. Headless test: 0.3 to 1.5 ms a picture with up to 15 cars open. In the app window at 4K: 0.5 to 1.2 ms (beside a train 75 to 72 pictures a second, busy platform 55 to 52).
+
+**0.44.0 against 0.43.0, same window (pictures a second):** track 83/78, yard 76/69, platform 84/75, inside a train 58/53, Bribie 83/72, city 68/64, street 53/48, on foot 76/66, Indooroopilly 76/70. No single cause: cars that turn smoothly take 0.5 ms more, drawing 0.5 ms.

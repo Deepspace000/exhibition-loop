@@ -9,7 +9,7 @@ import { LITE } from './device.js';
 
 export const NUDGEE = [6871, -10944], HALF = [1762, 3240];      // its middle and how far it reaches east-west and north-south
 export const nudgeeGap = (x, z) => Math.hypot(Math.max(0, Math.abs(x - NUDGEE[0]) - HALF[0]), Math.max(0, Math.abs(z - NUDGEE[1]) - HALF[1]));
-const SIZE = 300, TREE = 380, SMALL = [[/^bush/, 380], [/^flowerBorder/, 260], [/^stone/, 650], [/^fence/, 400]];      // how far off the full trees and the small things show (metres)
+const SIZE = 300, TREE = LITE ? 380 : 1250, SMALL = LITE ? [[/^bush/, 380], [/^flowerBorder/, 260], [/^stone/, 650], [/^fence/, 400]] : [[/^bush/, 900], [/^flowerBorder/, 600], [/^stone/, 1300], [/^fence/, 1000]];      // how far off the full trees and the small things show (metres)
 const keyOf = e => Math.floor(e[12] / SIZE) * 100003 + Math.floor(e[14] / SIZE);
 
 // many copies of small models, drawn in squares: the list of the copies in every square
@@ -40,12 +40,12 @@ export function buildNudgee(APP) {
         const by = bySquare(o); for (const [k, l] of more(o.name)) { const a = by.get(k); if (a) a.push(...l); else by.set(k, l); }
         for (const [k, l] of by) { let q = trees.get(k); if (!q) trees.set(k, q = { full: [], far: [] }); q.full.push(copies(o.geometry, o.material, l, o.name)); for (const m of l) q.far.push([M.clone().multiplyMatrices(m, T), col]); } }
       else if (/^(cottage|stair|piers)/.test(o.name)) { houseMat = o.material; take(o, homes); }
-      else { const far = SMALL.find(q => q[0].test(o.name))?.[1] ?? 400; for (const l of bySquare(o).values()) small.push([copies(o.geometry, o.material, l, o.name), far]); }
+      else { const far = SMALL.find(q => q[0].test(o.name))?.[1] ?? (LITE ? 400 : 1000); for (const l of bySquare(o).values()) small.push([copies(o.geometry, o.material, l, o.name), far]); }
       root.remove(o); o.dispose(); }
     if (nd.low) for (const o of nd.low.children) if (/^(cottage|stair|piers)/.test(o.name)) take(o, low);
     const add = (near, far, hide) => { const s = (near[0] || far).boundingSphere || (near[0] || far).geometry.boundingSphere; for (const o of near) { o.visible = false; g.add(o); } if (far) g.add(far); pieces.push({ near, far, hide, c: s.center.clone().applyMatrix4(nd.root.matrixWorld), r: s.radius, on: false }); };
     const fm = new THREE.MeshLambertMaterial(), C = new THREE.Color(); for (const q of trees.values()) { await rest(); const far = copies(ball(), fm, q.far.map(a => a[0]), 'far trees'); q.far.forEach((a, i) => far.setColorAt(i, C.copy(a[1]).multiplyScalar(1.5 + 0.7 * ((i * 0.618034) % 1)))); add(q.full, far, TREE); } for (const [o, far] of small) add([o], null, far);
-    if (houseMat) { const hm = houseMat.clone(); hm.onBeforeCompile = s => { s.uniforms.uNight = uni.uNight; s.fragmentShader = 'uniform float uNight;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uNight > 0.01 && distance(vColor.rgb, vec3(0.0353, 0.0941, 0.1333)) < 0.012 && fract(vColor.a * 7.3) < 0.62) totalEmissiveRadiance += vec3(1.0, 0.74, 0.42) * uNight * (0.35 + 0.75 * fract(vColor.a * 31.7));'); }; hm.customProgramCacheKey = () => 'nudgee-houses'; const mk = (l, n) => { const o = new THREE.Mesh(fuse(l), hm); o.name = n; o.receiveShadow = LITE < 2; o.castShadow = LITE < 1; o.matrixAutoUpdate = false; return o; }; for (const [k, l] of homes) { await rest(); add([mk(l, 'houses')], low.has(k) ? mk(low.get(k), 'far houses') : null, low.has(k) ? 520 : 1e9); } }
+    if (houseMat) { const hm = houseMat.clone(); hm.onBeforeCompile = s => { s.uniforms.uNight = uni.uNight; s.fragmentShader = 'uniform float uNight;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uNight > 0.01 && distance(vColor.rgb, vec3(0.0353, 0.0941, 0.1333)) < 0.012 && fract(vColor.a * 7.3) < 0.62) totalEmissiveRadiance += vec3(1.0, 0.74, 0.42) * uNight * (0.35 + 0.75 * fract(vColor.a * 31.7));'); }; hm.customProgramCacheKey = () => 'nudgee-houses'; const mk = (l, n) => { const o = new THREE.Mesh(fuse(l), hm); o.name = n; o.receiveShadow = LITE < 2; o.castShadow = LITE < 1; o.matrixAutoUpdate = false; return o; }; for (const [k, l] of homes) { await rest(); add([mk(l, 'houses')], low.has(k) ? mk(low.get(k), 'far houses') : null, low.has(k) ? (LITE ? 520 : 1400) : 1e9); } }
     nd.root.add(g); nd.root.updateMatrixWorld(true); nd.root.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   }
   // the forests round the model: their places come from more.bin, and they stand on the plain ground of the region
@@ -89,7 +89,7 @@ export function buildNudgee(APP) {
   hooks.tick.push((sdt, dt) => {
     if ((t -= dt) > 0) return; t = 0.2; const c = camera.position, d = nudgeeGap(c.x, c.z); if (d < 3500 && c.y < 6000 && K.state === 'off') load(); if (!nd || K.state !== 'ready') return;
     const v = d < 9000 && c.y < 12000; if (nd.root.visible !== v) { nd.root.visible = K.bank.visible = v; setMask('nudgee', v ? ring : null); K.on = v; } if (!v) return; tide();
-    for (const q of pieces) { const near = c.distanceTo(q.c) - q.r < q.hide; if (near === q.on) continue; q.on = near; for (const o of q.near) o.visible = near; if (q.far) q.far.visible = !near; }
+    for (const q of pieces) { const near = c.distanceTo(q.c) - q.r < q.hide * (q.on ? 1.2 : 1); if (near === q.on) continue; q.on = near; for (const o of q.near) o.visible = near; if (q.far) q.far.visible = !near; }
   });
   return K;
 }

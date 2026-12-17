@@ -24,6 +24,7 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 - About 9,600 buildings from their real footprints, 24,000 trees, street traffic, pedestrians, birds, CityCats and other boats on the river.
 - People in twelve kinds of clothes (suits, office shirts, hi-vis, school uniform and more) walk the streets, wait on the platforms, ride the trains and ferries. They are sculpted by `tools/make_people.py`.
 - Rain falls only where there is open sky: not in tunnels, under roofs or inside trains. Rain and thunder are heard as the weather changes, and thunder comes later the further away the lightning is.
+- Dark see-through train windows: close by, the passengers, the seats, the cab and the driver behind the glass are all really there.
 - Railway staff: station staff on the platforms, a driver and a guard in the cabs, the guard on the platform while the doors are open, and track workers beside the line.
 - Queen Street Mall, with its paving, garden beds, the steel and glass roof at Albert Street, the stage and the shops' awnings.
 - Victoria Bridge, for buses only, with footpaths and a two-way cycle path.
@@ -48,6 +49,10 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 - The Western Freeway below Mount Coot-tha, with the mouth of the Legacy Way tunnel, its sign and camera gantries and the bicycle bridge. Cars on the motorways drive 90 to 110 km/h.
 - The Kangaroo Point cliffs, with climbers and abseilers, a flat path along the river with walkers, cyclists and skaters, and kayaks from Riverlife.
 - North Stradbroke Island, with its beaches, bush and Brown Lake.
+- Hamilton, Bulimba, Balmoral and Teneriffe, along the bends of the river.
+- Forests of detailed trees on North Stradbroke Island and Bribie Island.
+- Cars, buses and planes you can drive and fly yourself, and a bicycle and a skateboard.
+- Water that moves: small ripples on the river, bigger waves on the ocean.
 - People who mow their lawns during the day. In the "Walk freely" view you can wade and swim, and boats and swimmers leave wakes.
 - The Kippa-Ring line and the Redcliffe peninsula: Kallangur, Murrumba Downs, Mango Hill, Mango Hill East, Rothwell and Kippa-Ring, with Deception Bay, Scarborough, Redcliffe, Margate, Woody Point, Clontarf and Brighton. Redcliffe Jetty, Woody Point Jetty, Suttons Beach, Settlement Cove Lagoon, Bee Gees Way, the Gayundah wreck, the Hornibrook Bridge gateways, the Dolphins' stadium, the airfield and Scarborough marina, with boats on Moreton Bay, Bramble Bay and Deception Bay.
 - Go to a place (L): jump to any train, station, suburb, park or popular place, or sit inside 41 kinds of cars, trucks, buses, emergency vehicles and motorbikes, each with a dashboard that works.
@@ -117,6 +122,8 @@ Sounds: recordings from freesound.org (CC0) and, for rain and thunder, Wikimedia
 - Ground heights: Queensland Government laser survey, Brisbane 2019, © State of Queensland, CC BY 4.0. Outside it: Mapzen terrain tiles on AWS Open Data.
 - Depth of Moreton Bay (`data/bay.png`): Queensland Government elevation service, © State of Queensland, CC BY 4.0. Made by `tools/fetch_bay.py` and `tools/make_bay.py`.
 - North Stradbroke Island (`stradbroke/`): modelled by Astra on OpenStreetMap lines (ODbL), with coastline, heights and vegetation maps © State of Queensland (CC BY 4.0), ESA WorldCover (CC BY 4.0) and DEA Intertidal © Geoscience Australia (CC BY 4.0).
+- Hamilton, Bulimba, Balmoral and Teneriffe (`riverbends/`): modelled by Astra on OpenStreetMap lines and Overture Maps buildings (both ODbL, the second including Microsoft and Esri data), with boundaries and heights © State of Queensland (CC BY 4.0). House fronts, colours and gardens are an interpretation, not a record.
+- Where the trees stand on North Stradbroke Island and Bribie Island (`woods/`): made from ESA WorldCover 2021 (CC BY 4.0; contains modified Copernicus Sentinel data) by `tools/make_woods.py`. The kinds of trees are an interpretation.
 - Moreton Island (`moreton/`): copied from the Moreton Island Simulator by `tools/make_moreton.py`. Imagery: Sentinel-2 cloudless by EOX (Copernicus data 2016). Aerial photos and elevation: © State of Queensland (Department of Natural Resources and Mines, Manufacturing and Regional and Rural Development). Map data © OpenStreetMap contributors.
 - Roof colours: read from Queensland Government aerial photos (State Remotely Sensed Image Library), © State of Queensland, CC BY-NC (free for non-commercial use). Only one colour per building is kept; the photos themselves are not part of the game. If the game is ever sold, remove `data/roofs.json` (the game then picks roof colours itself, as before) or get permission.
 - Layout of the places near the Doomben line: traced from aerial photographs, Latest State Program, © State of Queensland.

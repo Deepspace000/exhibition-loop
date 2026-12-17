@@ -31,7 +31,7 @@ export function buildWeather(scene, camera) {
   })();
   const CU = { uN: { value: cloudNoise }, uCover: { value: 0 }, uT: { value: 0 }, uDark: { value: 0 }, uFlash: { value: 0 }, uLit: { value: new THREE.Color(1, 1, 1) }, uShade: { value: new THREE.Color(0.5, 0.55, 0.62) }, uSun: { value: new THREE.Vector2(1, 0) }, uCam: { value: new THREE.Vector3() } };
   const clouds = new THREE.Mesh(new THREE.PlaneGeometry(90000, 90000).rotateX(Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms: CU, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, defines: { STEPS: LITE ? 6 : 14 },
+    uniforms: CU, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, defines: { STEPS: LITE ? 6 : 48 },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform sampler2D uN; uniform float uCover, uT, uDark, uFlash; uniform vec3 uLit, uShade, uCam; uniform vec2 uSun; varying vec3 vW;
       const float BASE = 1900.0, THICK = 900.0;
@@ -168,7 +168,7 @@ export function buildWeather(scene, camera) {
   W.apply = ({ sun, hemi, sky, renderer, day, night, sunDir }) => {
     gl = renderer;
     const cover = THREE.MathUtils.smoothstep(Math.max(state.cloud, state.rain * 0.9, state.storm), 0.3, 0.95), dark = Math.max(state.storm, state.rain * 0.6);
-    CU.uCover.value = Math.max(state.cloud, state.rain > 0.05 ? 0.8 : 0, state.storm > 0.05 ? 0.92 : 0); CU.uDark.value = dark; CU.uFlash.value = W.flash * 2.5; CU.uCam.value.copy(camera.position);
+    CU.uCover.value = Math.max(state.cloud, state.rain > 0.05 ? 0.8 : 0, state.storm > 0.05 ? 0.92 : 0); CU.uDark.value = dark; CU.uFlash.value = W.flash * 2.5; CU.uCam.value.copy(camera.position); clouds.position.x = camera.position.x; clouds.position.z = camera.position.z;
     CU.uSun.value.set(sunDir.x, sunDir.z);
     const warm = sun.color, b = 0.05 + 1.5 * day;
     CU.uLit.value.setRGB(b * (0.6 + 0.4 * warm.r), b * (0.6 + 0.4 * warm.g), b * (0.62 + 0.38 * warm.b)).lerp(new THREE.Color(0.03, 0.05, 0.13), night * 0.92);      // at night the city lights the cloud base faintly

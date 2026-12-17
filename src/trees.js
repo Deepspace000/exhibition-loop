@@ -18,6 +18,12 @@ export const KINDS = {
     tr: 0.013, por: 0.66, rb: 0.085, sc: [0.9, 1.3, 0.9], twig: 0.12, hang: -0.45, bark: [0.2, 0.17, 0.15], mott: 0.3, tint: [0.82, 0.98, 0.78], K: 12, B: 4, needles: 1, wide: 0.42 },
   paperbark: { forms: [{ fork: 0.14, spread: 0.18, top0: 0.8, arch: 0.04, kink: 0.05, lean: 0.12, wig: 0.05 }, { fork: 0.34, spread: 0.2, top0: 0.78, arch: 0.05, kink: 0.05, lean: 0.1, wig: 0.05 }],
     tr: 0.021, por: 0.6, rb: 0.13, sc: [1, 1.15, 1], twig: 0.09, hang: 0.2, bark: [0.7, 0.68, 0.62], mott: 1, tint: [0.92, 1, 0.84], K: 11, B: 4, wide: 0.42 },
+  banksia: { forms: [{ fork: 0.2, spread: 0.42, top0: 0.55, arch: 0.08, kink: 0.14, lean: 0.2, wig: 0.06 }, { fork: 0.3, spread: 0.38, top0: 0.6, arch: 0.08, kink: 0.16, lean: 0.34, wig: 0.08 }],      // coast banksia: low, gnarled, dark
+    tr: 0.029, por: 0.58, rb: 0.2, sc: [1, 0.8, 1], twig: 0.24, hang: 0.1, bark: [0.19, 0.15, 0.12], mott: 0.3, tint: [0.72, 0.88, 0.66], K: 10, B: 4, wide: 0.8 },
+  mangrove: { forms: [{ fork: 0.18, spread: 0.42, top0: 0.6, arch: 0.08, kink: 0.06, lean: 0.1, wig: 0.04 }, { fork: 0.12, spread: 0.46, top0: 0.56, arch: 0.1, kink: 0.08, lean: 0.14, wig: 0.05 }],
+    tr: 0.026, por: 0.48, rb: 0.27, sc: [1, 0.75, 1], twig: 0.18, hang: 0.1, bark: [0.24, 0.21, 0.17], mott: 0.3, tint: [0.95, 1.22, 0.62], K: 8, B: 3, wide: 0.9 },
+  bush: { forms: [{ fork: 0.1, spread: 0.5, top0: 0.5, arch: 0.08, kink: 0.1, lean: 0.1, wig: 0.04 }, { fork: 0.08, spread: 0.6, top0: 0.4, arch: 0.1, kink: 0.1, lean: 0.2, wig: 0.04 }],      // the bushes under the trees
+    tr: 0.02, por: 0.6, rb: 0.32, sc: [1.1, 0.75, 1.1], twig: 0.24, hang: 0, bark: [0.24, 0.19, 0.15], mott: 0.3, tint: [0.95, 1, 0.75], K: 6, B: 3, leaf: [4.2, 1.1, 5.0, 3.0], wide: 1.1 },
   // Brisbane street and park trees
   lemon: { forms: [{ fork: 0.6, spread: 0.2, top0: 0.82, arch: 0.1, kink: 0.08, lean: 0.08, wig: 0.04 }, { fork: 0.52, spread: 0.24, top0: 0.8, arch: 0.12, kink: 0.1, lean: 0.12, wig: 0.05 }],      // lemon-scented gum: a tall bare powder-white trunk, a light crown far up
     tr: 0.0125, por: 0.7, rb: 0.085, sc: [1, 1.1, 1], twig: 0.15, hang: 0.3, bark: [0.82, 0.78, 0.72], mott: 0.5, tint: [0.9, 1, 0.86], K: 11, B: 4, wide: 0.32 },

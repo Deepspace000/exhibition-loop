@@ -57,7 +57,7 @@ export function buildAirport(scene, F) {
       names.push({ t: r.n[e], c: at(S(57), 0), u: e ? [-u[0], -u[1]] : u });
     }
   }
-  const onRun = (x, z, pad = 0) => F.runways.some(r => { const L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), u = [(r.b[0] - r.a[0]) / L, (r.b[1] - r.a[1]) / L], s = (x - r.a[0]) * u[0] + (z - r.a[1]) * u[1], d = Math.abs(-(x - r.a[0]) * u[1] + (z - r.a[1]) * u[0]); return s > -pad && s < L + pad && d < r.w / 2 + pad; }); out.onRunway = onRun;
+  const onRun = (x, z, pad = 0) => F.runways.some(r => { const L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), u = [(r.b[0] - r.a[0]) / L, (r.b[1] - r.a[1]) / L], s = (x - r.a[0]) * u[0] + (z - r.a[1]) * u[1], d = Math.abs(-(x - r.a[0]) * u[1] + (z - r.a[1]) * u[0]); return s > -pad && s < L + pad && d < r.w / 2 + pad; }); out.onRunway = onRun; out.runways = F.runways.map(r => ({ a: [...r.a], b: [...r.b], w: r.w }));
   const inMapBox = q => q[0] > m.xmin + 2 && q[0] < m.xmax - 2 && q[1] > m.zmin + 2 && q[1] < m.zmax - 2;
   for (const [k, , ids] of F.ed) { if (k === 'r') continue; const l = fine(ids.map(i => F.pt[i])); let run = []; const cut = () => { if (run.length > 1) { if (k === 't') stroke(run, 0.6, BLACK, PAINT - 0.01); stroke(run, k === 't' ? 0.3 : 0.22, YEL); } run = []; }; for (const q of l) if (inMapBox(q)) run.push(q); else cut(); cut(); }
   const near = (i, all) => { for (const [k, , ids] of F.ed) { const j = ids.indexOf(i); if (j >= 0 && k !== 'r') { const a = F.pt[ids[Math.max(0, j - 1)]], b = F.pt[ids[Math.min(ids.length - 1, j + 1)]], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; } } return null; };

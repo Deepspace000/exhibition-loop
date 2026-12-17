@@ -2,6 +2,7 @@
 // Round the camera the plain ground of the region is pressed down to the sea, so that the model's own ground takes its place; the shallow water along the shore is coloured on it (region.js).
 import * as THREE from 'three';
 import { uni } from './region.js';
+import { FLOOR, floorUni } from './litter.js';
 import { LITE, pick } from './device.js';
 import { buildPlants } from './straddieplants.js';
 
@@ -15,7 +16,10 @@ export function buildStraddie(APP) {
   const had = new Uint8Array(NU * NV), tex = uni.uStrT.value = new THREE.DataTexture(had, NU, NV, THREE.RedFormat); tex.needsUpdate = true;      // which squares of the model are there
   const dress = () => {      // after every square that comes or goes
     had.fill(0); full.clear(); for (const o of coast.root.children) { if (o.children.length > 1) full.add(o.name.split(' ')[1]); const [u, v] = o.name.split(' ')[1].split('_').map(Number); had[(v - V0) * NU + u - U0] = 255; } tex.needsUpdate = true;
-    coast.root.traverse(o => { if (!o.isMesh) return; if (LITE > 1) o.castShadow = false; const m = o.material; if (!done.has(m)) { done.add(m); m.addEventListener('dispose', () => done.delete(m)); const leaf = m.name === 'Branch canopy', was = m.onBeforeCompile; m.color.multiplyScalar(leaf ? 1.35 : 0.8); m.onBeforeCompile = s => { was(s); s.uniforms.uSky = sky; s.fragmentShader = 'uniform vec3 uSky;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSky;'); }; m.customProgramCacheKey = () => 'stradbroke' + leaf; m.needsUpdate = true; } });      // to suit the light here: this kind of material gets no light from the sky by itself, so its shaded sides were black
+    coast.root.traverse(o => { if (!o.isMesh) return; if (APP.wildwood && /(gum|bloodwood|coastal fan|mangrove west|mangrove creek|woodland)$/.test(o.name)) { o.visible = false; return; } if (LITE > 1) o.castShadow = false; const m = o.material; if (!done.has(m)) { done.add(m); m.addEventListener('dispose', () => done.delete(m)); const leaf = m.name === 'Branch canopy', soil = m.name === 'Ground atlas' || m.name === 'Island colours', was = m.onBeforeCompile; m.color.multiplyScalar(leaf ? 1.35 : 0.8); m.onBeforeCompile = s => { was(s); s.uniforms.uSky = sky; s.fragmentShader = 'uniform vec3 uSky;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSky;'); if (soil) { Object.assign(s.uniforms, floorUni); s.vertexShader = 'varying vec3 vFlW, vFlN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFlN = normal; vFlW = position;\n#ifdef USE_INSTANCING\n vFlN = vec3(0.0, -1.0, 0.0);\n#else\n vFlW = (modelMatrix * vec4(position, 1.0)).xyz;\n#endif'); s.fragmentShader = FLOOR + 'varying vec3 vFlW, vFlN;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+ { vec3 g0 = diffuseColor.rgb; float up = smoothstep(0.35, 0.6, vFlN.y), gr = smoothstep(0.004, 0.03, g0.g - g0.r * 1.02) * step(g0.b, g0.g) * up, fd = length(vViewPosition);
+ diffuseColor.rgb = mix(g0, forestFloor(vFlW.xz, fd), gr * 0.94);
+ ${m.name === 'Ground atlas' ? 'vec4 s1 = texture2D(uFlN, vFlW.xz / 3.7), s2 = texture2D(uFlN, vFlW.xz / vec2(0.9, 0.35)); diffuseColor.rgb *= 1.0 + (1.0 - gr) * up * ((s1.r - 0.5) * 0.35 * (1.0 - smoothstep(60.0, 300.0, fd)) + (s2.g - 0.5) * 0.5 * (1.0 - smoothstep(12.0, 60.0, fd)));' : ''} }`); } }; m.customProgramCacheKey = () => 'stradbroke' + leaf + m.name; m.needsUpdate = true; } });      // to suit the light here: this kind of material gets no light from the sky by itself, so its shaded sides were black
   };
   const at = (x, z) => coast?.hAt(x, z);
   K.bed = (x, z) => { const h = at(x, z); return h === undefined ? null : h; };      // the same with the sea bed

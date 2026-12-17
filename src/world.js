@@ -1,4 +1,5 @@
 // Static world: terrain, ground paint, roads, buildings, water, trees.
+import { FLOOR, floorUni } from './litter.js';
 import { TERMINALS } from './boats.js';
 import { planRoadTunnels } from './roadtunnels.js';
 import { planFronts } from './streetfronts.js';
@@ -229,10 +230,10 @@ let shared = null;
 // close-up look of the ground, for the city and for each section outside it
 export function groundMaterial(m, map, glow, rail, rocky) {
   const mat = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 }); shared = shared || { uYard: { value: railGroundTexture() }, uDetail: { value: detailTexture() } };
-  const uni = { ...shared, uRail: { value: rail }, uSize: { value: new THREE.Vector2(m.xmax - m.xmin, m.zmax - m.zmin) } };
+  const uni = { ...shared, ...floorUni, uFlO: { value: new THREE.Vector2(m.xmin, m.zmin) }, uRail: { value: rail }, uSize: { value: new THREE.Vector2(m.xmax - m.xmin, m.zmax - m.zmin) } };
   mat.onBeforeCompile = sh => {        // close-up detail: bladed grass on green ground, slabs and cracks on paved ground
     Object.assign(sh.uniforms, uni);
-    sh.fragmentShader = 'uniform sampler2D uDetail, uRail, uYard; uniform vec2 uSize;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.fragmentShader = 'uniform sampler2D uDetail, uRail, uYard; uniform vec2 uSize, uFlO;\n' + FLOOR + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       { vec2 wp = vMapUv * uSize; float gr = smoothstep(0.015, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
         vec3 d1 = texture2D(uDetail, wp / 6.0).rgb, d2 = texture2D(uDetail, wp / 97.0).rgb, d3 = texture2D(uDetail, wp / 12.0).rgb, d4 = texture2D(uDetail, wp / 23.0).rgb;
         float grassD = (0.5 + 1.0 * d1.r) * (0.72 + 0.56 * d2.b) * (0.85 + 0.3 * d4.r), paveD = (0.72 + 0.56 * d3.g) * (0.86 + 0.28 * d2.b);
@@ -241,6 +242,7 @@ export function groundMaterial(m, map, glow, rail, rocky) {
         if (rk > 0.001) { vec3 y1 = texture2D(uYard, wp / 5.0).rgb, y2 = texture2D(uYard, wp.yx / 13.7 + 0.31).rgb; float wd = smoothstep(0.5, 0.64, d2.b * 0.55 + d4.b * 0.45 + (d1.r - 0.5) * 0.28) * smoothstep(1.1, 0.62, rm);
           vec3 yard = y1 * vec3(1.42, 1.36, 1.28) * (0.62 + 1.7 * y2.g) * (0.78 + 0.44 * d2.b); yard = mix(yard, vec3(0.085, 0.125, 0.035) * (0.5 + d1.r), wd * 0.85);
           diffuseColor.rgb = mix(diffuseColor.rgb, yard, rk); }
+        float wood = uFlR.z > 0.0 ? forestAt(wp + uFlO) * smoothstep(0.0, 0.03, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) : 0.0; if (wood > 0.001) diffuseColor.rgb = mix(diffuseColor.rgb, forestFloor(wp + uFlO, length(vViewPosition)), wood);
         float bank = smoothstep(0.86, 0.72, normalize(vGN).y + (d4.b - 0.5) * 0.1);      // a steep bank is grass and earth, whatever is painted above or below it
         if (bank > 0.001) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.085, 0.125, 0.035) * (0.5 + d1.r), vec3(0.2, 0.16, 0.115) * (0.5 + d3.r), smoothstep(0.35, 0.7, d2.b * 0.5 + d4.b * 0.5 + rk * 0.35)), bank); }`);
     sh.fragmentShader = 'varying vec3 vGN;\n' + sh.fragmentShader; sh.vertexShader = 'varying vec3 vGN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGN = normal;'); if (rocky) rockShader(sh);

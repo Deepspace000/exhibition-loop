@@ -9,14 +9,15 @@ export async function loadCanopy() { try { J = await (await fetch('data/canopy.j
 const cell = (i, j) => { for (const g of G.values()) { const u = i - g.i0, v = j - g.j0; if (u >= 0 && v >= 0 && u < g.w && v < g.h) { const k = g.a[v * g.w + u]; if (k) return k; } } return 0; };
 export const canopyNear = (x, z) => { const i = Math.floor(x / C), j = Math.floor(z / C); return cell(i, j) > 0; };
 export const deepWood = (x, z) => { const i = Math.floor(x / C), j = Math.floor(z / C); if (!cell(i, j)) return false; for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (!cell(i + a, j + b)) return false; return true; };
+const WILD = /^(bribie|woorim|whitepatch)$/; export const tops = { value: 0 };      // 1: real trees stand near the camera there (wildwood.js), so the tops show only far away
 export function buildCanopy(scene, only) {
   if (!G.size) return null; const root = new THREE.Group(); root.name = 'forest tops'; root.matrixAutoUpdate = false;
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }), on = only && [...only].some(n => WILD.test(n)) ? tops : { value: 0 };
   mat.onBeforeCompile = s => {
     s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
-    s.fragmentShader = `varying vec3 vW; vec2 hh(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+    s.uniforms.uWild = on; s.fragmentShader = `uniform float uWild; varying vec3 vW; vec2 hh(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
       vec4 crowns(vec2 p) { vec2 i = floor(p), f = fract(p); float d = 9.0, u = 0.0; vec2 to = vec2(0.0); for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 g = vec2(float(a), float(b)), o = hh(i + g), r = g + o - f; float e = dot(r, r) * (0.8 + 0.5 * o.x); if (e < d) { d = e; to = r; u = hh(i + g + 7.0).x; } } return vec4(to, sqrt(d), u); }\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      float cd = distance(cameraPosition, vW); if (cd < 85.0 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > smoothstep(45.0, 85.0, cd)) discard;
+      float cd = distance(cameraPosition, vW); if (uWild > 0.5 && cd < 2600.0 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > smoothstep(1900.0, 2600.0, cd)) discard; if (cd < 85.0 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > smoothstep(45.0, 85.0, cd)) discard;
       vec4 cr = crowns(vW.xz / 8.5), c2 = crowns(vW.xz / 3.1 + 5.0); float fade = 1.0 - smoothstep(900.0, 3500.0, cd);
       diffuseColor.rgb *= mix(0.80, (1.22 - 0.85 * cr.z) * (1.12 - 0.42 * c2.z), 0.25 + 0.75 * fade) * (0.78 + 0.44 * cr.w); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.35, 1.12, 0.75), step(0.72, cr.w) * 0.6);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

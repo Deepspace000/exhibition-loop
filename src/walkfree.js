@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { extraGround } from './extraground.js';
 import { more } from './nearby.js';
 import { landAt } from './region.js';
+import { buildSolids } from './solids.js';
 import { hAt as hAt0, inMap as inMap0, deckAt, resample } from './world.js';
 // Mount Coot-tha stands on its own ground (coottha.js): there its height counts, and it is ground to walk on like the built suburbs.
 // Water: the river and the bay stand at 0.25 m, the lakes of Stradbroke at their own height. The bed is the ground under it; past chest height you swim.
@@ -16,7 +17,7 @@ const edge = (p, x, z) => { let d = 1e9; for (let i = 0, j = p.length - 1; i < p
 export function buildWalk(APP) {
   EXT = extraGround(APP); AP = APP;
   const { world, sim } = APP, S = world.S, EYE = 1.64, STEP = 1.25, v = new THREE.Vector3(), q = new THREE.Vector3();
-  const W = { x: 0, y: 0, z: 0, vx: 0, vz: 0, fall: 0, bob: 0, on: false, under: false, line: null };
+  const SO = buildSolids(APP), W = { x: 0, y: 0, z: 0, vx: 0, vz: 0, fall: 0, bob: 0, on: false, under: false, line: null };
   // ---- buildings, platforms and tunnel floors in a coarse grid
   const C = 30, cell = new Map(), put = (kind, p, o) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const e of p) { x0 = Math.min(x0, e[0]); x1 = Math.max(x1, e[0]); z0 = Math.min(z0, e[1]); z1 = Math.max(z1, e[1]); } for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = i * 100003 + j; let c = cell.get(k); if (!c) cell.set(k, c = { b: [], p: [], r: [], d: [] }); c[kind].push(o); } };
   const at = (x, z) => cell.get(Math.floor(x / C) * 100003 + Math.floor(z / C));
@@ -32,7 +33,8 @@ export function buildWalk(APP) {
   const wall = (x, y, z) => { for (const b of at(x, z)?.b || []) if (y + 1.7 > b.lo && y < b.hi - 0.5 && inside(b.p, x, z)) return !inTunnel(x, y, z); for (const b of more.buildings(x, z)) if (!b.pass && y + 1.7 > b.lo && y < b.hi - 0.5 && inside(b.p, x, z)) return !inTunnel(x, y, z); return false; };
   // the highest surface that can be reached with one step from height y; null = nothing to stand on
   // wet: may go into the water (on foot, not on a scooter)
-  function floor(x, z, y, wet) {
+  function floor(x, z, y, wet) { const s = W.on ? SO.floor(x, z, y) : null; if (W.on && SO.below(x, z, y)) return s; const g = ground(x, z, y, wet); return s !== null && (g === null || s > g - 0.02) ? s : g; }
+  function ground(x, z, y, wet) {
     const up = y + (wet && W.water ? 2.3 : STEP); let best = null; const t = h => { if (h !== null && h <= up && (best === null || h > best)) best = h; }, g = hAt(x, z), c = at(x, z);
     { const d = deckAt(x, z, y - 0.6); if (d !== null && d < g - 0.25 && d > y - 0.9) return g - d > 1 ? d : d + (g + 0.2 - d) * (1 - (g - d)) / 0.75; }      // the road of a tunnel or an underpass, where it has gone under the ground: it counts before the ground above it
     { const d = railBed(c, x, z, y); if (d !== null && d < g - 0.25 && d > y - 0.9 && d <= y + STEP) return g - d > 1 ? d : d + (g + 0.2 - d) * (1 - (g - d)) / 0.75; }      // the same in a railway tunnel
@@ -49,7 +51,7 @@ export function buildWalk(APP) {
     return null;
   }
   const doorOpen = (T, c, x, z) => { if (T.state !== 'dwell' || !T.doorSide || !((T.door || 0) > 0.55) || Math.sign(x) !== T.doorSide) return false; const D = APP.interiors.saloon(T.model.base, c.role).D, zi = z * (c.flip ? -1 : 1); return D.some(d => Math.abs(d - zi) < 0.85); };
-  W.doorOpen = doorOpen; W.floor = floor; W.wall = wall; W.inTunnel = inTunnel; W.onRoad = onRoad; W.lim = (nx, nz, f, x, y, z) => onRoad(nx, nz, f) ? 1.3 : inTunnel(x, y, z) ? 2.4 : 0.55;      // how tall a step a scooter takes: more onto a drawn road, and out of the end of a tunnel W.train = train;
+  W.doorOpen = doorOpen; W.floor = floor; W.wall = (x, y, z) => wall(x, y, z) || SO.hit(x, y, z, 0.2); W.inTunnel = inTunnel; W.onRoad = onRoad; W.lim = (nx, nz, f, x, y, z) => onRoad(nx, nz, f) ? 1.3 : inTunnel(x, y, z) ? 2.4 : 0.55;      // how tall a step a scooter takes: more onto a drawn road, and out of the end of a tunnel W.train = train;
   // ---- places to start from
   let streets = null, plats = null;
   const street = (x, z) => {
@@ -78,15 +80,15 @@ export function buildWalk(APP) {
   };
   W.step = (dt, kx, kz, fast, yaw) => {
     const dip = W.water ? Math.min(1, W.water.d / 1.1) : 0, sp = (fast ? 7 - 4 * dip : 2.2 - 0.7 * dip) / (Math.hypot(kx, kz) || 1), sy = Math.sin(yaw), cy = Math.cos(yaw), k = Math.min(1, dt * 9); W.vx += ((sy * kz - cy * kx) * sp - W.vx) * k; W.vz += ((cy * kz + sy * kx) * sp - W.vz) * k;
-    const was = wall(W.x, W.y, W.z), n = Math.max(1, Math.ceil(Math.hypot(W.vx, W.vz) * dt / 0.25));
-    for (let i = 0; i < n; i++) for (const ax of [0, 1]) {
+    const E = SO.lift(W.x, W.z, W.y), was = wall(W.x, W.y, W.z) || SO.below(W.x, W.z, W.y) || !!E || SO.on(W, hAt(W.x, W.z)); if (E) { W.x += E.vx * dt; W.z += E.vz * dt; } const n = Math.max(1, Math.ceil(Math.hypot(W.vx, W.vz) * dt / 0.25));
+    for (let i = 0; i < n; i++) { const x0 = W.x, z0 = W.z; for (const ax of [0, 1]) {
       const nx = W.x + (ax ? 0 : W.vx * dt / n), nz = W.z + (ax ? W.vz * dt / n : 0); if (nx === W.x && nz === W.z) continue; if (!inMap(nx, nz, 14)) continue;
       const px = nx + Math.sign(W.vx) * (ax ? 0 : 0.3), pz = nz + Math.sign(W.vz) * (ax ? 0.3 : 0); if (!was && wall(px, W.y, pz)) continue; if (floor(nx, nz, W.y, true) === null) continue;
       const h = train(nx, nz); if (h && !train(W.x, W.z)) { if (doorOpen(h.T, h.c, h.x, h.z)) return { board: h }; continue; } W.x = nx; W.z = nz;
-    }
+    } SO.push(W, x0, z0); }
     const hit = train(W.x, W.z); if (hit) { if (doorOpen(hit.T, hit.c, hit.x, hit.z) && Math.hypot(W.vx, W.vz) > 0.5) return { board: hit }; const s = Math.sign(hit.x) || 1; v.set(s * 1.72, 0, hit.z); hit.c.obj.localToWorld(v); W.x = v.x; W.z = v.z; }      // stepped aside for a passing train
     const f = floor(W.x, W.z, W.y, true); if (f === null || f >= W.y) { if (f !== null) W.y += Math.min(f - W.y, dt * (3 + (f - W.y) * 8)); W.fall = 0; } else { const gap = W.y - f; if (gap < 0.45) { W.y -= Math.min(gap, dt * 4); W.fall = 0; } else { if (!W.fall) W.from = W.y; W.fall += 9.8 * dt; W.y = Math.max(f, W.y - W.fall * dt); } }
-    { const g = hAt(W.x, W.z); if (g > 0.6 && W.y < g - 1 && (last ?? W.y) > g - 0.5) { W.y = g + 0.2; W.fall = 0; } last = W.y < g - 1 && W.fall ? W.from : W.y; }      // nobody drops through the ground into a tunnel
+    { const g = hAt(W.x, W.z); if (g > 0.6 && !SO.below(W.x, W.z, W.y) && W.y < g - 1 && (last ?? W.y) > g - 0.5) { W.y = g + 0.2; W.fall = 0; } last = W.y < g - 1 && W.fall ? W.from : W.y; }      // nobody drops through the ground into a tunnel
     wade(dt); W.bob += Math.hypot(W.vx, W.vz) * dt * 4; lt -= dt; if (lt <= 0) { lt = 0.3; W.under = W.y < hAt(W.x, W.z) - 1.5; W.line = W.under ? nearestLine() : null; }
     return null;
   };

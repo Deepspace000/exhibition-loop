@@ -5,7 +5,7 @@ import { LITE, pick } from './device.js';
 import { lampLight } from './figure.js';
 
 const J = { hip: [0.09, 0.92, 0], knee: [0.095, 0.50, 0.005], ankle: [0.095, 0.085, -0.012], sho: [0.170, 1.412, -0.012], elb: [0.243, 1.147, -0.018], neck: 1.50 };
-export const POSE = { stand: 0, walk: 1, sit: 2, read: 3, phone: 4, rail: 5, ground: 6, swim: 7, lie: 8, climb: 10, abseil: 11, cycle: 12, skate: 13 };
+export const POSE = { stand: 0, walk: 1, sit: 2, read: 3, phone: 4, rail: 5, ground: 6, swim: 7, lie: 8, climb: 10, abseil: 11, cycle: 12, skate: 13, drive: 14 };
 const uFace = { value: new THREE.Texture() };      // the sheet of 20 painted faces, 5 x 4 (tools/make_faces.py)
 const uT = { value: 0 }, v3 = a => `vec3(${a.map(x => x.toFixed(4)).join(', ')})`;
 const HEAD = `
@@ -26,6 +26,8 @@ void setPose() {
     aDrop = dr - 0.835; aLean = 0.05; aSway = 0.025 * sin(ph); aTurn *= 0.5;
   } else if (pose == 2.0 || pose == 3.0) {
     aDrop = -0.365; aLean = pose == 3.0 ? 0.05 : -0.08; for (int i = 0; i < 2; i++) { aTh[i] = 1.48; aKn[i] = 1.46; aUa[i] = 0.34; aFa[i] = 0.95; } if (pose == 3.0) { aNod = 0.42; aTurn = 0.0; for (int i = 0; i < 2; i++) { aUa[i] = 0.5; aFa[i] = 1.3; } aSpl = -0.16; } else aTurn += id * 0.12;
+  } else if (pose == 14.0) {      // in the driver's seat, both hands on the handles
+    aDrop = -0.365; aLean = -0.04; aNod = 0.04; aSpl = -0.1; for (int i = 0; i < 2; i++) { aTh[i] = 1.45; aKn[i] = 1.2; aFt[i] = 0.1; aUa[i] = 0.62; aFa[i] = 0.82; }
   } else if (pose == 6.0) {      // on the sand with the knees up
     aDrop = -0.80; aLean = -0.18; for (int i = 0; i < 2; i++) { float j = fract(sd * 5.3 + float(i) * 0.37); aTh[i] = 1.95 + 0.2 * j; aKn[i] = 1.2 + 0.2 * j; aFt[i] = 0.5; aUa[i] = 0.95; aFa[i] = 0.35; } aTurn += id * 0.25;
   } else if (pose == 7.0) {      // swimming: the arms go round, the legs kick

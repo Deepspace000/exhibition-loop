@@ -3,7 +3,7 @@
 // Coordinates are those of the car body: +z towards the cab end of the model, floor at y = 1.
 import * as THREE from 'three';
 import { makeLook, POSE } from './people.js';
-import { settle } from './device.js';
+import { settle, LITE } from './device.js'; import { buildSeeGlass } from './seeglass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SPEC } from './trains.js';
 import { rng } from './world.js';
@@ -85,9 +85,10 @@ class Bag {
 Bag.m = {};
 
 let MAT = null;
+const litWith = (m, u) => { m.onBeforeCompile = s => { s.uniforms.uInt = u; s.fragmentShader = 'uniform float uInt;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uInt * (0.75 + 0.25 * normalize(vNormal).y);'); }; return m; };
 function mats() {
   if (MAT) return MAT; const map = atlas();
-  const lit = m => { m.onBeforeCompile = s => { s.uniforms.uInt = uInt; s.fragmentShader = 'uniform float uInt;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uInt * (0.75 + 0.25 * normalize(vNormal).y);'); }; return m; };
+  const lit = m => litWith(m, uInt);
   return MAT = { solid: lit(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.72, side: THREE.DoubleSide })), glass: new THREE.MeshStandardMaterial({ color: 0x9fb4bc, transparent: true, opacity: 0.13, roughness: 0.08, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide }), glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.15, 1.12, 1.04), side: THREE.DoubleSide }), skin: lit(new THREE.MeshStandardMaterial({ roughness: 0.85 })) };
 }
 
@@ -112,6 +113,7 @@ export function saloon(type, role) {
       for (let z = a; z < b - 0.05; z += 0.45) { const e = Math.min(b, z + 0.45); g.quad([s * 0.49 - 0.018, 3.194, z], [s * 0.49 + 0.018, 3.194, z], [s * 0.49 + 0.018, 3.194, e], [s * 0.49 - 0.018, 3.194, e], 0xffffff, 'perf', [0, 0.35, 0.65, 0.65]); } for (let z = a + 1.6; z < b; z += 1.9) { g.box(s * 0.62, 3.166, z, 0.2, 0.014, 0.012, 0xc8cbcb); for (const q of [-0.6, 0, 0.6]) g.screw([s * 0.755, 3.185, z + q], [0, -1, 0], 0.008); } g.box(s * 0.75, 3.19, (a + b) / 2, 0.03, 0.014, b - a, 0xbfc2c2); g.box(s * 0.94, 3.185, (a + b) / 2, 0.012, 0.012, b - a, 0x3b3d3d); }
     for (let z = z0 + 1; z < end - 1; z += 2.4) for (let i = 0; i < 4; i++) g.box(s * 0.2, 3.195, z + i * 0.07, 0.3, 0.006, 0.03, 0x6f777d);      // air vents
   }
+  const cutA = g.i.length;      // the floor, ceiling and lights end here
   // side walls: doorways left open, windows between
   const spans = [[z0, D[0] - 0.8], [D[0] + 0.8, D[1] - 0.8], [D[1] + 0.8, end]];
   const win = ngr ? [1.9, 2.74] : [1.9, 2.76];
@@ -140,7 +142,7 @@ export function saloon(type, role) {
       g.box(s * 1.09, 2.885, dz, 0.016, 0.014, 2.0, 0x34383a); for (const q of [-0.9, 0, 0.9]) g.screw([s * 1.09, 2.99, dz + q], [-s, 0, 0], 0.011);
     }
   }
-  g.rod([0, FLOOR, D[0]], [0, 3.2, D[0]], 0.02, YEL); if (!cab) g.rod([0, FLOOR, D[1]], [0, 3.2, D[1]], 0.02, YEL);
+  const cutB = g.i.length; g.rod([0, FLOOR, D[0]], [0, 3.2, D[0]], 0.02, YEL); if (!cab) g.rod([0, FLOOR, D[1]], [0, 3.2, D[1]], 0.02, YEL);
   for (const s of [-1, 1]) { g.rod([s * 0.42, 2.98, z0 + 0.7], [s * 0.42, 2.98, end - 0.6], 0.016, YEL); for (let z = z0 + 1.4; z < end - 0.8; z += 1.9) { g.rod([s * 0.42, 2.98, z], [s * 0.42, 3.2, z], 0.011, YEL); g.box(s * 0.42, 3.194, z, 0.05, 0.012, 0.11, 0xe2e1db); for (const e of [-0.036, 0.036]) g.screw([s * 0.42, 3.187, z + e], [0, -1, 0], 0.008); } for (let z = z0 + 1.0; z < end - 0.8; z += 0.95) if (D.some(d => Math.abs(d - z) < 1.7)) { g.rod([s * 0.42, 2.97, z], [s * 0.42, 2.86, z], 0.008, 0x23272b); { const X = s * 0.42, t = [X, 2.87, z], u = [X, 2.78, z - 0.06], v = [X, 2.78, z + 0.06]; g.box(X, 2.885, z, 0.03, 0.035, 0.04, 0xb9bdbe); g.rod(t, u, 0.009, 0x1c1f22); g.rod(t, v, 0.009, 0x1c1f22); g.rod(u, v, 0.011, 0x1c1f22); } } }
   // seats, two and two
   const fabric = ngr ? 'NGR' : 'IMU';
@@ -171,8 +173,10 @@ export function saloon(type, role) {
       if (prio) for (const s of [-1, 1]) if (seats.length) g.wall(s, 2.84, z, 0.26, 0.12, 'prio2'); }
   });
   if (role === 'mid') { const z = D[0] + 1.5; g.quad([0.5, FLOOR + 0.006, z + 0.5], [1.2, FLOOR + 0.006, z + 0.5], [1.2, FLOOR + 0.006, z - 0.3], [0.5, FLOOR + 0.006, z - 0.3], 0xffffff, 'prio2', [0.02, 0.15, 0.37, 0.85]); for (let i = 0; i < 3; i++) { const q = D[0] + 1.48 + i * 0.5; if (q > D[1] - 1.5) break; g.box(1.25, 1.5, q, 0.09, 0.5, 0.45, 0xdad6ca); g.box(1.25, 1.235, q, 0.1, 0.035, 0.45, 0xaab0b2); g.wall(1, 1.56, q, 0.34, 0.178, 'fold', 0.004, 1.205); for (const a of [-0.2, 0.2]) g.screw([1.205, 1.3, q + a], [-1, 0, 0], 0.008); } g.pipe([[1.28, 1.86, D[0] + 1.25], [1.2, 1.86, D[0] + 1.3], [1.2, 1.86, D[0] + 2.7], [1.28, 1.86, D[0] + 2.75]], 0.017, YEL); }        // wheelchair space: folding seats on the wall and a rail
+  const cutC = g.i.length;
   // posters above and between the windows
   let pi = (key.length * 3 + (cab ? 2 : 0)) % 8; for (const s of [-1, 1]) spans.forEach(([a, b], si) => { if (b - a < 2.5) return; for (const z of si === 1 ? [a + 2.3, (a + b) / 2, b - 2.3] : [(a + b) / 2]) { g.quad([s * 1.285, 2.8, z - s * 0.6], [s * 1.285, 2.8, z + s * 0.6], [s * 1.2, 3.1, z + s * 0.6], [s * 1.2, 3.1, z - s * 0.6], 0xffffff, 'card' + (pi++ % 8)); } });
+  const cutD = g.i.length;
   // car ends
   const ending = (f, z, gang) => {       // f = the way the wall faces
     if (gang) {
@@ -188,6 +192,7 @@ export function saloon(type, role) {
     g.end(f, f * -0.9, 2.62, z + f * 0.004, 0.24, 0.12, 'cctv');
   };
   ending(1, z0, true); ending(-1, end, !cab);
+const cutE = g.i.length;
 for (const [s, dz] of [[1, D[0]], [-1, D[1]]]) g.wall(-s, 2.84, dz + 1.4, 0.24, 0.12, 'nosmoke');
   for (const z of [D[0] + 2, D[1] - 2]) { g.rod([0, 3.2, z], [0, 3.165, z], 0.07, 0xe8e8e4); g.rod([0, 3.17, z], [0, 3.135, z], 0.045, 0x15181b); for (const a of [-0.09, 0.09]) g.screw([a, 3.197, z], [0, -1, 0], 0.008); }      // cameras
   if (ngr) for (const dz of D) for (const s of [-1, 1]) { const z = dz + s * 1.62; g.box(s * 1.285, 2.32, z, 0.03, 0.36, 0.56, 0x24282b); g.wall(s, 2.32, z, 0.5, 0.3125, 'screen', 0.032); }
@@ -201,7 +206,7 @@ for (const [s, dz] of [[1, D[0]], [-1, D[1]]]) g.wall(-s, 2.84, dz + 1.4, 0.24, 
   // places to stand: the door areas first, then along the aisle
   const stand = []; for (const [gx, gz] of [[0.85, 0.66], [-0.85, 0.66], [0.85, -0.66], [-0.85, -0.66], [0.45, 0.3], [-0.45, -0.3], [0.5, -0.72], [-0.5, 0.72], [0.9, 0.12], [-0.9, -0.12], [0.02, 0.8], [0.0, -0.85], [0.45, -0.22], [-0.42, 0.24]]) for (const d of D) stand.push([gx, d + gz]);
   for (let z = z0 + 1.1; z < end - 0.9; z += 0.62) if (!D.some(d => Math.abs(d - z) < 1.25)) stand.push([(stand.length % 2 ? 0.1 : -0.1), z]);
-  return saloons[key] = { stand, L, cab, D, end, z0, seats, solid: g.build(), glass: gl.build(), glow: lo.build(), pid: (q => { const u = q.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, i % 4 === 1 || i % 4 === 2 ? 1 : 0, i % 4 > 1 ? 1 : 0); return q; })(pid.build()), leaves };
+  return saloons[key] = { stand, L, cab, D, end, z0, seats, solid: g.build(), outer: (q => { q.setIndex([...g.i.slice(0, cutA), ...g.i.slice(cutB, cutC), ...g.i.slice(cutD, cutE)]); return q; })(g.build()), glass: gl.build(), glow: lo.build(), pid: (q => { const u = q.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, i % 4 === 1 || i % 4 === 2 ? 1 : 0, i % 4 > 1 ? 1 : 0); return q; })(pid.build()), leaves };
 }
 
 // ------------------------------------------------------------------ people: instanced body parts, posed from a few joint angles
@@ -225,7 +230,7 @@ class Crowd {      // the passengers of one car. Their bodies are drawn together
   put(P, x, y, z, yaw, pose, ph) {
     const h = P.h, sit = pose === 'sit', k = sit ? (P.look ? P.read : P.phone ? 'cell' : '') : ''; BASE.makeTranslation(x, y, z).multiply(RY.makeRotationY(yaw)).multiply(TMP.makeScale(h, h, h));
     if (k) { const m = this.m[k]; if (m.k < CAP) { m.setMatrixAt(m.k, TMP.makeRotationX(k === 'paper' ? -0.95 : -0.75).multiply(RY.makeRotationY(Math.PI)).setPosition(0, k === 'paper' ? 0.97 : 0.93, k === 'paper' ? 0.5 : 0.47).premultiply(BASE)); m.setColorAt(m.k++, C1.setHex(k === 'book' ? P.bookc : 0xffffff)); } }
-    BASE.premultiply(this.W); folk.addM(P, BASE, sit ? (k ? POSE.read : POSE.sit) : pose === 'walk' ? POSE.walk : P.rail ? POSE.rail : P.phone ? POSE.phone : POSE.stand, ph, P.turn, uInt.value);
+    BASE.premultiply(this.W); folk.addM(P, BASE, sit ? (k ? POSE.read : POSE.sit) : pose === 'walk' ? POSE.walk : P.rail ? POSE.rail : P.phone ? POSE.phone : POSE.stand, ph, P.turn, this.glow ?? uInt.value);
   }
   end() { for (const k in this.m) { const m = this.m[k]; m.count = m.k; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
   dispose() { this.g.removeFromParent(); for (const k in this.m) this.m[k].dispose(); }
@@ -276,7 +281,7 @@ function drawPeople(C, inside, hide, t) {
 
 // ------------------------------------------------------------------ manager
 export function buildInteriors(APP) {
-  folk = APP.life.people.folk; const { hooks, env, sim, camera } = APP, cars = new Map(), key = (T, ci) => T.id + ':' + ci; let ride = null, t = 0;
+  folk = APP.life.people.folk; const { hooks, env, sim, camera } = APP, cars = new Map(), key = (T, ci) => T.id + ':' + ci; let ride = null, t = 0, pic = 0;
   const pc = document.createElement('canvas'); pc.width = 1024; pc.height = 114; const ptex = new THREE.CanvasTexture(pc); ptex.colorSpace = THREE.SRGBColorSpace; ptex.anisotropy = 4; const pmat = new THREE.MeshBasicMaterial({ map: ptex, toneMapped: false }); let last = '';
   function drawPid(T) {                    // sign over the doors: line diagram with the next stop
     const R = T.R, n = R.stops.length, st = R.stop(T.si), dw = T.state === 'dwell', tx = [T.id, T.si, dw, T.door > 0.05].join(); if (tx === last) return; last = tx; const g = pc.getContext('2d'); g.fillStyle = '#0a1016'; g.fillRect(0, 0, 1024, 114); g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = 'bold 40px Arial'; g.fillStyle = '#ffb52e';
@@ -286,24 +291,25 @@ export function buildInteriors(APP) {
   const rec = (T, ci) => { const k = key(T, ci); let C = cars.get(k); if (C && C.packed !== T.packed) { drop(k, C); C = null; } if (!C) cars.set(k, C = fillCar(T, ci)); C.seen = t; return C; };
   const show = C => { if (!C.crowd) { C.crowd = new Crowd(); C.holder = new THREE.Group(); C.holder.rotation.y = C.car.flip ? Math.PI : 0; C.holder.add(C.crowd.g); C.car.obj.add(C.holder); } };
   const room = C => {                  // the saloon model itself
-    if (C.room) return; show(C); const M = mats(), S = C.S, g = C.room = new THREE.Group(); const add = (geo, m, sh) => { const o = new THREE.Mesh(geo, m); o.castShadow = !!sh; o.receiveShadow = !!sh; o.frustumCulled = false; g.add(o); return o; };
+    if (C.room) return; SG?.drop(C); show(C); const M = mats(), S = C.S, g = C.room = new THREE.Group(); const add = (geo, m, sh) => { const o = new THREE.Mesh(geo, m); o.castShadow = !!sh; o.receiveShadow = !!sh; o.frustumCulled = false; g.add(o); return o; };
     add(S.solid, M.solid, true); add(S.glow, M.glow); add(S.pid, pmat); C.leaf = {}; for (const k in S.leaves) { const q = new THREE.Group(); const a = new THREE.Mesh(S.leaves[k][0], M.solid), b = new THREE.Mesh(S.leaves[k][1], M.glass); a.receiveShadow = true; b.renderOrder = 4; q.add(a, b); a.frustumCulled = b.frustumCulled = false; g.add(q); C.leaf[k] = q; } add(S.glass, M.glass).renderOrder = 4;
     C.holder.add(g); C.shell = []; C.car.obj.children[0].traverse(o => { if (o.isMesh && o.visible && o.material.blending !== THREE.AdditiveBlending) { o.visible = false; C.shell.push(o); } });
   };
   const unroom = C => { if (!C.room) return; C.room.removeFromParent(); C.room = null; for (const o of C.shell) if (o.userData.cab) o.userData.cab(o); else o.visible = true; C.shell = []; };      // a car whose cab is being looked out of stays hidden
-  const drop = (k, C) => { unroom(C); C.crowd?.dispose(); C.holder?.removeFromParent(); cars.delete(k); };
+  const SG = LITE ? null : buildSeeGlass(APP, { saloon, mats, Bag, litWith }), drop = (k, C) => { unroom(C); SG?.drop(C); C.crowd?.dispose(); C.holder?.removeFromParent(); cars.delete(k); };
   const api = APP.interiors = {
-    saloon, rec, uInt,
+    saloon, rec, uInt, glass: SG,
     ride(T, ci, hide = -1) { ride = T ? { T, ci, hide } : null; },            // called every frame by the inside views
     joined: (T, a, b) => { const n = T.model.spec.cars.length; return b >= 0 && b < T.model.cars.length && Math.floor(a / n) === Math.floor(b / n); },
     update(dtSim, dt) {
       t += dt; const keep = new Set(), dts = Math.min(dtSim, 0.5);
       if (ride && sim.trains.includes(ride.T)) { const { T, ci } = ride; for (const j of [ci - 1, ci, ci + 1]) if (T.model.cars[j] && (j === ci || api.joined(T, ci, j))) { const C = rec(T, j); room(C); keep.add(C); } drawPid(T); uInt.value = (0.11 + 0.6 * Math.max(env.night, APP.tunnelDark || 0)) * (T.noLights ? 0.12 : 1); }
       else { let best = null, bd = 190; for (const T of sim.trains) if (T.state === 'dwell' && T.doorSide) for (const c of [0, T.model.cars.length >> 1, T.model.cars.length - 1]) { const d = camera.position.distanceTo(T.model.cars[c].obj.position); if (d < bd) { bd = d; best = T; } } if (best) best.model.cars.forEach((_, j) => { const C = rec(best, j); unroom(C); show(C); keep.add(C); }); uInt.value = 0.1 + 0.4 * env.night; }
+      if (SG) { pic++; SG.light(); const now = SG.pick(); let fresh = 0; for (const [T, i, d] of now) { const ob = T.model.cars[i].obj; if (!ob.children[0].children[0].visible && !cars.get(key(T, i))?.see || cars.get(key(T, i))?.room || !cars.has(key(T, i)) && fresh++ > 1) continue; const C = rec(T, i); if (!ob.children[0].children[0].visible) { SG.drop(C); continue; } show(C); if (!C.see) SG.add(C); C.near = d; C.mark = pic; keep.add(C); } for (const C of cars.values()) if (C.see && C.mark !== pic) SG.drop(C); }      // cars close by: dark windows with the people behind them
       for (const [k, C] of cars) {
         const T = C.T, inside = !!ride && ride.T === T; if (!keep.has(C)) { if (!sim.trains.includes(T) || t - C.seen > 20) { drop(k, C); continue; } unroom(C); if (C.crowd) { C.crowd.dispose(); C.crowd = null; C.holder.removeFromParent(); C.holder = null; } }
         const side = T.doorSide ? (C.car.flip ? -T.doorSide : T.doorSide) : 0, open = T.state === 'dwell' && T.door > 0.55 && T.dwell > 6; if (open && side && C.leg !== T.si) { C.leg = T.si; startExchange(C, side); } if (dtSim > 0) stepPeople(C, dts, side, open || (T.door > 0.55 && T.state === 'dwell'));
-        if (!C.crowd) continue; C.eye = inside && ride.hide < 0 && C.room ? C.holder.worldToLocal(eyeV.copy(camera.position)) : null; drawPeople(C, inside && !!C.room, inside && ride.ci === C.ci ? ride.hide : -1, t);
+        if (!C.crowd) continue; C.eye = inside && ride.hide < 0 && C.room ? C.holder.worldToLocal(eyeV.copy(camera.position)) : null; C.crowd.glow = C.see ? SG.uOut.value * 0.8 : null; if (C.see) SG.frame(C, C.near, folk); drawPeople(C, inside && !!C.room || !!C.see, inside && ride.ci === C.ci ? ride.hide : -1, t);
         if (C.room) { const a = T.door || 0, e = a * a * (3 - 2 * a); for (const s of [-1, 1]) for (const d of [-1, 1]) { const q = C.leaf[s + ',' + d], on = side === s ? 1 : 0; q.position.set(s * 0.03 * Math.min(1, a * 5) * on, 0, d * 0.74 * e * on); } }
       }
       ride = null;

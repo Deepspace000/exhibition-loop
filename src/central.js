@@ -109,5 +109,5 @@ export function buildCentral(APP, cfg = SITES.central) {
       sc = Math.min(1, t / 0.6, (a.T - t) / 0.6); if (sc < 0.02) continue; folk.add(a.L, A[0] + d[0] * s - d[1] * w, y, A[1] + d[1] * s + d[0] * w, Math.atan2(d[0], d[1]) + (up ? 0 : Math.PI), walk, T * WALK * 4.8 + a.ph, 0, lampLight.value * 0.14, sc);
     }
   };
-  update(0, 0); return { update, blocked: (x, z) => pl.taken(x, z, 0.5), count: esc.length, root };
+  update(0, 0); return { update, blocked: (x, z) => pl.taken(x, z, 0.5), count: esc.length, root, esc };
 }

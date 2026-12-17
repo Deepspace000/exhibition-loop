@@ -65,8 +65,11 @@ export function buildTrainInfo(APP) {
     if (sim.held.size) out.push(item(null, bad(`Signals held at red: ${[...sim.held].map(i => S.signals[i].name).join(', ')}`)));
     out.push(`<span class="ro-st">On the map</span><span>${sim.trains.length} trains, about ${sim.trains.reduce((a, T) => a + (T.pax || 0), 0).toLocaleString('en-AU')} passengers</span>`);
     if (W) out.push(`<span class="ro-st">Weather</span><span>${Math.round(W.temp)} °C, ${W.text.toLowerCase()}, wind ${W.windDir} ${Math.round(W.wind)} km/h</span>`);
-    run.innerHTML = out.join(''); run.style.animation = 'none'; const len = run.offsetWidth; run.style.animation = ''; run.style.animationDuration = Math.max(30, len / 75) + 's';
+    run.innerHTML = out.join(''); run.style.animation = 'none'; void run.offsetWidth; run.style.animation = ''; pace();
   }
+  // always the same reading speed, 70 pixels a second. A minimised readout has no width, so it is measured again when it is opened or resized.
+  function pace() { const len = run.offsetWidth; if (len) run.style.animationDuration = Math.max(30, len / 70) + 's'; }
+  new ResizeObserver(pace).observe(run);
   run.addEventListener('animationiteration', fill);
   ro.addEventListener('click', e => { const s = e.target.closest('[data-t]'), T = s ? byId(s.dataset.t) : e.target.closest('.ro-now') && lastE?.T; if (T && sim.trains.includes(T)) { APP.follow = T; show(T); } });
   const rb = document.createElement('button'); rb.textContent = 'Bottom readout [B]'; rb.classList.add('on'); rb.onclick = () => { roOn = !roOn; ro.hidden = !roOn; rb.classList.toggle('on', roOn); if (roOn) fill(); rb.blur(); };

@@ -198,7 +198,7 @@ export async function initSim(APP) {
     const svc = R.svc, dest = trip ? destOf(trip.dest) : svc.dests[R.seq % svc.dests.length], kind = pick(dest[2]);
     let model, c1, sets;
     if (kind === 'NGR') { sets = [701 + ((rnd() * 75) | 0)]; model = makeTrain('NGR', [{ set: sets[0] }]); c1 = 'D'; }
-    else { const a = rnd() < 0.5 ? 161 + ((rnd() * 28) | 0) : 261 + ((rnd() * 36) | 0), b = rnd() < 0.5 ? 161 + ((rnd() * 28) | 0) : 261 + ((rnd() * 36) | 0); sets = [a, b]; model = makeTrain('IMU', [{ set: a }, { set: b }]); c1 = a < 200 ? 'T' : '1'; }
+    else { const a = rnd() < 0.5 ? 1 + ((rnd() * 88) | 0) : 261 + ((rnd() * 36) | 0), b = rnd() < 0.5 ? 1 + ((rnd() * 88) | 0) : 261 + ((rnd() * 36) | 0); sets = [a, b]; model = makeTrain('IMU', [{ set: a }, { set: b }]); c1 = a < 200 ? 'T' : '1'; }
     const n2 = (R.seq * 2 + (R.dir === 'Down' ? 1 : 2)) % 100, run = c1 + dest[1] + String(n2).padStart(2, '0');
     R.seq++; R.count++;
     const T = { id: ++serial, R, d: d0, v: 0, A: 0, sj: 0, si: 0, state: 'run', dwell: 0, model, len: model.length, run, dest: dest[0], sets, kind, wait: 0 };
@@ -357,6 +357,7 @@ export async function initSim(APP) {
       if (stopDist < 2000) lim(stopDist - 0.2, 0); if (sigDist < 3000) lim(sigDist, 0);
       if (!R.loop && T.A >= R.sg.length) { /* clear to the edge of the map */ }
       if (vmax > 0 && vmax < 0.7 && Math.min(stopDist, sigDist) > 0.4) vmax = 0.7;       // creep up to the mark
+      if (T.estop > 0) { T.v = Math.max(0, T.v - 1.4 * dt); T.d += T.v * dt; if (T.v === 0) T.estop -= dt; continue; }      // somebody pressed the emergency button: stop, stand for a while, go on
       if (T.v < vmax) T.v = Math.min(vmax, T.v + sp.acc * (1 - 0.55 * T.v / sp.vmax) * dt); else T.v = Math.max(vmax, T.v - sp.brk * dt);
       T.d += T.v * dt;
       if (stopDist <= 0.45 && T.v < 0.75) { T.v = 0; T.state = 'dwell'; T.dwell = stay(T); T.doorSide = platformSide(T); sim.onEvent?.('arrive', T); }
@@ -440,7 +441,7 @@ export async function initSim(APP) {
     for (const m of trainMaterials) m.emissiveIntensity = 0.06 + 0.75 * env.night;
     for (const T of sim.trains) {
       T.model.setNight(env.night);
-      const want = T.man ? (T.man.open ? 1 : 0) : T.state === 'dwell' && T.doorSide && T.dwell > 6 ? 1 : 0, was = T.door || 0;      // doors open on the platform side, shut 6 s before departure
+      const want = T.man ? (T.man.open ? 1 : 0) : T.state === 'dwell' && T.doorSide && T.dwell > 6 && !(T.shut > 0) ? 1 : 0, was = T.door || 0; if (T.shut > 0 && T.state === 'dwell') T.shut -= dtSim;      // doors open on the platform side, shut 6 s before departure
       T.door = was + Math.max(-dtSim * 0.45, Math.min(dtSim * 0.45, want - was)); if (T.door !== was) T.model.setDoors(T.doorSide, T.door);
     }
     const T = APP.follow;
