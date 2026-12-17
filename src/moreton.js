@@ -50,7 +50,7 @@ export function buildMoreton(APP) {
   I.before = (composer, main, dt) => {
     const gap = islandGap(camera.position.x, camera.position.z), want = gap < NEAR && camera.position.y < 60000; if (want && I.state === 'off') load();
     const show = I.on && want; uni.uMorOn.value = show ? 1 : 0; I.show = show; pass.enabled = show; main.clear = !show; main.enabled = !(show && I.under); if (composer.passes[0] !== pass) composer.insertPass(pass, 0); if (!show) return;
-    try { look(); scene.background = I.under ? M.U.uFogCol && under.copy(UNDER).multiplyScalar(0.25 + 0.75 * (1 - env.night)) : null; M.cullUnseen(cam); } catch (e) { fail(e); main.clear = main.enabled = true; }
+    try { look(); pass.clearColor = APP.scene.fog?.color || null; pass.clearAlpha = 1; scene.background = I.under ? M.U.uFogCol && under.copy(UNDER).multiplyScalar(0.25 + 0.75 * (1 - env.night)) : null; M.cullUnseen(cam); } catch (e) { fail(e); main.clear = main.enabled = true; }
   };
   APP.hooks.tick.unshift((_, dt) => { if (!I.show) return; try { step(Math.min(dt, 0.1)); } catch (e) { fail(e); } });
   return I;

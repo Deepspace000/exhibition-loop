@@ -1,7 +1,7 @@
 // Nudgee and Nudgee Beach: Astra's model (nudgee/, made ready by tools/make_nudgee.py). Loaded when the camera comes near; its ground takes the place
 // of the plain map there. The streets round Nudgee station are the game's own. The tide comes in and goes out over the sand flats twice a day.
 import * as THREE from 'three';
-import { region, uni, landAt } from './region.js';
+import { region, uni, landAt, BAY } from './region.js';
 import { inMap } from './world.js';
 import { setMask } from './placemask.js';
 import { leafColour, ball } from './spread.js';
@@ -26,6 +26,8 @@ function fuse(list) {
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); G.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); G.setIndex(new THREE.BufferAttribute(I, 1)); G.computeBoundingSphere(); for (const k in G.attributes) G.attributes[k].onUpload(function () { this.array = new this.array.constructor(0); }); G.index.onUpload(function () { this.array = new Uint32Array(0); }); return G;
 }
 
+// the model's own water, out from the beach, in the colour of the bay beside it (region.js)
+const baySea = m => { const was = m.onBeforeCompile; m.onBeforeCompile = sh => { was?.call(m, sh); Object.assign(sh.uniforms, { uBay: uni.uBay, uBayOn: uni.uBayOn, uRipB: uni.uRipB, uTB: uni.uTB }); sh.vertexShader = 'varying vec2 vBw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBw = (modelMatrix * vec4(position, 1.0)).xz;'); sh.fragmentShader = BAY + 'varying vec2 vBw;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n { vec4 bc = bayAt(vBw); if (bc.a > 0.002) { diffuseColor.rgb = mix(diffuseColor.rgb, bc.rgb * (1.0 + 0.5 * bayRip(vBw, length(vViewPosition)).z), bc.a); roughnessFactor = mix(roughnessFactor, 0.5, bc.a); } }'); }; m.customProgramCacheKey = () => 'estuary bay'; };
 export function buildNudgee(APP) {
   const K = APP.nudgee = { state: 'off', on: false }, { camera, hooks, scene, env } = APP; let nd = null, J = null, ring = null, grid = null, H = null, t = 0; const N = 2048, U = new THREE.Vector4(), pieces = [];
   let since = 0; const rest = async (max = 6) => { if (performance.now() - since < max) return; await new Promise(r => setTimeout(r, 12)); since = performance.now(); };      // the work is done in small parts with pictures in between
@@ -66,7 +68,7 @@ export function buildNudgee(APP) {
       const base = new URL('nudgee/', document.baseURI).href, v = '?v=' + (window.BTEL_V || ''); J = await (await fetch(base + 'place.json' + v)).json(); { const r = await fetch(base + 'ground.bin' + v); if (!r.ok) throw new Error('no ground.bin'); H = new Int16Array(await r.arrayBuffer()); const w = await fetch(base + 'more.bin' + v); if (w.ok) W = new DataView(await w.arrayBuffer()); }
       const { loadNudgee } = await import('../nudgee/Nudgee.js'); nd = await loadNudgee({ base, city: LITE >= 1, position: new THREE.Vector3(J.at[0], 0, J.at[1]) }); nd.root.scale.set(J.scale[0], 1, J.scale[1]); nd.root.updateMatrixWorld(true);
       if (LITE < 1) { const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); nd.low = (await new GLTFLoader().loadAsync(base + 'models/homes-city.glb' + v)).scene; }
-      const done = new Set(); nd.root.traverse(o => { if (o.isMesh) { o.receiveShadow = LITE < 2; if (!done.has(o.material)) { done.add(o.material); if (o.name !== 'Estuary') o.material.color.multiplyScalar(0.74); } } }); await arrange(); await rest(0);      // the colours a little deeper than in the model, to suit the light here
+      const done = new Set(); nd.root.traverse(o => { if (o.isMesh) { o.receiveShadow = LITE < 2; if (!done.has(o.material)) { done.add(o.material); if (o.name !== 'Estuary') o.material.color.multiplyScalar(0.74); else baySea(o.material); } } }); await arrange(); await rest(0);      // the colours a little deeper than in the model, to suit the light here
       // the outline as a grid of its own, to tell quickly whether a spot lies in it
       ring = J.mask.map(p => p[0]); const b = J.box, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.fillStyle = '#fff';
       for (const r of ring) { g.beginPath(); r.forEach((p, i) => g[i ? 'lineTo' : 'moveTo']((p[0] - b[0]) / (b[2] - b[0]) * (N - 8) + 4, (p[1] - b[1]) / (b[3] - b[1]) * (N - 8) + 4)); g.closePath(); g.fill(); }

@@ -69,12 +69,16 @@ export function buildCabKeys(APP) {
   // ---- pressing
   let cur = null, hot = null, down = null;      // cur: { T, c, U, s, back, q }
   const ok = e => cur && (APP.views.now === 'cab' || APP.views.now === 'guard') && APP.views.mode !== 'cine' && !APP.views.peeping && e.target === canvas && !document.body.classList.contains('menu-open');
+  // The train and the eye move one after the other within a frame. The mouse is compared with the last finished picture, where both belong together: kept here as it is drawn
+  const toScreen = new M4(), eyeIn = new V3(); let drawn = null;
+  const old = APP.scene.onBeforeRender; APP.scene.onBeforeRender = function (r, s, cam, t) { old?.call(this, r, s, cam, t); if (cam !== camera || !cur) return; const W = cur.c.matrixWorld; toScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(W); eyeIn.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(m6.copy(W).invert()); drawn = cur.c; };
   const pick = (x, y) => {
-    const R = canvas.getBoundingClientRect(); let b = null, bd = 1e9; cur.c.updateWorldMatrix(true, false); const px = R.height / 2 / Math.tan(camera.fov * Math.PI / 360);
-    for (const h of cur.U.hot) { v.copy(h.p).applyMatrix4(cur.c.matrixWorld); const d = v2.copy(v).sub(camera.position), L = d.length(); if (h.n.dot(v3.copy(d).applyQuaternion(qi.copy(cur.c.getWorldQuaternion(qi)).invert())) > 0) continue; v.project(camera); if (v.z > 1) continue; const e = Math.hypot((v.x + 1) / 2 * R.width + R.left - x, (1 - v.y) / 2 * R.height + R.top - y), r = Math.max(9, h.size * px / L * 1.25); if (e < r && e / r * L < bd) { bd = e / r * L; b = h; } }
+    if (drawn !== cur.c) return null; const R = canvas.getBoundingClientRect(); let b = null, bd = 1e9; const px = R.height / 2 / Math.tan(camera.fov * Math.PI / 360);
+    for (const h of cur.U.hot) { const d = v2.copy(h.p).sub(eyeIn), L = d.length(); if (h.n.dot(d) > 0) continue; v.copy(h.p).applyMatrix4(toScreen); if (v.z > 1) continue; const e = Math.hypot((v.x + 1) / 2 * R.width + R.left - x, (1 - v.y) / 2 * R.height + R.top - y), r = Math.max(9, h.size * px / L * 1.25) * (h === hot ? 1.2 : 1);      // (the one already under the mouse holds on a little)
+      if (e < r && e / r * L < bd) { bd = e / r * L; b = h; } }
     return b;
   };
-  const v3 = new V3(), qi = new THREE.Quaternion();
+  const m6 = new M4();
   const press = h => {
     const C = cur, s = C.s; click(); h.push = 0.16;
     if (h.kind === 'breaker') { const on = s.br[h.name]; if (h.name === 'SPARE') return tell('This one is not connected to anything'); s.br[h.name] = !on; if (BR[h.name] != null) { if (BR[h.name]) s.trip = on ? 0 : 1; } C.lights(); return tell(`${on ? 'On' : 'Off'}: ${h.name.toLowerCase()}`); }

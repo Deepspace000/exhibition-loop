@@ -43,6 +43,8 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 - The Cleveland line: every station from Buranda to Cleveland with its suburbs, the marina at Manly, the old lighthouse at Cleveland Point, the Grand View Hotel and Ormiston House. The map and the roads now also reach the Gold Coast.
 - Trains you can drive yourself, with jobs, marks for each stop, and a cab where every button, switch, handle and dial works. Click a button, or pull a handle up or down. Pulling a handle takes over the train. The door behind the driver is solid, as on the real trains, with a small peephole to see the passengers (E).
 - The bay suburbs north of the Pine River: North Lakes, Griffin, Burpengary East, Beachmere, Godwin Beach and the south of Bribie Island, with the Bribie Island Bridge.
+- Moreton Bay with its measured depths: sand banks, channels and the shipping channel show through the water.
+- The trains, stations and tracks in detail from close by: signs and warnings on the doors, floors, speakers, cameras, sleepers, clips, switch machines and the arms that hold the wires.
 - The Western Freeway below Mount Coot-tha, with the mouth of the Legacy Way tunnel, its sign and camera gantries and the bicycle bridge. Cars on the motorways drive 90 to 110 km/h.
 - The Kangaroo Point cliffs, with climbers and abseilers, a flat path along the river with walkers, cyclists and skaters, and kayaks from Riverlife.
 - North Stradbroke Island, with its beaches, bush and Brown Lake.
@@ -113,6 +115,7 @@ Sounds: recordings from freesound.org (CC0) and, for rain and thunder, Wikimedia
 - Building footprints and heights: Overture Maps Foundation (includes OpenStreetMap and Microsoft ML Buildings data).
 - Rail centrelines used for checking: Transport features, Queensland series, © State of Queensland, CC BY 4.0.
 - Ground heights: Queensland Government laser survey, Brisbane 2019, © State of Queensland, CC BY 4.0. Outside it: Mapzen terrain tiles on AWS Open Data.
+- Depth of Moreton Bay (`data/bay.png`): Queensland Government elevation service, © State of Queensland, CC BY 4.0. Made by `tools/fetch_bay.py` and `tools/make_bay.py`.
 - North Stradbroke Island (`stradbroke/`): modelled by Astra on OpenStreetMap lines (ODbL), with coastline, heights and vegetation maps © State of Queensland (CC BY 4.0), ESA WorldCover (CC BY 4.0) and DEA Intertidal © Geoscience Australia (CC BY 4.0).
 - Moreton Island (`moreton/`): copied from the Moreton Island Simulator by `tools/make_moreton.py`. Imagery: Sentinel-2 cloudless by EOX (Copernicus data 2016). Aerial photos and elevation: © State of Queensland (Department of Natural Resources and Mines, Manufacturing and Regional and Rural Development). Map data © OpenStreetMap contributors.
 - Roof colours: read from Queensland Government aerial photos (State Remotely Sensed Image Library), © State of Queensland, CC BY-NC (free for non-commercial use). Only one colour per building is kept; the photos themselves are not part of the game. If the game is ever sold, remove `data/roofs.json` (the game then picks roof colours itself, as before) or get permission.

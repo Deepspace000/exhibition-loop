@@ -81,10 +81,10 @@ export function buildOverhead(scene, S) {
   const foul = (x, y0, y1, z, foot) => { const i0 = Math.floor(x / 5), j0 = Math.floor(z / 5); for (let i = i0 - 2; i <= i0 + 2; i++) for (let j = j0 - 2; j <= j0 + 2; j++) for (const q of G.get(i * 100003 + j) || []) { const d = Math.hypot(q[0] - x, q[1] - z); if (typeof q[2] === 'number' ? d < 2.2 && y1 > q[2] + 0.2 && y0 < q[2] + 4.9 : foot && d < q[2].w && (q[2].y === undefined || Math.abs(q[2].y - y0) < 4)) return true; } return false; };
   const across = (x1, y, z1, x2, z2) => { const n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 1.2); for (let i = 0; i <= n; i++) if (foul(x1 + (x2 - x1) * i / n, y - 0.2, y + 0.2, z1 + (z2 - z1) * i / n)) return true; return false; };
   S.rails.forEach((r, ri) => {
-    if (!r.elec || r.kind === 'tunnel') return; const pts = r.pts; let d = 0, next = SPAN * 0.5;
+    if (!r.elec || r.kind === 'tunnel') return; const pts = r.pts; let d = 0, next = SPAN * 0.5; const high = e => { const w = (e / SPAN + 0.5) % 1; return WIRE + 0.35 + 0.95 * (2 * w - 1) ** 2; }; r.cat = new Float32Array(pts.length);      // the upper wire hangs from the masts and is lowest half way between them
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1], seg = a.distanceTo(b);
-      const ya = WIRE + 0.35 + 0.95 * Math.abs(Math.cos(Math.PI * d / SPAN)), yb = WIRE + 0.35 + 0.95 * Math.abs(Math.cos(Math.PI * (d + seg) / SPAN));
+      const ya = high(d), yb = high(d + seg); r.cat[i] = ya; r.cat[i + 1] = yb;
       lines.push(a.x, a.y + WIRE, a.z, b.x, b.y + WIRE, b.z, a.x, a.y + ya, a.z, b.x, b.y + yb, b.z);
       if (i % 3 === 0) lines.push(a.x, a.y + WIRE, a.z, a.x, a.y + ya, a.z);       // droppers
       d += seg;
@@ -111,12 +111,12 @@ export function buildOverhead(scene, S) {
   const steel = new THREE.MeshStandardMaterial({ color: 0x8b9095, metalness: 0.75, roughness: 0.45 });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
   const mm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.26, 1, 0.26), steel, masts.length);
-  masts.forEach((p, i) => { M.compose(P.set(p[0], p[1] - 0.6 + p[3] / 2, p[2]), Q.identity(), Sc.set(1, p[3] + 0.6, 1)); mm.setMatrixAt(i, M); });
+  masts.forEach((p, i) => { const g = hAt(p[0], p[2]) - 0.3, b = p[1] - g < 4.5 ? Math.min(p[1] - 0.6, g) : p[1] - 0.6, t = p[1] + p[3]; M.compose(P.set(p[0], (b + t) / 2, p[2]), Q.identity(), Sc.set(1, t - b, 1)); mm.setMatrixAt(i, M); });
   const all = beams.map(b => [...b, 0.3]).concat(arms.map(a => [...a, 0.1]));
   const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steel, all.length);
   all.forEach((b, i) => { dir.set(b[3] - b[0], b[4] - b[1], b[5] - b[2]); const L = dir.length(); Q.setFromUnitVectors(up, dir.normalize()); M.compose(P.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2), Q, Sc.set(b[6], L, b[6])); bm.setMatrixAt(i, M); });
   mm.castShadow = bm.castShadow = true; scene.add(mm, bm);
-  return { masts: masts.length, portals: beams.length };
+  return { masts: masts.length, portals: beams.length, list: { masts, beams, arms } };
 }
 
 // ---------------------------------------------------------------- platforms: tactile edge line, name boards, lamps

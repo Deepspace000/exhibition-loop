@@ -13,7 +13,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { Sky } from 'three/addons/objects/Sky.js';
+import { Sky } from 'three/addons/objects/Sky.js'; import { nearSkins } from './doorskin.js';
 import { buildWorld, hAt, grounds, buildingUniforms, packDeck } from './world.js';
 import { buildTrack } from './track.js';
 import { level, describe, MOMENTS, NAMES as DAYNAMES } from './crowds.js';
@@ -72,7 +72,7 @@ controls.zoomToCursor = true; controls.screenSpacePanning = false;
 // ---------------------------------------------------------------- sky and light
 const nightSky = { value: 0 };      // deep blue after dark, a little lighter at the horizon
 const skyPatch = s => { s.material.uniforms.uNightSky = nightSky; s.material.uniforms.uBlue = { value: 0 }; s.material.fragmentShader = 'uniform float uNightSky, uBlue;\n' + s.material.fragmentShader.replace(/const float sunAngularDiameterCos = [0-9.]+;/, 'const float sunAngularDiameterCos = 0.99989;').replace('gl_FragColor = vec4( retColor, 1.0 );', '{ vec3 d = normalize(vWorldPosition - cameraPosition); float h = max(d.y, 0.0), q = max(dot(d, vSunDirection), 0.0); vec3 blue = mix(vec3(0.46, 1.0, 1.9), vec3(0.085, 0.37, 1.42), smoothstep(0.0, 0.2, h)); blue = mix(blue, vec3(0.03, 0.15, 0.85), smoothstep(0.16, 0.85, h)); blue += vec3(1.0, 0.95, 0.85) * (0.3 * pow(q, 12.0) + 1.6 * pow(q, 180.0)); retColor = mix(retColor, max(blue, retColor * step(6.0, retColor.r)), uBlue); }      // the deep clear blue of a fine Brisbane day\nretColor = mix(retColor, mix(vec3(0.030, 0.055, 0.16), vec3(0.006, 0.013, 0.055), smoothstep(0.0, 0.5, normalize(vWorldPosition - cameraPosition).y)), uNightSky); gl_FragColor = vec4( retColor, 1.0 );'); return s; };
-const sky = new Sky(); sky.scale.setScalar(45000); sky.frustumCulled = false; sky.onBeforeRender = (r, s, c) => { sky.matrixWorld.elements[12] = c.matrixWorld.elements[12]; sky.matrixWorld.elements[14] = c.matrixWorld.elements[14]; }; scene.add(sky);      // the sky goes along with the view: the model is now longer than the sky is wide
+const sky = new Sky(); sky.scale.setScalar(45000); sky.frustumCulled = false; sky.onBeforeRender = (r, s, c) => { sky.matrixWorld.elements[12] = c.matrixWorld.elements[12]; sky.matrixWorld.elements[14] = c.matrixWorld.elements[14]; sky.matrixWorld.elements[13] = Math.max(0, c.matrixWorld.elements[13] - 10000); }; scene.add(sky);      // the sky goes along with the view: the model is now longer than the sky is wide
 skyPatch(sky); const skyEnv = new Sky(); skyEnv.scale.setScalar(1000);
 skyEnv.material.fragmentShader = skyEnv.material.fragmentShader.replace('L0 += ( vSunE * 19000.0 * Fex ) * sundisk;', '');
  skyPatch(skyEnv); const envScene = new THREE.Scene(); envScene.add(skyEnv);
@@ -318,6 +318,7 @@ async function boot() {
     const st = APP.stations, meshes = [scene.getObjectByName('platforms')]; for (const q of st?.P || []) if (q.esc && q.pl.bend) { const b = q.pl.bend, E = q.esc; q.pl.flat = (E.O[0] + E.U[0] * 6.5 - b.cx) * b.ax + (E.O[1] + E.U[1] * 6.5 - b.cz) * b.az; }
     st?.root.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); const shift = warpPlatforms(world.S, meshes.filter(Boolean)); st?.shiftClocks?.(shift); APP.life.people.shift(shift); APP.life.people.ground(scene.getObjectByName('platforms')); APP.life.people.clearOut((x, z) => APP.escalators?.blocked?.(x, z) || APP.central?.blocked(x, z) || APP.mall?.blocked(x, z));
   } catch (e) { console.error('platform slopes not applied', e); }
+  try { const m = await import('./railbits.js'); m.buildRailbits(APP, APP.ohle); } catch (e) { console.error('trackside detail not loaded', e); }
   try { const m = await import('./graffiti.js'); APP.graffiti = m.buildGraffiti(APP); } catch (e) { console.error('graffiti not painted', e); }
   try { const m = await import('./staff.js'); const st = APP.staff = m.buildStaff(APP); hooks.tick.push(st.update); } catch (e) { console.error('staff not loaded', e); }
   try { const m = await import('./ride.js'), h = await import('./hire.js'), p = await import('./places.js'); m.buildRide(APP); const P = p.buildPlaces(APP); h.buildHire(APP, P.pops.map(q => [q[1], q[2]])); (await import('./ducks.js')).buildDucks(APP); } catch (e) { console.error('Go to a place not loaded', e); }
@@ -389,7 +390,7 @@ async function boot() {
     streetLamps.mat.color.setScalar(6 * env.night); lampLight.lampOn.value = env.night > 0.15 ? 5 * env.night : 0;
     if (shadeT-- <= 0) { renderer.shadowMap.needsUpdate = true; shadeT = pick(1, 2); trim(); } pace(dt);      // shadows are redrawn every second frame (every third on a tablet)
     cullTrains(); cull.begin(camera, renderer.shadowMap.needsUpdate ? sun : null); try { scene.matrixWorldAutoUpdate = false; if (cull.busy) cull.move(); else scene.updateMatrixWorld();      // once a frame, not again for the shadows and the reflection
-    APP.moreton?.before(composer, basePass, dt); river.before(camera); composer.render(); river.after(); } finally { cull.end(); }
+    nearSkins(camera); APP.railbits?.update(); APP.moreton?.before(composer, basePass, dt); river.before(camera); composer.render(); river.after(); } finally { cull.end(); }
   };
   // tablets: if the picture is not smooth, draw it a little smaller (never below 0.6 of the chosen quality)
   const trim = () => { for (const T of APP.sim?.trains || []) for (const c of T.model.cars) { const far = c.obj.position.distanceToSquared(camera.position) > TRIM * TRIM; if (far !== !!c.far) { c.far = far; const k = c.obj.children[0].children; k[3].visible = k[4].visible = !far; } const e = c.obj.position.distanceTo(camera.position); for (const [q, m] of c.small || []) q.layers.mask = e < m ? 2 : 0; } };      // wheels and small parts under far trains

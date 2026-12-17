@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { pick } from './device.js';
 import { rng } from './world.js';
+import { uni, BAY } from './region.js';
 
 const WATER_Y = 0.25;
 function rippleTexture() {        // tiling: R,G = surface slope, B = height
@@ -24,11 +25,12 @@ export function buildRiver(scene, renderer, keep = () => false) {
   const soft = new THREE.WebGLRenderTarget(rt.width, rt.height, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const capCam = new THREE.Camera(), capScene = new THREE.Scene(), capMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: rt.texture } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 v; uniform sampler2D t; void main() { vec3 c = texture2D(t, v).rgb; c = vec3(c.r >= 0.0 ? c.r : 0.0, c.g >= 0.0 ? c.g : 0.0, c.b >= 0.0 ? c.b : 0.0); gl_FragColor = vec4(min(c, vec3(6.0)), 1.0); }' })); capMesh.frustumCulled = false; capScene.add(capMesh);
   const U = { uRefl: { value: soft.texture }, uReflMat: { value: new THREE.Matrix4() }, uRip: { value: rippleTexture() }, uT: { value: 0 }, uChop: { value: 1 }, uReflK: { value: 1 }, uRain: { value: 0 }, uNt: { value: 0 } };
+  uni.uRipB.value = U.uRip.value; uni.uTB = U.uT; Object.assign(U, { uBay: uni.uBay, uBayOn: uni.uBayOn, uRipB: uni.uRipB, uTB: uni.uTB });
   const mat = new THREE.MeshPhysicalMaterial({ color: 0x1f5078, roughness: 0.09, metalness: 0, ior: 1.33, reflectivity: 1, envMapIntensity: 1.1 });
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec4 vRefl; varying vec3 vWp; uniform mat4 uReflMat;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xyz; vRefl = uReflMat * wp4;');
-    sh.fragmentShader = 'varying vec4 vRefl; varying vec3 vWp; uniform sampler2D uRefl, uRip; uniform float uT, uChop, uReflK, uRain, uNt; vec3 wRip;\n' + sh.fragmentShader
+    sh.fragmentShader = BAY + 'float bayK; varying vec4 vRefl; varying vec3 vWp; uniform sampler2D uRefl, uRip; uniform float uT, uChop, uReflK, uRain, uNt; vec3 wRip;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         { vec2 p = vWp.xz; float dv = length(vViewPosition), far = smoothstep(150.0, 2600.0, dv), f2 = smoothstep(500.0, 2600.0, dv), f3 = smoothstep(900.0, 5200.0, dv);
           vec3 a = texture2D(uRip, p * 0.021 + uT * vec2(0.011, 0.004)).rgb - 0.5, b = texture2D(uRip, p * 0.0063 - uT * vec2(0.003, 0.0055)).rgb - 0.5, c = texture2D(uRip, p * 0.083 + uT * vec2(-0.021, 0.016)).rgb - 0.5;
@@ -37,7 +39,7 @@ export function buildRiver(scene, renderer, keep = () => false) {
           wRip = (a * (1.0 - 0.94 * f2) + b * 1.3 * (1.0 - 0.8 * f3) + e * 0.45 * f2 + c * 0.55 * (1.0 - far) + d * (0.25 + 1.6 * uRain) * (1.0 - far)) * uChop;
           diffuseColor.rgb *= 0.86 + 0.5 * wRip.z;                                   // darker troughs, lighter crests
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.25, 0.31), 0.35 + 0.3 * b.z); if (vWp.y > 2.0) diffuseColor.rgb = vec3(0.035, 0.075, 0.06);      // ponds and lakes are dark green
-            // lighter and darker patches of blue
+          vec4 bc = bayAt(p); bayK = bc.a; if (bayK > 0.002) diffuseColor.rgb = mix(diffuseColor.rgb, bc.rgb * (1.0 + 0.7 * wRip.z * (1.0 - 0.85 * smoothstep(800.0, 5000.0, dv))), bayK);      // out in the bay: by its depth
         }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize((viewMatrix * vec4(normalize(vec3(wRip.x * 0.55, 1.0, wRip.y * 0.55)), 0.0)).xyz);`)
@@ -50,7 +52,7 @@ export function buildRiver(scene, renderer, keep = () => false) {
             vec3 s = min(texture2D(uRefl, clamp(ruv + o, 0.004, 0.996), 1.9).rgb, vec3(5.0)); w *= 1.0 + 1.2 * max(max(s.r, s.g), s.b); rc += s * w; ws += w;
           }
           rc /= ws;
-          float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), fres = (0.3 + 0.7 * pow(1.0 - ndv, 2.2)) * uReflK;
+          float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), fres = (0.3 + 0.7 * pow(1.0 - ndv, 2.2)) * uReflK * (1.0 - 0.8 * bayK * smoothstep(60.0, 900.0, dist));
           vec3 glint = reflectedLight.directSpecular; rc *= 1.0 + 1.6 * uNt;
           rc = mix(rc, vec3(dot(rc, vec3(0.3, 0.55, 0.15))) * vec3(0.92, 1.0, 1.02), 0.3 * (1.0 - uNt)); outgoingLight = mix(outgoingLight - glint, rc * (0.86 + 0.5 * wRip.z) * vec3(0.8, 0.9, 1.06), clamp(fres, 0.0, 1.0) * 0.86) + min(glint, vec3(6.0)) * (1.0 - 0.97 * uNt);
         }

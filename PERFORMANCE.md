@@ -272,3 +272,4 @@ Wait at least 45 seconds after the start before measuring speed, because nearby 
 - The Moreton Island model in `moreton/` and the model in `port/` are copies from elsewhere. Do not edit them; changes to the island go into `tools/make_moreton.py`, which makes the copy.
 - Text in the game and on the page is plain and literal.
 - Raw downloaded map data stays out of the repository (see `.gitignore`).
+- Small things are made only near the camera: `src/railbits.js` builds the trackside in squares of 100 m, 2.5 ms a frame, and drops them behind it. `src/doorskin.js` and the `station bits` of `src/stationbits.js` follow the same idea. Hidden objects that stay in the scene still cost time in every picture, so take them out.

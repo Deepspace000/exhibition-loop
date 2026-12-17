@@ -1,4 +1,5 @@
 // Station detail: textured canopies, platform surfaces, furniture, signs, adverts, live departure monitors, Roma Street concourse and escalators.
+import { layFloors, platformBits, bitsMeshes } from './stationbits.js';
 import { centralPlan, SITES } from './central.js';
 import { buildLineStations, LOOK } from './linestations.js';
 import * as THREE from 'three';
@@ -160,19 +161,6 @@ export function buildStations(APP) {
     for (let i = 0; i < 24; i++) { const x = rr() * 512, y = rr() * 512, r = 4 + rr() * 16, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(95,60,35,.18)'); gr.addColorStop(1, 'rgba(95,60,35,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
     return [ctex(c, true, true), ctex(nc, false, true)];
   })();
-  const ptex = (() => {            // platform surface: concrete pavers, joints, stains, gum, oil
-    const S2 = 1024, [c, g] = cv(S2, S2); g.fillStyle = '#8f8b84'; g.fillRect(0, 0, S2, S2); const PV = 128;
-    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const v = 150 + ((rr() * 26) | 0) - 8; g.fillStyle = `rgb(${v + 4},${v},${v - 8})`; g.fillRect(i * PV, j * PV, PV, PV); }
-    for (let i = 0; i < 14000; i++) { const v = rr() < 0.5 ? 255 : 0; g.fillStyle = `rgba(${v},${v},${v},${0.03 + rr() * 0.05})`; g.fillRect(rr() * S2, rr() * S2, 1 + rr() * 2, 1 + rr() * 2); }
-    g.fillStyle = 'rgba(40,40,40,.55)'; for (let i = 0; i <= 8; i++) { g.fillRect(i * PV - 1, 0, 3, S2); g.fillRect(0, i * PV - 1, S2, 3); }
-    g.fillStyle = 'rgba(255,255,255,.12)'; for (let i = 0; i < 8; i++) { g.fillRect(i * PV + 2, 0, 1, S2); g.fillRect(0, i * PV + 2, S2, 1); }
-    for (let i = 0; i < 30; i++) { const x = 30 + rr() * 960, y = 30 + rr() * 960, r = 20 + rr() * 70, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(30,30,28,${0.1 + rr() * 0.12})`); gr.addColorStop(1, 'rgba(30,30,28,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
-    for (let i = 0; i < 7; i++) { const x = 40 + rr() * 940, y = 40 + rr() * 940, r = 8 + rr() * 14, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(20,16,10,.5)'); gr.addColorStop(1, 'rgba(20,16,10,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
-    for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(${rr() < 0.5 ? '70,66,62' : '205,200,190'},.55)`; g.beginPath(); g.arc(rr() * S2, rr() * S2, 1.5 + rr() * 2.5, 0, 6.3); g.fill(); }
-    g.fillStyle = 'rgba(70,68,66,.55)'; g.fillRect(PV * 5 + 6, PV * 2 + 6, PV * 1 - 12, PV * 2 - 12); for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(${rr() < 0.5 ? 255 : 0},${rr() < 0.5 ? 255 : 0},0,.05)`; g.fillRect(PV * 5 + 6 + rr() * (PV - 12), PV * 2 + 6 + rr() * (PV * 2 - 12), 2, 2); }
-    g.fillStyle = '#948f87'; g.fillRect(PV * 0 + 20, PV * 0 + 20, 88, 88);       // a clean patch for the side walls
-    return ctex(c, true, true);
-  })();
   const ttex = (() => {          // coping with white line, then yellow tactile domes: v 0..0.33 coping, 0.33..1 tactile; u = 0.9 m
     const [c, g] = cv(256, 256); g.fillStyle = '#aeada6'; g.fillRect(0, 171, 256, 85);
     for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${rr() < 0.5 ? 255 : 30},${rr() < 0.5 ? 255 : 30},${rr() < 0.5 ? 255 : 30},.07)`; g.fillRect(rr() * 256, 171 + rr() * 85, 2, 2); }
@@ -183,7 +171,7 @@ export function buildStations(APP) {
   })();
   const roofMat = [0xa8403a, 0xdadddf].map(col => new THREE.MeshStandardMaterial({ map: rtex, normalMap: rnorm, normalScale: new THREE.Vector2(0.6, 0.6), color: col, roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide })); roofMat.forEach(m => lampLit(m, 0.16));
   const furnMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15 }); lampLit(furnMat, 0.3);
-  const tactMat = new THREE.MeshStandardMaterial({ map: ttex, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); lampLit(tactMat, 0.3); ttex.anisotropy = 16; ptex.anisotropy = 16;
+  const tactMat = new THREE.MeshStandardMaterial({ map: ttex, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); lampLit(tactMat, 0.3); ttex.anisotropy = 16;
 
   // ---- sign atlas, painted once; cells are cached by key
   const AW = 2048, AH = 16384, fine = pick(1, 0.6, 0.4), [ac, ag] = cv(Math.round(AW * fine), Math.round(AH * fine)); ag.scale(ac.width / AW, ac.height / AH); ag.fillStyle = '#ffffff'; ag.fillRect(0, 0, AW, AH);
@@ -273,17 +261,7 @@ export function buildStations(APP) {
     text(g, 'See the screens for the next trains.', w / 2, h - 12, 12, '#222', 'Arial', 'normal', 'center', w - 20); }); };
   for (const n in CODE) ttOf(CODE[n], n); for (const n in CODE) lineMap(n);      // side by side on the sheet, so no room is wasted
   // ---------------------------------------------------------------- platform surface: paver texture, coping, white line and tactile strip along track edges only
-  const pm = scene.getObjectByName('platforms');
-  if (pm) {
-    const g = pm.geometry, pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color, uv = new Float32Array(pos.count * 2);
-    if (!g.userData.col0) { g.userData.col0 = new Float32Array(pos.count * 3); for (let i = 0; i < pos.count; i++) g.userData.col0.set([col.getX(i), col.getY(i), col.getZ(i)], i * 3); }
-    const c0 = g.userData.col0;
-    for (let i = 0; i < pos.count; i++) {
-      if (nor.getY(i) > 0.5) { uv[i * 2] = pos.getX(i) / 4; uv[i * 2 + 1] = pos.getZ(i) / 4; col.setXYZ(i, 1.25, 1.25, 1.25); }
-      else { uv[i * 2] = 0.0625; uv[i * 2 + 1] = 0.9375; col.setXYZ(i, c0[i * 3] * 1.5, c0[i * 3 + 1] * 1.5, c0[i * 3 + 2] * 1.5); }
-    }
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); col.data.needsUpdate = true; pm.material.map = ptex; lampLit(pm.material, 0.3); pm.material.needsUpdate = true;
-  }
+  layFloors(scene, S, stationOf, lampLit);
   const tact = new Acc();
   for (const q of P) for (const r of q.runs) {
     if (r.L < 6) continue; const y = q.top + 0.014;
@@ -508,6 +486,7 @@ export function buildStations(APP) {
       if (!rh) { lc(FA, f, 0, 0, 0, 3.6, 0.05, C.steel); lb(FA, f, 0, 0.05, 0, 0.24, 0.1, 0.24, C.grey); lpan(st.sign, f, 0, 1.6, 0.07, 1, 0, 0.6, 0.18, UVc.yline); lpan(st.sign, f, 0, 1.6, -0.07, -1, 0, 0.6, 0.18, UVc.yline); } else lb(FA, f, 0, yc + 0.14, 0, 0.05, 0.2, 0.05, C.steel);
       lb(FA, f, 0.25, yc, 0, 0.4, 0.14, 0.14, hex(0xd9dcde)); lb(FA, f, 0.46, yc, 0, 0.06, 0.1, 0.1, C.dark); lb(FA, f, -0.28, yc, 0, 0.3, 0.2, 0.2, hex(0xcfd2d4)); lb(FA, f, -0.28, yc, 0, 0.06, 0.12, 0.12, C.dark);
     });
+    platformBits({ q, r, n, w, st, top, fr, rf, onSite, put, lb, lpan, lc, Wd, Acc, hAt, noRoom, island, dLim, C, platAt, nearRail });
   }
   // ---------------------------------------------------------------- live departure monitors
   const MW = 384, MH = 216, svc = APP.service, monList = [];
@@ -544,7 +523,7 @@ export function buildStations(APP) {
   const sigMat = new THREE.MeshStandardMaterial({ map: atex, emissiveMap: atex, emissive: 0xffffff, emissiveIntensity: 0.1, roughness: 0.55, vertexColors: true });
   for (const s of stations.values()) {
     for (const [A, mat, nm] of [[s.furn, furnMat, 'furniture'], [s.sign, sigMat, 'signs']]) if (A.i.length) { const m = new THREE.Mesh(A.geo(), mat); m.castShadow = nm === 'furniture'; m.receiveShadow = true; m.name = nm === 'furniture' ? 'station-solid furniture' : 'signs'; s.group.add(m); }
-    s.pos = new THREE.Vector3(s.cx, hAt(s.cx, s.cz) + 5, s.cz);
+    bitsMeshes(s, furnMat, lampLit); s.pos = new THREE.Vector3(s.cx, hAt(s.cx, s.cz) + 5, s.cz);
   }
   const glowMat = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });
   if (lamps.length) {
@@ -569,7 +548,7 @@ export function buildStations(APP) {
   upd.push(() => {
     const n = env.night, cp = camera.position; lampLight.value = Math.max(n, APP.tunnelDark || 0);
     glowMat.color.setRGB(0.5 + 2.4 * n, 0.52 + 2.5 * n, 0.5 + 2.1 * n); sigMat.emissiveIntensity = 0.1 + 0.5 * n;
-    for (const s of stations.values()) s.group.visible = cp.distanceTo(s.pos) < 700;
+    for (const s of stations.values()) { const d = cp.distanceTo(s.pos); s.group.visible = d < 700; if (s.fine) s.fine.visible = d < 300; }
   });
   counts.stations = stations.size; counts.monitors = monList.length; counts.lamps = lamps.length; counts.clocks = clocks.length;
   { let tri = 0, calls = 0; root.traverse(o => { if (o.isMesh) { calls++; tri += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); counts.tris = Math.round(tri); counts.draws = calls; }

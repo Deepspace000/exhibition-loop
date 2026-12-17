@@ -1,5 +1,5 @@
 {
- "version": "0.42.0",
+ "version": "0.43.0",
  "shell": 1,
  "files": {
   "bardon/Bardon.js": {
@@ -317,6 +317,10 @@
   "data/airfield.json": {
    "size": 1388228,
    "sha256": "bde8894924435eae840dfa3b60a8666ef9c4a1c60e5475a91901d42cbe7afc95"
+  },
+  "data/bay.png": {
+   "size": 1403445,
+   "sha256": "5783ae510239c3e7e1f93d04d49e359422ee521b7d33af481dc4c988480bd80a"
   },
   "data/boats.bin": {
    "size": 533992,
@@ -2395,8 +2399,8 @@
    "sha256": "d2562029edfa34d44583f1e9e60a4bc22d4d8627bf73256c7b786954a6c89bea"
   },
   "index.html": {
-   "size": 13435,
-   "sha256": "8609b8a686681d0a784877cd58e699859c05f242ad9773b7466f8732fe56c21a"
+   "size": 13639,
+   "sha256": "e075614a7ca247ee9bbd5f9c340c938698ee68415710064ad7de3df8a4484457"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -2787,8 +2791,8 @@
    "sha256": "4cf89600fbb35dd80eff2954c12bbcd5229a65aac7ad4263f3cab186ce438347"
   },
   "moreton/assets/height.png": {
-   "size": 6150898,
-   "sha256": "820b4475097e708e043e287294ecf6d4f4d223578d476b67784158e55c8f7619"
+   "size": 6657408,
+   "sha256": "950bafb727a076e2247333fa47b2c9c180be073d0529eca55fbb796470a5ee0d"
   },
   "moreton/assets/mask.png": {
    "size": 1788689,
@@ -2815,8 +2819,8 @@
    "sha256": "9c9db90141e302d79bcf88903e369514a519e0903becb2d5e76c61d72e77a9c9"
   },
   "moreton/src/common.js": {
-   "size": 60488,
-   "sha256": "93e0e17c8fc2211d205ecf5ee796226a502056d1022ce16bbe039708a84ad241"
+   "size": 60626,
+   "sha256": "8f058141cf2227f25d3a8c27a7f9d2c0eefe293b4eaac4480c928fb415536d3a"
   },
   "moreton/src/creatures.js": {
    "size": 51495,
@@ -4179,8 +4183,8 @@
    "sha256": "dc2ba478addb3fe5030ec22bf3bcfb865c4b1cb83fa95ba3e456987cecfbff8e"
   },
   "src/cabkeys.js": {
-   "size": 24137,
-   "sha256": "08324b54cf1fa9916a256d6086bcec9c0be075fad71e2d3bee4ab499120b0117"
+   "size": 24706,
+   "sha256": "a41043f7ef09fa59ce9f48d94cf262218bcd3a6818cd5e86232e550ecd0b7cd9"
   },
   "src/cabroom.js": {
    "size": 25751,
@@ -4262,6 +4266,10 @@
    "size": 19495,
    "sha256": "013439f35f087598d146cb70a01b10e4a6cb325a9a4e7ac29fb18948ee279526"
   },
+  "src/doorskin.js": {
+   "size": 10880,
+   "sha256": "2bce9c53f97484d66cd0e015d229653b221be78d11fa49aa7c42778ba2d8d49c"
+  },
   "src/drive.js": {
    "size": 17846,
    "sha256": "53ad35298771bec3ea4f859f85b99cbbfbeaecaa0a8acff8fb6ae0472dc33b64"
@@ -4283,8 +4291,8 @@
    "sha256": "a6758d0610ed3bcecba40da865e0ef5a795fab90c9a8b283e17c8b0cabf2ba98"
   },
   "src/extras.js": {
-   "size": 19832,
-   "sha256": "a640c1f937d1084c706f4f83552bc77b04c58f73585fa1175a23b7a830fe218c"
+   "size": 20103,
+   "sha256": "dc5445a30cfb889b7ca3102bfabaf98e86939b90eaacea71b21f4964c26c02fb"
   },
   "src/farground.js": {
    "size": 9346,
@@ -4351,8 +4359,8 @@
    "sha256": "e5762e591dd70ac46ad9d8d27610811e20c652770b86bb7a7b65e427616ba1d5"
   },
   "src/interior.js": {
-   "size": 48481,
-   "sha256": "c8dd10624d792756553b6149c12fb71f8bec0f9467affdb0aebe801c4f195591"
+   "size": 57571,
+   "sha256": "c097603f09cf4edbf4de1f9965f6fa0c90548b86c247545219a4180be7a90714"
   },
   "src/ipswich.js": {
    "size": 43263,
@@ -4407,16 +4415,16 @@
    "sha256": "c812a6e87207b01781d6f261eb2762e707489e1390a8dad05cc1c7e58e381fad"
   },
   "src/main.js": {
-   "size": 50942,
-   "sha256": "d21307c55d3c74371cac4e3ffe4b8454c26360c6b8b32a49e0e620296e95f2cc"
+   "size": 51254,
+   "sha256": "9136a9d1858c934b6fb1b06abe311e816156326d5555270dd8de59bf258f2091"
   },
   "src/mall.js": {
    "size": 18498,
    "sha256": "2d7cc3dca091b9254e967a8fe8f9bb758b3f473a3a4cce66ba4b0b6bd3a66166"
   },
   "src/moreton.js": {
-   "size": 8506,
-   "sha256": "d91942d40042e696ea0348a01ed95ee1ec93cab7f4410930d8a7c077b68bf4d6"
+   "size": 8575,
+   "sha256": "a755ac128f5c713181fd7eacc5a9e4d7a8a47d4e8b682d16a177a3f77228480f"
   },
   "src/moretonride.js": {
    "size": 9780,
@@ -4443,8 +4451,8 @@
    "sha256": "9108e7d0ba1cd988b9ac17dbae1ccbbd7aacaee6a74558ae88fbabbbfa934759"
   },
   "src/nudgee.js": {
-   "size": 14765,
-   "sha256": "b742be8d89a905d8c8a5cf5693f9c42f60bdc32f923e03c3551e051da8eb751a"
+   "size": 15668,
+   "sha256": "35a22679253a33e0edf9ea82fc4d1a91f5710f82ad3e757ecf96f534b52cb27a"
   },
   "src/overpass.js": {
    "size": 6453,
@@ -4514,6 +4522,10 @@
    "size": 7863,
    "sha256": "e8d0fb399e119d56c6793349e7611a1119bf218eb30e852703120a5620411bdd"
   },
+  "src/railbits.js": {
+   "size": 17222,
+   "sha256": "248daf56919cc038c85805c6bb968345bc4166e14065e626350a53a6e970acc7"
+  },
   "src/railclear.js": {
    "size": 4834,
    "sha256": "490b7f2b0cbb71ae332674e630e5f9d4b7387b7d39948829d48eb64e10791331"
@@ -4531,8 +4543,8 @@
    "sha256": "946aa61ef5f7e1bb17dbdcbba6b9ea09b797b3b081e5bbe93f5b66386c2e8095"
   },
   "src/region.js": {
-   "size": 18989,
-   "sha256": "859e205732c7974f20ef1c14bdc5290b9876d3bf8887eca0cf386df13053279b"
+   "size": 22096,
+   "sha256": "71a11706aea587c41a8877a10d65b073dfc4963dad6cfb684fd0e275c43b7373"
   },
   "src/regionroads.js": {
    "size": 20098,
@@ -4547,8 +4559,8 @@
    "sha256": "9fbe7b8d102cd48d737c095d59f7cd2b593fed71c3294b51caa4c4127d1d9f0d"
   },
   "src/river.js": {
-   "size": 14976,
-   "sha256": "8424068459ad4a92d3547c6aae4fb25908bcde38f5943eb7a1472807229b41b9"
+   "size": 15401,
+   "sha256": "365adb1690c6e70b8536d2708760df3e61c443b647b786431c3ec6aca662f676"
   },
   "src/riverboats.js": {
    "size": 3403,
@@ -4577,6 +4589,10 @@
   "src/roadtunnels.js": {
    "size": 13039,
    "sha256": "ed41bfc87ed968490d4e2edac0b77f345ca359dab10a19989010b88ff0add193"
+  },
+  "src/saloonart.js": {
+   "size": 12092,
+   "sha256": "ef18dc04b67745f3a07f6f8db45bfef1252dfbe9dba869767eaee91b12a663e4"
   },
   "src/seaside.js": {
    "size": 41435,
@@ -4618,9 +4634,13 @@
    "size": 4949,
    "sha256": "d0e53a8542206f1cb283c89e85d0125895c81d28e25da437438d82765251142b"
   },
+  "src/stationbits.js": {
+   "size": 19813,
+   "sha256": "b17298825036e7582cd9d5d1fedc1df178d1899e9494bce94e155b106e852ce3"
+  },
   "src/stations.js": {
-   "size": 79791,
-   "sha256": "2c822f1f369f8a3e2601c40d8144db6a877a06bf80519172e60bee37d59a3291"
+   "size": 77086,
+   "sha256": "43bf90a20e88ddb9899badd4bc0b71e1384acf74be937eca02c6187d620ceac9"
   },
   "src/stepaside.js": {
    "size": 7680,
@@ -4679,8 +4699,8 @@
    "sha256": "a805eed0988fc66695489a312f7e2352edbfd71f391baf159f1db25999e47cc4"
   },
   "src/trains.js": {
-   "size": 48133,
-   "sha256": "eab7715ba41ca0dfe99b5f69c32d49ab74e48195e1ca8ef118977401a64566d3"
+   "size": 48238,
+   "sha256": "6c4461f369de9535d6c2e5a0f18800c5500b5023c172bc037b77597d0a720a09"
   },
   "src/trainspace.js": {
    "size": 5118,

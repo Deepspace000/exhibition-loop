@@ -195,9 +195,9 @@ vec3 screenOf(vec3 c){      // the Neutral curve of the island game, then this g
   vec3 v = (sqrt(a * a + 4.0 * q * (0.000090537 + y * 0.238081)) - a) / (2.0 * q) - 0.0033;
   return max(mat3(1.76474, -0.14703, -0.03634, -0.67578, 1.16025, -0.16244, -0.08896, -0.01322, 1.19877) * v, 0.0) * 0.6 / uTone;
 }`;
-const SINK = d => ' { vec2 eq = uWorld.zw * 0.5 - abs(wp.xz); wp.y -= ' + d + ' * (1.0 - smoothstep(0.82, 1.0, smoothstep(200.0, 3200.0, min(eq.x, eq.y)))); }\n';
+const SINK = d => ' { vec2 eq = uWorld.zw * 0.5 - abs(wp.xz); wp.y -= min(' + d + ', 6.0 + 0.006 * distance(cameraPosition, wp.xyz)) * (1.0 - smoothstep(0.82, 1.0, smoothstep(200.0, 2000.0, min(eq.x, eq.y)))); }\n';
 export function makeMat({ vs, fs, uniforms = {}, edge = 0, ...rest }) {
-  uniforms = { ...uniforms, ...EX }; if (edge) vs = vs.replace(edge === 1 ? 'vW = wp.xyz; gl_Position' : 'vW = wp.xyz;\n        gl_Position', m => SINK(edge === 1 ? '190.0' : '60.0') + m);
+  uniforms = { ...uniforms, ...EX }; if (edge) vs = vs.replace(edge === 1 ? 'vW = wp.xyz; gl_Position' : 'vW = wp.xyz;\n        gl_Position', m => SINK(edge === 1 ? '190.0' : '60.0')      /* (the land nearest to an edge is 2,300 m from it: nothing of it may sink) */  + m);
   { const i = fs.lastIndexOf('void main()'), glow = rest.blending === THREE.AdditiveBlending, pre = rest.blending === THREE.CustomBlending; fs = fs.slice(0, i) + fs.slice(i).replace('void main()', 'void islandMain()') + `\n${TONE}\nvoid main(){ ${edge ? 'if (abs(vW.x) > uWorld.z * 0.5 - 60.0 || abs(vW.z) > uWorld.w * 0.5 - 60.0) discard;' : ''} islandMain(); ${glow ? 'gl_FragColor.rgb *= uExpo * 0.9 / uTone * (1.0 - haze());' : pre ? 'float ka = max(gl_FragColor.a, 0.35); gl_FragColor.rgb = screenOf(gl_FragColor.rgb / ka) * ka; gl_FragColor.rgb = mix(gl_FragColor.rgb, uHazeC * gl_FragColor.a, haze());' : 'gl_FragColor.rgb = mix(screenOf(gl_FragColor.rgb), uHazeC, haze());'} }`; }
   return new THREE.ShaderMaterial({
     uniforms: { ...U, ...uniforms },

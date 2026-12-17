@@ -1,5 +1,5 @@
 // Rolling stock: NGR (700 series) and IMU160 / SMU260, built from code with painted atlases.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { doorSkin } from './doorskin.js';
 import { LITE, pick, settle } from './device.js';
 
 const AW = 4096, AH = 1024, ROW_L = 0, ROW_R = 256, ROW_ROOF = 512, ROW_F = 640, SIDE_H = 256, LOFT_W = 1536, LOFT_H = 384, CAP_X = 2400, CAP_W = 768, CAP_SZ = 384, DOOR_X = 2048, DOOR_W = 256;
@@ -414,7 +414,7 @@ export function makeTrain(type, units) {   // units: [{set: 745}] for NGR, two 3
       const { geo, mat, doors } = carParts(base, role, !ngrT && u.set >= 200), o = new THREE.Group(), inner = new THREE.Group(), ngr = base === 'NGR';
       [[geo.body, mat], [geo.dark, DARK], [geo.grey, GREY], [geo.mid, MID], [geo.steel, STEEL]].forEach(([g, m], i) => { const mesh = new THREE.Mesh(g, m); mesh.castShadow = i < 3; mesh.receiveShadow = i === 0; inner.add(mesh); });
       const flip = ci >= sp.cars.length / 2, leaves = {}; if (flip) inner.rotation.y = Math.PI;       // cab (+z of the model) faces outward
-      for (const sd of [-1, 1]) for (const d of [-1, 1]) { const m = new THREE.Mesh(doors[sd][d], mat); inner.add(m); (leaves[sd] ||= {})[d] = m; }
+      for (const sd of [-1, 1]) for (const d of [-1, 1]) { const m = new THREE.Mesh(doors[sd][d], mat); inner.add(m); (leaves[sd] ||= {})[d] = m; } doorSkin(base, role, sp.len[role], leaves, inner.children[0]);
       o.add(inner);
       const car = { obj: o, len: sp.len[role], role, set: u.set, flip, leaves }, L = sp.len[role], nm = numberMat(String(sp.prefix[u.rev ? sp.cars.length - 1 - ci : ci] * 1000 + u.set), ngr ? '#3a3d42' : '#16181a');
       for (const s of [-1, 1]) { const m = new THREE.Mesh(numGeo, nm); m.position.set(s * (HW + 0.012), ngr ? 1.5 : 1.42, -L / 2 + 1.7); m.rotation.y = s * Math.PI / 2; inner.add(m); }

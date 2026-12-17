@@ -27,9 +27,9 @@ vec3 screenOf(vec3 c){      // the Neutral curve of the island game, then this g
   vec3 v = (sqrt(a * a + 4.0 * q * (0.000090537 + y * 0.238081)) - a) / (2.0 * q) - 0.0033;
   return max(mat3(1.76474, -0.14703, -0.03634, -0.67578, 1.16025, -0.16244, -0.08896, -0.01322, 1.19877) * v, 0.0) * 0.6 / uTone;
 }`;
-const SINK = d => ' { vec2 eq = uWorld.zw * 0.5 - abs(wp.xz); wp.y -= ' + d + ' * (1.0 - smoothstep(0.82, 1.0, smoothstep(200.0, 3200.0, min(eq.x, eq.y)))); }\\n';
+const SINK = d => ' { vec2 eq = uWorld.zw * 0.5 - abs(wp.xz); wp.y -= min(' + d + ', 6.0 + 0.006 * distance(cameraPosition, wp.xyz)) * (1.0 - smoothstep(0.82, 1.0, smoothstep(200.0, 2000.0, min(eq.x, eq.y)))); }\\n';
 export function makeMat({ vs, fs, uniforms = {}, edge = 0, ...rest }) {
-  uniforms = { ...uniforms, ...EX }; if (edge) vs = vs.replace(edge === 1 ? 'vW = wp.xyz; gl_Position' : 'vW = wp.xyz;\\n        gl_Position', m => SINK(edge === 1 ? '190.0' : '60.0') + m);
+  uniforms = { ...uniforms, ...EX }; if (edge) vs = vs.replace(edge === 1 ? 'vW = wp.xyz; gl_Position' : 'vW = wp.xyz;\\n        gl_Position', m => SINK(edge === 1 ? '190.0' : '60.0')      /* (the land nearest to an edge is 2,300 m from it: nothing of it may sink) */  + m);
   { const i = fs.lastIndexOf('void main()'), glow = rest.blending === THREE.AdditiveBlending, pre = rest.blending === THREE.CustomBlending; fs = fs.slice(0, i) + fs.slice(i).replace('void main()', 'void islandMain()') + `\\n${TONE}\\nvoid main(){ ${edge ? 'if (abs(vW.x) > uWorld.z * 0.5 - 60.0 || abs(vW.z) > uWorld.w * 0.5 - 60.0) discard;' : ''} islandMain(); ${glow ? 'gl_FragColor.rgb *= uExpo * 0.9 / uTone * (1.0 - haze());' : pre ? 'float ka = max(gl_FragColor.a, 0.35); gl_FragColor.rgb = screenOf(gl_FragColor.rgb / ka) * ka; gl_FragColor.rgb = mix(gl_FragColor.rgb, uHazeC * gl_FragColor.a, haze());' : 'gl_FragColor.rgb = mix(screenOf(gl_FragColor.rgb), uHazeC, haze());'} }`; }''')
 ed('terrain', "makeMat({\n    uniforms, defines,", "makeMat({\n    edge: 1, uniforms, defines,")
 ed('terrain', 'skirt.frustumCulled = false; scene.add(skirt);', 'skirt.frustumCulled = false;      // (the region map is the sea floor beyond)')
@@ -64,6 +64,18 @@ ed('folk', '  { // people at home in the townships: someone hanging out the wash
 shutil.rmtree(D + 'src', ignore_errors=True)
 for m, t in need.items(): wr(f'{D}src/{m}.js', t)
 for f in ('features.json', 'height.png', 'mask.png', 'albedo.jpg', 'noise.png', 'water.png'): os.makedirs(D + 'assets', exist_ok=True); shutil.copyfile(f'{S}assets/{f}', f'{D}assets/{f}')
+# the island game lets its sea bed drop to 34 m towards the edges of its map. Here the bay goes on, so the surveyed depths are put back (S/raw/qdem.npy, made by its tools/fetch_qld.py)
+def true_depths(f):
+    import json, numpy as np
+    from PIL import Image
+    from scipy import ndimage as ndi
+    F = json.load(open(D + 'assets/features.json', encoding='utf8')); a = np.asarray(Image.open(f).convert('RGB')).copy(); h = (a[..., 0] * 256. + a[..., 1]) / 65535 * F['hrange'] + F['hmin']; H, W = h.shape
+    yy, xx = np.mgrid[0:H, 0:W]; e = np.clip(np.minimum(np.minimum(xx, W - 1 - xx), np.minimum(yy, H - 1 - yy)) / 270., 0, 1); e = e * e * (3 - 2 * e)
+    d = ndi.gaussian_filter(np.clip(-np.load(S + 'raw/qdem.npy'), 0.3, 60), 1.5); survey = -42 * (1 - np.exp(-d / 42)) * 1.12      # (the same curve as in its tools/build_data.py)
+    back = (h + 34 * (1 - e)) / np.maximum(e, .05); back = np.where(back > -34, back, h); k = np.clip((e - .35) / .4, 0, 1)
+    n = np.where((h < 0) & (e < .9999), back * k + survey * (1 - k), h); n = np.where(h < 0, np.minimum(n, -0.05), n); v = np.round((np.clip(n, F['hmin'] + .1, None) - F['hmin']) / F['hrange'] * 65535).astype(int); a[..., 0] = v >> 8; a[..., 1] = v & 255
+    Image.fromarray(a).save(f, optimize=True); print('depths put back, most changed by', round(float(np.abs(n - h).max()), 1), 'm')
+true_depths(D + 'assets/height.png')
 shutil.copytree(S + 'tiles', D + 'tiles', dirs_exist_ok=True)
 v = re.search(r'main\.js\?v=(\d+)', rd(S + 'index.html'))[1]; wr(D + 'FROM.txt', f'Moreton Island Simulator, release {v}, by Mirko (Bickering Goat Studios). Copied by tools/make_moreton.py; change the island there, not here.\n')
 print('release', v, len(need), 'modules:', ' '.join(sorted(need)), round(sum(os.path.getsize(os.path.join(p, f)) for p, _, fs in os.walk(D) for f in fs) / 1e6, 1), 'MB')
