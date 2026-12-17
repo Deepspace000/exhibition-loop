@@ -1,5 +1,5 @@
 {
- "version": "0.48.4",
+ "version": "0.48.5",
  "shell": 1,
  "files": {
   "bardon/Bardon.js": {
@@ -4100,7 +4100,7 @@
   },
   "index.html": {
    "size": 14484,
-   "sha256": "69dea47f50059ce2b13115b057fab664247a6bec6475a06961d441ab9a7c7201"
+   "sha256": "7a244d5b905a325d07c65ace17d807f01a7020c6e528c459db3c380805c833d8"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -4477,6 +4477,10 @@
   "lib/examples/jsm/utils/BufferGeometryUtils.js": {
    "size": 31768,
    "sha256": "c25b7930e570e9ec56173cd3b866ec8d2e10016630db3937efb439daf1cedbf6"
+  },
+  "loading.jpg": {
+   "size": 441945,
+   "sha256": "4944c64d51cfc750749892953e711bf0464ef357d639e79114ed7e5c80f92590"
   },
   "moreton/FROM.txt": {
    "size": 142,
