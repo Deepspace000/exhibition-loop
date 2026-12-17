@@ -247,7 +247,9 @@ select { -webkit-appearance: none; appearance: none; }
 #islebar .ib-body button { background: #1d2530; color: #dfe4ea; border: 1px solid #3a4656; border-radius: 5px; padding: 6px 12px; font-size: 13px; cursor: pointer; } #islebar .ib-body button:hover { border-color: #f2c200; } .touch #islebar .ib-body button { min-height: 40px; }
 #ridebar button { background: rgba(12,16,22,.8); color: #dfe4ea; border: 1px solid #3a4656; border-radius: 5px; padding: 6px 12px; font-size: 13px; cursor: pointer; } .touch #ridebar button { min-height: 40px; }
 body.riding:not(.seated) #views, body.roam #views { display: none; }
-.mn-title { white-space: pre-line; }
+.mn-title, .mn-sub { white-space: pre-line; }
+.mn-sub { margin-top: 6px; font-size: 17px; font-weight: 600; letter-spacing: .06em; color: #ffd24a; }
+.ld-sub { margin-top: 4px; font-size: 14px; font-weight: 600; letter-spacing: .05em; color: #ffd24a; }
 /* settings: the three classes of computer */
 .mn-pcs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0; }
 .mn-pc { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px; text-align: center; background: #1b2026; border: 2px solid #39424c; border-radius: 8px; color: #e8ecef; cursor: pointer; font: inherit; }

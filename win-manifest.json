@@ -1,5 +1,5 @@
 {
- "version": "0.48.2",
+ "version": "0.48.3",
  "shell": 1,
  "files": {
   "bardon/Bardon.js": {
@@ -4099,8 +4099,8 @@
    "sha256": "0522478465c0acf49fa7dbbe99dd01449cab650eb125249454d5b733f017043c"
   },
   "index.html": {
-   "size": 14333,
-   "sha256": "58a3ff2d4d369e9af1fc95aef3dec923cb5fa89b91a8dbbd664c8e41bff985af"
+   "size": 14484,
+   "sha256": "17b227b2e28d661d1c9a8dc11410edeb03dec285e64fd0f4e16c83a946ca1289"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -6503,8 +6503,8 @@
    "sha256": "e3a7beb9db8b0d294a98bee8adcc1b4a9b0a8eb53504f9ce2f1d2a95fcf619ed"
   },
   "src/shell.js": {
-   "size": 30443,
-   "sha256": "2f82a424216e6549d5280873a75cf1131154a985e80c7fec5273ce95a7067572"
+   "size": 30535,
+   "sha256": "b01faeb365931d238f4d3797f21249fdb3f02e3d631030b78ee024b10ee1b20e"
   },
   "src/shoppaint.js": {
    "size": 12337,
@@ -9219,8 +9219,8 @@
    "sha256": "29fb28cea3c164fcb521a56ae321f27c522fb9020204002cb9daaeb841dbec3d"
   },
   "style.css": {
-   "size": 37678,
-   "sha256": "4ba252e2ae380941144cd09535dac303a0ff308a37884f88b303dbfcb9cf28e8"
+   "size": 37895,
+   "sha256": "5ded0d1660a77347a5a5cf621234acd89aee87c0af1a59115b752a0ae6e88989"
   },
   "woods/boondall.png": {
    "size": 6719,

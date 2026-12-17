@@ -186,7 +186,7 @@ export function initShell(APP) {
 
   function mainView() {
     const auto = read(slotKey('auto')), box = h('div', { class: 'mn-box' });
-    box.append(h('div', { class: 'mn-title' }, NAME.replace(' (', '\n(')), h('div', { class: 'mn-by' }, STUDIO));
+    box.append(h('div', { class: 'mn-title' }, NAME.replace(' (', '\n(')), h('div', { class: 'mn-sub' }, 'From Gympie to Coolangatta\nCity to Coast Train Simulator'), h('div', { class: 'mn-by' }, STUDIO));
     const list = h('div', { class: 'mn-list' });
     if (running) list.append(h('button', { class: 'primary', onclick: api.close }, 'Back to the diorama'));
     if (auto) list.append(h('button', { class: running ? '' : 'primary', onclick: () => api.load('auto') }, 'Continue'), h('div', { class: 'mn-note' }, `Last session: saved ${when(auto.savedAt)}, time of day ${hhmm(auto.minutes)}.`));

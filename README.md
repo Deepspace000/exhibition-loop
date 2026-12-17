@@ -105,7 +105,7 @@ A living 3D diorama of Brisbane's inner-city railway: South Bank, South Brisbane
 python tools/serve.py 8079
 ```
 
-then open http://localhost:8079/. For the Windows app: `npm install`, then `npm start`, or `npm run pack` to build `dist/Brisbane Trains-win32-x64/`.
+then open http://localhost:8079/. For the Windows app: `npm install`, then `npm start`, or `npm run pack` to build `dist/Brisbane Trains - From Gympie to Coolangatta - City to Coast Train Simulator-win32-x64/`.
 
 To rebuild the scene from source data: `python tools/build_scene.py` (needs numpy, scipy, Pillow; the Overture buildings file is fetched with the `overturemaps` tool, see `tools/`).
 

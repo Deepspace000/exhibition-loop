@@ -8,4 +8,4 @@ Co-Authored-By: ${3:-Claude Fable 5.2} <noreply@anthropic.com>"; git push -q ori
 npm run -s pack 2>&1 | tail -2
 node tools/check_pack.js
 cd dist      # itch.io has only the Windows version; the browser version was taken down
-~/butler-dl/butler.exe push "Brisbane Trains-win32-x64" bickering-goat/brisbane-trains-the-exhibition-loop:windows --userversion $V 2>&1 | tail -1
+~/butler-dl/butler.exe push "Brisbane Trains - From Gympie to Coolangatta - City to Coast Train Simulator-win32-x64" bickering-goat/brisbane-trains-the-exhibition-loop:windows --userversion $V 2>&1 | tail -1
