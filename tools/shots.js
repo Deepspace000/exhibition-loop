@@ -97,7 +97,7 @@ export async function cover() {
     const gr = g.createLinearGradient(0, h * 0.45, 0, h); gr.addColorStop(0, 'rgba(6,10,20,0)'); gr.addColorStop(1, 'rgba(6,10,20,0.9)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8;
     g.font = '700 58px "Segoe UI", Arial, sans-serif'; g.fillText('Brisbane Trains', w / 2, h - 118);
-    g.font = '600 38px "Segoe UI", Arial, sans-serif'; g.fillStyle = '#ffd24a'; g.fillText('Exhibition Loop', w / 2, h - 70);
+    g.font = '600 38px "Segoe UI", Arial, sans-serif'; g.fillStyle = '#ffd24a'; g.fillText('Brisbane Trains', w / 2, h - 70);
     g.font = '400 12px "Segoe UI", Arial, sans-serif'; g.fillStyle = '#d7dde6'; g.fillText('Bickering Goat Studios', w / 2, h - 30);
   });
 }

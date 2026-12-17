@@ -3,6 +3,7 @@ const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
 const http = require('http'), fs = require('fs'), path = require('path');
 const TEST = !app.isPackaged && process.env.BTEL_TEST ? require(process.env.BTEL_TEST) : null;          // development only: a hidden window driven by a test script
 if (TEST) app.setPath('userData', process.env.BTEL_USERDATA);
+else app.setPath('userData', path.join(app.getPath('appData'), 'Brisbane Trains - Exhibition Loop'));      // saves and downloaded updates stay in the folder of the old name
 const updater = require('./updater');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 
