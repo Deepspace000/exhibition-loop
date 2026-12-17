@@ -1,5 +1,6 @@
 // Train simulation: routes, timetable, driving, 4-aspect signalling with route locking, labels and panel.
 import { besideTrack } from './railclear.js';
+import { busy } from './busy.js';
 import * as THREE from 'three';
 import { makeTrain, trainMaterials } from './trains.js';
 import { rng } from './world.js';
@@ -373,22 +374,25 @@ export async function initSim(APP) {
   // ---- keep to the clock: after a jump to another time or day everything is worked out again, with the trains where they should be
   for (const R of Object.values(sim.routes)) { const n = Math.ceil(R.L / 25), c = new Float64Array(n + 1); for (let i = 1; i <= n; i++) c[i] = c[i - 1] + 25 / (Math.max(4, R.msAt(i * 25 - 12)) * 0.88); R.runTo = d => c[Math.min(n, Math.max(0, Math.round(d / 25)))] + 14; }
   const AHEAD = 2700, clockSec = () => env.minutes * 60; sim.off = 0;
-  sim.sync = () => {
+  function* syncing() {
     const f = APP.follow, fr = f && sim.trains.includes(f) ? f.R : null, ft = f?.trip?.id; APP.follow = null;
     for (const T of sim.trains) { scene.remove(T.model.group); sim.onEvent?.('leave', T, true); } sim.trains.length = 0; for (const R of Object.values(sim.routes)) { R.lastSpawn = -1e9; R.count = R.seq = 0; } own.clear();
-    sim.off = clockSec() - AHEAD - sim.t; sim.day = env.day ?? 3; queueUp(); sim.quiet = true; for (let t = 0; t < AHEAD - 300; t++) step(1); for (let t = 0; t < 300; t += 0.5) step(0.5); sim.quiet = false; for (const T of sim.trains) place(T);
+    sim.off = clockSec() - AHEAD - sim.t; sim.day = env.day ?? 3; queueUp(); sim.quiet = true; const all = AHEAD + 300; for (let t = 0; t < AHEAD - 300; t++) { step(1); yield t / all; } for (let t = 0; t < 300; t += 0.5) { step(0.5); yield (AHEAD - 300 + t * 2) / all; } sim.quiet = false; for (const T of sim.trains) place(T);
     if (f) APP.follow = sim.trains.find(T => ft && T.trip?.id === ft) || sim.trains.filter(T => T.R === fr)[0] || sim.trains[0] || null; sim.onSync?.();
   };
+  sim.sync = () => { for (const _ of syncing()) void _; };
+  // the same behind the loading screen. Only one at a time: a second wish made meanwhile is done straight after it
+  let now_ = null, again = false; sim.syncSoon = () => { if (now_) { again = true; return now_; } return now_ = (async () => { try { do { again = false; const m = Math.floor(env.minutes), t = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); await busy.run(APP, `Putting the trains where they should be at ${t}`, syncing()); } while (again); } finally { now_ = null; } })(); };
   const drift = () => { const d = mod(clockSec() - (sim.t + sim.off), 86400); return d > 43200 ? d - 86400 : d; }; let wait = 0, free = false, was = 0;
   const keepTime = (dtSim, dtReal) => {      // returns extra seconds to run, so the trains never fall behind the clock
     if (!sim.table) return 0; if (env.rate > 60) { free = true; return 0; }
     const d = drift(), off = Math.abs(d) > 45 || free || sim.day !== (env.day ?? 3) && clockSec() > 60 && clockSec() < 86340; if (!off) { wait = 0; return d > 0.5 ? Math.min(d * 0.05, 0.2) : 0; }
     if (sim.day !== (env.day ?? 3) && Math.abs(d) < 45 && (sim.t + sim.off) >= 86400) { sim.off -= 86400; sim.day = env.day ?? 3; queueUp(); return 0; }      // past midnight
-    wait = Math.abs(d - was) > 20 ? 0 : wait + dtReal; was = d; if (wait > 0.3) { wait = 0; free = false; sim.sync(); } return 0;
+    wait = Math.abs(d - was) > 20 ? 0 : wait + dtReal; was = d; if (wait > 0.3) { wait = 0; free = false; sim.syncSoon(); } return 0;
   };
   if (APP.timetable) { sim.table = () => APP.timetable(env.day ?? 3); sim.sync(); } else preRun();
   sim.reset = () => {
-    if (sim.table) { sim.held.clear(); sim.sync(); return; }
+    if (sim.table) { sim.held.clear(); return sim.syncSoon(); }
     APP.follow = null; for (const T of sim.trains) { scene.remove(T.model.group); sim.onEvent?.('leave', T); } sim.trains.length = 0; sim.held.clear(); sim.t = 0;
     for (const R of Object.values(sim.routes)) { R.lastSpawn = -1e9; R.count = R.seq = 0; } rebuildOwn(); preRun();
   };

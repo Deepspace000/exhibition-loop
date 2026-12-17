@@ -445,20 +445,20 @@ export function makeTrain(type, units) {   // units: [{set: 745}] for NGR, two 3
     setDest(text) { for (const c of cabs) c.dest.userData.draw(text); },
     setLights() {
       cabs.forEach((c, i) => {
-        const front = i === 0, back = i === cabs.length - 1;
+        const front = i === 0, back = i === cabs.length - 1, q = train.lit || {}, off = (k, b) => k === 'head' ? q.head === 0 || q.head === false : b ? q.tail === 0 || q.tail === false : q.mark === 0 || q.mark === false;
         for (const l of c.lamps) {
           const k = l.userData.kind;
-          if (front && k === 'head') l.material.color.setRGB(9, 9, 8); else if (front && (k === 'mark' || k === 'low')) l.material.color.setRGB(4, 3.8, 3.4);
+          if ((front || back) && off(k, !front)) l.material.color.setRGB(0.05, 0.05, 0.05); else if (front && k === 'head') l.material.color.setRGB(9, 9, 8).multiplyScalar(q.dim ? 0.35 : 1); else if (front && (k === 'mark' || k === 'low')) l.material.color.setRGB(4, 3.8, 3.4);
           else if (back && (k === 'tail' || k === 'mark' || k === 'low')) l.material.color.setRGB(6, 0.25, 0.15); else l.material.color.setRGB(k === 'tail' ? 0.12 : 0.05, 0.03, 0.03);
         }
-        c.dest.visible = c.crew.visible = front || back;
+        c.crew.visible = front || back; c.dest.visible = (front || back) && !(q.signs === 0 || q.signs === false);
       });
     },
     setDoors(side, a) {          // side: +1 / -1 = the car's local +x / -x side, 0 = none; a: 0 shut .. 1 open
       const e = a * a * (3 - 2 * a), out = Math.min(1, a * 5);
       for (const c of cars) for (const sd of [-1, 1]) { const on = side && sd === (c.flip ? -side : side) ? 1 : 0; for (const d of [-1, 1]) { const m = c.leaves[sd][d]; m.position.z = d * 0.75 * e * on; m.position.x = sd * 0.05 * out * on; m.updateMatrix(); } }
     },
-    setNight(night) { const b = cabs[0].beam; b.visible = night > 0.05 && cars[0].obj.visible; b.material.opacity = 0.55 * night; } };
+    setNight(night) { const b = cabs[0].beam; const q = train.lit; b.visible = night > 0.05 && cars[0].obj.visible && !(q && !q.head); b.material.opacity = (q?.dim ? 0.22 : 0.55) * night; } };
   for (const c of cars) c.obj.traverse(q => { if (q !== c.obj) { q.updateMatrix(); q.matrixAutoUpdate = false; } });      // the parts of a car do not move in it (the doors are updated by hand): nothing to work out every frame
   return train;
 }

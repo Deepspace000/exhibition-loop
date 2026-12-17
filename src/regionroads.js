@@ -2,7 +2,7 @@
 // The data come from OpenStreetMap through tools/make_region_roads.py: data/regionroads.bin. Main roads are always there; streets are made in squares of 2 km around the camera.
 import * as THREE from 'three';
 import { inMap } from './world.js';
-import { surf, fineAt, landAt, region, uni } from './region.js';
+import { surf, fineAt, landAt, region, uni, STRAD } from './region.js';
 
 const TILE = 2000, BIG = 16000, MAIN = 6, B = { name: 0 };      // classes: 0 service … 5 busway, 6 tertiary link … 15 motorway
 const gateway = (r, Q) => r.n === 'Gateway Motorway' && Math.abs(Q[0][0] - 6900) < 1600 && Math.abs(Q[0][1] + 1970) < 1600 && Q[Q.length - 1][2] - Q[0][2] > 900;      // the high bridge over the river: 50 m above the banks in the middle
@@ -14,7 +14,7 @@ function read(buf) {
   for (let i = 0; i < n; i++) { const p = 16 + i * 16, ln = v.getUint8(p + 2), c = v.getUint16(p + 6, true); R[i] = { k: v.getUint8(p), w: v.getUint8(p + 1) / 5, ln: ln & 15, f: v.getUint8(p + 3), n: names[v.getUint16(p + 4, true)], x: v.getInt32(p + 8, true), z: v.getInt32(p + 12, true), a, c }; a += c; }
   return { R, pt, jn, up };
 }
-const pts = r => { const P = []; let x = r.x, z = r.z; for (let i = 0; i < r.c; i++) { x += D.pt[(r.a + i) * 2]; z += D.pt[(r.a + i) * 2 + 1]; P.push([x / 4, z / 4, D.jn[r.a + i], D.up[r.a + i] / 8]); } return P; };
+export const pts = r => { const P = []; let x = r.x, z = r.z; for (let i = 0; i < r.c; i++) { x += D.pt[(r.a + i) * 2]; z += D.pt[(r.a + i) * 2 + 1]; P.push([x / 4, z / 4, D.jn[r.a + i], D.up[r.a + i] / 8]); } return P; };
 // the line of a road with a point at every fold of the ground, in pieces that lie outside the built part: [x, z, metres along, metres to the next crossing, height above the ground]
 function line(r) {
   const P = pts(r), out = []; let s = 0, run = null; const J = [], L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const len = L[P.length - 1]; P.forEach((p, i) => { if (p[2]) J.push(L[i]); });
@@ -73,10 +73,10 @@ function paint(kerb, order) {
       float dd = distance(cameraPosition, position), hw = aT.y * 0.1, cl = aT.x;
       float k = cl > 14.5 ? 0.0017 : cl > 10.5 ? 0.0013 : cl > 8.5 ? 0.0010 : cl > 5.5 ? 0.0008 : 0.0005, ex = max(0.0, min(dd * k, cl > 14.5 ? 120.0 : 80.0) - hw)${kerb ? ' + 0.42' : ''};
       transformed.xz += aQ.xy / 63.0 * ex; transformed.y += 0.06 + dd * 0.0016; vR = vec4(aQ.z / 127.0 * hw, aS, aQ.w / 4.0, hw); vT = aT; vD = dd; vMw = position.xz;`);
-    s.fragmentShader = `uniform float uNight, uMorOn, uPortOn; uniform vec4 uMor, uPort; uniform sampler2D uPortM, uCootM; uniform vec4 uCoot; uniform float uCootOn; varying vec2 vMw; varying vec4 vR; varying vec4 vT; varying float vD;
+    s.fragmentShader = STRAD + `uniform float uNight, uMorOn, uPortOn; uniform vec4 uMor, uPort; uniform sampler2D uPortM, uCootM; uniform vec4 uCoot; uniform float uCootOn; varying vec2 vMw; varying vec4 vR; varying vec4 vT; varying float vD;
       float ln(float x, float at, float w) { float f = max(fwidth(x), 0.02); return 1.0 - smoothstep(w - f * 0.5, w + f, abs(x - at)); }
       float h1(float n) { return fract(sin(n * 91.7) * 4375.5); }\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      if (uPortOn > 0.5) { vec2 pq = (vMw - uPort.xy) * uPort.zw; if (pq.x > 0.0 && pq.y > 0.0 && pq.x < 1.0 && pq.y < 1.0 && texture2D(uPortM, pq).r > 0.5) discard; } if (uCootOn > 0.5) { vec2 cq = (vMw - uCoot.xy) * uCoot.zw; if (cq.x > 0.0 && cq.y > 0.0 && cq.x < 1.0 && cq.y < 1.0 && texture2D(uCootM, cq).r > 0.5) discard; } if (uMorOn > 0.5 && all(lessThan(abs(vMw - uMor.xy), uMor.zw - 1700.0))) discard; vec4 tq = floor(vT + 0.5); float cl = tq.x, fl = tq.w, one = mod(fl, 2.0), dirt = mod(floor(fl / 4.0), 2.0), n = tq.z, hw = vR.w, x = vR.x;
+      if (uStrT_(vMw) > 0.5) discard; if (uPortOn > 0.5) { vec2 pq = (vMw - uPort.xy) * uPort.zw; if (pq.x > 0.0 && pq.y > 0.0 && pq.x < 1.0 && pq.y < 1.0 && texture2D(uPortM, pq).r > 0.5) discard; } if (uCootOn > 0.5) { vec2 cq = (vMw - uCoot.xy) * uCoot.zw; if (cq.x > 0.0 && cq.y > 0.0 && cq.x < 1.0 && cq.y < 1.0 && texture2D(uCootM, cq).r > 0.5) discard; } if (uMorOn > 0.5 && all(lessThan(abs(vMw - uMor.xy), uMor.zw - 1700.0))) discard; vec4 tq = floor(vT + 0.5); float cl = tq.x, fl = tq.w, one = mod(fl, 2.0), dirt = mod(floor(fl / 4.0), 2.0), n = tq.z, hw = vR.w, x = vR.x;
       ${kerb ? `if (dirt > 0.5 || vD > 1800.0) discard; diffuseColor.rgb = vec3(0.50, 0.49, 0.46); diffuseColor.a = 1.0 - smoothstep(1100.0, 1800.0, vD);` : `
       vec3 c = cl > 14.5 ? vec3(0.205, 0.205, 0.2) : cl > 8.5 ? vec3(0.15, 0.152, 0.155) : vec3(0.175, 0.175, 0.172);
       float wear = 0.06 * sin(vR.y * 0.21 + cl) * sin(vR.y * 0.047) + 0.10 * (h1(floor(vR.y * 1.3) + floor(x * 1.7) * 57.0) - 0.5) * (1.0 - smoothstep(60.0, 220.0, vD)) * (1.0 - smoothstep(0.25, 0.9, fwidth(vR.y) + fwidth(x))); c *= 1.0 + wear;

@@ -6,6 +6,8 @@ Written for whoever works on this next, person or model. It says what the proble
 
 **The size of it.** The map has 689 suburbs and localities. About 102 are modelled. Of the 587 left, 169 are larger than 20 km² and mostly bush or farms. A rough guess for the whole map is one million buildings, against 215,000 today.
 
+**Version 0.42.0 (17 December 2026), same window and screen, with eight more bay suburbs, Stradbroke, more cars on the motorways, 532 motorway signs and the new cab:** freeway entrance 109, cliffs 61, Bribie 70, city 65, city street 52, on foot 74, Indooroopilly 81, Ipswich 128, high over the city 68 frames per second. The signs are one shape for each different sign, and only those within 900 m are in the list to draw.
+
 **Version 0.41.0 (17 December 2026): the slow part was not where we had looked.** All earlier speeds were measured in headless Chrome at 1920x1080. In the real Windows app on a 3840x2160 screen the game ran at only about 30 frames per second everywhere, and two thirds of each frame went to one thing: after every picture step three.js copied the multisampled *depth and stencil* layers, which nothing used, and the Direct3D layer of Chrome is very slow at that (25 ms a frame at 4K). `resolveDepthBuffer: false, resolveStencilBuffer: false` on the render targets removes it; the edges look the same. **Always measure in the app window at the size of the real screen.**
 
 | Real app window, 4K, frame rate limit off | 0.40.0 | 0.41.0 |

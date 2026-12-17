@@ -206,7 +206,7 @@ for i, r in enumerate(R):      # road bridges: level with the ground at both end
     for j in ch: R[j]['p'] = dense(R[j]['p'])
     allp = [q for n, j in enumerate(ch) for q in R[j]['p'][(1 if n else 0):]]; d = [0.]
     for a, b in zip(allp, allp[1:]): d.append(d[-1] + math.dist(a, b))
-    L = d[-1]; DH_ = CFG.get('DECKH', {}).get(R[ch[0]].get('n', '')) if L > 900 else None; ya, yb = samp(H0, *allp[0]), samp(H0, *allp[-1]); line = LineString(allp); need = []
+    L = d[-1]; DH_ = CFG.get('DECKH', {}).get(R[ch[0]].get('n', '')) if L > 800 else None; ya, yb = samp(H0, *allp[0]), samp(H0, *allp[-1]); line = LineString(allp); need = []
     for q, _ in RS:
         for p in geoms(line.intersection(q)):
             if p.geom_type == 'Point': need.append((line.project(p), raily(p) + 5.7))
@@ -317,4 +317,12 @@ for e in load('shops'):
     n = t.get('brand') or t['name']; n = n if len(n) <= 26 else n.split(' - ')[0].split(' | ')[0]; q = (n, round(x / 20), round(z / 20))
     if q in seen: continue
     seen.add(q); SH.append([r1(x), r1(z), n[:30], CAT.get(v) or ('office' if t.get('office') else 'shop')])
+if CFG.get('CORNER'):      # a shop that stands in a building the map calls a house, or nothing at all, makes it a shop: corner stores, and the rows of shops in the middle of a suburb
+    tb_ = STRtree([Polygon(b['p']).buffer(0) for b in out['buildings']]); nc_ = 0
+    for x, z, n, k in SH:
+        j = [i for i in tb_.query(Point(x, z).buffer(14)) if tb_.geometries[i].area > 60]; j = min(j, key=lambda i: tb_.geometries[i].distance(Point(x, z)), default=None)
+        if j is None or k == 'office' and tb_.geometries[j].area < 160: continue
+        b = out['buildings'][j]
+        if b.get('c', '') in ('', 'house', 'detached', 'residential', 'yes'): b['c'] = 'hotel' if k == 'hotel' else 'retail'; b['h'] = max(b['h'], 4.8); nc_ += 1
+    print('houses made into shops', nc_)
 out['streets'] = dict(lanes=lanes, turn=turn, bus=bus, power=power, shops=SH, signals=[]); print('shops', len(SH), dict(collections.Counter(q[3] for q in SH)))

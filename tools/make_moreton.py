@@ -39,6 +39,28 @@ ed('features', "const host = document.getElementById('labels'), L = [];", "const
 # all the houses in one go: the blur is worked out for the whole picture each time something is drawn, and once for every house kept the graphics card busy so long that Windows stopped it
 ed('features', "  for (const b of F.buildings) { c.beginPath(); b.p.forEach((p, i) => i ? c.lineTo(X(p[0]), Z(p[1])) : c.moveTo(X(p[0]), Z(p[1]))); c.closePath(); c.fill(); c.stroke(); }",
    "  c.beginPath(); for (const b of F.buildings) { b.p.forEach((p, i) => i ? c.lineTo(X(p[0]), Z(p[1])) : c.moveTo(X(p[0]), Z(p[1]))); c.closePath(); } c.fill(); c.stroke();")
+# more people in the towns and on the beaches
+MORE = r'''  { // more people out walking: on the streets and paths of the towns (most at Tangalooma), at the water in front of them, and here and there along the long beaches
+    const W = rng(2718), size = () => 1.25 + W() * 0.15;
+    for (const [re, n, rad] of [[/^Tangalooma/, 80, 520], [/Bulwer/, 18, 480], [/Kooringal/, 20, 520], [/Cowan/, 12, 400]]) {
+      const c = near(F, re); if (!c) continue; const legs = [];
+      for (const r of F.roads) if (r.n !== 'Beach') for (let k = 1; k < r.p.length; k++) { const a = r.p[k - 1], b = r.p[k], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > 8 && Math.hypot(a[0] - c[0], a[1] - c[1]) < rad) legs.push([a, b, l]); }
+      const all = legs.reduce((s, q) => s + q[2], 0);
+      for (let i = 0; i < n * K && all; i++) {
+        let d = W() * all, q = legs[0]; for (const e of legs) { q = e; if ((d -= e[2]) < 0) break; }
+        const [a, b, l] = q, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, side = (W() < 0.5 ? -1 : 1) * (1.6 + W() * 1.4), ox = -uz * side, oz = ux * side; if (groundH(a[0] + ox, a[1] + oz) < 0.6 || groundH(b[0] + ox, b[1] + oz) < 0.6) continue;
+        const from = W(), pace = 1.0 + W() * 0.5, e = Math.min(1, 90 / l), s = W() * (1 - e), p = [a[0] + ux * l * s + ox, a[1] + uz * l * s + oz, a[0] + ux * l * (s + e) + ox, a[1] + uz * l * (s + e) + oz]; people.push(...p, from, pace, 0, size(), ...shirt());
+        if (W() < 0.35) people.push(p[0] - uz * 0.9, p[1] + ux * 0.9, p[2] - uz * 0.9, p[3] + ux * 0.9, from, pace, 0, size(), ...shirt());      // two together
+      }
+      for (let i = 0, m = 0; i < 200 && m < (n > 50 ? 26 : 6) * K; i++) {      // on the sand in front of the town: along the line where it meets the water
+        const z = c[1] + (W() - 0.5) * rad * 1.7, l = 25 + W() * 45, edge = zz => { let x = c[0]; for (let t = 0; t < 260 && groundH(x, zz) > 0.95; t++) x -= 3; return groundH(x, zz) > 0.95 || groundH(x + 20, zz) < 0.9 ? null : x; }, x0 = edge(z - l), x1 = edge(z + l), xm = edge(z); if (x0 === null || x1 === null || xm === null || Math.abs((x0 + x1) / 2 - xm) > 5) continue;
+        const o = 2 + W() * 9, from = W(), pace = 0.9 + W() * 0.5; m++; people.push(x0 + o, z - l, x1 + o, z + l, from, pace, 0, size(), ...shirt()); if (W() < 0.4) people.push(x0 + o + 1, z - l, x1 + o + 1, z + l, from, pace, 0, size(), ...shirt());
+      }
+    }
+    const B = (F.beach || []).filter(r => r.p.length > 3); for (let i = 0; i < 46 * K && B.length; i++) { const r = B[(W() * B.length) | 0], k = (W() * (r.p.length - 2)) | 0, a = r.p[k]; let j = k + 1; while (j < r.p.length - 1 && Math.hypot(r.p[j][0] - a[0], r.p[j][1] - a[1]) < 60) j++; const b = r.p[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > 260 || l < 20) continue; people.push(a[0] + 5, a[1], b[0] + 5, b[1], W(), 1.0 + W() * 0.4, 0, size(), ...shirt()); }
+  }
+'''
+ed('folk', '  { // people at home in the townships: someone hanging out the washing', MORE + '  { // people at home in the townships: someone hanging out the washing')
 shutil.rmtree(D + 'src', ignore_errors=True)
 for m, t in need.items(): wr(f'{D}src/{m}.js', t)
 for f in ('features.json', 'height.png', 'mask.png', 'albedo.jpg', 'noise.png', 'water.png'): os.makedirs(D + 'assets', exist_ok=True); shutil.copyfile(f'{S}assets/{f}', f'{D}assets/{f}')

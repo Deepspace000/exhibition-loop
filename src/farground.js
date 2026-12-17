@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { W, grounds, hAt, cutSquare, crossRow, paintSteps, railMask, groundMaterial, nightGlow } from './world.js';
 import { slim, pick } from './device.js';
 import { applyCut } from './extras.js';
-import { SQ } from './squares.js';
+import { SQ } from './squares.js'; import { buildCanopy } from './canopy.js'; import { cliffsOf, cliffSquare, cliffNormals, buildCliffs } from './cliffs.js';
 
 const CH = 128;      // a piece of ground is at most this many grid squares wide
 // which grid points lie inside the section's outline
@@ -17,6 +17,7 @@ function insideOf(m) {
 // one piece of ground from grid column i0 to i1 and row j0 to j1, in steps of s grid squares
 function piece(g, S, gi, inside, i0, i1, j0, j1, s) {
   const m = g.meta, H = g.H, C = m.cell, P = [], N = [], UV = [], I = [], at = new Map(), lx = (m.nx - 1) * C, lz = (m.nz - 1) * C, cl = (v, n) => Math.max(0, Math.min(n - 1, v));
+  const cliff = s === 1 && cliffsOf(g), fine = { P, UV, N, I, R: [], at: new Map(), t0: -1 };
   const norm = (i, j) => { const a = (H[j * m.nx + cl(i - s, m.nx)] - H[j * m.nx + cl(i + s, m.nx)]) / (2 * s * C), b = (H[cl(j - s, m.nz) * m.nx + i] - H[cl(j + s, m.nz) * m.nx + i]) / (2 * s * C), l = 127 / Math.hypot(a, b, 1); N.push(Math.round(a * l), Math.round(l), Math.round(b * l), 0); };
   const node = (i, j) => { const k = j * m.nx + i; let v = at.get(k); if (v === undefined) { at.set(k, v = P.length / 3); P.push(m.xmin + i * C, H[k], m.zmin + j * C); UV.push(i / (m.nx - 1), j / (m.nz - 1)); norm(i, j); } return v; };
   for (let j = j0; j < j1; j += s) for (let i = i0; i < i1; i += s) {
@@ -27,9 +28,10 @@ function piece(g, S, gi, inside, i0, i1, j0, j1, s) {
       for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(q.map(v => new THREE.Vector2(v[0], v[1])), [])) { const ar = (q[b][0] - q[a][0]) * (q[c][1] - q[a][1]) - (q[b][1] - q[a][1]) * (q[c][0] - q[a][0]); if (ar > 0) I.push(o + a, o + c, o + b); else I.push(o + a, o + b, o + c); } continue;
     }
     if (s === 1 && S.groundHoles?.has(gi * 1e7 + j * m.nx + i)) continue;      // the mouth of a road tunnel
+    if (cliff && cliff.at.has(j * m.nx + i)) { cliffSquare(cliff, m, H, j * m.nx + i, fine); continue; }
     const a = node(i, j), b = node(ie, j), c = node(i, je), d = node(ie, je); I.push(a, c, b, b, c, d);
   }
-  if (!I.length) return null; const geo = new THREE.BufferGeometry();
+  if (!I.length) return null; const geo = new THREE.BufferGeometry(); if (fine.R.length) { const R = new Uint8Array(P.length / 3 * 2); for (const [i, r, q] of fine.R) { R[i * 2] = r; R[i * 2 + 1] = q; } geo.setAttribute('aRock', new THREE.BufferAttribute(R, 2, true)); cliffNormals(fine); }
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(N), 4, true)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(UV), 2));
   geo.setIndex(new THREE.BufferAttribute(P.length / 3 > 65000 ? new Uint32Array(I) : new Uint16Array(I), 1)); geo.computeBoundingSphere(); geo.computeBoundingBox(); return geo;
 }
@@ -49,23 +51,23 @@ export async function buildFarGround(scene, S, camera, controls, v = '') {
   const dist = q => Math.min(away(q.g.meta, T.x, T.z), away(q.g.meta, C.x, C.z));
   function* make(q) {
     const m = q.g.meta, root = new THREE.Group(); root.name = 'ground ' + q.id; root.matrixAutoUpdate = false;
-    const inside = insideOf(m); yield; const [map, glow] = yield* paintSteps(S, m); yield; const rail = railMask(S, m); yield; const mat = groundMaterial(m, map, glow, rail); applyCut(mat); const ch = Math.max(32, Math.round(CH * 5 / m.cell));
+    const inside = insideOf(m); yield; const [map, glow] = yield* paintSteps(S, m); yield; const rail = railMask(S, m); yield; const mat = groundMaterial(m, map, glow, rail, !!cliffsOf(q.g)); applyCut(mat); const ch = Math.max(32, Math.round(CH * 5 / m.cell));
     for (let j = 0; j < m.nz - 1; j += ch) for (let i = 0; i < m.nx - 1; i += ch) { const geo = piece(q.g, S, q.gi, inside, i, Math.min(i + ch, m.nx - 1), j, Math.min(j + ch, m.nz - 1), 1); if (geo) { slim(geo); root.add(ground(geo, mat)); } yield; }
     return { root, mat, tex: [map, glow, rail], ready: map.userData.ready };
   }
-  const st = { near, sections: L, loaded: 0, builds: 0, removes: 0, worst: 0, slow: [0, '', 0] }; let cur = null, tick = 0;
+  buildCliffs(scene, W.more); buildCanopy(scene, new Set(W.more.map(g => g.id))); const st = { near, sections: L, loaded: 0, builds: 0, removes: 0, worst: 0, slow: [0, '', 0] }; let cur = null, tick = 0;
   const show = (q, r) => { q.real = r; r.glow = [r.mat, 0.55]; nightGlow.push(r.glow); scene.add(r.root); q.far.visible = false; st.loaded++; st.builds++; };
   const drop = q => { const r = q.real; q.real = null; q.on = false; q.far.visible = true; scene.remove(r.root); for (const o of r.root.children) o.geometry.dispose(); for (const t of r.tex) t.dispose(); r.mat.dispose(); nightGlow.splice(nightGlow.indexOf(r.glow), 1); st.loaded--; st.removes++; };
   const next = () => { let b = null, bd = near; for (const q of L) if (!q.on) { const d = dist(q); if (d < bd) { bd = d; b = q; } } if (b) { b.on = true; cur = { q: b, d: bd, it: make(b) }; } return cur; };
   st.update = () => {
     if (!cur && tick++ % 15 === 0) { for (const q of L) if (q.real && dist(q) > keep) { drop(q); break; } next(); }
-    if (!cur || cur.wait) return; const t = performance.now(), max = cur.d < 400 ? 24 : 6;      // a place right under the view: hurry
+    if (!cur || cur.wait) return; const t = performance.now(), max = cur.d < 400 ? globalThis.APP?.rush ? 45 : 24 : 6;      // a place right under the view: hurry
     do { const s0 = performance.now(), r = cur.it.next(), ms = performance.now() - s0; cur.n = (cur.n || 0) + 1; if (ms > st.slow[0]) st.slow = [Math.round(ms), cur.q.id, cur.n]; if (!r.done && r.value?.then) { const c = cur, go = () => { c.wait = false; }; c.wait = true; r.value.then(go, go); break; }      // a picture is still on its way
       if (r.done) { const c = cur, v = r.value; c.wait = true; Promise.resolve(v.ready).then(() => { show(c.q, v); cur = null; }); break; } } while (performance.now() - t < max);
     st.worst = Math.max(st.worst, performance.now() - t);
   };
   st.now = async () => { while (next()) { const c = cur; let r; do { r = c.it.next(); if (!r.done && r.value?.then) await r.value.catch(() => {}); } while (!r.done); cur = null; await r.value.ready; show(c.q, r.value); } };      // behind the loading screen: everything that is near, at once
-  st.busy = () => !!cur && cur.d < 900;
+  st.busy = () => !!cur && cur.d < 900; st.left = r => L.filter(q => !q.real && dist(q) < r).length;
   st.bake = id => { const it = paintSteps(S, L.find(q => q.id === id).g.meta, true); let r; do r = it.next(); while (!r.done); return r.value; };      // for tools/bake_far.py: the two drawings themselves
   return st;
 }

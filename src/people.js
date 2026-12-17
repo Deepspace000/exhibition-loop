@@ -5,7 +5,7 @@ import { LITE, pick } from './device.js';
 import { lampLight } from './figure.js';
 
 const J = { hip: [0.09, 0.92, 0], knee: [0.095, 0.50, 0.005], ankle: [0.095, 0.085, -0.012], sho: [0.170, 1.412, -0.012], elb: [0.243, 1.147, -0.018], neck: 1.50 };
-export const POSE = { stand: 0, walk: 1, sit: 2, read: 3, phone: 4, rail: 5, ground: 6, swim: 7, lie: 8 };
+export const POSE = { stand: 0, walk: 1, sit: 2, read: 3, phone: 4, rail: 5, ground: 6, swim: 7, lie: 8, climb: 10, abseil: 11, cycle: 12, skate: 13 };
 const uFace = { value: new THREE.Texture() };      // the sheet of 20 painted faces, 5 x 4 (tools/make_faces.py)
 const uT = { value: 0 }, v3 = a => `vec3(${a.map(x => x.toFixed(4)).join(', ')})`;
 const HEAD = `
@@ -32,6 +32,14 @@ void setPose() {
     for (int i = 0; i < 2; i++) { float f = ph + float(i) * 3.14159; aUa[i] = 3.14159 - f; aFa[i] = 0.25 + 0.5 * max(0.0, sin(f)); aTh[i] = 0.22 * sin(ph * 2.0 + float(i) * 3.14159); aKn[i] = 0.18; aFt[i] = -0.7; } aNod = -0.35; aTurn = 0.6 * sin(ph);
   } else if (pose == 8.0) {      // lying on a towel
     float k = fract(sd * 9.1) < 0.5 ? 0.0 : 1.0; aTh[0] = 0.75 * k; aKn[0] = 1.35 * k; aSpl = -0.3; aFt[1] = -0.4; aFt[0] = -0.4 * (1.0 - k);
+  } else if (pose == 10.0) {      // on a rock face, reaching up with one hand after the other
+    for (int i = 0; i < 2; i++) { float f = ph + float(i) * 3.14159, s = sin(f); aUa[i] = 2.55 + 0.45 * s; aFa[i] = 0.55 - 0.4 * s; aTh[i] = 1.15 - 0.45 * s; aKn[i] = 1.65 - 0.5 * s; aFt[i] = -0.3; } aNod = -0.4; aSpl = -0.3; aSway = 0.05 * sin(ph);
+  } else if (pose == 11.0) {      // going down a rope, leaning back, feet on the rock
+    aLean = -0.42; for (int i = 0; i < 2; i++) { float s = sin(ph + float(i) * 3.14159); aTh[i] = 1.12 + 0.22 * s; aKn[i] = 0.35 + 0.25 * s; aFt[i] = 0.5; } aUa[0] = 1.9; aFa[0] = 0.7; aUa[1] = 0.1; aFa[1] = 0.8; aNod = 0.3;
+  } else if (pose == 12.0) {      // on a bicycle
+    aDrop = 0.04; aLean = 0.5; aNod = -0.4; for (int i = 0; i < 2; i++) { float f = ph + float(i) * 3.14159; aTh[i] = 1.02 + 0.42 * sin(f); aKn[i] = 1.12 + 0.42 * sin(f + 0.9); aUa[i] = 1.2; aFa[i] = 0.25; aFt[i] = 0.1; } aSpl = -0.06;
+  } else if (pose == 13.0) {      // on a skateboard, side on
+    aDrop = -0.07; aLean = 0.12; for (int i = 0; i < 2; i++) { aTh[i] = 0.42; aKn[i] = 0.78; aFt[i] = 0.36; aUa[i] = 0.25 + 0.1 * id; aFa[i] = 0.35; } aSpl = -0.55; aTurn = 0.9;
   } else {
     float k = fract(sd * 7.31) < 0.5 ? 1.0 : -1.0; aSway = 0.018 * k + id * 0.008; aTurn += id * 0.22; aTh[0] = 0.05 * k; aTh[1] = -0.05 * k; aKn[0] = 0.05; aKn[1] = 0.05; aFt[0] = 0.0; aFt[1] = 0.05 * k; aFt[0] = -0.05 * k + 0.05;
     if (pose == 4.0) { aUa[0] = 0.5; aFa[0] = 1.5; aNod = 0.36; aTurn = -0.12; } else if (pose == 5.0) { aUa[1] = 2.65; aFa[1] = 0.3; } else if (fract(sd * 3.7) < 0.22) { aUa[0] = 0.35; aUa[1] = 0.35; aFa[0] = 0.95; aFa[1] = 0.95; aSpl = -0.2; }

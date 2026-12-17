@@ -1,4 +1,5 @@
 // Greenery: trees by species, shrubs, flower beds, birds, and where people gather in parks.
+import { canopyNear, deepWood } from './canopy.js';
 import { onIsland } from './islands.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -7,6 +8,7 @@ import { more } from './nearby.js';
 import { treeGeo, treeLow, treeMat } from './trees.js';
 import { BEDS } from './terminals.js';
 import { SQ, sqKey, sqBox } from './squares.js';
+import { bridgeDecks } from './roadfix.js';
 import { nearMap, W, grounds, outside, hAt, rng, seedAt, resample, kerbOf, KERB, onCarriageway } from './world.js';
 
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -176,8 +178,9 @@ export function buildGreen(scene, S) {
   const spots = [], flocks = [], FLOWERS = [0xe0312c, 0xf6c21a, 0xd9368b, 0xf4f1e6, 0xf07d1a, 0x7d4fc4, 0xf48fb1, 0xc2185b];
   for (const a of S.areas) {
     if (farP(a.p, 8)) continue; seed(a.p[0][0], a.p[0][1], 2); const A = polyArea(a.p), roma = /Roma Street/.test(a.n || ''), garden = roma || /Botanic|South Bank/.test(a.n || '');
-    if (a.k === 'wood') { scatter(a, Math.min(3000, A / 55), (x, z) => put(x, z, pick(z > tipz ? GARDEN : BUSH))); scatter(a, Math.min(1500, A / 90), (x, z) => put(x, z, 'shrub')); }
-    else if (a.k === 'scrub') { scatter(a, Math.min(2000, A / 60), (x, z) => put(x, z, 'shrub')); scatter(a, Math.min(600, A / 260), (x, z) => put(x, z, pick(BUSH), 0.75)); }
+    const big = canopyNear(a.p[0][0], a.p[0][1]) || A > 150000 && a.p.some(q => canopyNear((q[0] + a.p[0][0]) / 2, (q[1] + a.p[0][1]) / 2)), thin = fn => big ? (x, z) => { const v = r(); if (deepWood(x, z) ? v < 0.1 : true) fn(x, z); } : fn;      // inside a big forest stand only a few real trees: canopy.js
+    if (a.k === 'wood') { scatter(a, Math.min(big ? 9000 : 3000, A / 55), thin((x, z) => put(x, z, pick(z > tipz ? GARDEN : BUSH)))); scatter(a, Math.min(1500, A / 90), thin((x, z) => put(x, z, 'shrub'))); }
+    else if (a.k === 'scrub') { scatter(a, Math.min(big ? 5000 : 2000, A / 60), thin((x, z) => put(x, z, 'shrub'))); scatter(a, Math.min(big ? 2500 : 600, A / 260), thin((x, z) => put(x, z, pick(BUSH), 0.75))); }
     else if (a.k === 'grass') scatter(a, Math.min(300, A / 520), (x, z) => put(x, z, pick(PARK)));
     else if (a.k === 'park') {
       scatter(a, Math.min(4200, A / (roma ? 50 : garden ? (a.p[0][1] > tipz ? 125 : 95) : 150)), (x, z) => put(x, z, pick(garden && !roma ? GARDEN : PARK), garden ? 1.1 : 1));
@@ -224,7 +227,7 @@ export function buildGreen(scene, S) {
     if (rd.layer < 0 || rd.br || rd.w <= 4 || !LEAFY[rd.k] || farP(rd.p, 140)) continue; const st = kerbOf(rd, S), edge = rd.w / 2 + (st ? KERB[st].w : 2.5);
     for (const q of resample(rd.p, 6)) { const k = Math.floor(q[0] / 30) * 100003 + Math.floor(q[1] / 30); let a = rgrid.get(k); if (!a) rgrid.set(k, a = []); a.push([q[0], q[1], edge]); }
   }
-  const PLAIN = /^(kipparing|redcliffe|margate|woodypoint|clontarf)$/, POOR = { broad: 0.3, gum: 0.28, palm: 0.28, lemon: 0.06, fig: 0.04, poin: 0.02, jac: 0.02 };
+  const PLAIN = /^(kipparing|redcliffe|margate|woodypoint|clontarf|bongaree|bellara|woorim|whitepatch|beachmere|godwinbeach)$/, POOR = { broad: 0.3, gum: 0.28, palm: 0.28, lemon: 0.06, fig: 0.04, poin: 0.02, jac: 0.02 };
   const YARD = { broad: 0.28, poin: 0.09, jac: 0.1, palm: 0.18, gum: 0.1, fig: 0.1, wattle: 0.08, flame: 0.04, lemon: 0.03 };
   for (const b of S.buildings) {
     if (b.as || b.h > 10.5 || b.c === 'roof' || b.c === 'industrial' || b.c === 'retail' || b.c === 'commercial' || polyArea(b.p) > 420) continue;
@@ -280,7 +283,8 @@ export function buildGreen(scene, S) {
   const TREEKIND = { broad: ['tuckeroo', 'tuckeroo', 'leopard', 'paperbark', 'sheoak', 'bloodwood', 'tuckeroo'], fig: ['fig'], gum: ['gum', 'gum', 'bloodwood'], poin: ['poin'], jac: ['jac'], wattle: ['wattle'], lemon: ['lemon'], kauri: ['hoop'], bottle: ['bottle'], flame: ['flame'], mbf: ['mbf'], palm: ['palm'] };
   const counts = {}, POR = { shrub: 0.25, gum: 0.5, lemon: 0.5, jac: 0.46, poin: 0.44, wattle: 0.42, fig: 0.34, mbf: 0.32, kauri: 0.36 }, BARKC = { gum: 0xb9b1a0, lemon: 0xe6ddd0, jac: 0x4a4038, wattle: 0x3b322a, kauri: 0x8d8477, bottle: 0x857c6f, flame: 0x5a5248, mbf: 0x6b6258 };
   const pad = { broad: 0.5, fig: 0.9, gum: 0.5, palm: 0.4, poin: 0.5, jac: 0.5, wattle: 0.3, lemon: 0.5, kauri: 0.6, bottle: 0.9, flame: 0.4, mbf: 1.6, shrub: 0.5, flower: 0.2, bed: 0.2 }; counts.offRoad = 0;
-  for (const sp of Object.keys(T)) { const n = T[sp].length; T[sp] = T[sp].filter(q => !onCarriageway(S, q[0], q[1], pad[sp])); counts.offRoad += n - T[sp].length; }      // nothing grows in the road
+  const onBridge = bridgeDecks(S), low = { shrub: 1, flower: 1, bed: 1 };      // nor up through a road bridge
+  for (const sp of Object.keys(T)) { const n = T[sp].length; T[sp] = T[sp].filter(q => !onCarriageway(S, q[0], q[1], pad[sp]) && (low[sp] || !onBridge(q[0], q[1], 1.6))); counts.offRoad += n - T[sp].length; }      // nothing grows in the road
   for (const sp of Object.keys(T)) {
     const list = T[sp]; counts[sp] = list.length; if (!list.length) continue;
     let mat = mats[sp]; if (!mat) { mat = mats[sp] = sp === 'flower' || sp === 'bed' ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }) : leaf(sp !== 'palm', POR[sp] || 0.4, BARKC[sp] || 0x4a3b2e); if (sp === 'palm') mat.side = THREE.DoubleSide; }

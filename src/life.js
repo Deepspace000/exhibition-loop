@@ -141,11 +141,11 @@ export const lifeMats = { head: new THREE.MeshBasicMaterial({ color: 0x000000, t
 
 export const FULL_STREETS = 2755043;      // all streets of the map of version 0.39.1, in metres times their importance: 4600 vehicles belong to so many
 export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
-  const r = rng(77), CLS = { motorway: 22, motorway_link: 14, trunk: 16, trunk_link: 12, primary: 14, primary_link: 11, secondary: 13, secondary_link: 11, tertiary: 12, tertiary_link: 10, residential: 9, unclassified: 9, living_street: 5, busway: 14 };
+  const r = rng(77), CLS = { motorway: 27.8, motorway_link: 17, trunk: 16, trunk_link: 12, primary: 14, primary_link: 11, secondary: 13, secondary_link: 11, tertiary: 12, tertiary_link: 10, residential: 9, unclassified: 9, living_street: 5, busway: 14 };
   const roads = [], joins = new Map(), key = q => Math.round(q[0] * 2) * 100003 + Math.round(q[1] * 2);
   // what traffic needs to know of a street; o: kind, width, one way, loop, tunnel, access road to a level crossing, lanes. D = metres along it at every point
   const street = (o, pts, D) => {
-    const n = pts.length, k = o.k, v = CLS[k] || 8, L = D[n - 1], R = { pts, D, L, v: o.loop ? Math.min(v, 7) : v, w: o.w, k, ow: o.ow || o.loop, loop: o.loop, ln: o.ln, x: [], sg: [], st: [], id: -1, ri: -1, wgt: L * (k === 'residential' || k === 'unclassified' ? 0.22 : k === 'busway' ? 0.35 : k.startsWith('motorway') || k === 'trunk' ? 2.3 : k === 'primary' ? 2.2 : k === 'secondary' ? 1.6 : 1.1) * (o.tn ? 0.25 : 1) };
+    const n = pts.length, k = o.k, v = CLS[k] || 8, L = D[n - 1], R = { pts, D, L, v: o.loop ? Math.min(v, 7) : v, w: o.w, k, ow: o.ow || o.loop, loop: o.loop, ln: o.ln, x: [], sg: [], st: [], id: -1, ri: -1, wgt: L * (k === 'residential' || k === 'unclassified' ? 0.22 : k === 'busway' ? 0.35 : k.startsWith('motorway') ? 5.2 : k === 'trunk' ? 3 : k === 'primary' ? 2.2 : k === 'secondary' ? 1.6 : 1.1) * (o.tn ? 0.25 : 1) };
     R.rank = /^(motorway|trunk|primary)/.test(k) ? 3.2 : k.startsWith('secondary') ? 2.2 : k.startsWith('tertiary') ? 1.5 : 0.35;
     { const m = pts[n >> 1]; if (Math.hypot(m[0] + 50, m[1] - 1350) < 900 && R.rank > 1) R.wgt *= 1.8; }        // busier streets in the city centre
     R.ns = Math.max(2, Math.ceil(L / 3) + 1); R.hs = L / (R.ns - 1); R.e = Math.max(1.2, R.w / 2 - 0.25);
@@ -252,7 +252,7 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
   // sets a waiting vehicle down on some street (of one group), not within 350 m of cam
   function put(v, G, cam) {
     for (let t = 0; t < 12; t++) { const rd = pickFor(v, G); if (!rd) return false; v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : r() < 0.5 ? 1 : -1; v.lane = lane(rd, v.dir); if (cam) { const p = rd.pts[Math.min(rd.pts.length - 1, Math.floor(v.d / 5))]; if (Math.hypot(p[0] - cam.x, p[1] - cam.z) < 350) continue; } if (!clear(v)) continue;
-      v.s = rd.v * v.f * 0.6; v.stopT = 0; v.wait = 0; v.commit = v.due = v.past = null; v.dwell = 0; v.y = undefined; v.i = 0; onRoad[rd.id].push(v); return true; } return false;
+      v.s = rd.v * v.f * (rd.k === 'motorway' ? 0.97 : 0.6); v.stopT = 0; v.wait = 0; v.commit = v.due = v.past = null; v.dwell = 0; v.y = undefined; v.i = 0; onRoad[rd.id].push(v); return true; } return false;
   }
   // ---- the streets of a suburb pack come and go with their share of the cars
   const ids = [];
@@ -287,18 +287,18 @@ export function buildTraffic(scene, S, count = 900, rs = null, cx = null) {
     if (!b && not && isKind(not, id)) b = not; mine = b; if (b) { b.pose = null; if (near && !bring(b, at.x, at.z)) b.far = true; else b.far = false; } return b;
   }
   const stats = { maxStop: 0, respawns: 0 };
-  const respawn = (v) => { stats.respawns++; v.due = v.past = null; v.dwell = 0; for (let t = 0; t < 12; t++) { const rd = pickFor(v); v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : (r() < 0.5 ? 1 : -1); v.lane = lane(rd, v.dir); if (near && t < 8) { const p = rd.pts[Math.min(rd.pts.length - 1, Math.floor(v.d / 5))]; if (Math.hypot(p[0] - near.x, p[1] - near.z) < 350) continue; } if (clear(v)) break; } onRoad[v.rd.id].push(v); v.s = 0; v.stopT = 0; v.commit = null; };      // not right in front of the camera
+  const respawn = (v) => { stats.respawns++; v.due = v.past = null; v.dwell = 0; for (let t = 0; t < 12; t++) { const rd = pickFor(v); v.rd = rd; v.d = r() * rd.L; v.dir = rd.ow ? 1 : (r() < 0.5 ? 1 : -1); v.lane = lane(rd, v.dir); if (near && t < 8) { const p = rd.pts[Math.min(rd.pts.length - 1, Math.floor(v.d / 5))]; if (Math.hypot(p[0] - near.x, p[1] - near.z) < 350) continue; } if (clear(v)) break; } onRoad[v.rd.id].push(v); v.s = v.rd.v * v.f * (v.rd.k === 'motorway' ? 0.97 : 0.4); v.stopT = 0; v.commit = null; };      // not right in front of the camera
   let curDt = 0.1, near = null, foot = null;
   function step(dt) {
     curDt = dt; for (const L of onRoad) L.length = 0; for (const v of veh) onRoad[v.rd.id].push(v);
     for (let i = 0; i < n; i++) { const v = veh[i], g = v.rd.id * 2 + (v.dir > 0 ? 1 : 0); grp[i] = g; keys[i] = g * 1e5 + Math.min(Math.max(v.d, 0), 99999); }
     for (let i = 1; i < n; i++) { const o = ord[i], k = keys[o]; let j = i - 1; while (j >= 0 && keys[ord[j]] > k) { ord[j + 1] = ord[j]; j--; } ord[j + 1] = o; }
     for (let p = 0; p < n; p++) {     // pass 1: decide new speed from positions at the start of the step
-      const i = ord[p], v = veh[i], R = v.rd, s = v.s, v0 = Math.max(0.5, R.v * v.f), a = v.a, b = 3.0, sq = 2 * Math.sqrt(a * b);
+      const i = ord[p], v = veh[i], R = v.rd, s = v.s, v0 = Math.max(0.5, R.k === 'motorway' ? 25 + (v.f - 0.82) * 18 - (v.type === 'truck' ? 1 : 0) : R.v * v.f), a = R.k === 'motorway' ? v.a * 1.5 : v.a, b = 3.0, sq = 2 * Math.sqrt(a * b);
       let lead = null;
       if (v.dir > 0) { for (let q = p + 1, c = 0; q < n && c < 5; q++, c++) { const j = ord[q]; if (grp[j] !== grp[i]) break; if (Math.abs(veh[j].lane - v.lane) < (veh[j].wd + v.wd) * 0.52) { lead = veh[j]; break; } } }
       else { for (let q = p - 1, c = 0; q >= 0 && c < 5; q--, c++) { const j = ord[q]; if (grp[j] !== grp[i]) break; if (Math.abs(veh[j].lane - v.lane) < (veh[j].wd + v.wd) * 0.52) { lead = veh[j]; break; } } }
-      let acc = a * (1 - Math.pow(s / v0, 4)), maxMove = 1e9;
+      let acc = Math.max(-3.2, a * (1 - Math.pow(s / v0, 4))), maxMove = 1e9;
       if (lead) {
         const gap = (lead.d - v.d) * v.dir - (v.len + lead.len) / 2 - (lead.tail || 0);
         if (gap < 80) { const ss = 2.0 + Math.max(0, s * 1.2 + s * (s - lead.s) / sq); acc = Math.min(acc, a * (1 - Math.pow(s / v0, 4) - (ss / Math.max(gap, 0.1)) ** 2)); maxMove = Math.max(0, gap - 0.5); }
@@ -420,6 +420,9 @@ export function buildPeople(scene, S, stationOf, green) {
     for (let tries = 0; here.length < max && tries < 5000; tries++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (!inPoly(pl.p, x, z) || edge(pl.p, x, z) < 1.15 || here.some(q => Math.abs(q[0] - x) < 0.55 && Math.abs(q[2] - z) < 0.55)) continue; here.push([x, pl.y + 1.0, z, 'platform', 0, r() * 6.28]); }
     here.forEach((q, i) => { q[4] = (i + 0.5) / here.length; standing.push(q); });
   }
+  // a footpath of the map can run through a station: there people walk on the platform, not through it
+  const PC = new Map(); for (const pl of S.platforms) { const xs = pl.p.map(q => q[0]), zs = pl.p.map(q => q[1]); for (let i = Math.floor(Math.min(...xs) / 30); i <= Math.floor(Math.max(...xs) / 30); i++) for (let j = Math.floor(Math.min(...zs) / 30); j <= Math.floor(Math.max(...zs) / 30); j++) { const k = i * 100003 + j, l = PC.get(k); if (l) l.push(pl); else PC.set(k, [pl]); } }
+  const platTop = (x, z, g) => { const l = PC.get(Math.floor(x / 30) * 100003 + Math.floor(z / 30)); let b = null; if (l) for (const pl of l) if (inPoly(pl.p, x, z)) { const y = pl.y + 1 + (pl.hf ? pl.hf(x, z) : 0); if (y > g && y - g < 2.4 && (b === null || y > b)) b = y; } return b; };
   const nPlat = standing.length, step = buildStepAside(S);
   if (green) green.spots.forEach((q, i) => standing.push([q[0], hAt(q[0], q[1]) + 0.02, q[1], 'park', (i * 0.618) % 1, i * 2.4]));
   // ---- only people near the camera are drawn (they are a fraction of a pixel further out)
@@ -442,7 +445,7 @@ export function buildPeople(scene, S, stationOf, green) {
       if (w.d > w.p.L || w.d < 0) { w.dir = -w.dir; w.d = Math.min(Math.max(w.d, 0), w.p.L); }
       const D = w.p.D, nD = D.length; let lo = w.i | 0; while (lo < nD - 2 && D[lo + 1] <= w.d) lo++; while (lo > 0 && D[lo] > w.d) lo--; w.i = lo; const hi = lo + 1;
       const a = w.p.pts[lo], b = w.p.pts[hi], f = (w.d - w.p.D[lo]) / Math.max(1e-6, w.p.D[hi] - w.p.D[lo]), tx = b[0] - a[0], tz = b[1] - a[1], L = Math.hypot(tx, tz) || 1;
-      w.x = a[0] + tx * f + tz / L * w.off; w.zz = a[1] + tz * f - tx / L * w.off; const sh = step.aside(w, i, w.x, w.zz, tx / L * w.dir, tz / L * w.dir); if (sh) { w.x += tz / L * sh; w.zz -= tx / L * sh; } if (Math.abs(w.x - cx) > NEAR || Math.abs(w.zz - cz) > NEAR || cam && !seen(w.x, w.y || cam.y - 2, w.zz) && (w.y || 0)) { w.hid = true; continue; } const gy = w.y = hAt(w.x, w.zz);
+      w.x = a[0] + tx * f + tz / L * w.off; w.zz = a[1] + tz * f - tx / L * w.off; const sh = step.aside(w, i, w.x, w.zz, tx / L * w.dir, tz / L * w.dir); if (sh) { w.x += tz / L * sh; w.zz -= tx / L * sh; } if (Math.abs(w.x - cx) > NEAR || Math.abs(w.zz - cz) > NEAR || cam && !seen(w.x, w.y || cam.y - 2, w.zz) && (w.y || 0)) { w.hid = true; continue; } let gy = hAt(w.x, w.zz); { const pt = platTop(w.x, w.zz, gy); if (pt !== null) gy = pt - 0.28; } w.y = gy;
       if (folk.n < MAX) { const L = LOOKS[w.z][i % 300]; folk.add(L, w.x, gy + 0.28, w.zz, Math.atan2(tx * w.dir, tz * w.dir) + (go && sh !== w.to ? Math.sign(w.to - sh) * w.dir * 0.5 : 0), go ? 1 : 0, w.d * w.dir * 4.8 / L.h + i + 6283.19); }
     }
     step.end();
@@ -456,6 +459,8 @@ export function buildPeople(scene, S, stationOf, green) {
     const P = mesh?.geometry.attributes.position, I = mesh?.geometry.index, G = new Map(); if (!P) return; const n = I ? I.count : P.count, at = i => I ? I.getX(i) : i; mesh.updateMatrixWorld(); const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     for (let i = 0; i < n; i += 3) { for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P, at(i + k)).applyMatrix4(mesh.matrixWorld); const [a, b, c] = v, D = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z); if (Math.abs(D) < 1e-4 || Math.max(a.y, b.y, c.y) - Math.min(a.y, b.y, c.y) > 2) continue; const T = [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, D]; for (let x = Math.floor(Math.min(a.x, b.x, c.x) / 6); x <= Math.floor(Math.max(a.x, b.x, c.x) / 6); x++) for (let z = Math.floor(Math.min(a.z, b.z, c.z) / 6); z <= Math.floor(Math.max(a.z, b.z, c.z) / 6); z++) { const k = x * 100003 + z; let l = G.get(k); if (!l) G.set(k, l = []); l.push(T); } }
     for (const p of standing) if (p[3] === 'platform') { let best = null; for (const T of G.get(Math.floor(p[0] / 6) * 100003 + Math.floor(p[2] / 6)) || []) { const u = ((T[5] - T[8]) * (p[0] - T[6]) + (T[6] - T[3]) * (p[2] - T[8])) / T[9], w = ((T[8] - T[2]) * (p[0] - T[6]) + (T[0] - T[6]) * (p[2] - T[8])) / T[9]; if (u < -0.001 || w < -0.001 || u + w > 1.001) continue; const y = u * T[1] + w * T[4] + (1 - u - w) * T[7]; if (Math.abs(y - p[1]) < 1.3 && (best === null || y > best)) best = y; } if (best !== null) p[1] = best; }
+    // the two halves of an island platform can lie at different heights and overlap: there the higher one counts, and nobody stands in the step between them
+    for (const p of standing) if (p[3] === 'platform') { const top = platTop(p[0], p[2], p[1] - 0.1); if (top !== null && top - p[1] > 0.3 && top - p[1] < 1.6) p[1] = top; for (const [a, b] of [[0.32, 0], [-0.32, 0], [0, 0.32], [0, -0.32]]) { const q = platTop(p[0] + a, p[2] + b, p[1] - 0.1); if (q !== null && q - p[1] > 0.3) p[4] = 9; } }
   };
   const shift = f => { for (const p of standing) p[1] += f(p[0], p[1], p[2]); };
   const place = L => { for (const e of L) standing.push([e[0], e[1], e[2], 'city', r() * 0.6, e[3]]); };      // people put somewhere by hand

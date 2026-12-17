@@ -50,9 +50,10 @@ if __name__ == '__main__':
             for new, old in zip((D(a), D(c)), HA[i]):
                 N, O = array.array('f', new), array.array('f', old); at = [k for k in range(len(N)) if abs(N[k] - O[k]) > 0.01]; n = max(n, len(at)); q['dh'] += [base64.b64encode(array.array('I', at).tobytes()).decode(), base64.b64encode(array.array('h', [max(-32768, min(32767, round(N[k] * 100))) for k in at]).tobytes()).decode()]
             print(i, 'ground points changed', n, flush=True); json.dump(q, open(f, 'w', encoding='utf8'), separators=(',', ':'), ensure_ascii=False)
-        if not only:
+        GR = os.environ.get('GROUND', '').split() if only else names      # with a list of squares: GROUND='line line' names the sections whose painted ground is made again
+        if GR:
             os.makedirs(out + '/ground', exist_ok=True)
-            for i in names:
+            for i in GR:
                 for s, n in zip(g.evaluate('i=>APP.ground.bake(i).map(c=>c.toDataURL("image/png").split(",")[1])', i), ('', '-night')): Image.open(io.BytesIO(D(s))).convert('RGB').save(f'{out}/ground/{i}{n}.webp', quality=80, method=4)
             print('ground pictures', round(sum(os.path.getsize(f'{out}/ground/{f}') for f in os.listdir(out + '/ground')) / 1e6, 1), 'MB', round(time.time() - t), 's', flush=True)
         b.close()

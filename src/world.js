@@ -19,9 +19,11 @@ import { prepBay } from './bayside.js';
 import { prepNorth } from './northside.js';
 import { prepIpswich } from './ipswich.js';
 import { prepEast } from './eastside.js';
-import { prepPeninsula } from './peninsula.js'; import { prepIslands } from './islands.js'; import { WIDTHS } from './streetwidths.js'; import { prepHospital } from './hospital.js'; import { prepHarbour } from './harbour.js'; import { prepSeaside, groundSeaside } from './seaside.js'; import { prepCBD } from './cbd.js';
+import { prepPeninsula } from './peninsula.js'; import { prepIslands } from './islands.js'; import { WIDTHS } from './streetwidths.js'; import { prepHospital } from './hospital.js'; import { prepHarbour } from './harbour.js'; import { loadCanopy } from './canopy.js'; import { loadCliffs, rockShader } from './cliffs.js'; import { prepSeaside, groundSeaside } from './seaside.js'; import { prepCBD } from './cbd.js';
 import { prepTerminals } from './terminals.js';
 import { prepChurches } from './churches.js';
+import { prepRoadfix } from './roadfix.js';
+import { prepKpcliffs } from './kpcliffs.js';
 import { prepSouth } from './southbris.js';
 import { buildBuildings, buildingUniforms } from './buildings.js';
 import { squareMaker, SQ, sqKey, sqBox } from './squares.js';
@@ -135,7 +137,7 @@ export function* paintSteps(S, m, raw) {
     for (const b of S.buildings) { if (!(++turn & B4)) yield; if (b.sub && !HOMES.has(b.c) && !off(b.p[0][0], b.p[0][1], 500)) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of b.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } g.beginPath(); g.ellipse(X((x0 + x1) / 2), Z((z0 + z1) / 2), ((x1 - x0) / 2 + 11) * sx, ((z1 - z0) / 2 + 11) * sz, 0, 0, 7); g.fill(); } }
   }
   // house yards: soft green under small buildings so suburbs do not read as bare concrete
-  for (const b of S.buildings) { if (!(++turn & B4)) yield; g.fillStyle = /^(kipparing|redcliffe|margate|woodypoint|clontarf)$/.test(b.sub || '') ? 'rgba(124,126,78,.75)' : 'rgba(88,124,60,.8)'; if (!(b.h < 9 && (b.c === 'house' || b.c === 'detached' || b.c === 'residential' || b.c === '')) || off(b.p[0][0], b.p[0][1], 300)) continue;
+  for (const b of S.buildings) { if (!(++turn & B4)) yield; g.fillStyle = /^(kipparing|redcliffe|margate|woodypoint|clontarf|bongaree|bellara|woorim|whitepatch|beachmere|godwinbeach)$/.test(b.sub || '') ? 'rgba(124,126,78,.75)' : 'rgba(88,124,60,.8)'; if (!(b.h < 9 && (b.c === 'house' || b.c === 'detached' || b.c === 'residential' || b.c === '')) || off(b.p[0][0], b.p[0][1], 300)) continue;
     let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length;
     g.beginPath(); g.arc(X(cx), Z(cz), 21 * sx, 0, 7); g.fill();
   }
@@ -225,7 +227,7 @@ function railGroundTexture() {       // 5 m of railway yard
 }
 let shared = null;
 // close-up look of the ground, for the city and for each section outside it
-export function groundMaterial(m, map, glow, rail) {
+export function groundMaterial(m, map, glow, rail, rocky) {
   const mat = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 }); shared = shared || { uYard: { value: railGroundTexture() }, uDetail: { value: detailTexture() } };
   const uni = { ...shared, uRail: { value: rail }, uSize: { value: new THREE.Vector2(m.xmax - m.xmin, m.zmax - m.zmin) } };
   mat.onBeforeCompile = sh => {        // close-up detail: bladed grass on green ground, slabs and cracks on paved ground
@@ -241,9 +243,9 @@ export function groundMaterial(m, map, glow, rail) {
           diffuseColor.rgb = mix(diffuseColor.rgb, yard, rk); }
         float bank = smoothstep(0.86, 0.72, normalize(vGN).y + (d4.b - 0.5) * 0.1);      // a steep bank is grass and earth, whatever is painted above or below it
         if (bank > 0.001) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.085, 0.125, 0.035) * (0.5 + d1.r), vec3(0.2, 0.16, 0.115) * (0.5 + d3.r), smoothstep(0.35, 0.7, d2.b * 0.5 + d4.b * 0.5 + rk * 0.35)), bank); }`);
-    sh.fragmentShader = 'varying vec3 vGN;\n' + sh.fragmentShader; sh.vertexShader = 'varying vec3 vGN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGN = normal;');
+    sh.fragmentShader = 'varying vec3 vGN;\n' + sh.fragmentShader; sh.vertexShader = 'varying vec3 vGN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGN = normal;'); if (rocky) rockShader(sh);
   };
-  mat.emissiveMap = glow; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0; return mat;
+  if (rocky) mat.defines.ROCKY = 1; mat.emissiveMap = glow; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0; return mat;
 }
 function buildTerrain(scene, S, ground = W) {
   const { meta: m, H } = ground, n = m.nx * m.nz;
@@ -397,7 +399,7 @@ function buildRoads(scene, S) {
   };
   let ri = -1, RCL = null; const onTrack = (...a) => (RCL || (RCL = railClear(S))).onTrack(...a);      // made only when a footpath needs it (a square built again has its paths' cut points already)
   for (const r of S.roads) {
-    ri++; if (PATH.has(r.k) && !r.br && r.layer < 0 && !r.tn) continue;        // subways are not drawn on the ground
+    ri++; if (r.k === 'none' || PATH.has(r.k) && !r.br && r.layer < 0 && !r.tn) continue;        // subways are not drawn on the ground, nor is what another file draws
     const sk0 = sqKey(r.p[r.p.length >> 1][0], r.p[r.p.length >> 1][1]); if (SQ.only && SQ.only !== sk0) continue; const groups = setOf(sk0), SK = groups.SK;
     const grp = PATH.has(r.k) ? groups.path : MARK.has(r.k) ? groups.marked : groups.plain;
     const pts = resample(r.p, 5), n = pts.length, hw = r.w / 2, lift = roadLift(r.k, ri);
@@ -459,7 +461,7 @@ export async function buildWorld(scene) {
     await globalThis.btelPaint?.(); return JSON.parse(await new Blob(parts).text());
   })();
   const roofs = fetch('data/roofs.json' + v).then(r => r.ok ? r.json() : {}).catch(() => ({}));      // one roof colour per building, read from aerial photos (tools/make_roofs.py)
-  const st = await streets, ln = await lines; joinLines(S, st, ln);
+  const cliffs = Promise.all([loadCliffs(), loadCanopy()]), st = await streets, ln = await lines; await cliffs; joinLines(S, st, ln);
   { const R = await roofs, put = (id, at, n) => { const q = R[id]; if (!q) return; let k = 0; for (let i = 0; i < n; i++) { const p = S.buildings[at + i].p[0]; if (p) k = (k + Math.floor(p[0]) + Math.floor(p[1])) % 1000000007; }
       if (q.n !== n || q.k !== (k + 1000000007) % 1000000007) { console.warn('roof colours do not match the map file: run tools/make_roofs.py', id); return; } for (let i = 0; i < n; i++) if (q.c[i] && !S.buildings[at + i].rc) S.buildings[at + i].ra = q.c[i]; };      // a colour mapped by hand wins
     put('scene', 0, S.lines.length ? S.lines[0].at.buildings : S.buildings.length); S.lines.forEach((L, i) => L.slim || put(L.id, L.at.buildings, (S.lines[i + 1] ? S.lines[i + 1].at.buildings : S.buildings.length) - L.at.buildings)); }
@@ -470,7 +472,7 @@ export async function buildWorld(scene) {
   { const T = TERMINALS.map(t => [(t[2] - 153.027) * 98782.386, -(t[1] + 27.455) * 110750]);      // the ferry terminals have their own pontoons and bridges: end the mapped walkways at the bank
     for (const r of S.roads) if (/footway|path|steps|pedestrian/.test(r.k) && r.p.some(q => T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 60))) { const wet = r.p.map(q => hAt(q[0], q[1]) < 0.45 && T.some(t => Math.hypot(q[0] - t[0], q[1] - t[1]) < 75)); if (!wet.includes(true)) continue; let a = 0, b = r.p.length; while (a < b && wet[a]) a++; while (b > a && wet[b - 1]) b--; if (b - a < 2) { r.layer = -1; delete r.br; } else if (!r.br) { if (Array.isArray(r.vy) && r.vy.length === r.p.length) r.vy = r.vy.slice(a, b); if (!r.vy || Array.isArray(r.vy)) r.p = r.p.slice(a, b); } } }
 
-  prepBusway(S); prepMarks(S); prepBay(S); prepNorth(S); prepPeninsula(S); prepHospital(S); prepIpswich(S); prepEast(S); prepHarbour(S); prepTerminals(S); prepChurches(S); prepCBD(S); levelStory(S); prepareCrossings(S); widen(S); prepareStreets(S, st); prepIslands(S); planFronts(S); prepSeaside(S); lowerWater(S); groundSeaside(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
+  prepRoadfix(S); prepKpcliffs(S); prepBusway(S); prepMarks(S); prepBay(S); prepNorth(S); prepPeninsula(S); prepHospital(S); prepIpswich(S); prepEast(S); prepHarbour(S); prepTerminals(S); prepChurches(S); prepCBD(S); levelStory(S); prepareCrossings(S); widen(S); prepareStreets(S, st); prepIslands(S); planFronts(S); prepSeaside(S); lowerWater(S); groundSeaside(S); prepTip(S); prepArts(S); prepSouth(S); planRoadTunnels(S);
   for (const L of S.lines) if (L.dh) { const g = W.more.find(q => q.id === L.id), b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer; for (const [k, i] of [['H', 0], ['H0', 2]]) if (L.dh[i]) { const at = new Uint32Array(b(L.dh[i])), y = new Int16Array(b(L.dh[i + 1])); at.forEach((o, j) => { g[k][o] = y[j] / 100; }); } delete L.dh; }      // where a street or a pond in a pack has changed the ground
   const terrain = buildTerrain(scene, S);      // the ground of the lines outside the city: farground.js
   buildWater(scene, S);

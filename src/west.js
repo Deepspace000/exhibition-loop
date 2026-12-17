@@ -6,6 +6,8 @@ import { landAt } from './region.js';
 const gh = (x, z) => inMap(x, z) ? hAt(x, z) : landAt(x, z);      // the ground, also where the built map ends (the south of West End)
 import { buildingUniforms } from './buildings.js';
 
+const FW = [[-5995, 3700], [-5851, 3200], [-5640, 3030], [-5504, 2946], [-5358, 2855], [-5071, 2701], [-4833, 2580], [-4700, 2535]];      // the Western Freeway: nothing stands on it, nor on the mountain's side of it
+const freeway = (x, z) => { if (x > -4700 || x < -5995) return false; for (let i = 1; i < FW.length; i++) { const a = FW[i - 1], b = FW[i]; if (x >= a[0] && x <= b[0]) return z < a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) + 62; } return false; };
 const BOX = [-5600, -1130, 1070, 4230], NEAR = 2600, FAR = 4000, DETAIL = 260, SMALL = 330, STEP = 30;      // metres
 export const west = { on: false, get loaded() { return !!root; }, near: 0, small: 0, saturday: false };      // saturday: the market in Davies Park, West End, stands on Saturdays only
 export function buildWest(S) { west.on = (S.lines || []).some(l => l.id === 'milton'); }
@@ -33,15 +35,15 @@ async function load(scene) {
     const r = await fetch('data/west.bin?v=' + (window.BTEL_V || '')); if (!r.ok) throw new Error('no data/west.bin'); let b = await r.arrayBuffer(); if (new DataView(b).getUint16(0) === 0x1f8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();      // some servers unpack it on the way
     const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let o = 4 + n;
     const C = new Uint8Array(b, o, H.nv * 4); o += H.nv * 4; const I = new Uint16Array(b, o, H.ni); o += H.ni * 2 + H.ni % 2 * 2; const P = new Int16Array(b, o, H.nv * 3); o += H.nv * 6; const D = new DataView(b, o), G = new THREE.Group(), GS = new THREE.Group(); GS.name = 'west market'; G.add(GS); mat ||= material();
-    const geo = m => { const [v0, nv] = m.v, [i0, ni] = m.i, p = new Float32Array(nv * 3); for (let i = 0; i < nv * 3; i++) p[i] = P[v0 * 3 + i] * m.u; if (m.rel) for (let i = 0; i < nv; i++) p[i * 3 + 1] += gh(p[i * 3] + m.o[0], p[i * 3 + 2] + m.o[2]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(C.slice(v0 * 4, (v0 + nv) * 4), 4, true)); g.setIndex(new THREE.BufferAttribute(I.slice(i0, i0 + ni), 1)); return g; };
+    const geo = m => { const [v0, nv] = m.v, [i0, ni] = m.i, p = new Float32Array(nv * 3); for (let i = 0; i < nv * 3; i++) p[i] = P[v0 * 3 + i] * m.u; if (m.rel) for (let i = 0; i < nv; i++) p[i * 3 + 1] += gh(p[i * 3] + m.o[0], p[i * 3 + 2] + m.o[2]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(C.slice(v0 * 4, (v0 + nv) * 4), 4, true)); let ix = I.slice(i0, i0 + ni); if (!m.q && m.o[0] < -4400) { let w = 0; for (let t = 0; t < ni; t += 3) { let on = false; for (let c = 0; c < 3; c++) if (freeway(p[ix[t + c] * 3] + m.o[0], p[ix[t + c] * 3 + 2] + m.o[2])) on = true; if (!on) { ix[w] = ix[t]; ix[w + 1] = ix[t + 1]; ix[w + 2] = ix[t + 2]; w += 3; } } ix = ix.slice(0, w); } g.setIndex(new THREE.BufferAttribute(ix, 1)); return g; };
     const K = [], F = [], by = new Map(); let t0 = performance.now(); const rest = async () => { if (performance.now() - t0 > 9) { await new Promise(requestAnimationFrame); t0 = performance.now(); } };
     for (const m of H.models) if (m.name.endsWith('~')) by.set(m.name.slice(0, -1), m);
     for (const m of H.models) {
       if (m.name.endsWith('~')) continue; await rest();
       if (!m.q) { const me = new THREE.Mesh(geo(m), mat); me.position.set(...m.o); me.name = 'west'; me.receiveShadow = true; me.castShadow = !m.fine; me.updateMatrix(); if (m.fine) { me.visible = false; F.push({ me, x: m.o[0], z: m.o[2] }); } (m.sat ? GS : G).add(me); continue; }
-      const [a, k] = m.q, far = by.get(m.name), X = new Float32Array(k * 2), A = new Float32Array(k * 16);
-      for (let i = 0; i < k; i++) {
-        if (i % 500 === 0) await rest(); const e = (a + i) * 14, x = D.getUint16(e, true) / 16 + H.at[0], z = D.getUint16(e + 2, true) / 16 + H.at[1], y = D.getInt16(e + 4, true) / 100, w = (D.getInt16(e + 6, true) + 32768) / 65535 * 2 * Math.PI - Math.PI;
+      const [a, k0] = m.q, far = by.get(m.name), X = new Float32Array(k0 * 2), A = new Float32Array(k0 * 16); let k = 0;
+      for (let j = 0; j < k0; j++) { const i = k;
+        if (j % 500 === 0) await rest(); const e = (a + j) * 14, x = D.getUint16(e, true) / 16 + H.at[0], z = D.getUint16(e + 2, true) / 16 + H.at[1], y = D.getInt16(e + 4, true) / 100, w = (D.getInt16(e + 6, true) + 32768) / 65535 * 2 * Math.PI - Math.PI; if (freeway(x, z)) continue; k++;      // no houses on the Western Freeway
         X[i * 2] = x; X[i * 2 + 1] = z; M4.compose(T3.set(x, gh(x, z) + y, z), Q4.setFromAxisAngle(UP, w), S3.set(D.getUint16(e + 8, true) / 4000, D.getUint16(e + 10, true) / 4000, D.getUint16(e + 12, true) / 4000)).toArray(A, i * 16);
       }
       const inst = (g, n, cast) => { const q = new THREE.InstancedMesh(g, mat, n); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.count = 0; q.frustumCulled = false; q.castShadow = cast; q.receiveShadow = true; q.name = 'west ' + m.name; (m.sat ? GS : G).add(q); return q; };

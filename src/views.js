@@ -84,10 +84,12 @@ export function buildViews(APP) {
   const keys = new Set(); addEventListener('keydown', e => { if (document.body.classList.contains('menu-open')) return; keys.add(e.key.toLowerCase()); }); addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
   let st = {}, t = 0, curT = null, shown = null;
   const cabs = {}; let dtV = 0.016;
+  let peep = false;      // looking through the peephole in the door behind the driver
   const V_cab = (T, car, back) => {
+    if (peep) { if (inside) restore(); const s = back ? -1 : 1, S = APP.interiors.saloon(T.model.base, car.role); APP.interiors.ride(T, T.model.cars.indexOf(car)); pos.set(0, 2.62, (S.end - 0.045) * s); car.obj.localToWorld(pos); Q.copy(car.obj.quaternion); if (back) Q.multiply(QY); yaw = Math.max(-0.35, Math.min(0.35, yaw)); pitch = Math.max(-0.35, Math.min(0.3, pitch)); pitch0 = -0.12; return 96; }
     const c = cabs[T.kind] ||= makeCab(T.kind), { eye, mats: cm } = c.userData; cab = c;
     if (inside !== c || c.parent !== car.obj) { restore(); enter(car, c); c.position.set(0, 0, (back ? -1 : 1) * (car.len / 2 - (T.kind === 'NGR' ? 2.1 : 1.75))); c.rotation.y = back ? Math.PI : 0; }
-    for (const m of cm) m.emissiveIntensity = 0.02 + 0.2 * Math.max(env.night, dark); showCab(c, dials(T), dtV); pos.copy(eye); pos.y += 0.004 * Math.sin(t * 9) * Math.min(1, T.v / 10); pos.applyQuaternion(c.quaternion).add(c.position); car.obj.localToWorld(pos); Q.copy(car.obj.quaternion).multiply(c.quaternion).multiply(QY); pitch0 = -0.27; return 62;
+    const dq = dials(T), kb = APP.cabkeys; kb?.frame(c, T, dq, dtV, back); showCab(c, dq, dtV); pos.copy(eye); pos.y += kb?.eye(T) || 0; pos.y += 0.004 * Math.sin(t * 9) * Math.min(1, T.v / 10); pos.applyQuaternion(c.quaternion).add(c.position); car.obj.localToWorld(pos); Q.copy(car.obj.quaternion).multiply(c.quaternion).multiply(QY); pitch0 = -0.27; return 62;
   };
   let pitch0 = 0;
   const F = {
@@ -152,6 +154,11 @@ export function buildViews(APP) {
   const eb = document.createElement('button'); eb.textContent = 'Street or platform [E]'; eb.title = 'On a platform: go to the nearest street. On a street: go to the nearest platform'; bar2.appendChild(eb);
   { const q = document.createElement('button'); q.textContent = 'Stop walking'; q.title = 'Back to the free camera'; q.onclick = () => { q.blur(); set('orbit'); }; bar2.appendChild(q); }
   eb.onclick = () => { eb.blur(); if (V.mode !== 'free') return; const p = W.swap(); st.cut = true; APP.shell?.toast(p === 'street' ? 'You are on the nearest street.' : 'You are on the nearest platform: ' + p.replace(/ station/, '') + '.', 4000); };
+  // the button for the peephole shows when the driver looks back at the door
+  const pbar = document.createElement('div'); pbar.id = 'peepbar'; pbar.hidden = true; const pbtn = document.createElement('button'), lens = document.createElement('div'); lens.id = 'peeplens'; lens.hidden = true; pbar.append(pbtn); document.body.append(lens, pbar);
+  const peepUI = on => { const back = Math.cos(yaw) < -0.2, show = on && V.mode !== 'cine' && (peep || back); if (pbar.hidden === show) pbar.hidden = !show; if (lens.hidden === (on && peep)) lens.hidden = !(on && peep); const tx = (peep ? 'Back to the driver\u2019s seat' : 'Look through the peephole') + (TOUCH ? '' : ' [E]'); if (pbtn.textContent !== tx) pbtn.textContent = tx; };
+  pbtn.onclick = () => { pbtn.blur(); if (V.mode !== 'cab' && V.mode !== 'guard') return; peep = !peep; yaw = peep ? 0 : Math.PI; pitch = peep ? 0 : 0.2; zoom = 1; st.cut = true; }; V.peep = () => pbtn.onclick(); Object.defineProperty(V, 'peeping', { get: () => peep }); V.lookTo = y => { yaw = y; pitch = 0.1; };
+  addEventListener('keydown', e => { if (!pbar.hidden && e.key.toLowerCase() === 'e' && !e.repeat && !document.body.classList.contains('menu-open')) pbtn.onclick(); });
   const stick = V.stick = TOUCH ? buildStick() : null;
   addEventListener('keydown', e => { if (V.mode === 'free' && e.key.toLowerCase() === 'e' && !e.repeat && !document.body.classList.contains('menu-open')) eb.onclick(); });
   function getOff(p, car) { dirv.set(Math.sin(yaw), 0, Math.cos(yaw)).applyQuaternion(car.obj.quaternion); const y0 = Math.atan2(dirv.x, dirv.z), pt = pitch; W.place(p.x, p.y, p.z); set('free', true); yaw = y0; pitch = pt; APP.shell?.toast('You are off the train. Walk anywhere. Walk into any open train door to get back on.', 7000); }
@@ -173,7 +180,7 @@ export function buildViews(APP) {
     if (V.mode === 'orbit') { if (dark) tunnel(null, false, dt); return; }
     const leaving = V.mode === 'cine' || V.mode === 'platform' || V.mode === 'pass' || INSIDE.has(V.mode) || V.mode === 'front' || V.mode === 'lead' ? T.R.L - 40 : T.R.L + T.len * 0.5;
     if (!T.R.loop && D(T) > leaving) { const N = nextRide(T); if (N) { T = APP.follow = N; APP.shell?.toast('That train has left the map. You are now with the train to ' + N.dest.replace(/^\S+ /, '') + '.', 5000); } }
-    t += dt; dtV = dt; if (T !== curT) { curT = T; st = {}; restore(); }
+    t += dt; dtV = dt; if (T !== curT) { curT = T; st = {}; peep = false; restore(); }
     let n = V.mode === 'cine' ? cine(T, dt) : V.force || V.mode;
     if (n !== 'cab' && n !== 'front' && n !== 'guard' && n !== 'seat' && n !== 'walk' && n !== 'wheels' && n !== 'above' && !(n === 'platform' && st.d !== undefined) && inTun(T.R, D(T) - (n === 'chase' ? T.len : 0))) { n = 'front'; }      // outside views ride at the front while the train is underground
     else if (n === 'lead' && inTun(T.R, D(T) + 26)) n = 'front';
@@ -185,7 +192,7 @@ export function buildViews(APP) {
     if (!riding) { camera.position.copy(pos); camera.up.set(0, 1, 0); camera.lookAt(look); Q.copy(camera.quaternion); }
     E.set(pitch + pitch0, yaw, 0); camera.position.copy(pos); camera.quaternion.copy(Q).multiply(new THREE.Quaternion().setFromEuler(E));
     const fw = f * zoom; fov = st.cut ? fw : fov + (fw - fov) * Math.min(1, dt * 3); st.cut = false;
-    const near = n === 'seat' || n === 'walk' ? 0.06 : INSIDE.has(n) ? 0.22 : 0.5; if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
+    peepUI(n === 'cab' || n === 'guard'); const near = peep || n === 'seat' || n === 'walk' ? 0.06 : INSIDE.has(n) ? 0.22 : 0.5; if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
     for (const k in mats) mats[k].emissiveIntensity = INSIDE.has(n) ? 0.05 * env.night : 0;
     at(T.R, D(T) - Math.min(30, T.len / 2), 0, 2, controls.target);
     if (riding || n === 'pass' || n === 'platform') { q.copy(controls.target).sub(camera.position); if (q.length() > 120) controls.target.copy(camera.position).addScaledVector(q.normalize(), 60); }      // keeps the sharp shadow area near the camera
@@ -195,7 +202,7 @@ export function buildViews(APP) {
     if (free && !keep) { const T = from === 'orbit' ? null : APP.follow || curT; if (from !== 'free') { const tx = T ? T.model.cars[1].obj.position : controls.target; const k = W.start(tx.x, tx.z); yaw0 = k.tx !== undefined ? Math.atan2(k.tx, k.tz) : Math.atan2(tx.x - k.x, tx.z - k.z); } }
     if (free && V.cutWas === null) V.cutWas = cut.uCut.value; if (!free && V.cutWas !== null) { cut.uCut.value = V.cutWas; V.cutWas = null; } bar2.hidden = !free; if (free) APP.follow = null;
     if (mode !== 'orbit' && !free && !APP.follow) APP.follow = sim.trains.find(x => x.R.loop) || sim.trains[0] || null;
-    const was = V.mode, yaw1 = yaw; V.mode = mode; yaw = pitch = 0; zoom = 1; st = {}; shown = null; cT = 0; restore(); controls.enabled = mode === 'orbit'; APP.camLock = mode !== 'orbit';
+    const was = V.mode, yaw1 = yaw; V.mode = mode; yaw = pitch = 0; zoom = 1; peep = false; peepUI(false); st = {}; shown = null; cT = 0; restore(); controls.enabled = mode === 'orbit'; APP.camLock = mode !== 'orbit';
     if (free && !keep) { yaw = yaw0; APP.shell?.toast(TOUCH ? 'Push the round stick to walk, to its edge to run. Drag anywhere else to look around. The button below goes between the street and the nearest platform.' : 'Walk with W A S D or the arrow keys. Drag to look around. Shift runs. E goes between the street and the nearest platform.', 8000); }
     if (mode === 'orbit' && was === 'free') { camera.fov = FOV0; camera.near = 2; controls.target.set(W.x, W.y + 1, W.z); camera.position.set(W.x - Math.sin(yaw1) * 60, W.y + 42, W.z - Math.cos(yaw1) * 60); camera.updateProjectionMatrix(); controls.update(); }
     else if (mode === 'orbit' && was !== 'orbit') { camera.fov = FOV0; camera.near = 2; camera.up.set(0, 1, 0); const T = APP.follow || curT; if (T) { at(T.R, T.d - Math.min(40, T.len / 2), 0, 2, controls.target); at(T.R, T.d + 40, 70, 48, camera.position); } camera.updateProjectionMatrix(); controls.update(); }

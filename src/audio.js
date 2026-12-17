@@ -39,6 +39,7 @@ export function buildAudio(APP) {
   for (const n of ['pointerdown', 'keydown', 'touchend']) addEventListener(n, () => { if (A.on) start(); }, { passive: true });
   document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : A.on && ctx.resume(); });
   function volumes() { if (!ctx) return; to(out.gain, A.on ? A.vol.all : 0, 0.15); for (const k of ['trains', 'horns', 'city', 'people', 'weather']) to(bus[k].gain, A.vol[k], 0.1); to(bus.own.gain, A.vol.trains, 0.1); }
+  A.cabOut = () => ctx ? { ctx, out: bus.own } : null;
   A.setVolume = (k, v) => { A.vol[k] = v; volumes(); };
   A.toggle = v => { A.on = v; if (v) start(); volumes(); };
 

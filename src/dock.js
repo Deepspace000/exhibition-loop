@@ -12,6 +12,7 @@ import { cootGap } from './coottha.js';
 import { bardonGap } from './bardon.js';
 import { CHURCHES } from './churchlist.js';
 import { nudgeeGap } from './nudgee.js';
+import { straddieGap, STRADDIE } from './stradbroke.js';
 
 // places on Moreton Island, measured from its middle: name, x, z, how far away to look from, and from which side
 const MORETON = [['Tangalooma Wrecks', -2262, -2174, 420, 250], ['Tangalooma Island Resort', -1744, -540, 700, 250], ['The Desert (sand dunes)', -1556, 1204, 1100, 200], ['Mount Tempest', 1253, -4536, 1300, 200], ['Cape Moreton Lighthouse', 7403, -16768, 420, 60], ['North Point Lighthouse', 6290, -17799, 420, 20], ['Blue Lagoon', 4646, -10508, 900, 90], ['Bulwer Wrecks', -2440, -11947, 380, 250], ['Big Sandhills', 1555, 10824, 1500, 250], ['Champagne Pools', 6601, -17543, 400, 20], ['Mirapool Lagoon', 4753, 16764, 900, 120], ['Blue Hole', 217, 15455, 900, 200], ['Five Hill Lookout', 1687, -15385, 800, 0], ['Moreton Island, the whole island', 0, 0, 30000, 230]];
@@ -26,13 +27,14 @@ export function buildDock(APP) {
   const pic = id => { const m = ISLE.findIndex(k => k[0] === id); if (m >= 0) return `<i class="dk-pic" style="background-image:url(icons/island.webp?v=${window.BTEL_V || ''});background-size:100% ${ISLE.length * 100}%;background-position:0 ${m / (ISLE.length - 1) * 100}%"></i>`; const i = PICS.indexOf(id); return `<i class="dk-pic" style="background-image:url(${src});background-size:${COLS * 100}% ${ROWS * 100}%;background-position:${(i % COLS) / (COLS - 1) * 100}% ${(i / COLS | 0) / (ROWS - 1) * 100}%"></i>`; };
   const take = re => [...box.querySelectorAll('button')].find(b => re.test(b.textContent));
   // ---- every place that GO TO offers: the stations and suburbs of the whole region, and the places people visit
-  const J = region.data, lines = J?.lines || [], clean = s => s.replace(/ (railway )?station$/i, ''), isle = (x, z) => islandGap(x, z) === 0, port = (x, z) => portGap(x, z) === 0, xg = extraGround(APP), model = (x, z) => !inMap(x, z, 10) && (cootGap(x, z) === 0 || bardonGap(x, z) === 0 || nudgeeGap(x, z) === 0), built = (x, z) => inMap(x, z, 10) || xg(x, z) !== null, real = new Map(sim.stations.map(s => [clean(s.n), s]));
+  const J = region.data, lines = J?.lines || [], clean = s => s.replace(/ (railway )?station$/i, ''), isle = (x, z) => islandGap(x, z) === 0, port = (x, z) => portGap(x, z) === 0, xg = extraGround(APP), model = (x, z) => !inMap(x, z, 10) && (cootGap(x, z) === 0 || bardonGap(x, z) === 0 || nudgeeGap(x, z) === 0 || straddieGap(x, z) === 0), built = (x, z) => inMap(x, z, 10) || xg(x, z) !== null, real = new Map(sim.stations.map(s => [clean(s.n), s]));
   const ALL = []; for (const [n, x, z, L] of J?.stations || []) { const s = real.get(clean(n)); ALL.push({ k: 's', n: clean(n), x: s ? s.p.x : x, z: s ? s.p.z : z, y: s ? s.p.y + 2 : null, L, d: s ? 170 : 2200, on: !!s }); real.delete(clean(n)); }
   for (const [n, s] of real) ALL.push({ k: 's', n, x: s.p.x, z: s.p.z, y: s.p.y + 2, L: [], d: 170, on: true });
   for (const [n, x, z, ha, L] of J?.suburbs || P.subs.map(q => [q[0], q[1], q[2], 200, []])) { const on = built(x, z) || model(x, z) || isle(x, z) || n === 'Port of Brisbane'; ALL.push({ k: 'u', n, x, z, L, on, d: built(x, z) ? 480 : on ? 900 : Math.max(2200, Math.min(9000, Math.sqrt(ha * 1e4) * 1.2)) }); }
   for (const q of P.pops) ALL.push({ k: 'p', n: q[0], x: q[1], z: q[2], d: q[3], dir: q[4], L: [], on: true });
   for (const [n, x, z, d, dir] of [['Nudgee Golf Club', 7250, -8650, 420, 10], ['Nudgee Waterhole Reserve', 6636, -8907, 260, 330], ['Nudgee Beach mangrove boardwalk', 6770, -12420, 220, 200], ['Nudgee Beach foreshore', 7450, -12290, 230, 215]]) ALL.push({ k: 'p', n, x, z, d, dir, L: [], on: true });
   { const had = new Set(ALL.map(o => o.n)), twice = n => CHURCHES.filter(c => c[1] === n).length > 1; for (const c of CHURCHES) { const n = /Red Hill|Brisbane City/.test(c[8]) && !twice(c[1]) ? c[1] : `${c[1]}, ${c[8]}`; if (!had.has(n)) ALL.push({ k: 'p', n, x: c[2], z: c[3], d: 120, dir: ((-c[4] * 180 / Math.PI - 25) % 360 + 360) % 360, L: [], on: true }); } }
+  for (const [n, x, z, d, dir] of STRADDIE) if (!ALL.some(o => o.n === n)) ALL.push({ k: 'p', n, x, z, d, dir, L: [], on: true });
   for (const [n, x, z, d, dir] of MORETON) ALL.push({ k: 'p', n, x: x + 35968, z: z - 30176, d, dir, L: [], on: true });
   for (const [n, x, z, d, dir] of PORTS) ALL.push({ k: 'p', n, x: x + 15114, z: z - 9414, d, dir, L: [], on: true });
   ALL.sort((a, b) => a.n.localeCompare(b.n)); ALL.forEach((o, i) => { o.i = i; });

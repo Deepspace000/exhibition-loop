@@ -33,6 +33,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d10; fon
 #ld-pct { margin-top: 10px; font-size: 22px; font-variant-numeric: tabular-nums; }
 #ld-text { margin-top: 4px; font-size: 14px; color: #b9c0c9; min-height: 20px; }
 
+/* the loading screen inside the game (busy.js) */
+#busybox { position: fixed; inset: 0; z-index: 29; display: flex; align-items: center; justify-content: center; background: rgba(8,10,14,.6); cursor: progress; }
+#busybox[hidden] { display: none; }
+.bz-box { width: min(460px, 86vw); box-sizing: border-box; padding: 24px 28px 18px; text-align: center; background: #11161d; border: 1px solid #3a4656; border-radius: 10px; }
+.bz-text { margin-bottom: 14px; font-size: 16px; color: #dfe4ea; }
+.bz-fill { height: 100%; width: 0; background: #f2c200; }
+.bz-pct { margin-top: 8px; font-size: 18px; font-variant-numeric: tabular-nums; color: #dfe4ea; }
+
 /* title screen and menus */
 #menu { position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: flex-start; padding-left: 7vw; box-sizing: border-box;
   background: linear-gradient(90deg, rgba(8,10,14,.82) 0%, rgba(8,10,14,.62) 45%, rgba(8,10,14,.18) 100%); overflow-y: auto; }
@@ -169,6 +177,8 @@ body.panel-on #tcard, body.panel-on #tlist { max-height: calc(54vh - 124px); }
 .win-body, .win .ti-scroll, .win .ti-body, .win .sp-main, .win .sp-side { scrollbar-width: thin; scrollbar-color: #4a5868 transparent; } .win-body { overflow-x: hidden; }
 #views .vw-body > .sp-open + span { display: none; }
 
+#cabsay, #cabtip { position: fixed; z-index: 12; pointer-events: none; background: rgba(12,16,22,.88); color: #fff; border: 1px solid #3a4656; border-radius: 5px; } #cabsay { left: 50%; top: 88px; transform: translateX(-50%); padding: 8px 16px; font-size: 16px; border-color: #f2c200; } #cabtip { left: 0; top: 0; max-width: 230px; padding: 4px 9px; font-size: 13px; } body.driving #cabsay { top: 150px; } #cabsay[hidden], #cabtip[hidden], body.menu-open #cabsay, body.menu-open #cabtip { display: none; }
+#peeplens { position: fixed; inset: 0; z-index: 2; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 0, transparent 43vh, rgba(0,0,0,.5) 46vh, #050607 48.5vh); } #peepbar { position: fixed; left: 50%; bottom: calc(var(--vb, 110px) + 8px); transform: translateX(-50%); z-index: 11; } #peeplens[hidden], #peepbar[hidden], body.menu-open #peepbar { display: none; } #peepbar button { background: rgba(12,16,22,.85); color: #fff; border: 1px solid #f2c200; border-radius: 5px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
 #walkbar { position: fixed; left: 50%; bottom: calc(var(--vb, 110px) + 8px); transform: translateX(-50%); z-index: 11; display: flex; gap: 8px; } #walkbar[hidden], body.menu-open #walkbar { display: none; }
 #walkbar button { background: rgba(12,16,22,.8); color: #dfe4ea; border: 1px solid #3a4656; border-radius: 5px; padding: 6px 12px; font-size: 13px; cursor: pointer; } #walkbar .hold { background: #f2c200; color: #111; padding: 14px 22px; touch-action: none; user-select: none; }
 

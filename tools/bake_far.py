@@ -5,7 +5,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 port = sys.argv[1] if len(sys.argv) > 1 else '8079'; only = sys.argv[2:]; out = os.path.join(os.path.dirname(__file__), '..', 'data', 'far'); os.makedirs(out, exist_ok=True)
 with sync_playwright() as p:
-    b = p.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']); g = b.new_page(); g.goto(f'http://localhost:{port}/index.html?nomenu'); g.wait_for_function('!!window.APP?.shell', timeout=400000)
+    b = p.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']); g = b.new_page(); g.goto(f'http://localhost:{port}/index.html?nomenu&keep&packs=0'); g.wait_for_function('!!window.APP?.shell', timeout=400000)
     for q in g.evaluate('APP.ground.sections.map(q => q.id)'):
         if only and q not in only: continue
         r = g.evaluate("""id => APP.ground.bake(id).map((c, i) => { const w = i ? 256 : 640, h = Math.round(w * (i ? 1 : c.height / c.width)); let s = c; while (s.width > w * 2) { const k = document.createElement('canvas'); k.width = s.width >> 1; k.height = s.height >> 1; k.getContext('2d').drawImage(s, 0, 0, k.width, k.height); s = k; } const k = document.createElement('canvas'); k.width = w; k.height = h; k.getContext('2d').drawImage(s, 0, 0, w, h); return k.toDataURL('image/png'); })""", q)

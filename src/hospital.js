@@ -36,10 +36,12 @@ export function buildHospital(scene, S) {
   B(24, 34, -2.6, 0, L2 + 2.6, L2 + 2.9, 0xf2f1ec);
   // ---- the east wards, one long block with a raised strip of windows along its roof
   ward(69, 120, -35, -17, TOP - 0.4, false); B(69, 120.4, -35.4, -16.6, TOP - 0.4, TOP, BROWN, 0x8a7f74); B(75, 114, -27.5, -24.5, TOP, TOP + 1.5, 0x9b9488, 0x77706a);
-  // ---- the plant room: two floors higher than the wards, with brown bands and the machines on top
-  ward(45, 69, -33, -2, TOP + 1, false); B(44.6, 69.4, -33.4, -1.6, TOP + 1, TOP + 2, BROWN); B(44.2, 69.8, -33.8, -1.2, TOP + 2, TOP + 6.6, SAND); B(44, 70, -34, -1, TOP + 6.6, TOP + 7.1, BROWN, 0x9a968c); B(44.2, 69.8, -33.8, -1.2, TOP + 7.1, TOP + 7.5, SAND, 0x9a968c);
-  for (const [u, v, w, d, h] of [[48, -28, 4, 5, 2], [54, -29, 3.4, 4, 2.4], [60, -28, 5, 4, 1.8], [48, -18, 4, 4, 2.2], [56, -16, 6, 5, 1.6], [64, -20, 3, 8, 2], [49, -8, 5, 4, 1.8], [60, -7, 6, 4, 2.2]]) B(u, u + w, v, v + d, TOP + 7.5, TOP + 7.5 + h, 0xc3c7c6, 0x8f9596);
-  for (const [u, v, h] of [[46, -3, 5], [52, -3, 6.5], [66, -4, 8], [67, -30, 5]]) { const q = at(u, v); K.tube([[q[0], g + TOP + 7.5, q[1]], [q[0], g + TOP + 7.5 + h, q[1]]], 0.06, 4, 0xb9bdbe); }
+  // ---- the plant room over the middle: three floors higher than the wards, with the machines on top
+  ward(45, 69, -33, -2, TOP + 1, false); const MID = TOP + 11.2, OPEN = TOP + 3;      // measured from a photo of the back: 10 m above the roof of the wards, 22.5 m wide, a row of open bays at the bottom and one brown band near the top
+  B(46, 68, -32.4, -2.6, TOP + 1, OPEN, 0x2e2824); for (let i = 0; i <= 4; i++) { const u = 45 + i * 5.85; B(u - 0.1, u + 0.7, -33.2, -1.8, TOP + 1, OPEN, SAND); } for (let i = 0; i <= 5; i++) { const v = -33.2 + i * 6.1; B(45, 69, v, v + 0.8, TOP + 1, OPEN, SAND); }
+  B(44.6, 69.4, -33.6, -1.4, OPEN, TOP + 7.8, SAND); B(44.55, 69.45, -33.65, -1.35, TOP + 7.8, TOP + 8.8, BROWN); B(44.6, 69.4, -33.6, -1.4, TOP + 8.8, MID, SAND, 0x9a968c);
+  for (const [u, v, w, d, h] of [[48, -28, 4, 5, 2], [54, -29, 3.4, 4, 2.4], [60, -28, 5, 4, 1.8], [48, -18, 4, 4, 2.2], [56, -16, 6, 5, 1.6], [64, -20, 3, 8, 2], [49, -8, 5, 4, 1.8], [60, -7, 6, 4, 2.2]]) B(u, u + w, v, v + d, MID, MID + h, 0xc3c7c6, 0x8f9596);
+  for (const [u, v, h] of [[46, -3, 5], [52, -3, 6.5], [66, -4, 8], [67, -30, 5]]) { const q = at(u, v); K.tube([[q[0], g + MID, q[1]], [q[0], g + MID + h, q[1]]], 0.06, 4, 0xb9bdbe); }
   // ---- the main entrance: a pale flat roof on columns over the drop-off
   B(48, 76, 0, 11, -1, L2 - 1.5, SAND2); B(46.5, 77.5, 0, 29, L2 - 1.5, L2 - 0.5, 0xf1efe8, ROOF); for (const v of [13, 20, 27.4]) for (const u of [48, 57, 67, 76]) B(u - 0.35, u + 0.35, v - 0.35, v + 0.35, -1.5, L2 - 1.5, 0xe9e6dd); for (let u = 49; u < 74; u += 4.5) win(u, u + 3.8, 11, 0.3, 4.6, 1, 0.9);
   { const a = at(52, 12), b = at(72, 24); N.prism(rect(52, 72, 15, 15.3), g + L2 - 1.62, g + L2 - 1.56, 0xfff3d8); N.prism(rect(52, 72, 23, 23.3), g + L2 - 1.62, g + L2 - 1.56, 0xfff3d8); void a; void b; }

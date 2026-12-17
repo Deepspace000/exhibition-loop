@@ -4,6 +4,7 @@ const NAME = 'Brisbane Trains (Early Access)', STUDIO = 'Bickering Goat Studios'
 const KEY_SET = 'btel.settings', slotKey = n => 'btel.slot.' + n;
 const CATCHUP_CAP = 1800;          // at most 30 simulated minutes of train warm-up after being away
 const CATCHUP_STEP = 0.5;          // seconds per sim step (same as the start-up pre-run)
+import { busy } from './busy.js';
 import { LITE, pick, forgetLow, IPAD, TOUCH, PC, setPC } from './device.js';
 const most = n => Math.min(devicePixelRatio, n), QUALITY = LITE ? { high: () => most(1.6), medium: () => most(pick(0, 1.2, 0.85)), low: () => 0.75 } : { high: () => most(2), medium: () => 1, low: () => 0.75 };
 const $ = id => document.getElementById(id);
@@ -118,7 +119,7 @@ export function initShell(APP) {
   async function catchUp(sec) {
     const sim = APP.sim; if (!sim?.step) return 0;
     const total = Math.min(sec, CATCHUP_CAP), n = Math.ceil(total / CATCHUP_STEP);
-    for (let i = 0; i < n; i += 120) { for (let j = i; j < Math.min(n, i + 120); j++) sim.step(CATCHUP_STEP); await paint(); }
+    await busy.run(APP, 'Catching up the clock and trains', (function* () { for (let i = 0; i < n; i++) { sim.step(CATCHUP_STEP); yield i / n; } })());
     return total;
   }
 
@@ -143,7 +144,7 @@ export function initShell(APP) {
         const sec = (Date.now() - d.savedAt) / 1000;
         if (sec > 5) {
           if (S.clockMode !== 'real') env.minutes = (d.minutes + sec / 60) % 1440;
-          api.close(); showToast('Catching up the clock and trains…', 60000);
+          api.close();
           await catchUp(sec);
           if (sec >= 60) msg = `You were away ${away(sec)}. The clock and trains have moved on.`;
         }
@@ -161,7 +162,7 @@ export function initShell(APP) {
   const focusFirst = () => setTimeout(() => menu.querySelector('button:not(:disabled)')?.focus(), 0);
   const goto = v => { view = v; note = ''; render(); focusFirst(); };
   const back = () => h('button', { onclick: () => goto('main') }, 'Back');
-  const credits = () => h('div', { class: 'mn-credits' }, 'Map data © OpenStreetMap contributors (ODbL). Buildings: Overture Maps. Track check: Queensland Government (CC BY 4.0). Roof colours: read from Queensland Government aerial photos (CC BY-NC). Traffic lights and ferry terminal positions: Brisbane City Council (CC BY 4.0). Ground heights: Queensland Government laser surveys, Brisbane 2019 and Ipswich 2023 (CC BY 4.0), and Mapzen terrain tiles. Plane movements: adsb.lol contributors (ODbL). Plane, vehicle, boat, ferry terminal, flower bed, Scarborough harbour, Milton, Auchenflower, Toowong, West End, Bardon, Mount Coot-tha and Nudgee models, the 28 churches and the small planes at Redcliffe: Astra (suburb boundaries, land parcels, coastline and height contours © State of Queensland, CC BY 4.0; Nudgee tidal flats: DEA Intertidal © Geoscience Australia, CC BY 4.0). Thunder recordings: Richard Humphries (CC BY). Not affiliated with Queensland Rail or TransLink. Moreton Island: imagery Sentinel-2 cloudless by EOX (Copernicus data 2016), aerial photos and elevation © State of Queensland.');
+  const credits = () => h('div', { class: 'mn-credits' }, 'Map data © OpenStreetMap contributors (ODbL). Buildings: Overture Maps. Track check: Queensland Government (CC BY 4.0). Roof colours: read from Queensland Government aerial photos (CC BY-NC). Traffic lights and ferry terminal positions: Brisbane City Council (CC BY 4.0). Ground heights: Queensland Government laser surveys, Brisbane 2019 and Ipswich 2023 (CC BY 4.0), and Mapzen terrain tiles. Plane movements: adsb.lol contributors (ODbL). Plane, vehicle, boat, ferry terminal, flower bed, Scarborough harbour, Milton, Auchenflower, Toowong, West End, Bardon, Mount Coot-tha and Nudgee models, the 28 churches and the small planes at Redcliffe: Astra (suburb boundaries, land parcels, coastline and height contours © State of Queensland, CC BY 4.0; Nudgee tidal flats: DEA Intertidal © Geoscience Australia, CC BY 4.0). Thunder recordings: Richard Humphries (CC BY). Not affiliated with Queensland Rail or TransLink. North Stradbroke Island: Astra, from OpenStreetMap (ODbL), State of Queensland maps and heights (CC BY 4.0), ESA WorldCover (CC BY 4.0) and DEA Intertidal © Geoscience Australia (CC BY 4.0). Moreton Island: imagery Sentinel-2 cloudless by EOX (Copernicus data 2016), aerial photos and elevation © State of Queensland.');
   const slotMeta = (d, label) => d
     ? h('div', { class: 'meta' }, h('b', {}, label ? `${label}: ` : '', d.name || ''), h('br'), `Saved ${when(d.savedAt)}`, h('br'), `Time of day ${hhmm(d.minutes)}`)
     : h('div', { class: 'meta empty' }, h('b', {}, label || 'Slot'), h('br'), 'Empty');
@@ -289,10 +290,10 @@ export function initShell(APP) {
   $('menubtn').onclick = () => api.open();
   // ---- the red Live button: the time, the weather and the train timetable of this moment. Press again to leave it.
   api.isLive = () => S.clockMode === 'real' && APP.weather?.mode === 'live' && env.rate === 1;
-  api.live = on => {
+  api.live = async on => {
     if (!on) { api.manualClock(); return; }
     S.clockMode = 'real'; S.weatherMode = 'live'; saveSettings(); env.day = new Date(Date.now() + 10 * 3600e3).getUTCDay(); applyClock(); if (APP.weather?.mode !== 'live') APP.weather?.setMode('live');
-    if (APP.sim?.table) APP.sim.sync(); APP.service?.repack(); APP.crowd?.(true);
+    if (APP.sim?.table) await APP.sim.syncSoon(); APP.service?.repack(); APP.crowd?.(true);
   };
   { const b = $('livebtn'), sync = () => { const on = api.isLive(); if (b._on !== on) { b._on = on; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }; b.onclick = () => { api.live(!api.isLive()); sync(); b.blur(); }; setInterval(sync, 250); sync(); }
   { const b = document.createElement('button'); b.textContent = 'Reset everything'; b.onclick = () => api.askReset(); $('buttons').appendChild(b); }
