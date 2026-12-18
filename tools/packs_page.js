@@ -72,6 +72,8 @@ export function maker(scene, squares, has, cards, later) {
     const L = new Map(); elements(o, (i, k, x, z) => { const q = at || sq(x, z); if (!S.has(q) || H.has(k)) return; let l = L.get(q); if (!l) L.set(q, l = []); l.push(i); });
     for (const [q, l] of L) { const u = {}; for (const k of KEEPU) if (o.userData[k] !== undefined) u[k] = o.userData[k]; if (o.userData.band) u.band = { at: o.userData.band.at, far: o.userData.band.far }; const key = [o.name, JSON.stringify(m), g, o.receiveShadow, o.isInstancedMesh ? !!o.instanceColor : Object.entries(o.geometry.attributes).map(([k, a]) => k + a.itemSize).join(), JSON.stringify(u)].join('|'); let B = buckets.get(q); if (!B) buckets.set(q, B = new Map()); let b = B.get(key); if (!b) B.set(key, b = { o, m, g, u, parts: [] }); b.parts.push([o, l]); }
   };
+  // a square of these that the view had started on may be only half built (balconies, no houses): take it out, so make() builds it whole
+  for (const k of squares) if (later(k) && APP.squares.list().has(k)) APP.squares.remove(k);
   for (const o of scene.children) if (!/,/.test(o.userData.sq || '') || S.has(o.userData.sq)) take(o);
   const on = new Set(APP.squares.list().keys());
   return {
