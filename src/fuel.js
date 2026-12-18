@@ -70,6 +70,6 @@ export function buildFuel(APP) {
   const SQ = 1500, by = new Map(); for (const q of L) { const k = Math.floor(q.x / SQ) + ',' + Math.floor(q.z / SQ); let g = by.get(k); if (!g) by.set(k, g = { x: (Math.floor(q.x / SQ) + 0.5) * SQ, z: (Math.floor(q.z / SQ) + 0.5) * SQ, l: [], o: null }); g.l.push(q); }
   const make = g => { const a = new Buf(), b = new Buf(); for (const q of g.l) { station(q, a, b); K.count++; } const A = new THREE.Mesh(a.geo(), mat), B = new THREE.Mesh(b.geo(), glow); A.castShadow = A.receiveShadow = true; g.o = new THREE.Group(); g.o.add(A, B); g.o.traverse(o => { o.matrixAutoUpdate = false; }); root.add(g.o); };
   let wait = 0; APP.hooks.tick.push(() => { if (wait-- > 0) return; wait = 20; const p = APP.camera.position; glow.emissiveIntensity = 0.25 + 2.4 * (APP.env?.night || 0); let made = false;
-    for (const g of by.values()) { const d = Math.hypot(g.x - p.x, g.z - p.z), near = d < 2600 && p.y < 2500; if (near && !g.o && !made) { make(g); made = true; } if (g.o) g.o.visible = near; } });
+    for (const g of by.values()) { const d = Math.hypot(g.x - p.x, g.z - p.z), near = d - SQ * 0.71 < 4200 && p.y < 4500;      /* as far as the houses of the suburbs (packs.js) */ if (near && !g.o && !made) { make(g); made = true; } if (g.o) g.o.visible = near; } });
   return K;
 }

@@ -1,5 +1,5 @@
 {
- "version": "0.51.2",
+ "version": "0.51.3",
  "shell": 2,
  "files": {
   "bardon/Bardon.js": {
@@ -5191,8 +5191,8 @@
    "sha256": "0522478465c0acf49fa7dbbe99dd01449cab650eb125249454d5b733f017043c"
   },
   "index.html": {
-   "size": 17708,
-   "sha256": "406a1520b67b8ae4f313004a0f921bffe8e3351e71e75196818e92cee78b5ed7"
+   "size": 17808,
+   "sha256": "c0046e681c946c6ad73b9cd76406458fddd04c1a57182380208a6fee1923944d"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -7283,8 +7283,8 @@
    "sha256": "66a331fdee670fadbc5b760ed0fe222f47c187a656d321688e1d2e77f6dcf6c6"
   },
   "src/fuel.js": {
-   "size": 10442,
-   "sha256": "96ee21e568cc99e39b10b41142129de92c1115b677616363db0633b5e2f744f8"
+   "size": 10512,
+   "sha256": "6d292045a494e8343847ed2da1e1c78a1c9b9edf39b32b4f2adf56ccd2ad8452"
   },
   "src/fueldata.js": {
    "size": 10176,
@@ -7407,8 +7407,8 @@
    "sha256": "c812a6e87207b01781d6f261eb2762e707489e1390a8dad05cc1c7e58e381fad"
   },
   "src/main.js": {
-   "size": 52926,
-   "sha256": "beea0c66a336c4735e57250c66f56970b26d7fc31b4b588a0aa9cd5335a46bd0"
+   "size": 53040,
+   "sha256": "00f6a151fee169831a655b9851788e8d5265b00d7c53006afe4f2c5196d9c94f"
   },
   "src/mall.js": {
    "size": 18498,
@@ -7459,8 +7459,8 @@
    "sha256": "68a21b4b524f4851ff0cfd7995563555391713c0b15683002a655f6890db40fe"
   },
   "src/packs.js": {
-   "size": 7870,
-   "sha256": "885a3535bf32feb5f2074897979d64d059fe7aeddca4bbcf8313401767645667"
+   "size": 7946,
+   "sha256": "46f5ec38df11264d0d8a53e5a91a7112d3b86c468fbf69ca37e37fe25dbe68a3"
   },
   "src/packwork.js": {
    "size": 8462,
@@ -7597,6 +7597,14 @@
   "src/saloonart.js": {
    "size": 12092,
    "sha256": "ef18dc04b67745f3a07f6f8db45bfef1252dfbe9dba869767eaee91b12a663e4"
+  },
+  "src/schooldata.js": {
+   "size": 673269,
+   "sha256": "50f850f34016414c9bf8f1d041d05f829255e73fc5d514f557adea4915f19f9b"
+  },
+  "src/schools.js": {
+   "size": 21060,
+   "sha256": "77fe796611065768928e88b8069ea35f8a15141b8e8651cad7916b5570df318e"
   },
   "src/seaside.js": {
    "size": 41435,
@@ -7787,8 +7795,8 @@
    "sha256": "7db0f1ea8c35313d5bb90bb87bea3c9123b00d4b414ad7d9ad7f5448cfed795b"
   },
   "src/world.js": {
-   "size": 59110,
-   "sha256": "f4e67bcfdeb89da6af5ceeb0c3bb6d3569fab1bb75d85bb8be9a4b42494271ce"
+   "size": 59233,
+   "sha256": "1f047d9d1bda2d6f179c288c1dd5475d1f3d836dfd8d89a080ffa87f0aafc16c"
   },
   "straddie/FROM.txt": {
    "size": 142,
