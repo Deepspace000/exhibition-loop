@@ -5,7 +5,7 @@ import { treeGeo, treeLow, treeMat, KINDS } from './trees.js';
 import { rng } from './world.js';
 import { landAt } from './region.js';
 import { tops } from './canopy.js';
-import { floorUni } from './litter.js';
+import { floorUni, farUni } from './litter.js';
 import { pick } from './device.js';
 
 const C = 11, S0 = 176, S1 = 352, S2 = 1408, NEAR = pick(85, 60, 40), MID = pick(330, 230, 150), LOW = pick(1250, 800, 500), FAR = pick(4200, 2600, 1500), BUSH = pick(150, 100, 60);
@@ -78,6 +78,21 @@ export async function buildWildwood(APP) {
     c.all = out; K.made++; for (const o of out) { o.visible = false; root.add(o); }
   };
   const want = (c, d) => { c.t = K.t; if (c.all || c.no > K.t) return !!c.all; if (!any(c)) { c.all = []; return true; } c.d = d; if (!c.busy) { c.busy = true; jobs.push(c); } return false; };
+  // ---- the trees painted on the far ground (litter.js FARWOOD), for the Gold Coast maps: the same places, kinds and sizes as plant() gives the far squares
+  const FU = K.far = farUni; let sunL = null; FU.uFwP.value.x = FAR * 0.55; FU.uFwP.value.y = FAR * 0.8;
+  for (let k = 1; k < MIX.length; k++) { const q = MIX[k]; FU.uFwQ.value[k].set(q[1], q[2], GARDEN[k] ? 1 : 0); for (let i = 0; i < 9; i++) FU.uFwC.value[k * 9 + i] = q[0][i] ?? 2; }
+  SIZE.forEach((w, i) => FU.uFwW.value[i].set(w[0], w[1]));
+  { const g = get('bloodwood:0:3'); g.computeBoundingBox(); const b = g.boundingBox; FU.uFwF.value = 2.5 * 0.8 * Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 / Math.max(0.1, b.max.y); }
+  const farMaps = {}, farMap = (n, m) => {
+    if (!n.startsWith('gc')) return; farMaps[n] = m; const A = farMaps.gcnorth, B = farMaps.gcsouth; if (!A || !B) return;      // the two lie one under the other, the same width
+    // how much of the ground the crowns cover: one place in 22 m, the share of them with a tree, the crown of their mean height
+    const r2 = k => { const q = MIX[k]; let h = 0, p0 = 0; q[0].forEach((c, i) => { const w = SIZE[i]; h += (c - p0) * (w[0] + (w[1] - w[0]) * 0.375); p0 = c; }); const r = h * q[2] * FU.uFwF.value; return Math.PI * r * r / 484; };
+    const CV = MIX.map((q, k) => k ? Math.min(1, q[1] * 0.995) * r2(k) : 0), w = A.w, h = A.h + B.h, o = new Uint8Array(w * h * 2);
+    for (const [m, j0] of [[A, 0], [B, A.h]]) for (let j = 0; j < m.h; j++) for (let i = 0; i < w; i++) { const k = m.d[j * m.w + i], at = ((j0 + j) * w + i) * 2; o[at] = k; if (k) o[at + 1] = Math.min(255, CV[k] * (GARDEN[k] && gc(m.x + i * m.a, m.z + j * m.b) ? 1.45 : 1) * 255); }
+    const T = new THREE.DataTexture(o, w, h, THREE.RGFormat); T.magFilter = THREE.NearestFilter; T.minFilter = THREE.LinearMipmapLinearFilter; T.generateMipmaps = true; T.needsUpdate = true;
+    FU.uFwT.value = T; FU.uFwR.value.set(A.x, A.z, A.a, A.b); FU.uFwS.value.set(w, h); FU.uFwOn.value = window.BTEL_FARWOOD ? 1 : 0;      // (not on yet: being tried)
+  };
+  hooks.tick.push(() => { if (!FU.uFwOn.value) return; if (!sunL) scene.traverse(o => { if (o.isDirectionalLight && !sunL) sunL = o; }); if (sunL) { const x = sunL.position.x - sunL.target.position.x, z = sunL.position.z - sunL.target.position.z, l = Math.hypot(x, z) || 1; FU.uFwP.value.z = x / l; FU.uFwP.value.w = z / l; } });
   K.t = 0; let wait = 0;
   const gapTo = (s, i, j, p, ground) => Math.hypot(Math.max(0, i * s - p.x, p.x - (i + 1) * s), Math.max(0, j * s - p.z, p.z - (j + 1) * s), Math.max(0, p.y - ground - 12));
   const show = (c, d) => { for (const o of c.all) { o.visible = o.lod === 4 ? d < 75 : o.lod > 1 || (o.lod === 0) === (d < NEAR); if (o.lod < 2) o.castShadow = d < 220; } };
@@ -94,7 +109,7 @@ export async function buildWildwood(APP) {
   };
   hooks.tick.push((sdt, dt) => {
     K.t += dt; const p = camera.position; if ((wait -= dt) <= 0) { wait = 0.2;
-      for (const n in info) { const bri = n === 'bribie', [x, z, a, b, w, h] = info[n], d = gap({ x, z, x1: x + a * w, z1: z + b * h }, p.x, p.z); if (d < 6000 && !asked[n]) { asked[n] = 1; load(n).then(m => { M[n] = m; for (const c of cells.values()) if (!c.all?.length) { c.any = undefined; c.all = null; } if (bri) tops.value = 1; const gc = n.startsWith('gc'); if (bri || gc || n === 'boondall') { const f = new Uint8Array(m.d.length); for (let k = 0; k < f.length; k++) f[k] = m.d[k] && (!gc || m.d[k] < 5 || m.d[k] === 11) && (!bri || m.d[k] !== 4 && m.d[k] !== 6) ? 255 : 0; const q = new THREE.DataTexture(f, m.w, m.h, THREE.RedFormat); q.minFilter = q.magFilter = THREE.LinearFilter; q.unpackAlignment = 1; q.needsUpdate = true; m.floor = q; } }, e => { console.error('forest map', e); }); } }
+      for (const n in info) { const bri = n === 'bribie', [x, z, a, b, w, h] = info[n], d = gap({ x, z, x1: x + a * w, z1: z + b * h }, p.x, p.z); if (d < (n.startsWith('gc') ? 16000 : 6000) && !asked[n]) { asked[n] = 1; load(n).then(m => { M[n] = m; farMap(n, m); for (const c of cells.values()) if (!c.all?.length) { c.any = undefined; c.all = null; } if (bri) tops.value = 1; const gc = n.startsWith('gc'); if (bri || gc || n === 'boondall') { const f = new Uint8Array(m.d.length); for (let k = 0; k < f.length; k++) f[k] = m.d[k] && (!gc || m.d[k] < 5 || m.d[k] === 11) && (!bri || m.d[k] !== 4 && m.d[k] !== 6) ? 255 : 0; const q = new THREE.DataTexture(f, m.w, m.h, THREE.RedFormat); q.minFilter = q.magFilter = THREE.LinearFilter; q.unpackAlignment = 1; q.needsUpdate = true; m.floor = q; } }, e => { console.error('forest map', e); }); } }
       { let m = null, e = 1e9; for (const n in M) if (M[n]?.floor) { const d = gap(M[n], p.x, p.z); if (d < e) { e = d; m = M[n]; } } if (m && floorUni.uFlM.value !== m.floor) { floorUni.uFlM.value = m.floor; floorUni.uFlR.value.set(m.x, m.z, 1 / (m.x1 - m.x), 1 / (m.z1 - m.z)); } }      // the forest floor of the nearest forest
       if (Object.keys(M).length) { sweep(); for (const [k, c] of cells) if (K.t - c.t > 12 && !c.busy) { free(c); cells.delete(k); } } }
     if (jobs.length) { jobs.sort((a, b) => a.d - b.d); const t0 = performance.now(); let n = 0; while (jobs.length && (n === 0 || performance.now() - t0 < 2.5) && n < 12) { const c = jobs.shift(); if (K.t - c.t > 1.5) { c.busy = false; continue; } make(c); n++; } if (n) wait = Math.min(wait, 0.05); }

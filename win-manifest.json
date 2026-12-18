@@ -1,5 +1,5 @@
 {
- "version": "0.50.0",
+ "version": "0.50.1",
  "shell": 1,
  "files": {
   "bardon/Bardon.js": {
@@ -4132,7 +4132,7 @@
   },
   "index.html": {
    "size": 17473,
-   "sha256": "e1a8e43202fae343ffc717f907a9683a9bab2c33ff46d8dc4514c2d1bc33e8cf"
+   "sha256": "3f0ee4e0da5de88429170c2ca5f9f83d179551c2c59e79fb074e0c4f6519985f"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -6323,8 +6323,8 @@
    "sha256": "f8982c31aa290d85cfc22ee587a473282c3635f6a79379a15c0dc1bf11bc315a"
   },
   "src/litter.js": {
-   "size": 2076,
-   "sha256": "c8b388e88b70a5953b4d9d82168a7cb8e45dcc12435a99ace70015c655b4dd61"
+   "size": 6213,
+   "sha256": "399b297190e0022b5d152598243948113a9e3d759443023d63a22f5bf53dde53"
   },
   "src/livery.js": {
    "size": 22156,
@@ -6471,8 +6471,8 @@
    "sha256": "946aa61ef5f7e1bb17dbdcbba6b9ea09b797b3b081e5bbe93f5b66386c2e8095"
   },
   "src/region.js": {
-   "size": 29519,
-   "sha256": "eff12f84be9a5e17a9639c3ad77c48fb1fb26d470b37c0eebce91cb81e18d991"
+   "size": 28801,
+   "sha256": "98d0c546121dcbbb665b25d3dd5d0854093af9b1e38c0a701cc9a19c477bd4ba"
   },
   "src/regionroads.js": {
    "size": 20716,
@@ -6699,8 +6699,8 @@
    "sha256": "7f837d9a4df668b0f063221c24fd47dcf624b31e9c52b31faff0a2d3b6b70af4"
   },
   "src/wildwood.js": {
-   "size": 20535,
-   "sha256": "33a661b7ffbc0239f4ed444648f4983418ba9285694c403c560e6b802d54a2f1"
+   "size": 22903,
+   "sha256": "02f8f979a04f764f94f1e23d35b6faf59baabd6a7295ee35191373ce6bfa8053"
   },
   "src/windows.js": {
    "size": 7867,
