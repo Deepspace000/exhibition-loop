@@ -17,6 +17,9 @@ float forestAt(vec2 w) { vec2 u = (w - uFlR.xy) * uFlR.zw; return uFlR.z > 0.0 &
 // uFwT: the woods maps of the Gold Coast in one (red: kind of each 8 m, green: how much of the ground the crowns cover there; one texture, as slots are few), uFwR: corner and size of a dot, uFwS: dots across and down,
 // uFwP: from how far, full from, the sun's way (x, z). uFwQ: per kind [share with a tree, height factor, town], uFwC: the kinds' parts of each tree, uFwW: [low, high] heights
 const none2 = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); none2.needsUpdate = true;
+// a Glass House peak that stands inside a built section is drawn by src/glasspeaks.js; that section's own ground is left out under it. uGpM: where (one small picture for all of them), uGpB: its corner and 1 / size
+export const peakUni = { uGpM: { value: none2 }, uGpB: { value: new THREE.Vector4(0, 0, 0, 0) } };
+export const PEAKCUT = 'uniform sampler2D uGpM; uniform vec4 uGpB; bool peakHere(vec2 p) { vec2 q = (p - uGpB.xy) * uGpB.zw; return q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0 && texture2D(uGpM, q).r > 0.5; }\n';
 export const farUni = { uFwT: { value: none2 }, uFwR: { value: new THREE.Vector4(0, 0, 0, 0) }, uFwS: { value: new THREE.Vector2(1, 1) }, uFwP: { value: new THREE.Vector4(3000, 3800, 0.6, 0.6) }, uFwQ: { value: Array.from({ length: 12 }, () => new THREE.Vector3()) },
   uFwC: { value: new Float32Array(12 * 9) }, uFwW: { value: Array.from({ length: 15 }, () => new THREE.Vector2()) }, uFwF: { value: 0.5 }, uFwOn: { value: 0 } };
 export const FARWOOD = `uniform sampler2D uFwT; uniform vec4 uFwR, uFwP; uniform vec2 uFwS; uniform vec3 uFwQ[12]; uniform float uFwC[108]; uniform vec2 uFwW[15]; uniform float uFwF, uFwOn;

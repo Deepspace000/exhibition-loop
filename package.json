@@ -2,7 +2,7 @@
   "name": "brisbane-trains",
   "productName": "Brisbane Trains - From Gympie to Coolangatta - City to Coast Train Simulator",
   "author": "Bickering Goat Studios",
-  "version": "0.52.0",
+  "version": "0.53.0",
   "description": "A living 3D diorama of Brisbane's inner-city railway, built from map data.",
   "main": "electron/main.js",
   "license": "MIT",

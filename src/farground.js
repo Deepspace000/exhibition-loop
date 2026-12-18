@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { W, grounds, hAt, cutSquare, crossRow, paintSteps, loadWild, railMask, groundMaterial, nightGlow } from './world.js';
 import { slim, pick } from './device.js';
+import { peakUni, PEAKCUT } from './litter.js';
 import { aheadPoint } from './sqfade.js';
 import { applyCut } from './extras.js';
 import { SQ } from './squares.js'; import { buildCanopy } from './canopy.js'; import { cliffsOf, cliffSquare, cliffNormals, buildCliffs } from './cliffs.js';
@@ -44,6 +45,7 @@ export async function buildFarGround(scene, S, camera, controls, v = '') {
   const L = await Promise.all(W.more.map(async g => {
     const m = g.meta, s = Math.max(1, Math.round(40 / m.cell)), inside = insideOf(m), [map, glow] = await Promise.all([picture(`data/far/${g.id}.webp${v}`), picture(`data/far/${g.id}-night.webp${v}`)]);
     const mat = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0, color: map ? 0xffffff : 0x5f7a41, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });      // (a little behind the near ground while that fades in over it) if (glow) { mat.emissiveMap = glow; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0; nightGlow.push([mat, 0.55]); }
+    mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, peakUni); sh.vertexShader = 'varying vec2 vGpW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGpW = position.xz;'); sh.fragmentShader = 'varying vec2 vGpW;\n' + PEAKCUT + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (peakHere(vGpW)) discard;'); };      // (a Glass House peak has ground of its own: src/glasspeaks.js)
     const far = new THREE.Group(), geo = piece(g, S, 0, inside, 0, m.nx - 1, 0, m.nz - 1, s); if (geo) { const o = ground(geo, mat); slim(geo); far.add(o); } far.name = 'far-ground ' + g.id; far.matrixAutoUpdate = false; scene.add(far);
     return { g, id: g.id, far, gi: GI.indexOf(g), on: false, real: null };
   }));

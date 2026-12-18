@@ -1,5 +1,5 @@
 {
- "version": "0.52.0",
+ "version": "0.53.0",
  "shell": 2,
  "files": {
   "bardon/Bardon.js": {
@@ -6615,8 +6615,8 @@
    "sha256": "0522478465c0acf49fa7dbbe99dd01449cab650eb125249454d5b733f017043c"
   },
   "index.html": {
-   "size": 17857,
-   "sha256": "1352aa8ece0c4acbb122eb0fc23f8cea9c05da236ab75ef3f3ee6b9c3202d896"
+   "size": 17910,
+   "sha256": "b8836ad2792253b772dcb3183349d4bc65acf3fa2c019531dfa646964fffe116"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -8174,6 +8174,46 @@
    "size": 18290,
    "sha256": "29b911617e50ce3fc08ea8b51a828755ebedc7fc99850f7434371948397e1a19"
   },
+  "peaks/beerburrum.bin": {
+   "size": 195875,
+   "sha256": "b86064660bc26b2dbc0f46ba3c6527a9cff5bd51795bc73fffe307e6786920b1"
+  },
+  "peaks/beerwah.bin": {
+   "size": 269043,
+   "sha256": "ab7b05dc3611c966457a32acec16f81dfe8aebd0eb1324490d6ac603088b6c99"
+  },
+  "peaks/coochin.bin": {
+   "size": 109393,
+   "sha256": "0b25e7cfa6b0a3d0ccd8ff285d31c1bdb1bd56436036a3ca0270b739e46a0527"
+  },
+  "peaks/coonowrin.bin": {
+   "size": 152111,
+   "sha256": "fc7ff8d794bb633a5982d6cf2aead52ba8a484241bb15e079b4465d37962b693"
+  },
+  "peaks/gh.json": {
+   "size": 1112,
+   "sha256": "59ec136994cc7db27637d6eee362b5701e792dc767d205c262320ab6b6111be3"
+  },
+  "peaks/ngungun.bin": {
+   "size": 84492,
+   "sha256": "2770004b0821f50fcb8ed99dc3845deef575e19da70571e17676c8e450e2f620"
+  },
+  "peaks/tibberoowuccum.bin": {
+   "size": 63475,
+   "sha256": "7faa8d2a39f24d289390c666a2e78ea83395653c988e8fa2a25291328dd79018"
+  },
+  "peaks/tibrogargan.bin": {
+   "size": 123168,
+   "sha256": "fcb6aad098a7e72678629ec1cd9a08a7742707314d954f687a846122a6185de6"
+  },
+  "peaks/tunbubudla.bin": {
+   "size": 203276,
+   "sha256": "462caf266902533c14e7a898dfb8e0fe7821a92c3791112d5935cfb51dc2aa14"
+  },
+  "peaks/wildhorse.bin": {
+   "size": 43360,
+   "sha256": "02bbdfd26f7676891bbdc8cca21c25ba35cfce885f5ba815c4a1994d91b6fc98"
+  },
   "port/Port.js": {
    "size": 11783,
    "sha256": "90a7aa1ff3678f0b33ef2c6e14022c490238aa4f8f7566938e3e3411e30bf96f"
@@ -8687,8 +8727,8 @@
    "sha256": "0a181867269ff77d8b7815dbb4fcdb780969c2531fc03a7cd1f63f51501b0ada"
   },
   "src/farground.js": {
-   "size": 10264,
-   "sha256": "33b501c760565d578a5a23efa5632f0ea6b4217cbc75d94e0268b2265e33fd22"
+   "size": 10791,
+   "sha256": "e5c24b5c37d6947d1e43b41769c2697696636edfd20feabbd58551e2e3b45c7f"
   },
   "src/ferries.js": {
    "size": 21326,
@@ -8717,6 +8757,10 @@
   "src/fwysigns.js": {
    "size": 10536,
    "sha256": "b8274da0c8a0b4384007128ae9b21f76de1775eca0703248929dc92ca57d6c11"
+  },
+  "src/glasspeaks.js": {
+   "size": 13521,
+   "sha256": "ce67e1bfd7bdb4619996646445d08422e2a17e9f54c93678314cc9efdb132929"
   },
   "src/goldcoastlife.js": {
    "size": 26787,
@@ -8815,12 +8859,12 @@
    "sha256": "46937241cc780566e88e3d9a41de934f4107805461e1b6e05c879a52995a7453"
   },
   "src/linestations.js": {
-   "size": 62651,
-   "sha256": "ff55b1b6a3f1bfea9aafa5e71cee4c1fdfa891d3b179704f50452bb5c652e395"
+   "size": 65934,
+   "sha256": "f6a72c5ef01eea2a4fc136931e06419ae94c0ee72416f871435cb4e85ac23984"
   },
   "src/litter.js": {
-   "size": 7944,
-   "sha256": "5bb2ef0799a5920707dfd7efd395c04531648d0c9891ff25061fb5c37b26df15"
+   "size": 8476,
+   "sha256": "18212ad93d8f80f62183e0b9891719df9191a732670d69f081f5935fe8e48ef1"
   },
   "src/livery.js": {
    "size": 22156,
@@ -8831,8 +8875,8 @@
    "sha256": "c812a6e87207b01781d6f261eb2762e707489e1390a8dad05cc1c7e58e381fad"
   },
   "src/main.js": {
-   "size": 53158,
-   "sha256": "f3adabaae332e318e80035c0c0403337463a58f1c5d86a9fdbd61b1151d54e5a"
+   "size": 53240,
+   "sha256": "d8b95b05f834e76ba621956d88d1b7333d838784cdd52e5b2ec928f5233da2fb"
   },
   "src/mall.js": {
    "size": 18498,
@@ -8971,8 +9015,8 @@
    "sha256": "946aa61ef5f7e1bb17dbdcbba6b9ea09b797b3b081e5bbe93f5b66386c2e8095"
   },
   "src/region.js": {
-   "size": 37226,
-   "sha256": "e89b7ecf66e2f0128bd828bcf2fc831ab03219d489c297a3c5ecf1c2d75eadba"
+   "size": 37633,
+   "sha256": "f06cadcdd579ca2be3f4f6c9102f772cdea354258f8fdd190dbe37219c2dd415"
   },
   "src/regionroads.js": {
    "size": 20716,
@@ -9211,8 +9255,8 @@
    "sha256": "7f837d9a4df668b0f063221c24fd47dcf624b31e9c52b31faff0a2d3b6b70af4"
   },
   "src/wildwood.js": {
-   "size": 28075,
-   "sha256": "6cdd3ee7d2f50bfeabc34f422bb2317b3e171eae9e2b63ca482bcd513947001f"
+   "size": 28757,
+   "sha256": "e7d2b360cce7c56fc7901f2ff1f6284544a501185454fa9ab045b67de96eb87f"
   },
   "src/windows.js": {
    "size": 7867,
@@ -9223,8 +9267,8 @@
    "sha256": "7db0f1ea8c35313d5bb90bb87bea3c9123b00d4b414ad7d9ad7f5448cfed795b"
   },
   "src/world.js": {
-   "size": 60493,
-   "sha256": "ff0ac74cc23a6793891c1a0a1c55ab26085ed2702bab72ee8ccc226ad4cc276a"
+   "size": 60579,
+   "sha256": "38fe704c276d2f6e7a2942ee29c8781715216970b42263d9eebbf043f141b540"
   },
   "straddie/FROM.txt": {
    "size": 142,
@@ -10846,6 +10890,42 @@
    "size": 753286,
    "sha256": "5dfb71e591b6b52bf8d88eb4a8d7d4ae1e32b54c86d77e99458da49acbface6e"
   },
+  "woods/gh_beerburrum.png": {
+   "size": 4380,
+   "sha256": "9dd37c933ab51c5a52f8e8824fb32a598b66b63f125b9b965d6a2bb246abc867"
+  },
+  "woods/gh_beerwah.png": {
+   "size": 3129,
+   "sha256": "d16032fbb80c76c7c7daf2844ef0a94331d89995e6ed5731993fd445808990d8"
+  },
+  "woods/gh_coochin.png": {
+   "size": 2412,
+   "sha256": "f1851a08d898a0c33e9e7b70b4c98438f5997a73197987a19f30a01644492366"
+  },
+  "woods/gh_coonowrin.png": {
+   "size": 1255,
+   "sha256": "4c7cd07b935b585689125e7cd2aae5a219faf0c90d6667ba3f0156d9b7bd6989"
+  },
+  "woods/gh_ngungun.png": {
+   "size": 3443,
+   "sha256": "151d8541b8dface31d69d5e90c474e1a819bf756e14c2fac1a38b2aaa9a617fa"
+  },
+  "woods/gh_tibberoowuccum.png": {
+   "size": 584,
+   "sha256": "eb17f1ffee1bd757a6a7a5fa697a15227e7464c186dd5b4530f9e238da2bef3f"
+  },
+  "woods/gh_tibrogargan.png": {
+   "size": 5491,
+   "sha256": "c91c7ef92dfcded004980e103f411dc5f2e5038012b736f1377c9889c3dd4b6d"
+  },
+  "woods/gh_tunbubudla.png": {
+   "size": 2581,
+   "sha256": "20ddeb978e64b56bd7c03f9781e5df5aa89e5327bcc151365c89ec91349d6627"
+  },
+  "woods/gh_wildhorse.png": {
+   "size": 647,
+   "sha256": "a908c34e832d68b9170f221f5956c7f886d2ec5da9278e6eb328b2ee805fe146"
+  },
   "woods/nl_beerburrum.png": {
    "size": 24454,
    "sha256": "31d1760ec3d57ced45ace055381adae431664b128cd20a5923d1e574f826a0fd"
@@ -10963,8 +11043,8 @@
    "sha256": "d1fc8beeb626b95f6720fb60251bcd1ff0c04395e477393b75d26de1eef62635"
   },
   "woods/woods.json": {
-   "size": 1805,
-   "sha256": "fe11e355087f4b040878892d820250399015b768e2e1c123d2eceb5de17fb0d0"
+   "size": 2191,
+   "sha256": "935426301096d8a53e817367f4bfbcc8397da45f588c9f4b95cce6e632917761"
   }
  }
 }

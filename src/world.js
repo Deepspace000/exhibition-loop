@@ -1,5 +1,5 @@
 // Static world: terrain, ground paint, roads, buildings, water, trees.
-import { FLOOR, floorUni } from './litter.js';
+import { FLOOR, floorUni, peakUni, PEAKCUT } from './litter.js';
 import { FADE } from './sqfade.js';
 import { TERMINALS } from './boats.js';
 import { planRoadTunnels } from './roadtunnels.js';
@@ -235,10 +235,10 @@ let shared = null;
 // close-up look of the ground, for the city and for each section outside it
 export function groundMaterial(m, map, glow, rail, rocky) {
   const mat = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 }); shared = shared || { uYard: { value: railGroundTexture() }, uDetail: { value: detailTexture() } };
-  const uni = { ...shared, ...floorUni, uFlO: { value: new THREE.Vector2(m.xmin, m.zmin) }, uRail: { value: rail }, uSize: { value: new THREE.Vector2(m.xmax - m.xmin, m.zmax - m.zmin) }, uFade: { value: 1 } }; mat.userData.fade = uni.uFade;
+  const uni = { ...shared, ...floorUni, ...peakUni, uFlO: { value: new THREE.Vector2(m.xmin, m.zmin) }, uRail: { value: rail }, uSize: { value: new THREE.Vector2(m.xmax - m.xmin, m.zmax - m.zmin) }, uFade: { value: 1 } }; mat.userData.fade = uni.uFade;
   mat.onBeforeCompile = sh => {        // close-up detail: bladed grass on green ground, slabs and cracks on paved ground
     Object.assign(sh.uniforms, uni);
-    sh.fragmentShader = 'uniform sampler2D uDetail, uRail, uYard; uniform vec2 uSize, uFlO; uniform float uFade;\n' + FLOOR + FADE + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (uFade < 0.999 && sqDither() >= uFade) discard;').replace('#include <map_fragment>', `#include <map_fragment>
+    sh.fragmentShader = 'uniform sampler2D uDetail, uRail, uYard; uniform vec2 uSize, uFlO; uniform float uFade;\n' + FLOOR + FADE + PEAKCUT + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (uFade < 0.999 && sqDither() >= uFade) discard; if (peakHere(vMapUv * uSize + uFlO)) discard;').replace('#include <map_fragment>', `#include <map_fragment>
       { vec2 wp = vMapUv * uSize; float gr = smoothstep(0.015, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
         vec3 d1 = texture2D(uDetail, wp / 6.0).rgb, d2 = texture2D(uDetail, wp / 97.0).rgb, d3 = texture2D(uDetail, wp / 12.0).rgb, d4 = texture2D(uDetail, wp / 23.0).rgb;
         float grassD = (0.5 + 1.0 * d1.r) * (0.72 + 0.56 * d2.b) * (0.85 + 0.3 * d4.r), paveD = (0.72 + 0.56 * d3.g) * (0.86 + 0.28 * d2.b);
