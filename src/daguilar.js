@@ -17,7 +17,7 @@ const CANOPY = `
 float dgH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float dgN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dgH(i), dgH(i + vec2(1, 0)), f.x), mix(dgH(i + vec2(0, 1)), dgH(i + vec2(1, 1)), f.x), f.y); }
 vec3 dgCanopy(vec2 p, vec3 g, float d) {
-  float on = smoothstep(2600.0, 3600.0, d), gk = smoothstep(0.0, 0.035, g.g - max(g.r, g.b)); if (on * gk < 0.001) return g;
+  float on = smoothstep(1100.0, 2000.0, d), gk = smoothstep(0.0, 0.035, g.g - max(g.r, g.b)); if (on * gk < 0.001) return g;
   float px = d * 0.0012, sc = max(24.0, px * 2.6), cl = dgN(p / sc) * 0.62 + dgN(p / (sc * 2.7) + 17.0) * 0.38, amp = 1.0 - smoothstep(90.0, 260.0, px);
   vec3 top = vec3(0.075, 0.105, 0.038), hole = vec3(0.022, 0.036, 0.016), cc = mix(hole, top, smoothstep(0.28, 0.78, cl)), avg = mix(hole, top, 0.5);
   return mix(g, mix(avg, cc, amp), on * gk * 0.85);
@@ -49,7 +49,7 @@ export function buildDaguilar(APP) {
   async function attach() {
     K.state = 'loading'; const my = pend = {};
     try {
-      const { attachRange } = await import('../daguilar/Range.js'); const r = await attachRange({ scene, base: base + 'tiles/', onError: e => console.warn('D\'Aguilar:', e?.message || e) });
+      const { attachRange } = await import('../daguilar/Range.js'); const r = await attachRange({ scene, base: base + 'tiles/', layers: { trees: false },      /* its forest is the game's own (wildwood.js, woods/daguilar.png), the same trees as everywhere else */ onError: e => console.warn('D\'Aguilar:', e?.message || e) });
       if (pend !== my) { r.dispose(); return; }      // left before it came
       ridge = r; K.model = r; r.root.traverse(o => { if (o.isMesh && o.material) { o.frustumCulled = true; if (o.userData.layer === 'ground' || /Ground/.test(o.material.name)) canopy(o.material); } });
       const c = camera.position; r.update(c.x, c.y, c.z, true); setMask('daguilar', J.mask); K.on = true; K.state = 'ready'; wx = wy = -1;

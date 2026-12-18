@@ -45,7 +45,7 @@ export async function buildWildwood(APP) {
   const kindAt = (x, z) => { for (const n in M) { const m = M[n]; if (!m) continue; const i = Math.floor((x - m.x) / m.a), j = Math.floor((z - m.z) / m.b); if (i >= 0 && j >= 0 && i < m.w && j < m.h) { const k = m.d[j * m.w + i]; if (k) return k; } } return 0; };
   await APP.sandReady;      // the sand islands made like Moreton (src/moreton.js) have their own bush: none of these trees there
   const coast = (x, z) => z > 28000 && !APP.sandLand?.(x, z); // the mainland of the Gold Coast
-  const high = (x, z) => APP.sandLand?.(x, z) ? null : landAt(x, z);
+  const high = (x, z) => APP.sandLand?.(x, z) ? null : APP.daguilar?.inside?.(x, z) && APP.daguilar.state !== 'ready' && APP.daguilar.state !== 'failed' ? null : landAt(x, z);      // the D'Aguilar Range has its own ground: wait for it
   // ---- the models
   const mats = {}, G = {}, get = k => G[k] ||= (() => { const [sp, s, l] = k.split(':'); if (sp === 'palm' || sp === 'norfolk') return (sp === 'palm' ? palmGeo : pineGeo)(+s, l === '0'); if (l === '0' || l === '1') { const g = treeGeo(sp, +s + 1, l === '0'); return g; } const g = treeLow(get(sp + ':' + s + ':1'), l === '3'); g.computeBoundingSphere(); return g; })(), mat = sp => mats[sp] ||= sp === 'palm' || sp === 'norfolk' ? new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }) : treeMat(sp);
   // a tuft: thin leaves that arch out from one foot (sedge, grass and young bracken)

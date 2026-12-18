@@ -1,5 +1,5 @@
 {
- "version": "0.50.4",
+ "version": "0.50.5",
  "shell": 2,
  "files": {
   "bardon/Bardon.js": {
@@ -4767,8 +4767,8 @@
    "sha256": "9aa67c44fa75e55af3b63b92a1a8ef79b00c415f9d60a5b2feefe4ddc98802f0"
   },
   "data/region.webp": {
-   "size": 715836,
-   "sha256": "8d33881bfcdeea53f664164985359089185a4fb4976db8816b1007b5291a5000"
+   "size": 828084,
+   "sha256": "8cfe1b2f7ac8da141bb6216c5743632bd1a77694f5b45ffd318932ec510c6ca7"
   },
   "data/regionnorth.hgt": {
    "size": 342436,
@@ -5188,7 +5188,7 @@
   },
   "index.html": {
    "size": 17567,
-   "sha256": "21b36e0f50ba5e0034d37dd30aae9c1613823d31b8d24ffadc53b3273704f150"
+   "sha256": "766a016e2a2d38a5a2238998433be29e288efc9b1b8c9c354d90d388608682d1"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -7207,8 +7207,8 @@
    "sha256": "5b6fb2fe42fd392ef41d7453d59234ba9e7f015c863e59b82352577c0caea134"
   },
   "src/daguilar.js": {
-   "size": 7288,
-   "sha256": "6f330986c63b19cc041be4a7d0b242476df2331a3f153b369a09d0c4a4dc6f33"
+   "size": 7423,
+   "sha256": "3b36ec290c0d8a3cf39b2788e47588bbe3ad7c4027cfb49ed21a2e9600ed4994"
   },
   "src/dash.js": {
    "size": 27437,
@@ -7763,8 +7763,8 @@
    "sha256": "7f837d9a4df668b0f063221c24fd47dcf624b31e9c52b31faff0a2d3b6b70af4"
   },
   "src/wildwood.js": {
-   "size": 22954,
-   "sha256": "787f69c74db1073c7a6d17e8acda7148a5822c11dca2a3a43f1072c655b463a8"
+   "size": 23121,
+   "sha256": "01f5d2ce1692ea66023906089da71fa7614cfe13763c818e49270ebc92416fe5"
   },
   "src/windows.js": {
    "size": 7867,
@@ -9374,6 +9374,10 @@
    "size": 88639,
    "sha256": "b07a899f3ddad8e5c408b4db6bf52f1f01b1d4b492a6112b25b7f3a9216b9c43"
   },
+  "woods/daguilar.png": {
+   "size": 258376,
+   "sha256": "c650f0ec29a88a237fc310aa514136c669f31520b329a7f91d6aa804138023a0"
+  },
   "woods/gcnorth.png": {
    "size": 498603,
    "sha256": "5f1152c506f16a1800bdfc8d0d4f4158f78abecec28c0736350f1ca3472b63a2"
@@ -9391,8 +9395,8 @@
    "sha256": "d1fc8beeb626b95f6720fb60251bcd1ff0c04395e477393b75d26de1eef62635"
   },
   "woods/woods.json": {
-   "size": 298,
-   "sha256": "83adf009a9930d7df9c11253fb6e069e8a05d5a0a618019d31ea0e3144a011e7"
+   "size": 339,
+   "sha256": "ae088933f5d5d60106fff24a4e22d4a4dd9bbc01c174b280e4626ee200be9731"
   }
  }
 }
