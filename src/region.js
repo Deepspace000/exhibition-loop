@@ -72,20 +72,24 @@ function ground(S) {
   const D = new Float32Array(nx * nz).fill(1e9), E = new Float32Array(nx * nz), at = (i, j) => j * nx + i, q = []; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (inMap(X0 + i * FS, Z0 + j * FS)) D[at(i, j)] = 0;
   for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = at(i, j); if (D[k]) continue; if (D[k - 1] && D[k + 1] && D[k - nx] && D[k + nx]) continue; if (D[k - 1] || D[k + 1] || D[k - nx] || D[k + nx]) { E[k] = hAt(X0 + i * FS, Z0 + j * FS); q.push(k); } }
   const dist = new Map(); for (let n = 0; n < q.length; n++) { const k = q[n], d = D[k]; if (d > 400) continue; const i = k % nx, j = (k - i) / nx; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + u, c = j + v; if (a < 0 || c < 0 || a >= nx || c >= nz) continue; const m = at(a, c); if (D[m] > d + FS) { D[m] = d + FS; E[m] = E[k]; q.push(m); } } } void dist;
-  const P = [], UV = [], I = [], w = (G.nx - 1) * G.c, h = G.south - G.edge, push = (x, y, z) => { P.push(x, y, z); UV.push((x - G.x0) / w, (z - G.edge) / h); return P.length / 3 - 1; }, coarse = new Map(), fine = new Map();
+  const w = (G.nx - 1) * G.c; let P, UV, I, coarse, fine, zt = G.edge, h = G.south - G.edge; const push = (x, y, z) => { P.push(x, y, z); UV.push((x - G.x0) / w, (z - zt) / h); return P.length / 3 - 1; };
   const cn = (i, j) => { const k = j * G.nx + i; let n = coarse.get(k); if (n === undefined) coarse.set(k, n = push(G.x0 + i * G.c, G.H[k] / 10, G.z0 + j * G.c)); return n; };
   const fh = (i, j) => { const k = at(i, j), x = X0 + i * FS, z = Z0 + j * FS, d = D[k], r = wide(x, z); return d === 0 ? Math.min(E[k] || 1e9, hAt(x, z)) - 1.5 : d > 320 ? r : E[k] < 0.5 && r < 2 ? r : THREE.MathUtils.lerp(Math.max(E[k], SEA) - 0.2, r, ss(0, 300, d)); }, fn = (i, j) => { const k = at(i, j); let n = fine.get(k); if (n === undefined) fine.set(k, n = push(X0 + i * FS, fh(i, j), Z0 + j * FS)); return n; };
   F = { X0, Z0, h: fh, near: new Set() };
-  const R = G.c / FS; for (let j = G.nn; j < G.nz - 1; j++) for (let i = 0; i < G.nx - 1; i++) {
+  // the same ground twice: south of the old edge with the old picture, north of it with the northern one. Both give way to the built part and meet its edge in 50 m steps.
+  const R = G.c / FS, make = (j0, j1) => { P = []; UV = []; I = []; coarse = new Map(); fine = new Map(); for (let j = j0; j < j1; j++) for (let i = 0; i < G.nx - 1; i++) {
     const a = Math.round((G.x0 + i * G.c - X0) / FS), c = Math.round((G.z0 + j * G.c - Z0) / FS); let near = false; if (a >= 0 && c >= 0 && a + R < nx && c + R < nz) for (let v = 0; v <= R && !near; v++) for (let u = 0; u <= R; u++) if (D[at(a + u, c + v)] <= 320) { near = true; break; }
     if (!near) { const p = cn(i, j), s = cn(i + 1, j), t = cn(i, j + 1), o = cn(i + 1, j + 1); I.push(p, t, s, s, t, o); continue; }
     F.near.add(j * G.nx + i); for (let v = 0; v < R; v++) for (let u = 0; u < R; u++) { const A = a + u, B = c + v, z = (x, y) => D[at(x, y)] === 0 && !(E[at(x, y)]); if (z(A, B) && z(A + 1, B) && z(A, B + 1) && z(A + 1, B + 1)) continue; const p = fn(A, B), s = fn(A + 1, B), t = fn(A, B + 1), o = fn(A + 1, B + 1); I.push(p, t, s, s, t, o); }
   }
-  refine(); const KP = new Float32Array(P.length / 3); for (const n of fine.values()) KP[n] = 1;      // (keep: the squares in 50 m steps stay under the finer ground that follows the view)
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('keep', new THREE.BufferAttribute(KP, 1)); g.setIndex(new THREE.Uint32BufferAttribute(I, 1)); g.computeVertexNormals(); return g;
+  const KP = new Float32Array(P.length / 3); for (const n of fine.values()) KP[n] = 1;      // (keep: the squares in 50 m steps stay under the finer ground that follows the view)
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('keep', new THREE.BufferAttribute(KP, 1)); g.setIndex(new THREE.Uint32BufferAttribute(I, 1)); g.computeVertexNormals(); return g; };
+  const south = make(G.nn, G.nz - 1); if (G.nn > 0) { zt = G.z0; h = G.edge - G.z0; northGeo = make(0, G.nn); } refine(); return south;
 }
+let northGeo = null;
 // the ground north of the old edge: steps of 250 m
 function groundNorth() {
+  if (northGeo) return northGeo;
   const P = [], UV = [], I = [], { nx, nn, c, H } = G; for (let j = 0; j <= nn; j++) for (let i = 0; i < nx; i++) { P.push(G.x0 + i * c, H[j * nx + i] / 10, G.z0 + j * c); UV.push(i / (nx - 1), j / nn); }
   for (let j = 0; j < nn; j++) for (let i = 0; i < nx - 1; i++) { const p = j * nx + i, s = p + 1, t = p + nx, o = t + 1; I.push(p, t, s, s, t, o); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(new THREE.Uint32BufferAttribute(I, 1)); g.computeVertexNormals(); return g;

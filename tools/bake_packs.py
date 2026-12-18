@@ -58,7 +58,7 @@ if __name__ == '__main__':
             if GR:
                 os.makedirs(out + '/ground', exist_ok=True)
                 for i in GR:
-                    for s, n in zip(g.evaluate('i=>APP.ground.bake(i).map(c=>c.toDataURL("image/png").split(",")[1])', i), ('', '-night')): Image.open(io.BytesIO(D(s))).convert('RGB').save(f'{out}/ground/{i}{n}.webp', quality=80, method=4)
+                    for s, n in zip(g.evaluate('async i=>(await APP.ground.wild(),APP.ground.bake(i)).map(c=>c.toDataURL("image/png").split(",")[1])', i), ('', '-night')): Image.open(io.BytesIO(D(s))).convert('RGB').save(f'{out}/ground/{i}{n}.webp', quality=80, method=4)
                 print('ground pictures', round(sum(os.path.getsize(f'{out}/ground/{f}') for f in os.listdir(out + '/ground')) / 1e6, 1), 'MB', round(time.time() - t), 's', flush=True)
             b.close()
     idx = {'squares': {}, 'sheets': {}, 'kit': {}}; stats = {}; lost = {}; todo = list(only or squares); old = [f'{d}/{f}' for d in (out, raw) for f in os.listdir(d) if f.endswith(('.bin', '.webp'))]

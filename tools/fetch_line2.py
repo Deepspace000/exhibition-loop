@@ -25,4 +25,4 @@ for a in range(0, nz, step):
             try: t = urllib.request.urlopen(urllib.request.Request(U + urllib.parse.urlencode(q), headers={'User-Agent': 'terrain-model/1.0'}), timeout=120).read(); raw[a:a + h, b:b + w] = np.array(Image.open(io.BytesIO(t))); break
             except Exception as e: print(str(e)[:80], flush=True); time.sleep(6)
         print(b, a, raw[a:a + h, b:b + w].min(), raw[a:a + h, b:b + w].max(), flush=True)
-raw = np.where((raw < -50) | (raw > 400), np.nan, raw); u = np.arange(nx) * st / 98782.386 / d; i = np.minimum(u.astype(int), mx - 2); f = (u - i).astype('f4'); np.save(os.path.join(D, NPY), raw[:, i] * (1 - f) + raw[:, i + 1] * f); print('survey', nx, nz, 'done')
+raw = np.where((raw < -50) | (raw > float(os.environ.get('MAXH', 400))), np.nan, raw); u = np.arange(nx) * st / 98782.386 / d; i = np.minimum(u.astype(int), mx - 2); f = (u - i).astype('f4'); np.save(os.path.join(D, NPY), raw[:, i] * (1 - f) + raw[:, i + 1] * f); print('survey', nx, nz, 'done')

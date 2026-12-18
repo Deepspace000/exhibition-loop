@@ -2,7 +2,7 @@
 // Each section always has a light stand-in: a coarse shape with one small picture (data/far, made by tools/bake_far.py), so the horizon is never empty.
 // The real ground (5 m grid, large picture, rail yards) is made only when the view comes near, a little in every frame, and its memory is given back when the view goes away.
 import * as THREE from 'three';
-import { W, grounds, hAt, cutSquare, crossRow, paintSteps, railMask, groundMaterial, nightGlow } from './world.js';
+import { W, grounds, hAt, cutSquare, crossRow, paintSteps, loadWild, railMask, groundMaterial, nightGlow } from './world.js';
 import { slim, pick } from './device.js';
 import { aheadPoint } from './sqfade.js';
 import { applyCut } from './extras.js';
@@ -73,6 +73,6 @@ export async function buildFarGround(scene, S, camera, controls, v = '') {
   st.now = async () => { st.instant = true; try { await now0(); } finally { st.instant = false; } };
   const now0 = async () => { while (next()) { const c = cur; let r; do { r = c.it.next(); if (!r.done && r.value?.then) await r.value.catch(() => {}); } while (!r.done); cur = null; await r.value.ready; show(c.q, r.value); } };      // behind the loading screen: everything that is near, at once
   st.busy = () => !!cur && cur.d < 900; st.left = r => L.filter(q => !q.real && dist(q) < r).length;
-  st.bake = id => { const it = paintSteps(S, L.find(q => q.id === id).g.meta, true); let r; do r = it.next(); while (!r.done); return r.value; };      // for tools/bake_far.py: the two drawings themselves
+  st.wild = loadWild; st.bake = id => { const it = paintSteps(S, L.find(q => q.id === id).g.meta, true); let r; do r = it.next(); while (!r.done); return r.value; };      // for tools/bake_far.py: the two drawings themselves
   return st;
 }
