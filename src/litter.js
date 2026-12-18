@@ -25,13 +25,15 @@ float fwWave(vec2 p) { ivec2 i = ivec2(floor(p)); vec2 f = fract(p), u = f * f *
 int fwKind(vec2 p) { vec2 u = (p - uFwR.xy) / uFwR.zw; return u.x >= 0.0 && u.y >= 0.0 && u.x < uFwS.x && u.y < uFwS.y ? int(texelFetch(uFwT, ivec2(u), 0).r * 255.0 + 0.5) : 0; }
 float fwCover(vec2 p) { vec2 u = (p - uFwR.xy) / (uFwR.zw * uFwS); return min(u.x, u.y) > 0.0 && max(u.x, u.y) < 1.0 ? texture2D(uFwT, u).g : 0.0; }
 // the ground colour with the far trees on it. d: how far from the camera
-// beyond the Gold Coast's tree map (D'Aguilar, the hills everywhere else): the same far canopy on the plain map's forest colour
+// the forest of the rest of the map (wherever the plain map is painted as forest; the real trees stand on it near the view, wildwood.js): under the trees the forest floor,
+// from some way off the tree tops themselves, in the same greens as the real crowns, and so on out to the horizon: a forested hill keeps its colour at every distance
 vec3 farWild(vec2 p, vec3 g, float d) {
   vec2 q = (p - uFwR.xy) / (uFwR.zw * uFwS); if (q.x >= 0.0 && q.y >= 0.0 && q.x < 1.0 && q.y < 1.0) return g;
-  float on = smoothstep(uFwP.x, uFwP.y, d), gk = smoothstep(0.012, 0.04, g.g - max(g.r, g.b)) * (1.0 - smoothstep(0.30, 0.42, g.g)); if (on * gk < 0.001) return g;
-  float px = length(fwidth(p)), sc = max(24.0, px * 2.6), cl = fwWave(p / sc) * 0.62 + fwWave(p / (sc * 2.7) + 17.0) * 0.38, amp = 1.0 - smoothstep(90.0, 260.0, px);
-  vec3 top = vec3(0.075, 0.105, 0.038), hole = vec3(0.022, 0.036, 0.016), cc = mix(hole, top, smoothstep(0.28, 0.78, cl));
-  return mix(g, mix(vec3(0.042, 0.068, 0.026), cc, amp), on * gk * 0.8);
+  float gk = smoothstep(0.012, 0.04, g.g - max(g.r, g.b)) * (1.0 - smoothstep(0.20, 0.27, g.g)) * (1.0 - smoothstep(0.13, 0.17, g.r)); if (gk < 0.001) return g;
+  float on = smoothstep(350.0, 1100.0, d), px = length(fwidth(p)), sc = max(24.0, px * 2.6), cl = fwWave(p / sc) * 0.62 + fwWave(p / (sc * 2.7) + 17.0) * 0.38, amp = 1.0 - smoothstep(90.0, 260.0, px);
+  vec3 top = vec3(0.075, 0.105, 0.038), hole = vec3(0.022, 0.036, 0.016), cc = mix(vec3(0.042, 0.068, 0.026), mix(hole, top, smoothstep(0.28, 0.78, cl)), amp);
+  if (on < 0.999) { vec3 fl = forestFloor(p, d); cc = mix(mix(fl * 0.5, vec3(0.04, 0.062, 0.024), 0.45), cc, on); }      // (leaf litter and low growth in the shade, not the pale sand of the islands)
+  return mix(g, cc, gk * 0.92);
 }
 vec3 farWood(vec2 p, vec3 g, float d) {
   float on = smoothstep(uFwP.x, uFwP.y, d); if (on < 0.001 || uFwOn < 0.5) return g;

@@ -395,7 +395,7 @@ export async function initSim(APP) {
   };
   sim.sync = () => { for (const _ of syncing()) void _; };
   // the same behind the loading screen. Only one at a time: a second wish made meanwhile is done straight after it
-  let now_ = null, again = false; sim.syncSoon = () => { if (now_) { again = true; return now_; } return now_ = (async () => { try { do { again = false; const m = Math.floor(env.minutes), t = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); await busy.run(APP, `Putting the trains where they should be at ${t}`, syncing()); } while (again); } finally { now_ = null; } })(); };
+  let now_ = null, again = false; sim.syncSoon = () => { if (now_) { again = true; return now_; } return now_ = (async () => { try { do { again = false; const m = Math.floor(env.minutes), t = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); await busy.run(APP, 'Loading area', syncing()); } while (again); } finally { now_ = null; } })(); };
   const drift = () => { const d = mod(clockSec() - (sim.t + sim.off), 86400); return d > 43200 ? d - 86400 : d; }; let wait = 0, free = false, was = 0;
   const keepTime = (dtSim, dtReal) => {      // returns extra seconds to run, so the trains never fall behind the clock
     if (!sim.table) return 0; if (env.rate > 60) { free = true; return 0; }
