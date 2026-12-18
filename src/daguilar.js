@@ -3,6 +3,7 @@
 // the outline (placemask), and its height grid is the ground for walking and riding. Far off, its hills get painted tree tops (as the far
 // hills elsewhere do), fading out where its own trees stand.
 import * as THREE from 'three';
+const TREE_TONE = 1.9, TREE_LIFT = 0.55;      // the Range's trees: how much lighter they are drawn, and how much light their shaded sides get (by day)
 import { setMask } from './placemask.js';
 import { region } from './region.js';
 
@@ -57,7 +58,9 @@ export function buildDaguilar(APP) {
   function detach() { pend = null; if (ridge) { ridge.dispose(); ridge = null; K.model = null; } setMask('daguilar', null); K.on = false; K.state = 'off'; }
   // the far limit of each piece (userData.far), worked out from where it stands
   const sp = new THREE.Sphere();
-  function farPass(c) { ridge.root.traverse(o => { if (!o.isMesh || !o.userData.far) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); sp.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); o.visible = c.distanceTo(sp.center) - sp.radius < o.userData.far; }); }
+  function farPass(c) { ridge.root.traverse(o => { if (o.isMesh && o.material?.name === 'Range Woodland' && !o.material.userData.toned) { const m = o.material, was = m.onBeforeCompile; m.color.setScalar(TREE_TONE); m.userData.toned = true; m.customProgramCacheKey = () => 'Woodland lifted';
+      m.onBeforeCompile = (sh, r) => { was.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('totalEmissiveRadiance+=diffuseColor.rgb*(.032+.12*(1.-moon));', 'totalEmissiveRadiance+=diffuseColor.rgb*(.032+.12*(1.-moon)+' + TREE_LIFT.toFixed(2) + '*(1.-moon));'); }; m.needsUpdate = true; }      // its trees are much darker than the game's own under the game's light
+    if (!o.isMesh || !o.userData.far) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); sp.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); o.visible = c.distanceTo(sp.center) - sp.radius < o.userData.far; }); }
   hooks.tick.push((sdt, dt) => {
     if ((t -= dt) > 0) return; t = 0.12; if (!J || !grid) return; const c = camera.position, d = daguilarGap(c.x, c.z);
     if (K.state === 'off' && d < 3900 && c.y < 6000) attach();

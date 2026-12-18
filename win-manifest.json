@@ -1,5 +1,5 @@
 {
- "version": "0.50.3",
+ "version": "0.50.4",
  "shell": 2,
  "files": {
   "bardon/Bardon.js": {
@@ -4770,9 +4770,25 @@
    "size": 715836,
    "sha256": "8d33881bfcdeea53f664164985359089185a4fb4976db8816b1007b5291a5000"
   },
+  "data/regionnorth.hgt": {
+   "size": 342436,
+   "sha256": "2566ae3927807bcd0be2421ce4a328d5e9b5b080a9977541243676a38b80e924"
+  },
+  "data/regionnorth.json": {
+   "size": 304949,
+   "sha256": "8e1fd8af1dcbd67bb5e70ad9795be93e5c3ca7bbef21f773212cbe8115594954"
+  },
+  "data/regionnorth.webp": {
+   "size": 359380,
+   "sha256": "ac00fc51527ea4bf13163746d9fa632fb1cf8fb8e790d9c7d41c3a974dfa1dbd"
+  },
   "data/regionroads.bin": {
    "size": 8046966,
    "sha256": "984220872b215acacd2ff291f3abf28f92a951b475b7d7bbf21ad0eb10c71f96"
+  },
+  "data/regionroadsnorth.bin": {
+   "size": 1292817,
+   "sha256": "fa6fe14d060e0c475438062860b8e0634ede7297a46f1735121d15b5b5fa9995"
   },
   "data/river.bin": {
    "size": 1969724,
@@ -5172,7 +5188,7 @@
   },
   "index.html": {
    "size": 17567,
-   "sha256": "e975124daf337835f866798730e21689495e19955438bbea47552b9b671f426b"
+   "sha256": "21b36e0f50ba5e0034d37dd30aae9c1613823d31b8d24ffadc53b3273704f150"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -7191,8 +7207,8 @@
    "sha256": "5b6fb2fe42fd392ef41d7453d59234ba9e7f015c863e59b82352577c0caea134"
   },
   "src/daguilar.js": {
-   "size": 6513,
-   "sha256": "652091618366234ef52a5bcd46d542fd3de1824e51f0165df9c1d00edc2b4811"
+   "size": 7288,
+   "sha256": "6f330986c63b19cc041be4a7d0b242476df2331a3f153b369a09d0c4a4dc6f33"
   },
   "src/dash.js": {
    "size": 27437,
