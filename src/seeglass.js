@@ -32,9 +32,9 @@ export function buildSeeGlass(APP, { saloon, mats, Bag, litWith }) {
   // which cars are close enough: [train, car, distance], the nearest first
   let list = [], n = 0;
   const pick = () => { if (api.off) return [];
-    if (n++ % 6) return list; const far = 95 * Math.max(0.6, Math.min(2.2, 45 / (camera.fov || 45))), L = []; camera.getWorldDirection(f);
+    if (n++ % 6) return list; const far = 190 * Math.max(0.6, Math.min(2.2, 45 / (camera.fov || 45))), L = []; camera.getWorldDirection(f);
     for (const T of sim.trains) { const cs = T.model.cars; if (cs[0].obj.position.distanceTo(camera.position) > far + T.model.length) continue; cs.forEach((c, i) => { if (!c.obj.visible || !c.obj.children[0].children[0].visible) return; v.copy(c.obj.position).sub(camera.position); const d = v.length(); if (d < far * (on.has(c) ? 1.12 : 1) && v.dot(f) > -14) L.push([T, i, d, c]); }); }
-    L.sort((a, b) => a[2] - b[2]); L.length = Math.min(L.length, 16); on.clear(); for (const q of L) on.set(q[3], 1); return list = L.filter(q => sim.trains.includes(q[0]));
+    L.sort((a, b) => a[2] - b[2]); L.length = Math.min(L.length, 24); on.clear(); for (const q of L) on.set(q[3], 1); return list = L.filter(q => sim.trains.includes(q[0]));
   };
   const api = {
     pick, add, drop, uOut,

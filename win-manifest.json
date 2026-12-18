@@ -1,5 +1,5 @@
 {
- "version": "0.51.4",
+ "version": "0.51.5",
  "shell": 2,
  "files": {
   "bardon/Bardon.js": {
@@ -5192,7 +5192,7 @@
   },
   "index.html": {
    "size": 17808,
-   "sha256": "da913d15edd541599eb46bcde0c200d00c3890bcbf23cbd2416c836e14aedcbd"
+   "sha256": "6bea84a813bda5916d8e5a6412f21533d6020c63ce5cd49140ce7f9327ae7019"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -7383,8 +7383,8 @@
    "sha256": "4392a36fd32094589330710ecaba2c6fb48a5e1c3e5350a67efd38a3c9724077"
   },
   "src/life.js": {
-   "size": 71043,
-   "sha256": "fbf9bc7a3c8680ed5697346891a6995e889cbc6e50863962b719982d6a7a75d9"
+   "size": 71219,
+   "sha256": "1afb36dc8f03fc41e2236e18572cea0973e5e7216b0219d6892829aa9e0ff67b"
   },
   "src/lines.js": {
    "size": 6781,
@@ -7615,8 +7615,8 @@
    "sha256": "64e63a34a57c316b11ade4b5f1b3dc30d0a22e71fe2008b645ead21fefb33016"
   },
   "src/seeglass.js": {
-   "size": 5587,
-   "sha256": "a359cb33011bf27ed650725dbdc9b80d6bd2a0ad317de381688a721634166dff"
+   "size": 5588,
+   "sha256": "2196d8c5096f6f8ffbbca7a1da0791b6f60ed15a81f429caf06370367246dbd6"
   },
   "src/selfdrive.js": {
    "size": 27331,
