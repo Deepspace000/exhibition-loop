@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import { treeGeo, treeLow, treeMat, KINDS } from './trees.js';
 import { rng, inMap } from './world.js';
 import { landAt, region } from './region.js';
+import { cootGap } from './coottha.js';
+import { bardonGap } from './bardon.js';
+import { nudgeeGap } from './nudgee.js';
 import { pts } from './regionroads.js';
 import { tops } from './canopy.js';
 import { floorUni, farUni } from './litter.js';
@@ -44,7 +47,7 @@ export async function buildWildwood(APP) {
   const gap = (m, x, z) => Math.hypot(Math.max(0, m.x - x, x - m.x1), Math.max(0, m.z - z, z - m.z1));
   const K = APP.wildwood = { root, count: 0, made: 0, get waiting() { return jobs.length; }, at: (x, z) => kindAt(x, z) }, jobs = [], asked = {};
   // ---- the rest of the map: forest wherever the plain map is painted as forest (its dark green), outside the places with a tree map of their own and outside every built place
-  const base = { S: null, N: null }; let viaBase = false;
+  const base = { S: null, N: null }; let viaBase = false, viaMap = '';
   const baseRead = async () => { const B = region.box, E = region.edge; for (const [key, tex, z0, z1] of [['S', region.map, E, B[3]], ['N', region.northMap, B[1], E]]) { const img = tex.image, w = img.width, h = img.height, d = new Uint8Array(w * h), cv = new OffscreenCanvas(w, 256), g = cv.getContext('2d', { willReadFrequently: true });
     for (let y = 0; y < h; y += 256) { const n = Math.min(256, h - y); g.drawImage(img, 0, -y); const q = g.getImageData(0, 0, w, n).data; for (let k = 0, o = y * w; k < w * n; k++) { const r = q[k * 4], gr = q[k * 4 + 1]; if (gr - r > 18 && r < 112 && q[k * 4 + 2] < gr) d[o + k] = 1; } await new Promise(r => setTimeout(r)); }
     base[key] = { d, w, h, x: B[0], z: z0, a: (B[2] - B[0]) / w, b: (z1 - z0) / h }; } for (const c of cells.values()) if (!c.all?.length) { c.any = undefined; c.all = null; } };
@@ -61,10 +64,11 @@ export async function buildWildwood(APP) {
     for (const l of region.data?.lines || []) for (const P of l[2]) stamp(P, 9);
     if (roadSq.size > 80) roadSq.delete(roadSq.keys().next().value); roadSq.set(key, g); return g; };
   const onRoad = (x, z) => { const ti = Math.floor(x / RT), tj = Math.floor(z / RT), g = roadMask(ti, tj); return !!g && g[Math.floor((z - tj * RT) / RC) * RN + Math.floor((x - ti * RT) / RC)] === 1; };
-  const kindAt = (x, z) => { viaBase = false; for (const n in M) { const m = M[n]; if (!m) continue; const i = Math.floor((x - m.x) / m.a), j = Math.floor((z - m.z) / m.b); if (i >= 0 && j >= 0 && i < m.w && j < m.h) { const k = m.d[j * m.w + i]; if (k) return k; } } const k = baseAt(x, z); viaBase = k > 0; return k; };
+  const kindAt = (x, z) => { viaBase = false; viaMap = ''; for (const n in M) { const m = M[n]; if (!m) continue; const i = Math.floor((x - m.x) / m.a), j = Math.floor((z - m.z) / m.b); if (i >= 0 && j >= 0 && i < m.w && j < m.h) { const k = m.d[j * m.w + i]; if (k) { viaMap = n; return k; } } } const k = baseAt(x, z); viaBase = k > 0; return k; };
   await APP.sandReady;      // the sand islands made like Moreton (src/moreton.js) have their own bush: none of these trees there
   const coast = (x, z) => z > 28000 && !APP.sandLand?.(x, z); // the mainland of the Gold Coast
-  const high = (x, z) => APP.sandLand?.(x, z) ? null : APP.daguilar?.inside?.(x, z) && APP.daguilar.state !== 'ready' && APP.daguilar.state !== 'failed' ? null : landAt(x, z);      // the D'Aguilar Range has its own ground: wait for it
+  const unready = q => q && q.state !== 'ready' && q.state !== 'failed';      // (Mount Coot-tha and Bardon have their own ground too)
+  const high = (x, z) => APP.sandLand?.(x, z) ? null : cootGap(x, z) === 0 && unready(APP.coottha) || bardonGap(x, z) === 0 && unready(APP.bardon) || nudgeeGap(x, z) === 0 && unready(APP.nudgee) ? null : APP.daguilar?.inside?.(x, z) && APP.daguilar.state !== 'ready' && APP.daguilar.state !== 'failed' ? null : landAt(x, z);      // the D'Aguilar Range has its own ground: wait for it
   // ---- the models
   const mats = {}, G = {}, get = k => G[k] ||= (() => { const [sp, s, l] = k.split(':'); if (sp === 'palm' || sp === 'norfolk') return (sp === 'palm' ? palmGeo : pineGeo)(+s, l === '0'); if (l === '0' || l === '1') { const g = treeGeo(sp, +s + 1, l === '0'); return g; } const g = treeLow(get(sp + ':' + s + ':1'), l === '3'); g.computeBoundingSphere(); return g; })(), mat = sp => mats[sp] ||= sp === 'palm' || sp === 'norfolk' ? new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }) : treeMat(sp);
   // a tuft: thin leaves that arch out from one foot (sedge, grass and young bracken)
@@ -74,7 +78,7 @@ export async function buildWildwood(APP) {
   // the trees of one square, always the same ones: [kind, x, y, z, height, turn, shade, warm]
   const plant = (x0, z0, size, step = 1) => { if (base.S && !region.roads && K.t < 40) return null;      // (the roads first: no tree stands on one)
     const L = [], n = size / C, i0 = Math.round(x0 / C), j0 = Math.round(z0 / C); let lost = 0;
-    for (let j = 0; j < n; j += step) for (let i = 0; i < n; i += step) for (let e = 0; e < (step > 1 ? 1 : 2); e++) { const a = i0 + i, b = j0 + j, o = e * 40, x = (a + hash(a, b, 1 + o)) * C, z = (b + hash(a, b, 2 + o)) * C, k = kindAt(x, z); if (!k) continue; if (viaBase && onRoad(x, z)) continue; const town = gc(x, z) && GARDEN[k], thick = (k === 1 || k === 11) && (viaBase || x > DG[0] && z > DG[1] && x < DG[2] && z < DG[3]);      // thick: the forest of the mainland's hills, a closed canopy as on Moreton Island: a second tree in most places
+    for (let j = 0; j < n; j += step) for (let i = 0; i < n; i += step) for (let e = 0; e < (step > 1 ? 1 : 2); e++) { const a = i0 + i, b = j0 + j, o = e * 40, x = (a + hash(a, b, 1 + o)) * C, z = (b + hash(a, b, 2 + o)) * C, k = kindAt(x, z); if (!k) continue; if (viaBase && onRoad(x, z)) continue; const town = gc(x, z) && GARDEN[k], thick = (k === 1 || k === 11) && (viaBase || viaMap === 'coottha' || viaMap === 'bardon' || x > DG[0] && z > DG[1] && x < DG[2] && z < DG[3]);      // thick: the forest of the mainland's hills, a closed canopy as on Moreton Island: a second tree in most places
       if (e && !(town ? hash(a, b, 3 + o) < (EXTRA[k] || 0) : thick && hash(a, b, 3 + o) < 0.8)) continue; const q = MIX[k], grove = wave(x / 60, z / 60); if (!e && hash(a, b, 3) > q[1] * (0.62 + 0.75 * grove) * (town ? 1.45 : 1)) continue;
       const y = high(x, z); if (y === null) { lost++; continue; } if (y < (k === 4 ? -0.6 : 0.7)) continue; const t = hash(a, b, 4 + o); let sp = 0; while (t > q[0][sp]) sp++; if (town && sp < 7 && hash(a, b, 8 + o) < 0.55) sp = FANCY[hash(a, b, 9 + o) * FANCY.length | 0]; const big = hash(a, b, 5 + o), w = SIZE[sp]; L.push([sp, x, y, z, (w[0] + (w[1] - w[0]) * big * (0.5 + 0.5 * grove)) * q[2], hash(a, b, 6 + o) * 6.283, hash(a, b, 7 + o), wave(x / 230, z / 230), town ? hash(a, b, 10 + o) : -1]); }
     return lost > 40 ? null : L; };
@@ -119,7 +123,7 @@ export async function buildWildwood(APP) {
   const show = (c, d) => { for (const o of c.all) { o.visible = o.lod === 4 ? d < 75 : o.lod > 1 || (o.lod === 0) === (d < NEAR); if (o.lod < 2) o.castShadow = d < 220; } };
   const sweep = () => {
     const p = camera.position, g = high(p.x, p.z) ?? 0; for (const o of root.children) o.visible = false; const bri = p.x < 30000 && p.z < 20000; let near = 0;
-    const far = bri ? Math.min(FAR, 2800) : FAR; if (p.y - g > far) return;
+    const far = FAR;      // the same distance everywhere, and the same as the houses and street trees of the suburbs (packs.js) if (p.y - g > far) return;
     for (let i = Math.floor((p.x - far) / S2); i <= Math.floor((p.x + far) / S2); i++) for (let j = Math.floor((p.z - far) / S2); j <= Math.floor((p.z + far) / S2); j++) {
       const c = cell(S2, i, j), d = gapTo(S2, i, j, p, g); if (d > far || !any(c)) continue; near++; let ready = d < LOW, kids = [];
       if (d < LOW) for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const q = cell(S1, i * 4 + a, j * 4 + b), e = gapTo(S1, q.i, q.j, p, g); kids.push([q, e]); if (!want(q, e)) ready = false; }

@@ -1,6 +1,8 @@
 // Nudgee and Nudgee Beach: Astra's model (nudgee/, made ready by tools/make_nudgee.py). Loaded when the camera comes near; its ground takes the place
 // of the plain map there. The streets round Nudgee station are the game's own. The tide comes in and goes out over the sand flats twice a day.
 import * as THREE from 'three';
+import { woodMask, woodPaint } from './woodpaint.js';
+import { WOODFAR } from './coottha.js';
 import { region, uni, landAt, BAY } from './region.js';
 import { inMap } from './world.js';
 import { setMask } from './placemask.js';
@@ -38,6 +40,7 @@ export function buildNudgee(APP) {
     const M = new THREE.Matrix4(), S = new THREE.Matrix4(), box = new THREE.Box3(), v = new THREE.Vector3(), trees = new Map(), small = [], homes = new Map(), low = new Map(), g = new THREE.Group(); g.name = 'Nudgee squares'; let houseMat = null;
     const take = (o, out) => { for (const [k, l] of bySquare(o)) { let q = out.get(k); if (!q) out.set(k, q = []); q.push([o.geometry, l]); } };
     for (const [layer, root] of Object.entries(nd.layers)) for (const o of [...root.children]) { if (!o.isInstancedMesh) continue; await rest();
+      if (layer === 'trees') { root.remove(o); o.dispose(); continue; }      // its trees are the game's own (wildwood.js, woods/nudgee.png, made from the places of these), the same trees as everywhere else
       if (layer === 'trees') { const col = leafColour(o), p = o.geometry.attributes.position, top = o.geometry.boundingBox.max.y; box.makeEmpty(); for (let i = 0; i < p.count; i++) if (p.getY(i) > top * 0.3) box.expandByPoint(v.fromBufferAttribute(p, i)); S.compose(box.getCenter(new THREE.Vector3()), new THREE.Quaternion(), box.getSize(v).multiplyScalar(0.4)); const T = S.clone();
         const by = bySquare(o); for (const [k, l] of more(o.name)) { const a = by.get(k); if (a) a.push(...l); else by.set(k, l); }
         for (const [k, l0] of by) { const l = l0.filter(m => !gapWood(m.elements[12], m.elements[14])); if (!l.length) continue; let q = trees.get(k); if (!q) trees.set(k, q = { full: [], far: [] }); q.full.push(copies(o.geometry, o.material, l, o.name)); for (const m of l) q.far.push([M.clone().multiplyMatrices(m, T), col]); } }
@@ -68,7 +71,7 @@ export function buildNudgee(APP) {
     K.state = 'loading'; APP.shell?.toast?.('Loading Nudgee Beach');
     try {
       const base = new URL('nudgee/', document.baseURI).href, v = '?v=' + (window.BTEL_V || ''); J = await (await fetch(base + 'place.json' + v)).json(); { const r = await fetch(base + 'ground.bin' + v); if (!r.ok) throw new Error('no ground.bin'); H = new Int16Array(await r.arrayBuffer()); const w = await fetch(base + 'more.bin' + v); if (w.ok) W = new DataView(await w.arrayBuffer()); }
-      const { loadNudgee } = await import('../nudgee/Nudgee.js'); nd = await loadNudgee({ base, city: LITE >= 1, position: new THREE.Vector3(J.at[0], 0, J.at[1]) }); nd.root.scale.set(J.scale[0], 1, J.scale[1]); nd.root.updateMatrixWorld(true);
+      const { loadNudgee } = await import('../nudgee/Nudgee.js'); nd = await loadNudgee({ base, city: LITE >= 1, position: new THREE.Vector3(J.at[0], 0, J.at[1]) }); nd.root.scale.set(J.scale[0], 1, J.scale[1]); nd.root.updateMatrixWorld(true); woodMask('nudgee').then(m => nd.layers.land?.traverse(o => { if (o.isMesh) woodPaint(o.material, m, WOODFAR); })).catch(e => console.error('Nudgee forest not painted', e));
       if (LITE < 1) { const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); nd.low = (await new GLTFLoader().loadAsync(base + 'models/homes-city.glb' + v)).scene; }
       const done = new Set(); nd.root.traverse(o => { if (o.isMesh) { o.receiveShadow = LITE < 2; if (!done.has(o.material)) { done.add(o.material); if (o.name !== 'Estuary') o.material.color.multiplyScalar(0.74); else baySea(o.material); } } }); await arrange(); await rest(0);      // the colours a little deeper than in the model, to suit the light here
       // the outline as a grid of its own, to tell quickly whether a spot lies in it
