@@ -1,5 +1,5 @@
 {
- "version": "0.51.6",
+ "version": "0.51.7",
  "shell": 2,
  "files": {
   "bardon/Bardon.js": {
@@ -63,12 +63,12 @@
    "sha256": "926e143b900f4a9fa6068777f3a1b8a225b417a921bee6476c52b361ea2b491c"
   },
   "bribie/assets/land.png": {
-   "size": 1228,
-   "sha256": "424f8cbaa8480f2e27bec11ed3a2bad965751af6c5caac400d4501662dc79b33"
+   "size": 1214,
+   "sha256": "d35553374210e2d979405c2531f210f8a3d55decb8104ef296a6988111453d04"
   },
   "bribie/assets/mask.png": {
-   "size": 853644,
-   "sha256": "4ba28501f73a22be27dfbdeaaef59afe1d5cb680f507ec24a279e93ef37c4d0e"
+   "size": 854172,
+   "sha256": "77bf3c0a12adec8defb1334a0c30e535a521b232070e0e43fc226013b7d05ae6"
   },
   "bribie/assets/noise.png": {
    "size": 498108,
@@ -5192,7 +5192,7 @@
   },
   "index.html": {
    "size": 17857,
-   "sha256": "2864cf3a3eeccd85f0392045f27fdee7439c557b16faf6cd1635e215143da9df"
+   "sha256": "796f38a046fd3e956810ff6fd29efecd3da4c53846293bdb3cef7101978f0110"
   },
   "lib/LICENSE": {
    "size": 1081,
