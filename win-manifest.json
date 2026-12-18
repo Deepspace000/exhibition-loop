@@ -1,5 +1,5 @@
 {
- "version": "0.51.1",
+ "version": "0.51.2",
  "shell": 2,
  "files": {
   "bardon/Bardon.js": {
@@ -5192,7 +5192,7 @@
   },
   "index.html": {
    "size": 17708,
-   "sha256": "5688bb9799390cdc8f2c88dc6f141cf50e504e2e29b72d296fd112dfdefb1bd0"
+   "sha256": "406a1520b67b8ae4f313004a0f921bffe8e3351e71e75196818e92cee78b5ed7"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -7119,8 +7119,8 @@
    "sha256": "f7c15c07861d6295bcf1ad483b0746321cd104f16ef78d132e07b000d4f4a1c6"
   },
   "src/buildings.js": {
-   "size": 52609,
-   "sha256": "6048ece44930e23aac073da19f6784796b32668a16cc775e28dca5fa6b5837f7"
+   "size": 58618,
+   "sha256": "7a6543f635b75cfabc18d7c173429be87df06da1617c2b3537b1bbd9befdfc1d"
   },
   "src/buses.js": {
    "size": 23845,

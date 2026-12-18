@@ -262,13 +262,38 @@ export function buildBuildings(scene, S) {
       vec3 hue3(float h){ return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float aa(float period, float coord){ return 1.0 - smoothstep(0.3 * period, 0.9 * period, fwidth(coord)); }
+      float bFh; float bFy; float bCw;      // the storey behind this spot of an office wall: its height, and how far above its floor the spot is (0: no room is worked out here)
+      // is the light of one office room on at this hour (e: the hour, counted on past midnight)
+      float officeOn(vec2 cell, float seed, float bld, float e){
+        float r1 = h21(cell + seed * 3.7), r2 = h21(cell * 1.3 + seed), r3 = h21(cell.yx * 2.1 + seed * 0.7), blip = h21(cell + seed * 2.1 + floor(uClock / 7.0 + r2));
+        float leave = 16.8 + 5.2 * r2 * r2 * (0.6 + 0.8 * bld), come = 28.8 + 3.4 * r3;           // going home: most by seven, a few near ten; and the early starters
+        float on = step(r1, 0.72) * max(step(e, leave), step(come, e));
+        float fl = h21(vec2(cell.y, seed * 1.7)), start = 18.8 + 6.5 * h21(vec2(cell.y * 1.9, seed)) + 0.5 * r3;      // the cleaners: this floor's turn, then room by room
+        on = max(on, step(fl, 0.6) * step(start, e) * step(e, start + 0.35));
+        on = max(on, step(r1, mix(0.01, 0.1, bld * bld)));                                       // left on all night: security, plant, a forgotten switch
+        if (fl < 0.03) on = max(on, step(r1, 0.8));                                              // a floor that works all night
+        return max(on, step(blip, 0.006)) * step(0.1, bld);                                      // a short visit; and some buildings are empty at night
+      }
+      // The ceiling lights of an office floor: narrow fittings (1.2 m by 0.3 m) every 3 m, in three rows 1.5, 4.5 and 7.5 m behind the glass. Each has its own switch.
+      // After hours a floor is dark (mode 0), has a light or two left on (1), is fully lit (2), or each room keeps its own hours (3).
+      float ceilOn(vec2 id, float F, float seed, float bld, float e, float mode){
+        if (mode < 0.5) return 0.0; if (mode < 1.5) return step(h21(id * 1.7 + vec2(F, seed)), 0.06) * step(0.1, bld); if (mode < 2.5) return step(0.1, bld);
+        return officeOn(vec2(id.x + id.y * 17.0, F), seed, bld, e);
+      }
+      // how much light the fittings throw on a spot of the room (x along the wall, y above the floor, z behind the glass); ch: the ceiling's height
+      float roomE(vec3 p, float ch, float F, float seed, float bld, float e, float mode){
+        float fi = floor(p.x / 3.0), r = clamp(floor(p.z / 3.0), 0.0, 2.0), E = 0.0, h = max(0.4, ch - p.y);
+        for (int j = -1; j <= 1; j++) { vec2 id = vec2(fi + float(j), r), c = (id + 0.5) * 3.0 - p.xz; E += ceilOn(id, F, seed, bld, e, mode) * h / pow(dot(c, c) + h * h, 1.5); }
+        for (int j = -1; j <= 1; j += 2) { float r2 = r + float(j); if (r2 < 0.0 || r2 > 2.0) continue; vec2 id = vec2(fi, r2), c = (id + 0.5) * 3.0 - p.xz; E += ceilOn(id, F, seed, bld, e, mode) * h / pow(dot(c, c) + h * h, 1.5); }
+        return E * 7.5;
+      }
       vec3 brick(vec3 c, float u, float v, float seed){
         vec2 b = vec2(u / 0.46, v / 0.172); b.x += 0.5 * mod(floor(b.y), 2.0); vec2 f = fract(b);
         float mortar = 1.0 - step(0.05, f.x) * step(0.14, f.y), tone = 0.8 + 0.4 * h21(floor(b) + seed);
         return mix(c * 0.96, mix(c * tone, vec3(0.74, 0.71, 0.66), mortar), aa(0.172, v));
       }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      bGlass = 0.0; bLit = 0.0; bRo = -1.0; bMe = -1.0; bGm = 0.0; bPanel = vec2(0.0); bJit = 0.0; bLitC = vec3(1.0, 0.8, 0.52); bGlow = vec3(0.0); bKind = 0.0;
+      bGlass = 0.0; bLit = 0.0; bFh = 0.0; bFy = 0.0; bCw = 0.0; bRo = -1.0; bMe = -1.0; bGm = 0.0; bPanel = vec2(0.0); bJit = 0.0; bLitC = vec3(1.0, 0.8, 0.52); bGlow = vec3(0.0); bKind = 0.0;
       {
         float st = floor(vSt + 0.5), seed = vSeed, variant = floor(seed / 10.0), u = vInfo.x, v = vInfo.y;
         vec3 base = diffuseColor.rgb; vec2 cell = vec2(0.0);
@@ -300,7 +325,7 @@ export function buildBuildings(scene, S) {
           } else {
             float p1 = h21(vec2(seed, 1.37)), p2 = h21(vec2(seed, 7.71)), p3 = h21(vec2(seed, 13.3));
             float cw = variant > 3.5 ? 3.2 : (p1 < 0.3 ? 1.6 : p1 < 0.6 ? 2.4 : p1 < 0.85 ? 3.2 : 4.8), fh = variant > 3.5 ? 3.1 : 3.4 + 0.5 * p2;
-            vec2 q = vec2(u / cw, (v - 3.4) / fh + 1.0); cell = floor(q); q = fract(q);
+            vec2 q = vec2(u / cw, (v - 3.4) / fh + 1.0); cell = floor(q); q = fract(q); if (v > 3.4) { bFh = fh; bFy = q.y * fh; bCw = cw; }
             float upper = step(3.4, v) * step(v, Hb - 0.9);
             if (variant > 3.5) {                                        // apartments with balconies
               float open = step(0.07, q.x) * step(q.x, 0.93);
@@ -335,7 +360,7 @@ export function buildBuildings(scene, S) {
         } else if (st == 2.0) {                                         // curtain wall: eight makes, each with its own panel size
           float Hb = vBh, p1 = h21(vec2(seed, 1.37)), p2 = h21(vec2(seed, 7.71)), p3 = h21(vec2(seed, 13.3));
           float pw = p1 < 0.25 ? 1.2 : p1 < 0.55 ? 1.5 : p1 < 0.8 ? 1.8 : 2.4, fh = 3.6 + 0.6 * p2;
-          vec2 q = vec2(u / pw, v / fh), id = floor(q), f = fract(q); bGm = 0.92; bRo = -1.0;
+          vec2 q = vec2(u / pw, v / fh), id = floor(q), f = fract(q); bGm = 0.92; bRo = -1.0; bFh = fh; bFy = f.y * fh;
           float crown = step(Hb - (2.4 + 3.0 * p3), v), lobby = step(v, fh * 1.35);
           vec3 glassc = min(mix(vec3(dot(base, vec3(0.33))), base, 0.85) * 1.6 + 0.015, vec3(0.9)), lightc = p3 < 0.5 ? vec3(0.84, 0.84, 0.82) : p3 < 0.8 ? vec3(0.8, 0.76, 0.68) : vec3(0.62, 0.64, 0.66), solid = vec3(0.0); float sol = 0.0;
           float mull = step(0.04, f.x) * step(0.028, f.y), sp = step(f.y, 0.22);
@@ -361,7 +386,7 @@ export function buildBuildings(scene, S) {
           }
         } else if (st == 12.0) {                                        // the named skyscrapers
           float k = floor(seed), Hb = vBh, home = (k == 3.0 || k == 4.0 || k == 5.0 || k == 6.0 || k == 9.0) ? 1.0 : 0.0, fh = home > 0.5 ? 3.3 : 3.9, pw = k == 10.0 ? 3.0 : 1.5;
-          vec2 q = vec2(u / pw, v / fh), id = floor(q), f = fract(q); bGm = 0.95; bJit = 1.0; bPanel = id + seed; cell = vec2(floor(u / (pw * 2.0)), id.y); bKind = home;
+          vec2 q = vec2(u / pw, v / fh), id = floor(q), f = fract(q); bGm = 0.95; bJit = 1.0; bPanel = id + seed; cell = vec2(floor(u / (pw * 2.0)), id.y); bKind = home; bFh = fh; bFy = f.y * fh; bCw = pw * 2.0;
           vec3 g = min(mix(vec3(dot(base, vec3(0.33))), base, 0.85) * 1.75 + 0.012, vec3(0.9)) * (0.9 + 0.2 * h21(id + seed)), solid = vec3(0.8, 0.81, 0.81); float sol = 0.0;
           float mull = mix(1.0, step(0.035, f.x), aa(pw, u)) * mix(0.96, step(0.03, f.y), aa(fh, v));
           if (k == 0.0) { sol = step(f.y, 0.085); solid = g * 0.5 + 0.06; }
@@ -415,17 +440,46 @@ export function buildBuildings(scene, S) {
             if (r1 >= 0.36) on = max(on, step(wake, e) * step(e, wake + 1.2) * step(r3, 0.7));        // the morning: kitchen, bathroom, bedroom
             on = max(on, step(blip, 0.004)) * step(0.12, a3);                                        // someone up in the night; and some households are away
           } else {
-            float leave = 16.8 + 5.2 * r2 * r2 * (0.6 + 0.8 * bld), come = 28.8 + 3.4 * r3;           // going home: most by seven, a few near ten; and the early starters
-            on = step(r1, 0.72) * max(step(e, leave), step(come, e));
-            float fl = h21(vec2(cell.y, seed * 1.7)), start = 18.8 + 6.5 * h21(vec2(cell.y * 1.9, seed)) + 0.5 * r3;      // the cleaners: this floor's turn, then room by room
-            on = max(on, step(fl, 0.6) * step(start, e) * step(e, start + 0.35));
-            on = max(on, step(r1, mix(0.01, 0.1, bld * bld)));                                       // left on all night: security, plant, a forgotten switch
-            if (fl < 0.03) on = max(on, step(r1, 0.8));                                              // a floor that works all night
-            on = max(on, step(blip, 0.006)) * step(0.1, bld);                                        // a short visit; and some buildings are empty at night
+            on = officeOn(cell, seed, bld, e);
           }
           float bc = h21(vec2(seed, 9.1)); vec3 tone = bc < 0.6 ? vec3(1.0, 0.68, 0.34) : bc < 0.82 ? vec3(1.0, 0.86, 0.62) : bc < 0.92 ? vec3(0.78, 0.9, 1.0) : vec3(0.84, 1.0, 0.9);
           if (bKind > 0.5) { tone = k < 0.08 ? vec3(0.45, 0.6, 1.0) : mix(vec3(1.0, 0.7, 0.4), vec3(1.0, 0.86, 0.66), k); if (k < 0.08) tone *= 0.75 + 0.5 * h21(cell + floor(uClock * 18.0)); }      // a television flickers
           bLitC = tone * (0.16 + 0.95 * k * k); bLit = bGlass * on * smoothstep(0.02, 0.22, uNight);
+          if (bFh > 0.0 && shop < 0.5 && bGlass > 0.01 && uNight > 0.02) {
+            // An office floor: the glass shows the room behind it. The look goes in through the glass to the ceiling, the floor or the back wall;
+            // what it meets is as bright as the ceiling lights make it there, and a fitting that is on is seen as itself.
+            vec3 Pv = -vViewPosition, dv = normalize(Pv), Nv = normalize(vNormal); if (dot(Nv, dv) > 0.0) Nv = -Nv;
+            vec3 Uv = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), Tv = normalize(cross(Uv, Nv)); if (dFdx(u) * dot(Tv, dFdx(Pv)) + dFdy(u) * dot(Tv, dFdy(Pv)) < 0.0) Tv = -Tv;
+            vec3 d = vec3(dot(dv, Tv), dot(dv, Uv), max(0.05, dot(dv, -Nv)));
+            if (bKind > 0.5) {      // a flat: one room behind each window, with its own ceiling light; some have the curtains drawn
+              float ch = bFh - 0.6, D = 4.4, lx = u - cell.x * bCw, fy = min(bFy, ch - 0.02), L = 0.38, sharp = aa(1.5, u); vec2 c = vec2(bCw * 0.5, 2.0);
+              if (sharp > 0.01) {
+                float tz = D / d.z, ty = d.y > 0.0 ? (ch - fy) / d.y : fy / max(1e-4, -d.y), tx = d.x > 0.0 ? (bCw - lx) / d.x : lx / max(1e-4, -d.x), t = min(tz, min(ty, tx)); vec3 q3 = vec3(lx, fy, 0.0) + d * t;
+                float h = max(0.4, ch - q3.y), E = 5.0 * h / pow(dot(q3.xz - c, q3.xz - c) + h * h, 1.5), Ln;
+                if (ty <= t && d.y > 0.0) Ln = length(q3.xz - c) < 0.22 ? 3.0 : 0.6 / pow(dot(q3.xz - c, q3.xz - c) + 1.44, 1.5) + 0.05;      // the ceiling and the fitting
+                else if (ty <= t) Ln = E * (0.2 + 0.1 * h21(floor(q3.xz / 1.1) + cell + seed));      // the floor and furniture
+                else Ln = E * (tx <= t ? 0.42 : 0.36 + 0.1 * step(0.5, fract(q3.x / bCw * 2.0 + r3)));      // side walls and the back wall
+                if (r3 < 0.3) Ln = 0.3 * (0.93 + 0.07 * sin(u * 26.0)) * (0.7 + 0.3 * fy / ch);      // curtains drawn: an even glow, the folds just showing
+                L = mix(L, Ln, sharp);
+              }
+              bLitC = tone * L * (0.6 + 0.6 * k); bLit = bGlass * on * smoothstep(0.02, 0.22, uNight) * (0.5 + 0.5 * d.z);
+            } else {
+            float F = cell.y, ch = bFh - 0.95, D = 9.0, fm = h21(vec2(F * 1.31, seed * 1.3 + 2.0)), f2 = h21(vec2(F * 0.77 + 5.0, seed));
+            float mode = (e > 17.3 + 2.6 * f2 && e < 28.6 + 1.5 * f2) ? (fm < 0.3 ? 0.0 : fm < 0.52 ? 1.0 : fm < 0.6 ? 2.0 : 3.0) : 3.0;
+            float L = 0.0, fy = min(bFy, ch - 0.02), sharp = aa(1.5, u);
+            if (sharp > 0.01) {
+              float tz = D / d.z, ty = d.y > 0.0 ? (ch - fy) / d.y : fy / max(1e-4, -d.y), t = min(tz, ty); vec3 p = vec3(u, fy, 0.0) + d * t;
+              if (ty < tz && d.y > 0.0) {      // the ceiling: tiles, and the fittings themselves
+                vec2 id = floor(p.xz / 3.0), lc = abs(p.xz - (id + 0.5) * 3.0); float lamp = step(lc.x, 0.6) * step(lc.y, 0.15) * ceilOn(id, F, seed, bld, e, mode);
+                L = mix(0.1 * roomE(vec3(p.x, ch - 1.2, p.z), ch, F, seed, bld, e, mode), 3.2, lamp);
+              } else if (ty < tz) L = roomE(p, ch, F, seed, bld, e, mode) * (0.2 + 0.16 * h21(floor(p.xz / vec2(1.6, 0.8)) + seed));      // the floor: carpet and desks
+              else L = roomE(vec3(p.x, p.y, D - 0.3), ch, F, seed, bld, e, mode) * (0.34 + 0.12 * h21(vec2(floor(p.x / 2.4), F) + seed));      // the back wall: the core, doors and partitions
+              if (bFy > ch) L *= 0.35;      // above the ceiling: the edge of the slab behind the glass
+            }
+            if (sharp < 0.99) L = mix(0.3 * roomE(vec3((floor(u / 1.5) + 0.5) * 1.5, 0.8, 2.2), ch, F, seed, bld, e, mode), L, sharp);      // far off: the average of what the window shows
+            bLitC = tone * L; bLit = bGlass * smoothstep(0.02, 0.22, uNight) * (0.5 + 0.5 * d.z);      // less comes out through glass seen at a slant
+            }
+          }
           if (abs(seed - 777.0) < 0.5) { bLitC = vec3(1.0, 0.9, 0.72) * (0.5 + 0.35 * k); bLit = bGlass * uNight; }      // the airport terminals stay lit all night
         }
       }`)
