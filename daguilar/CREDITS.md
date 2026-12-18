@@ -1,0 +1,20 @@
+# Sources and reuse
+
+Keep this notice and the map credits accessible in the game. Suggested short credit for the display is “© Overture Maps Foundation, OpenStreetMap contributors, TomTom, Microsoft, Esri Community Maps · © State of Queensland · ESA WorldCover 2021”. Link through to the full credits and licences.
+
+## Geodata
+
+- [Overture Maps](https://docs.overturemaps.org/attribution/), release 2026-12-16.0. Transportation segments, buildings, water and land use. Includes © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), TomTom, Microsoft building footprints and contributions to Esri Community Maps. Retain [Overture's dataset-specific attribution](https://docs.overturemaps.org/attribution/) and upstream terms, including [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Public OSM map features also informed local landmark placements. The Overture and OSM derived database portions are provided under ODbL 1.0. Retain the database and attribution when sharing these modifications.
+- © State of Queensland, [Administrative Boundaries, localities](https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Boundaries/AdministrativeBoundaries/MapServer/2) and [Queensland contour series](https://www.data.qld.gov.au/dataset/contours-queensland-series), [elevation service, layer 20](https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Elevation/Contours/MapServer/20). CC BY 4.0. Selected, generalised, reprojected and interpolated. All model heights are estimates. Use for visualisation only.
+- [ESA WorldCover 2021 v200](https://doi.org/10.5281/zenodo.7254221), Zanaga et al., 2022, ESA WorldCover project, CC BY 4.0. [10 m land cover](https://esa-worldcover.org/en/data-access) resampled to guide the woodland mask. Trees were generated individually within this mask.
+
+## How files were made
+
+- boundaries.geojson and source/districts.json hold the selected Queensland features. road-edge.geojson contains extra buffers derived from road geometry. The two .csv.gz ledgers, centrelines.bin.gz and tiles/ride.bin derive from the map inputs. locations.csv and source/routes.json are original viewpoints based on the same local coordinates.
+- tiles/*.rg, index.bin and vista.bin contain the combined processed scenery and index, subject to the geodata credits above. Changes include clipping, graded and joined roads, ground fitting, roof modelling, building details, foliage classification and tree placement. Preserve separate original source terms. No endorsement by data providers is implied.
+- tiles/trees.bin, grove.png, shader effects, signs, architectural details, viewer design, bake scripts, runtime, tests, logs, documentation and checksums were made for this project. Original contributions are available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) to the extent applicable. Upstream licences remain in force. Atlas lettering rendered locally with Georgia Bold. No font files, third-party model libraries or source photographs are supplied.
+- Preview.html and the separate offline HTML include Three.js r160 and OrbitControls, MIT, © 2010–2023 three.js authors. See THREE-LICENSE.txt. The standalone HTML embeds the same tile data. JPEG previews are captures of the model with the same mapping credits. External build tools are not bundled.
+
+## Local design references
+
+[Mount Nebo Residents’ Association](https://www.mtnebo.org.au/about/), [Maiala](https://parks.qld.gov.au/parks/daguilar/attractions/maiala), [Thylogale walking track](https://parks.qld.gov.au/parks/daguilar/journeys/thylogale-walking-track), [Mount Glorious history](https://www.mepainc.org.au/pictures-of-old-mt-glorious) and [Moreton Bay township character guide](https://www.moretonbay.qld.gov.au/files/assets/public/v/3/services/building-development/mbrc-plan/psp/v7/township_character.pdf#page=24) informed the landscape, roof styles, timber buildings and picnic areas. The scenes interpret the local character. They do not document current trading status or precise architectural dimensions.

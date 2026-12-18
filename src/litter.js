@@ -25,11 +25,22 @@ float fwWave(vec2 p) { ivec2 i = ivec2(floor(p)); vec2 f = fract(p), u = f * f *
 int fwKind(vec2 p) { vec2 u = (p - uFwR.xy) / uFwR.zw; return u.x >= 0.0 && u.y >= 0.0 && u.x < uFwS.x && u.y < uFwS.y ? int(texelFetch(uFwT, ivec2(u), 0).r * 255.0 + 0.5) : 0; }
 float fwCover(vec2 p) { vec2 u = (p - uFwR.xy) / (uFwR.zw * uFwS); return min(u.x, u.y) > 0.0 && max(u.x, u.y) < 1.0 ? texture2D(uFwT, u).g : 0.0; }
 // the ground colour with the far trees on it. d: how far from the camera
+// beyond the Gold Coast's tree map (D'Aguilar, the hills everywhere else): the same far canopy on the plain map's forest colour
+vec3 farWild(vec2 p, vec3 g, float d) {
+  vec2 q = (p - uFwR.xy) / (uFwR.zw * uFwS); if (q.x >= 0.0 && q.y >= 0.0 && q.x < 1.0 && q.y < 1.0) return g;
+  float on = smoothstep(uFwP.x, uFwP.y, d), gk = smoothstep(0.012, 0.04, g.g - max(g.r, g.b)) * (1.0 - smoothstep(0.30, 0.42, g.g)); if (on * gk < 0.001) return g;
+  float px = length(fwidth(p)), sc = max(24.0, px * 2.6), cl = fwWave(p / sc) * 0.62 + fwWave(p / (sc * 2.7) + 17.0) * 0.38, amp = 1.0 - smoothstep(90.0, 260.0, px);
+  vec3 top = vec3(0.075, 0.105, 0.038), hole = vec3(0.022, 0.036, 0.016), cc = mix(hole, top, smoothstep(0.28, 0.78, cl));
+  return mix(g, mix(vec3(0.042, 0.068, 0.026), cc, amp), on * gk * 0.8);
+}
 vec3 farWood(vec2 p, vec3 g, float d) {
   float on = smoothstep(uFwP.x, uFwP.y, d); if (on < 0.001 || uFwOn < 0.5) return g;
   float px = length(fwidth(p)); vec3 crownC = vec3(0.042, 0.068, 0.026), shadeC = g * 0.55; vec2 sun = uFwP.zw;
   float cov = fwCover(p); if (cov < 0.004) return g;
-  vec3 far = mix(g, mix(crownC, crownC * 1.25, 0.4), cov * 0.92);
+  // from far off: clumps of crowns, lit tops and dark gaps, that grow with the distance so that they never shrink below a few dots (a canopy seen from afar)
+  float sc = max(24.0, px * 2.6), cl = fwWave(p / sc) * 0.62 + fwWave(p / (sc * 2.7) + 17.0) * 0.38, amp = 1.0 - smoothstep(90.0, 260.0, px);
+  vec3 top = vec3(0.075, 0.105, 0.038), hole = vec3(0.022, 0.036, 0.016), cc = mix(hole, top, smoothstep(0.28, 0.78, cl));
+  vec3 far = mix(g, mix(crownC, cc, amp), min(1.0, cov * 1.25));
   float fine = 1.0 - smoothstep(3.0, 7.0, px); if (fine < 0.01) return mix(g, far, on);
   // the trees whose crowns may reach here: one place in every 22 m (the far squares plant every other 11 m), the two nearest each way
   ivec2 A = ivec2(floor(p / 11.0)); A -= ivec2(A.x & 1, A.y & 1); ivec2 B = A + ivec2(fract(p.x / 22.0) > 0.5 ? 2 : -2, fract(p.y / 22.0) > 0.5 ? 2 : -2);

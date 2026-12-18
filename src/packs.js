@@ -2,6 +2,7 @@
 // Only the squares near the view are fetched, and they are given back when the view goes away, so the number of suburbs in the game costs no speed, no memory and no time at the start.
 // What a pack does not hold is the look: it names the materials and the shapes of the city by their place in a list (kit), so every square shares them.
 import * as THREE from 'three';
+import { fadeable, hideSquare, fadeSquare, stepFades, heading, aheadPoint } from './sqfade.js';
 import { SQSIZE, sqBox, removeSquare } from './squares.js';
 import { slim } from './device.js';
 import { moreDeck } from './world.js';
@@ -10,7 +11,8 @@ export const kit = scene => { const K = {}; for (const o of scene.children) if (
 export const fileOf = k => 'b' + k.split(',').map(n => Math.floor(n / 3)).join('_') + '.bin';      // nine squares share a file (tools/join_packs.py)
 export async function loadPacks(scene, camera, controls, tiles, radius, v = '') {
   const idx = await fetch('data/packs/index.json' + v).then(r => r.ok ? r.json() : null).catch(() => null); if (!idx) return null;
-  const K = kit(scene), all = new Map(), C = camera.position, T = controls.target; for (const k in idx.at) { if (!idx.at[k][1]) continue; const b = sqBox(k); all.set(k, { k, on: 0, x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }); }
+  const K = kit(scene); for (const n in K) for (const m of K[n].m) fadeable(m);      // squares fade in (sqfade.js)
+  const all = new Map(), C = camera.position, T = controls.target; for (const k in idx.at) { if (!idx.at[k][1]) continue; const b = sqBox(k); all.set(k, { k, on: 0, x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }); }
   for (const n in idx.kit) { const [m, g] = idx.kit[n], q = K[n]; if (!q || q.m.length !== m || q.g.length !== g) console.warn('packs: the materials of ' + n + ' have changed, run tools/bake_packs.py', q ? [q.m.length, m, q.g.length, g] : 'missing'); }
   const W = [0, 1].map(() => new Worker(new URL('./packwork.js' + v, import.meta.url), { type: 'module' })), st = { total: all.size, loaded: 0, builds: 0, removes: 0, worst: 0, bytes: 0, near: 0, failed: 0 }, ready = []; let turn = 0, tick = 0, waiting = 0;
   const abs = u => new URL(u, document.baseURI).href;
@@ -25,12 +27,14 @@ export async function loadPacks(scene, camera, controls, tiles, radius, v = '') 
   };
   const drop = q => { for (const o of scene.children) if (o.userData.sq === 'P' + q.k && o.userData.sheet) { const s = sheets.get(o.userData.sheet); if (s && !--s.n) { for (const t of s.t) t.dispose(); s.mat.dispose(); sheets.delete(o.userData.sheet); st.offSheet?.(s.mat); } } removeSquare(scene, 'P' + q.k); moreDeck.drop(q.k); q.on = 0; st.loaded--; st.removes++; for (const f of st.gone) f(q.k); };
   for (const w of W) w.onmessage = e => { const q = all.get(e.data.k); waiting--; if (e.data.err) { console.warn('pack not loaded', e.data.k, e.data.err); st.failed++; q.on = 0; q.again = performance.now() + 8000; return; } if (q.on !== 1) return; ready.push({ q, L: e.data.head.m, at: 0, head: e.data.head }); };
-  const dist = q => Math.min(Math.hypot(q.x - T.x, q.z - T.z), Math.hypot(q.x - C.x, q.z - C.z)) - SQSIZE * 0.71, reach = () => radius + Math.max(0, C.y) * 1.5;
+  const A = aheadPoint(), dist = q => Math.min(Math.hypot(q.x - T.x, q.z - T.z), Math.hypot(q.x - C.x, q.z - C.z), Math.hypot(q.x - A.x, q.z - A.z) + 250) - SQSIZE * 0.71, reach = () => radius + Math.max(0, C.y) * 1.5;
   const ask = () => { while (waiting + ready.length < (globalThis.APP?.rush ? 8 : 4)) { let b = null, bd = reach(); const now = performance.now(); for (const q of all.values()) if (!q.on && !(q.again > now)) { const d = dist(q); if (d < bd) { bd = d; b = q; } } st.near = b ? bd : 1e9; if (!b) return; b.on = 1; waiting++; st.bytes += idx.at[b.k][1]; W[turn++ % W.length].postMessage({ k: b.k, url: abs(`data/packs/${fileOf(b.k)}${v}`), at: idx.at[b.k] }); } };
   st.kit = K; st.list = all; st.at = idx.at; st.all = idx.all; st.gone = []; st.came = [];
+  let tp = performance.now();
   st.update = () => {
+    { const now = performance.now(), dt = Math.min(0.25, (now - tp) / 1000); tp = now; heading(C, dt); stepFades(dt); }
     if (tick++ % 6 === 0 || globalThis.APP?.rush) { ask(); if (tick % 12 === 1) { const far = reach() + 1200; for (const q of all.values()) if (q.on === 2 && dist(q) > far) { drop(q); break; } } }
-    if (!ready.length) return; const t = performance.now(), max = globalThis.APP?.rush ? 35 : dist(ready[0].q) < 500 ? 12 : 4; do { const r = ready[0]; if (r.at >= r.L.length) { ready.shift(); r.q.on = 2; st.loaded++; st.builds++; for (const f of st.came) f(r.q.k, r.head); if (!ready.length) break; continue; } build(r.L[r.at], r.q.k); r.L[r.at++] = null; } while (performance.now() - t < max);
+    if (!ready.length) return; const t = performance.now(), max = globalThis.APP?.rush ? 35 : dist(ready[0].q) < 500 ? 12 : 4; do { const r = ready[0]; if (r.at >= r.L.length) { ready.shift(); r.q.on = 2; fadeSquare(r.q.k); st.loaded++; st.builds++; for (const f of st.came) f(r.q.k, r.head); if (!ready.length) break; continue; } if (!r.at) hideSquare(r.q.k); build(r.L[r.at], r.q.k); r.L[r.at++] = null; } while (performance.now() - t < max);
     st.worst = Math.max(st.worst, performance.now() - t);
   };
   st.left = r => { let n = 0; for (const q of all.values()) if (q.on !== 2 && !(q.again > 0) && Math.hypot(q.x - T.x, q.z - T.z) - SQSIZE * 0.71 < r) n++; return n; };

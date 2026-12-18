@@ -6,7 +6,7 @@ import { rng } from './world.js';
 import { landAt } from './region.js';
 import { tops } from './canopy.js';
 import { floorUni, farUni } from './litter.js';
-import { pick } from './device.js';
+import { pick, LITE } from './device.js';
 
 const C = 11, S0 = 176, S1 = 352, S2 = 1408, NEAR = pick(85, 60, 40), MID = pick(330, 230, 150), LOW = pick(1250, 800, 500), FAR = pick(4200, 2600, 1500), BUSH = pick(150, 100, 60);
 const NAMES = ['gum', 'bloodwood', 'sheoak', 'banksia', 'paperbark', 'mangrove', 'tuckeroo', 'palm', 'norfolk', 'jac', 'poin', 'flame', 'wattle', 'fig', 'leopard'], SIZE = [[11, 18], [10, 16], [8, 14], [5, 9], [8, 13], [3.6, 6], [5, 8], [6, 12], [14, 26], [8, 12], [6, 9], [8, 13], [4, 7], [11, 16], [9, 14]];
@@ -89,8 +89,8 @@ export async function buildWildwood(APP) {
     const r2 = k => { const q = MIX[k]; let h = 0, p0 = 0; q[0].forEach((c, i) => { const w = SIZE[i]; h += (c - p0) * (w[0] + (w[1] - w[0]) * 0.375); p0 = c; }); const r = h * q[2] * FU.uFwF.value; return Math.PI * r * r / 484; };
     const CV = MIX.map((q, k) => k ? Math.min(1, q[1] * 0.995) * r2(k) : 0), w = A.w, h = A.h + B.h, o = new Uint8Array(w * h * 2);
     for (const [m, j0] of [[A, 0], [B, A.h]]) for (let j = 0; j < m.h; j++) for (let i = 0; i < w; i++) { const k = m.d[j * m.w + i], at = ((j0 + j) * w + i) * 2; o[at] = k; if (k) o[at + 1] = Math.min(255, CV[k] * (GARDEN[k] && gc(m.x + i * m.a, m.z + j * m.b) ? 1.45 : 1) * 255); }
-    const T = new THREE.DataTexture(o, w, h, THREE.RGFormat); T.magFilter = THREE.NearestFilter; T.minFilter = THREE.LinearMipmapLinearFilter; T.generateMipmaps = true; T.needsUpdate = true;
-    FU.uFwT.value = T; FU.uFwR.value.set(A.x, A.z, A.a, A.b); FU.uFwS.value.set(w, h); FU.uFwOn.value = window.BTEL_FARWOOD ? 1 : 0;      // (not on yet: being tried)
+    const T = new THREE.DataTexture(o, w, h, THREE.RGFormat); T.magFilter = THREE.NearestFilter; T.minFilter = THREE.LinearMipmapLinearFilter; T.generateMipmaps = true; T.unpackAlignment = 1; T.needsUpdate = true;      // (rows of 9100 bytes)
+    FU.uFwT.value = T; FU.uFwR.value.set(A.x, A.z, A.a, A.b); FU.uFwS.value.set(w, h); FU.uFwOn.value = LITE > 1 ? 0 : 1;      // (not on the weakest machines)
   };
   hooks.tick.push(() => { if (!FU.uFwOn.value) return; if (!sunL) scene.traverse(o => { if (o.isDirectionalLight && !sunL) sunL = o; }); if (sunL) { const x = sunL.position.x - sunL.target.position.x, z = sunL.position.z - sunL.target.position.z, l = Math.hypot(x, z) || 1; FU.uFwP.value.z = x / l; FU.uFwP.value.w = z / l; } });
   K.t = 0; let wait = 0;

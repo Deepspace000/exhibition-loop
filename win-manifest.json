@@ -1,5 +1,5 @@
 {
- "version": "0.50.2",
+ "version": "0.50.3",
  "shell": 2,
  "files": {
   "bardon/Bardon.js": {
@@ -45,6 +45,830 @@
   "bardon/place.json": {
    "size": 8159,
    "sha256": "5229f3a0b18ea89062193b3328443027eadbac894be9ecc48b4e234fb03d44f5"
+  },
+  "bribie/FROM.txt": {
+   "size": 142,
+   "sha256": "291ba0702a4255422511f3706f7e2f62c9a874c31e7ccb69c934381646a80335"
+  },
+  "bribie/assets/albedo.jpg": {
+   "size": 677494,
+   "sha256": "e3a8b922651e952473a75786ba2f8764be9cadf53ff187d30a53c8d9220ef098"
+  },
+  "bribie/assets/features.json": {
+   "size": 223306,
+   "sha256": "d3d88bc7de30784fa637b1214766ffc06545d733c83a466218b74791cf49bfda"
+  },
+  "bribie/assets/height.png": {
+   "size": 3151026,
+   "sha256": "926e143b900f4a9fa6068777f3a1b8a225b417a921bee6476c52b361ea2b491c"
+  },
+  "bribie/assets/land.png": {
+   "size": 1244,
+   "sha256": "76910243fc4b5c04ab15799888cd524ae76259bf0fd470bbdcfa850fc33ba0ba"
+  },
+  "bribie/assets/mask.png": {
+   "size": 856475,
+   "sha256": "da11ac06b14bf867fb4a5b5ca2a73d4f9f0e8eb1a42ab676c439354892148038"
+  },
+  "bribie/assets/noise.png": {
+   "size": 498108,
+   "sha256": "ea26a85213271af4444f9ca13ed3b4b44892a8929ced7831fb9d275960fd03af"
+  },
+  "bribie/assets/water.png": {
+   "size": 569886,
+   "sha256": "79c59e6dcbb9c380250a7a134eeff98df0026d76bd04a6520c1499df2062cf81"
+  },
+  "bribie/src/avatar.js": {
+   "size": 11409,
+   "sha256": "6ca827ac39d10d5e20b18975cffe89a09c1a72bed5e591f86868214f3e78f681"
+  },
+  "bribie/src/boats.js": {
+   "size": 55198,
+   "sha256": "bdacf46e05dabfc8bbff2c6cb9dce27c1c35b57a958845515f6848692b7142ea"
+  },
+  "bribie/src/bodies.js": {
+   "size": 23466,
+   "sha256": "9c9db90141e302d79bcf88903e369514a519e0903becb2d5e76c61d72e77a9c9"
+  },
+  "bribie/src/common.js": {
+   "size": 60794,
+   "sha256": "e0cd2ee822acdb147742245ef11036d42534c9bf432013d7119be89ef9e13ebf"
+  },
+  "bribie/src/creatures.js": {
+   "size": 51495,
+   "sha256": "5977b412521aa9f714c335692905afd7b46a76bdc1e3b635bea905f65822e873"
+  },
+  "bribie/src/detail.js": {
+   "size": 3027,
+   "sha256": "a701063afff7a13331dd3b7687ae5861e79630ca5a4280d25a42c0afd6367a54"
+  },
+  "bribie/src/drive.js": {
+   "size": 37527,
+   "sha256": "9e885550bb2f9ae2dee6023d77fd2f3098527428186c59e8d0f716aa5dc1921e"
+  },
+  "bribie/src/features.js": {
+   "size": 141918,
+   "sha256": "524c1f2c49d24119073979a2b9d8169f11b572718d3311c68a697b8a224024ed"
+  },
+  "bribie/src/folk.js": {
+   "size": 41763,
+   "sha256": "0f764867196b40b00aaed25590c643486a495393c4650fdfa33290a08896ecfe"
+  },
+  "bribie/src/geo.js": {
+   "size": 6371,
+   "sha256": "cd38df019f3dc2f1b55cce15ffb2df9f931c33cbc16ce871acf3d31637dc6180"
+  },
+  "bribie/src/life.js": {
+   "size": 175837,
+   "sha256": "5df34c05960299406b1ddb2722c2d60146c076ce7c0ab7a482bdd0c0942afaac"
+  },
+  "bribie/src/plane.js": {
+   "size": 19476,
+   "sha256": "bd3cdeaf949255bddd5ac5e5d0ec786be2615ee92fc9a019512d9e4587ec0d7d"
+  },
+  "bribie/src/seabed.js": {
+   "size": 35160,
+   "sha256": "9fad653104c9b704cd1004b2dd4037293d85d1d74e1c36e958c8adfa54d6444c"
+  },
+  "bribie/src/sky.js": {
+   "size": 10407,
+   "sha256": "860f85555563bf65180fb145b5f5e412e8738085f2b83fa89b8b1fcf6fa2ae49"
+  },
+  "bribie/src/spot.js": {
+   "size": 6982,
+   "sha256": "0e92b3ce31f66ae385d3465919aacd4fef3a0524aa3da11a868235645083a808"
+  },
+  "bribie/src/terrain.js": {
+   "size": 60078,
+   "sha256": "1347af914bda2ec1fe48dd5e54646e8625825a79ac59ddf16efa832495e2428f"
+  },
+  "bribie/src/traveller.js": {
+   "size": 13436,
+   "sha256": "c4dc4ffda6229e6ae79644d2441d0d03216945cb2372e429bf51b65177c3cbf7"
+  },
+  "bribie/src/walk.js": {
+   "size": 9343,
+   "sha256": "1838e19f1ff0fab4d9918166e6159005d485baf8c4c5d6b73281affad140e672"
+  },
+  "bribie/src/water.js": {
+   "size": 16149,
+   "sha256": "b610d29eb04cd16ecf07c53c788ec32981d2cd7a43957ec1aff6540bd6f4a754"
+  },
+  "bribie/src/weather.js": {
+   "size": 15081,
+   "sha256": "a1a1149d83c5bfee8626034263115abaed6e140087f6630847d9805ba7ce47bc"
+  },
+  "bribie/src/wildbirds.js": {
+   "size": 35346,
+   "sha256": "c75f7fbf576a0927c79247ffbfd1cf5564ebc7ade8160a2ce6958207ce48d3b3"
+  },
+  "bribie/src/wildland.js": {
+   "size": 32689,
+   "sha256": "73a0f23af04a66c4423354a94fc8e9b28b39dbd1dca3298f1782787c32b67178"
+  },
+  "bribie/src/wildlife.js": {
+   "size": 19609,
+   "sha256": "a0224d57547d589f2c3edcb4aa63efd26e6e745389a63925f3902911552ed9d0"
+  },
+  "bribie/src/wildplants.js": {
+   "size": 25406,
+   "sha256": "c05686bf71a6d00a66a43412b7ecf14316d99aaff9bddcad445b6ec42ca5c36d"
+  },
+  "bribie/tiles/15/30316/18929.jpg": {
+   "size": 35595,
+   "sha256": "446b379ca020c7e07f8485b3f2a1820a8702c50c297b741f8f1a6cca391bfca1"
+  },
+  "bribie/tiles/15/30317/18927.jpg": {
+   "size": 43831,
+   "sha256": "f0e1a976ccc2aac741ae85d5c5d8ac15077b397c85d975762100e76731c3716b"
+  },
+  "bribie/tiles/15/30317/18928.jpg": {
+   "size": 37628,
+   "sha256": "73d4eac425131212c60c2c6a6073db71f4472b0ed36999aaf5f88796178708af"
+  },
+  "bribie/tiles/15/30317/18929.jpg": {
+   "size": 41017,
+   "sha256": "c001bf4abade497fa6daefdf38815933618eccb03bb8501a454ded5d51210293"
+  },
+  "bribie/tiles/15/30317/18930.jpg": {
+   "size": 37878,
+   "sha256": "76fbdab313fc390d8aa29f795453016ae896e66f0996baa6933c0f70c9602195"
+  },
+  "bribie/tiles/15/30317/18931.jpg": {
+   "size": 22155,
+   "sha256": "f778269f3443fce841cfa7344e4ddbadd65e65214318b7d62467a2106ff4105f"
+  },
+  "bribie/tiles/15/30317/18932.jpg": {
+   "size": 18274,
+   "sha256": "e0b5d77e70ff4d591cd16166a0e14ad5a753cc84e35c411a127b0029fb2f2cf2"
+  },
+  "bribie/tiles/15/30317/18933.jpg": {
+   "size": 37188,
+   "sha256": "748a16f5b06da3ca39b84ebf0797aae209597c62d2be96eb30e0c072d8d9a90c"
+  },
+  "bribie/tiles/15/30317/18934.jpg": {
+   "size": 30942,
+   "sha256": "4cd4700ef872cd76fd58088944f5c1caf30e01ba86d71ff2b17447b550db87a1"
+  },
+  "bribie/tiles/15/30317/18935.jpg": {
+   "size": 31784,
+   "sha256": "bb606ec82c25a7b104a8ae63100b787c1ba990d23234b62b7801b26902687308"
+  },
+  "bribie/tiles/15/30317/18936.jpg": {
+   "size": 19995,
+   "sha256": "b080817c59e604a32231562af6cc8dac3136e1453b1957d6c3996591ccbc724a"
+  },
+  "bribie/tiles/15/30318/18927.jpg": {
+   "size": 36842,
+   "sha256": "1f2fb8e0ac30802e6e2b364e2a92fa982c2dcd138003f0e80f2eb9763a666758"
+  },
+  "bribie/tiles/15/30318/18928.jpg": {
+   "size": 48270,
+   "sha256": "cbd13cf0c6aeedbc8fd1cbe13986f7cf2f24521260a1a2ee286a61d11e09a329"
+  },
+  "bribie/tiles/15/30318/18929.jpg": {
+   "size": 53034,
+   "sha256": "a8a49a1dc6506730aea18ce8f4785d0363bd47a9562a6ab0d72811a81965d8ba"
+  },
+  "bribie/tiles/15/30318/18930.jpg": {
+   "size": 52867,
+   "sha256": "a98bb9b2fa4798d29940287f46d3c2ea0cb012333eef6df0fef21f377e7d8655"
+  },
+  "bribie/tiles/15/30318/18931.jpg": {
+   "size": 47662,
+   "sha256": "73f6d55cc2c22fc23f8b86681cc9294460e39d460bbf5a75d7fdccedeb9ee228"
+  },
+  "bribie/tiles/15/30318/18932.jpg": {
+   "size": 42735,
+   "sha256": "db8a9cd4804fa0dbc9e8d8d18dd0b94024856bbfc6ba1a6f5073cc2e250f5dfc"
+  },
+  "bribie/tiles/15/30318/18933.jpg": {
+   "size": 40646,
+   "sha256": "3347605e8f5f973a54bdff0b78a2009fe9a49d15fe73185eb1ec8c4278086d44"
+  },
+  "bribie/tiles/15/30318/18934.jpg": {
+   "size": 48990,
+   "sha256": "d84b3bdc4c7d7b04f67258117be376501aa880d4dfcc1180b6e4568a4e157d04"
+  },
+  "bribie/tiles/15/30318/18935.jpg": {
+   "size": 48045,
+   "sha256": "c972940f62105ae5c57d88229eb1483f5f3fe0d42c10d6bdeda6f6064cd19324"
+  },
+  "bribie/tiles/15/30318/18936.jpg": {
+   "size": 38212,
+   "sha256": "93cdbfab74d811400359e571b21adf9ae83d35673d934ad2e3bedab9190d1868"
+  },
+  "bribie/tiles/15/30318/18937.jpg": {
+   "size": 14745,
+   "sha256": "0008dc684b7b27d1623f86a918839ace62dc9da8b06852f0c6849c62a826ceec"
+  },
+  "bribie/tiles/15/30318/18938.jpg": {
+   "size": 17939,
+   "sha256": "ca7ef17fa5b374fe93bcbd95af28b9cacd9ef43c3451008ea74e5a4f17543d0d"
+  },
+  "bribie/tiles/15/30319/18927.jpg": {
+   "size": 35135,
+   "sha256": "2212898d151cc5641d60aa9b3f61b13df87741f0de1e0229e1f61ee7663d484f"
+  },
+  "bribie/tiles/15/30319/18928.jpg": {
+   "size": 48017,
+   "sha256": "fe3e31882391aa427c6f6738db18dd8faf0890dbd30d600c1dd41acfb5781812"
+  },
+  "bribie/tiles/15/30319/18929.jpg": {
+   "size": 50491,
+   "sha256": "dc8646e228b8a8a366d854035bd26e368ace758f5964ebd8ab3e61d1252b3101"
+  },
+  "bribie/tiles/15/30319/18930.jpg": {
+   "size": 52410,
+   "sha256": "f13ba254606903319c953bd800eadf6c4d930b8988b736839aa70ef67f370356"
+  },
+  "bribie/tiles/15/30319/18931.jpg": {
+   "size": 53574,
+   "sha256": "8ca977db58c2105d906547095391a721f02bc0fed84538cdb97e1307b66c1073"
+  },
+  "bribie/tiles/15/30319/18932.jpg": {
+   "size": 53131,
+   "sha256": "5f81c207d889a495aa087a06f115e7244075981b73bdbf1d950598bc106ca215"
+  },
+  "bribie/tiles/15/30319/18933.jpg": {
+   "size": 52103,
+   "sha256": "19380d4dd05712fb930523d69916bc4675cd403c81c6710bd516163e4a96a007"
+  },
+  "bribie/tiles/15/30319/18934.jpg": {
+   "size": 53352,
+   "sha256": "d208cdf3f7ed3b483eea01ffa07364c6c058526d51c2138848d9d5bb9fe02cff"
+  },
+  "bribie/tiles/15/30319/18935.jpg": {
+   "size": 49374,
+   "sha256": "aacec19ac7a0d4867757e1613f051fa03c9b445b15083bbb534da1afe56f21d8"
+  },
+  "bribie/tiles/15/30319/18936.jpg": {
+   "size": 47924,
+   "sha256": "592cd811dda9344f301664bab2140773e11b288ebe3997b04a8f8ff44afd3358"
+  },
+  "bribie/tiles/15/30319/18937.jpg": {
+   "size": 49226,
+   "sha256": "803e41319bba2f26533ee8f6949e3633720bd3e60c871e384002b11a8facb64a"
+  },
+  "bribie/tiles/15/30319/18938.jpg": {
+   "size": 40752,
+   "sha256": "e9a1f53206112cb036fad27836d214f3bc28281ff52319e76a32afb0cf8aaf28"
+  },
+  "bribie/tiles/15/30319/18939.jpg": {
+   "size": 32011,
+   "sha256": "fd49bc2e21f9d64c31d339b99137cd69d52e538adfc61b6a4a8dad8d3c2a41f2"
+  },
+  "bribie/tiles/15/30319/18940.jpg": {
+   "size": 13194,
+   "sha256": "56e563deba19b751ca75b1f6c53217c7194cfcf62bcf6b228f21044e9fe78434"
+  },
+  "bribie/tiles/15/30320/18923.jpg": {
+   "size": 29255,
+   "sha256": "742d683f83e1c4a2ed5a52b0e9dd5bede48f711eaafb4f5f9175dffd27b5f3c8"
+  },
+  "bribie/tiles/15/30320/18924.jpg": {
+   "size": 31833,
+   "sha256": "99631d188d897bf46c02f02ddcf4c4007ff03efd1d027442f19e46ac3b2d81b0"
+  },
+  "bribie/tiles/15/30320/18925.jpg": {
+   "size": 34347,
+   "sha256": "a45d5577dd764b8f077514d13536c6684f4a68c5ebae8a62811963a766fe8ea5"
+  },
+  "bribie/tiles/15/30320/18926.jpg": {
+   "size": 31377,
+   "sha256": "0a14168e079f393baf34b674bc7235e81bb81fd6ef2434767e783c01b89ec96c"
+  },
+  "bribie/tiles/15/30320/18927.jpg": {
+   "size": 42498,
+   "sha256": "6a9377c791b2437131063ec2addd3ee143f9bda6c9cde87af9cc3c6e01d42e36"
+  },
+  "bribie/tiles/15/30320/18928.jpg": {
+   "size": 47351,
+   "sha256": "8e81ec1298589bbc4aacbe4c4d151136288c0e2740a79aadad114a21b87c6754"
+  },
+  "bribie/tiles/15/30320/18929.jpg": {
+   "size": 44088,
+   "sha256": "48a0a7539043e18546e623062700874c7c6138cdbc0e3a494d2b3709568138ed"
+  },
+  "bribie/tiles/15/30320/18930.jpg": {
+   "size": 53778,
+   "sha256": "224eb2434afee476cfb67659a6a003ec822efc3c3d412d9411169e71a89014e6"
+  },
+  "bribie/tiles/15/30320/18931.jpg": {
+   "size": 54154,
+   "sha256": "cdd10292592f3cdd6b58e65ff273a0fe12d412f26c3a08c17c73b81527acc6ca"
+  },
+  "bribie/tiles/15/30320/18932.jpg": {
+   "size": 56717,
+   "sha256": "c87a6d2687fd14d227cd714d92d34c6c7a929e22d931697f5716a20b544c2096"
+  },
+  "bribie/tiles/15/30320/18933.jpg": {
+   "size": 50080,
+   "sha256": "2ff355360d635652b4537348fbecf67fe61244fab06ed9f0b790c1c94ea6519b"
+  },
+  "bribie/tiles/15/30320/18934.jpg": {
+   "size": 49110,
+   "sha256": "0566900bfea8d375a66901227d786a9199d09e5ff6b847a9c07a7c8350a675db"
+  },
+  "bribie/tiles/15/30320/18935.jpg": {
+   "size": 53357,
+   "sha256": "16fb5679613654c1a5232704184cdc1f4d78f6da8cdb8c365ef068c71dbe9e6f"
+  },
+  "bribie/tiles/15/30320/18936.jpg": {
+   "size": 52154,
+   "sha256": "df1693e5ea7a4d93d78597d2aa4b438146897a9b11f52a35d261affdcd8dde89"
+  },
+  "bribie/tiles/15/30320/18937.jpg": {
+   "size": 53461,
+   "sha256": "3870d18c994357a881bf003827b67392b986446da3f20305b7985ca86afa2bd3"
+  },
+  "bribie/tiles/15/30320/18938.jpg": {
+   "size": 48662,
+   "sha256": "eeae900718a414c4b77b00b30947678bc8c03a9b60b021ee8b183eee34f8c85f"
+  },
+  "bribie/tiles/15/30320/18939.jpg": {
+   "size": 49733,
+   "sha256": "f26737a68165d9f4f060d3b825303da097050957482c06e7be8feef284749e62"
+  },
+  "bribie/tiles/15/30320/18940.jpg": {
+   "size": 29152,
+   "sha256": "865b6171cd8981f0085102daf979db4787a3661bed92e90f8935b93bb2156f6e"
+  },
+  "bribie/tiles/15/30321/18920.jpg": {
+   "size": 40075,
+   "sha256": "9ad9e50ce5cb2afc45591aed59cc0f7217414c8568fb593acf7e2fbed772cb00"
+  },
+  "bribie/tiles/15/30321/18921.jpg": {
+   "size": 26397,
+   "sha256": "d49997af192327a638b59c56a80f6718a0557bb04d574b4418d4caf533a5556d"
+  },
+  "bribie/tiles/15/30321/18922.jpg": {
+   "size": 34835,
+   "sha256": "ecf70d5da36008d6f62993cd955850c1c79038141b99e278c2b2f3fd7ec149b9"
+  },
+  "bribie/tiles/15/30321/18923.jpg": {
+   "size": 38823,
+   "sha256": "562197ee659113e726f535a1760df973f10a35afea410561192fee1e2e939781"
+  },
+  "bribie/tiles/15/30321/18924.jpg": {
+   "size": 35649,
+   "sha256": "5ead36e75a939503b668d8597d95288cb371ac06db210962305e86a1921f378c"
+  },
+  "bribie/tiles/15/30321/18925.jpg": {
+   "size": 36772,
+   "sha256": "6324cc77f81c9dbf4c7fc47b1541157a57120768af7e887f5b10e50f5105d60e"
+  },
+  "bribie/tiles/15/30321/18926.jpg": {
+   "size": 51696,
+   "sha256": "92c97245ea150e02b0f22baaf6ad474df5b03bcdc09ada3c74bdb086756b9207"
+  },
+  "bribie/tiles/15/30321/18927.jpg": {
+   "size": 53187,
+   "sha256": "9ca697ce3ee20ea5b3d08004936215c903d13bdf6ba84450fcda6fa40a41c563"
+  },
+  "bribie/tiles/15/30321/18928.jpg": {
+   "size": 50253,
+   "sha256": "d40e343ea329978d3b0b1434bc2ad00eab3c07927e69c3d1517dafc45bf4fc53"
+  },
+  "bribie/tiles/15/30321/18929.jpg": {
+   "size": 49301,
+   "sha256": "b7bfc418e72479981c7ea21c678ca4af82700d54b796fe77d2e723c250957fee"
+  },
+  "bribie/tiles/15/30321/18930.jpg": {
+   "size": 41430,
+   "sha256": "8e0119b1a2f5551f501607ca8a898df0a39449c3222a30ab0e0802d15d3ae65f"
+  },
+  "bribie/tiles/15/30321/18931.jpg": {
+   "size": 37323,
+   "sha256": "781cbd84b169474d0faa80d8f080ed9465a87d8999d49f9781746b13ff89de48"
+  },
+  "bribie/tiles/15/30321/18932.jpg": {
+   "size": 35128,
+   "sha256": "64e5f32ade1e0aa3022e37959ceba068528a6c7620b42a44e2be7960905a7b6b"
+  },
+  "bribie/tiles/15/30321/18933.jpg": {
+   "size": 39931,
+   "sha256": "3cdc2e28325eaf7795e2be88d0efb457fbfe43ee25bd97dc01d93fb9f65e795f"
+  },
+  "bribie/tiles/15/30321/18934.jpg": {
+   "size": 48552,
+   "sha256": "915a2c7a1e4c333d1bf4d5a496a3a4ac26fb7fb59b1f6c8764e3263ad31cada4"
+  },
+  "bribie/tiles/15/30321/18935.jpg": {
+   "size": 45540,
+   "sha256": "9f983c7421dbb03025bd99b6b570bf368bd4944bd93b43bd42f77f803c3bb726"
+  },
+  "bribie/tiles/15/30321/18936.jpg": {
+   "size": 48523,
+   "sha256": "d7ada3da4296e577e3c9719fd1c7f3f03fece94d3aec3c356f09e20742004110"
+  },
+  "bribie/tiles/15/30321/18937.jpg": {
+   "size": 51477,
+   "sha256": "1ee833a65ad2651ddd9cf49c27f99e5678d2f5d93ee8cb85d53b05febf6eecfc"
+  },
+  "bribie/tiles/15/30321/18938.jpg": {
+   "size": 50925,
+   "sha256": "b59f111a90abc8f75c85024bebf6bde616d83e845f20274a5bf3519273901c51"
+  },
+  "bribie/tiles/15/30321/18939.jpg": {
+   "size": 51739,
+   "sha256": "e914ad6fa4f27f2e8b85ac6be75d0f04abbe22202d88ea37fffc8793b1d2625c"
+  },
+  "bribie/tiles/15/30321/18940.jpg": {
+   "size": 50523,
+   "sha256": "2dd538a2380e27f7c29959734db0745bc0da66a44238de5b85987268e2c6a738"
+  },
+  "bribie/tiles/15/30321/18941.jpg": {
+   "size": 21251,
+   "sha256": "4a022bdbd9e36abf52a8b724033b3205aaafb599e8d1dd2ff745527d4c1958f6"
+  },
+  "bribie/tiles/15/30322/18920.jpg": {
+   "size": 22578,
+   "sha256": "33d9a369e91ca63034d4076f690fefc7133e48b1341c1dff703600f1402da12d"
+  },
+  "bribie/tiles/15/30322/18921.jpg": {
+   "size": 19892,
+   "sha256": "cf88286a854005fac0ef0bbd04ad2c3593fd5f2c4ae3cc8d732c46a23c2a9a1d"
+  },
+  "bribie/tiles/15/30322/18922.jpg": {
+   "size": 19114,
+   "sha256": "aa1393dc34e4a72d0fc24850302daeaf91769a4deb87b790e9ea4e61a37fe162"
+  },
+  "bribie/tiles/15/30322/18923.jpg": {
+   "size": 24345,
+   "sha256": "8bc8fae29cfd39a27b7063fa363b3854d88b37c5f8eb0ede71b1f612e098bbe4"
+  },
+  "bribie/tiles/15/30322/18924.jpg": {
+   "size": 26022,
+   "sha256": "c33105c347903a30e87075849f84499c3c6773aa383a08312c6939ba5a59010b"
+  },
+  "bribie/tiles/15/30322/18925.jpg": {
+   "size": 29266,
+   "sha256": "dd427d99decce413aeaa51d0fb57806aad3e75330ce83f0e2b14a14a6e3c91c7"
+  },
+  "bribie/tiles/15/30322/18926.jpg": {
+   "size": 36717,
+   "sha256": "b420aab6293d7f17cc880e06adef768548be6e4d523c8ca23b7676c337c1ef5a"
+  },
+  "bribie/tiles/15/30322/18927.jpg": {
+   "size": 44375,
+   "sha256": "d6e3eec32c9cb86a05684a66ed492ea3dc373aac7660d51a517f8e9570cc24c6"
+  },
+  "bribie/tiles/15/30322/18928.jpg": {
+   "size": 49159,
+   "sha256": "0d19f0dbf9059f170584d8d94631e288fcc2f6047c7e0142bfdf1e51efa160dd"
+  },
+  "bribie/tiles/15/30322/18929.jpg": {
+   "size": 48868,
+   "sha256": "bc7fca0779f99b96eca8b87c02a0cd8754d50778ead67f091ff4313b4e67b19a"
+  },
+  "bribie/tiles/15/30322/18930.jpg": {
+   "size": 51951,
+   "sha256": "a487113f69804341b3e2fa26df0666b30f5f2868d2a8000eb0ec26f2d7b23e4f"
+  },
+  "bribie/tiles/15/30322/18931.jpg": {
+   "size": 51761,
+   "sha256": "4d1556485459eb6ad3e996dc178f74065367299f575cd81b412b1d47f798d966"
+  },
+  "bribie/tiles/15/30322/18932.jpg": {
+   "size": 51762,
+   "sha256": "7bd8a3153746ff9648bc7ccaecb768ce918acab4ae498141f08c0048898acf81"
+  },
+  "bribie/tiles/15/30322/18933.jpg": {
+   "size": 44128,
+   "sha256": "f51247036945d5c969a55ab213d10b11f13a2d75f8697cf8fb1921777038fa9e"
+  },
+  "bribie/tiles/15/30322/18934.jpg": {
+   "size": 51056,
+   "sha256": "3769140237cd028a47fdd408569a3c7ed1d2ec6df56aa2b6fb5eaffa8560e432"
+  },
+  "bribie/tiles/15/30322/18935.jpg": {
+   "size": 51564,
+   "sha256": "c85e0947a1155f7b7b269bcc1118fd7c97717d48bc4355fffa1df873ebf6fce9"
+  },
+  "bribie/tiles/15/30322/18936.jpg": {
+   "size": 47903,
+   "sha256": "5eab43507ef3c2e46eaa76450a3aaf378e1bc614f064adb5db09dde4e5c21473"
+  },
+  "bribie/tiles/15/30322/18937.jpg": {
+   "size": 48104,
+   "sha256": "1d28d425ae59b55f930f15d96a3f8c1f446ca8abbb7d2f4e8433cd501a2ce0ea"
+  },
+  "bribie/tiles/15/30322/18938.jpg": {
+   "size": 51250,
+   "sha256": "975a74eaf3c546aa559848e937edd609472921c72fb8d3f7293a199b01fafbb4"
+  },
+  "bribie/tiles/15/30322/18939.jpg": {
+   "size": 55041,
+   "sha256": "833444b8ce467159309b061d6f57c6b2112537ca8115f7dccd674e01b105ecea"
+  },
+  "bribie/tiles/15/30322/18940.jpg": {
+   "size": 52389,
+   "sha256": "25d9f2f683b4863b458bae218e05c64d5512244ebf18bc98336f22c39705cbd2"
+  },
+  "bribie/tiles/15/30322/18941.jpg": {
+   "size": 52023,
+   "sha256": "1c5e82c8fccb25ed26a96e4e1acf3d715829e0c64820a619bf898b5619b44248"
+  },
+  "bribie/tiles/15/30323/18927.jpg": {
+   "size": 12890,
+   "sha256": "d94712188b51af340e1ef797c40c317b42d01547bd0c7d5520c3a21adc3a82e0"
+  },
+  "bribie/tiles/15/30323/18928.jpg": {
+   "size": 14428,
+   "sha256": "7b28efcaf0317f8c4ba65859b3e61054b6bc07a386fd845d2238e6e9a5c10062"
+  },
+  "bribie/tiles/15/30323/18929.jpg": {
+   "size": 22190,
+   "sha256": "ef27c22c133f37c9bc50b30058d6cde479d581c5858bdd6658db4e807bce1ce9"
+  },
+  "bribie/tiles/15/30323/18930.jpg": {
+   "size": 32755,
+   "sha256": "7c86ed5db6ad3583cadaa3f9fc5ad90a0955f03151c0c2cd847a4b247957e3a0"
+  },
+  "bribie/tiles/15/30323/18931.jpg": {
+   "size": 44487,
+   "sha256": "1c90d2e83abb8dd3d63e023efcdb7d96bbbc8d3716eb40545e41b8597475343d"
+  },
+  "bribie/tiles/15/30323/18932.jpg": {
+   "size": 49513,
+   "sha256": "876711eba4c6c2f16b898871e1f1be13d8fa5a5bb50f38762499a0e9e41484f8"
+  },
+  "bribie/tiles/15/30323/18933.jpg": {
+   "size": 51126,
+   "sha256": "4beee22405e907126437e09a128ff55180cf8856f7a0a5f5605bd8af6660cc26"
+  },
+  "bribie/tiles/15/30323/18934.jpg": {
+   "size": 54436,
+   "sha256": "dd8a51c6df93a12a9baf574e5cb01e20b753a20aa44c294c563f91635fbebd74"
+  },
+  "bribie/tiles/15/30323/18935.jpg": {
+   "size": 49900,
+   "sha256": "b5e5d0465eb0f815cab3ff023075cdc92fe9d9166606b739b63a5a12a3051f24"
+  },
+  "bribie/tiles/15/30323/18936.jpg": {
+   "size": 48975,
+   "sha256": "bbc1715db0e7bce02c2441ca79e43494b0df3a7a9f39cf8b5a757cdfc168f580"
+  },
+  "bribie/tiles/15/30323/18937.jpg": {
+   "size": 48507,
+   "sha256": "cf9356385216567da6b7895e457ed4414174e9ed131736ba065685d5c1ea076d"
+  },
+  "bribie/tiles/15/30323/18938.jpg": {
+   "size": 47175,
+   "sha256": "0676ec702d3555ed68657f634bc2257a235658454901816842df809aca49d7f0"
+  },
+  "bribie/tiles/15/30323/18939.jpg": {
+   "size": 54337,
+   "sha256": "c9ce3dac6f4addd0aba637aa3d31995b5808cc9a47131583d2c5510494ad3de5"
+  },
+  "bribie/tiles/15/30323/18940.jpg": {
+   "size": 60079,
+   "sha256": "0d779185de6b304bbc9a2ed6f9442f7880c2b48886d9e3838d7ccb73fee3b350"
+  },
+  "bribie/tiles/15/30323/18941.jpg": {
+   "size": 61852,
+   "sha256": "3d42676af54844d466009f0c5762d52fa3869fa8a265d7ab6623c4a7b6c674d1"
+  },
+  "bribie/tiles/15/30323/18942.jpg": {
+   "size": 63274,
+   "sha256": "17a2edf8e905c282691319f77a7a512bc2efb0e949f674d0771af578459a22ce"
+  },
+  "bribie/tiles/15/30324/18931.jpg": {
+   "size": 13144,
+   "sha256": "78e809716ec8b8c9625c3b491bc30ec5f00ff0507d8be538cb52cab1c21bb29a"
+  },
+  "bribie/tiles/15/30324/18932.jpg": {
+   "size": 15433,
+   "sha256": "bd444ba57cc0e505c1aec099adf88a3045624cb10d8318a9fe9a1c47044dbf26"
+  },
+  "bribie/tiles/15/30324/18933.jpg": {
+   "size": 24492,
+   "sha256": "f44d73cb774d27e13df7554fbc1716d6c31cfd91a94fd478be2e8f3b3a1cb6e7"
+  },
+  "bribie/tiles/15/30324/18934.jpg": {
+   "size": 33569,
+   "sha256": "6458ced0b84e864b445ab97abf84cb33f753a58863b122f198d4bf209d457fbe"
+  },
+  "bribie/tiles/15/30324/18935.jpg": {
+   "size": 43807,
+   "sha256": "4d06dd8e7e7bea0c64683e31f39719dd78f0027160cf5b40342ce3402e36de6a"
+  },
+  "bribie/tiles/15/30324/18936.jpg": {
+   "size": 48697,
+   "sha256": "4de3be5feedbda1949c12f829c5b17e1d615371f24169747914033812f4968ba"
+  },
+  "bribie/tiles/15/30324/18937.jpg": {
+   "size": 50007,
+   "sha256": "d531d129c6b9d02beedee9c70819cdadac9a2a646495509a52b5ce362611a4e1"
+  },
+  "bribie/tiles/15/30324/18938.jpg": {
+   "size": 43391,
+   "sha256": "dded5aa24df819796b2fb22cd42ce9971022ae7c9393747962515d9ed4148d6a"
+  },
+  "bribie/tiles/15/30324/18939.jpg": {
+   "size": 55382,
+   "sha256": "045038c744dcaa77180d10db7cb24dbeae5f8d186400be89f6c5d596a2c6106a"
+  },
+  "bribie/tiles/15/30324/18940.jpg": {
+   "size": 56227,
+   "sha256": "2d7718ee4ae47f40ba6f1947e5c0fab0cfade25ce7af2dc359ee7d7ab055d4dd"
+  },
+  "bribie/tiles/15/30324/18941.jpg": {
+   "size": 39193,
+   "sha256": "d411cf85d1ec3c3451d566581c5a7677ebfac21c41785ce87693a46a5842f7d3"
+  },
+  "bribie/tiles/15/30324/18942.jpg": {
+   "size": 48620,
+   "sha256": "32c34dc64755733e6ea4410bd235d84095f503ac2c4d5854144e2d284856c7b5"
+  },
+  "bribie/tiles/15/30324/18943.jpg": {
+   "size": 57393,
+   "sha256": "f5ff2c09d08b5d5975bbabbc65dffa3758dc40b43b6e98c0649425560912e6b0"
+  },
+  "bribie/tiles/15/30324/18944.jpg": {
+   "size": 62564,
+   "sha256": "3001277c8eb8f3da4ec86af936a230c868489492dff8b8852c39042763f04ae3"
+  },
+  "bribie/tiles/15/30324/18947.jpg": {
+   "size": 17078,
+   "sha256": "46d62feeed3bb74043da2868c0a19116606cec0bf5cd37ad771edf69b5446535"
+  },
+  "bribie/tiles/15/30325/18935.jpg": {
+   "size": 12107,
+   "sha256": "0bd004e52319edde20165af5bba8197642c87eabbd20a03e0b0f530af4fc33b4"
+  },
+  "bribie/tiles/15/30325/18936.jpg": {
+   "size": 19571,
+   "sha256": "dd623fdadfa00239b1b02f6b708a064d1abdaa7b19469be37d66222daee2a794"
+  },
+  "bribie/tiles/15/30325/18937.jpg": {
+   "size": 33090,
+   "sha256": "d985bbcdd6ea244e6040ed266c094c49b2e30c63e8bd5558b10c608084c42646"
+  },
+  "bribie/tiles/15/30325/18938.jpg": {
+   "size": 42502,
+   "sha256": "4472ba0c5fdaf43cd866c473e1e9c8d367c4b4c3373dc1965ab99ad1c292f18d"
+  },
+  "bribie/tiles/15/30325/18939.jpg": {
+   "size": 50702,
+   "sha256": "4c344bf2570c43d8a448dc91b5c79b489ea40ed9f5d50d482bcad15d7db1230a"
+  },
+  "bribie/tiles/15/30325/18940.jpg": {
+   "size": 48281,
+   "sha256": "c9fa73a59f7c9704e9d3379096fb3b1e6c7ffc531ff5d38f866aa5cf21eca8b4"
+  },
+  "bribie/tiles/15/30325/18941.jpg": {
+   "size": 36086,
+   "sha256": "92efdd813a2b13d8cd3cd7498ec4dec7527e01b4ea95ec2af10034f1d72802ee"
+  },
+  "bribie/tiles/15/30325/18942.jpg": {
+   "size": 36502,
+   "sha256": "90a4cea76d94faba453917d63ccf9877dd3572d53178532b8d547c2475559707"
+  },
+  "bribie/tiles/15/30325/18943.jpg": {
+   "size": 41312,
+   "sha256": "b033a6466a6cd7f3c39f6b7dd191c039c4d4ee2ff5f9fb00fb8c078d85af9467"
+  },
+  "bribie/tiles/15/30325/18944.jpg": {
+   "size": 60455,
+   "sha256": "c84b7e19644322e50459d233a44f1c29bece9bbcc78d3ba4b3698e6b0a6a30f4"
+  },
+  "bribie/tiles/15/30325/18945.jpg": {
+   "size": 66062,
+   "sha256": "b707c2ad7424588d0509f5bef6aab19de1209eea87bb653b6d13f21b61e77ae2"
+  },
+  "bribie/tiles/15/30325/18946.jpg": {
+   "size": 61143,
+   "sha256": "1496d1af72dba99e47242122b445ad8744f0de774c40ba358b9ba2a2b3fb6a21"
+  },
+  "bribie/tiles/15/30325/18947.jpg": {
+   "size": 51651,
+   "sha256": "1650080f48353417bf9b68e05980900799318c50f49ad2e18b8acfbba05232f7"
+  },
+  "bribie/tiles/15/30325/18948.jpg": {
+   "size": 17613,
+   "sha256": "d62c0fe61874db7d53346d25f550584093d4366e096f0159c1110ca9c9db4053"
+  },
+  "bribie/tiles/15/30326/18938.jpg": {
+   "size": 24700,
+   "sha256": "b21df81d5dbfe927b19cd30784f6e9e7679fbfd66244358fc293d339d62c4394"
+  },
+  "bribie/tiles/15/30326/18939.jpg": {
+   "size": 27796,
+   "sha256": "d647f5df3e58519b054663ed1ef145a18db4a87869bc2cc64d36e561778a92e9"
+  },
+  "bribie/tiles/15/30326/18940.jpg": {
+   "size": 38037,
+   "sha256": "ca254c342f87984560a4aa402f6e5f042c67d210d654c21a2437f1d39b259ab3"
+  },
+  "bribie/tiles/15/30326/18941.jpg": {
+   "size": 45577,
+   "sha256": "c1c147a217acaf803b03235a2973640dd54ace79d35a925776456885888b0267"
+  },
+  "bribie/tiles/15/30326/18942.jpg": {
+   "size": 44039,
+   "sha256": "1fabe3042ced8580997de1282245990a3bd644064852fda299bc9c1ae9b08a91"
+  },
+  "bribie/tiles/15/30326/18943.jpg": {
+   "size": 52147,
+   "sha256": "e8cdc0c42fb3f8ba88b4f554e6a93ee117f41a5f402b36471ffb862f9e0827d1"
+  },
+  "bribie/tiles/15/30326/18944.jpg": {
+   "size": 48704,
+   "sha256": "33648600e4d9a71b39b7d249090e0297dd05da31035b2f9488745e6e6db10a50"
+  },
+  "bribie/tiles/15/30326/18945.jpg": {
+   "size": 51656,
+   "sha256": "a06c83d47c8745b31c5e289bd4cf099a237e4cac4c864e6900b915278a91f1c6"
+  },
+  "bribie/tiles/15/30326/18946.jpg": {
+   "size": 50827,
+   "sha256": "fd37cee72c6e80459b5c2fd7515aa7910ffa62fe76e6d621f354f736bf74e8c6"
+  },
+  "bribie/tiles/15/30326/18947.jpg": {
+   "size": 52017,
+   "sha256": "a942cb4d6411229dbc3cacd6b938020d17e2a1ab33ae3077fdeacd32e7fab0fa"
+  },
+  "bribie/tiles/15/30326/18948.jpg": {
+   "size": 16500,
+   "sha256": "7d0fe782acd41f9d643da133a7cd669f7dcce7e17aa6fd921ad79801b7e89417"
+  },
+  "bribie/tiles/15/30327/18940.jpg": {
+   "size": 22259,
+   "sha256": "8a8b2de67914fc54fbdeca0ceb35ce73fd74836cd38488d04387585602b36659"
+  },
+  "bribie/tiles/15/30327/18941.jpg": {
+   "size": 24417,
+   "sha256": "5fd9d3f923284a820ead6b007166cab182bdc2890bef3e522a156adf40213e2b"
+  },
+  "bribie/tiles/15/30327/18942.jpg": {
+   "size": 41242,
+   "sha256": "223767811094f880aab4a8950c58ad5e11d300abef7e4fa936ae5a23a10a6833"
+  },
+  "bribie/tiles/15/30327/18943.jpg": {
+   "size": 49342,
+   "sha256": "f47fec5706ff945114f56fab2603b380240024f3a08a69099837ebf734e85c75"
+  },
+  "bribie/tiles/15/30327/18944.jpg": {
+   "size": 46524,
+   "sha256": "d546a61a8e06438bf22c5462607d1092dac72174842541b8d471a161df157de7"
+  },
+  "bribie/tiles/15/30327/18945.jpg": {
+   "size": 51467,
+   "sha256": "114becf63fef7f551ad98a0bd66f905c16925c5c48837ed2551d4f5712bddb20"
+  },
+  "bribie/tiles/15/30327/18946.jpg": {
+   "size": 53195,
+   "sha256": "1eb6918f6dc5dc18ae308139d88ec5c89ab2074bee4fe2a37d909f47fed5b706"
+  },
+  "bribie/tiles/15/30327/18947.jpg": {
+   "size": 52317,
+   "sha256": "4e33d57c271ad606e86e3158f52da3416c8bfc4913d062ccce1374ac469ae7a9"
+  },
+  "bribie/tiles/15/30327/18948.jpg": {
+   "size": 14082,
+   "sha256": "2c1f3e8dd74c4a098bf746c2b8732e478f9db308f26369b4fdb56b02022fb7c0"
+  },
+  "bribie/tiles/15/30328/18942.jpg": {
+   "size": 19480,
+   "sha256": "cbd3f9ea0bb7b1333171de16ee06125cc6144e2895d3b2ed1d43aa8691d0e0aa"
+  },
+  "bribie/tiles/15/30328/18943.jpg": {
+   "size": 32493,
+   "sha256": "69baa3cfe15acd0b95ba59a0aa44fa058c036f36a80c357280875082d4aff648"
+  },
+  "bribie/tiles/15/30328/18944.jpg": {
+   "size": 53789,
+   "sha256": "d405c18a5b442bc54677dcdfe7a6464e032b8fd85ea73e752d25e84241a0b2c6"
+  },
+  "bribie/tiles/15/30328/18945.jpg": {
+   "size": 59685,
+   "sha256": "e27b6d5489c58d5c13aab9e3a039459acb3d50c083ff533b93eddc17a8c57363"
+  },
+  "bribie/tiles/15/30328/18946.jpg": {
+   "size": 55307,
+   "sha256": "be546a1e9811f2b186a498463bf909dff2615bc47802bcc3bed111c0536c17f8"
+  },
+  "bribie/tiles/15/30328/18947.jpg": {
+   "size": 35355,
+   "sha256": "9b3d71fdec6d3e14504fc30c1a714c27a8fb985b7282267c926e4a97dd237efe"
+  },
+  "bribie/tiles/15/30328/18948.jpg": {
+   "size": 8878,
+   "sha256": "65f1e9c8b2d2a404f8f4cb5d4e1642d95e89db96f31c044a2dcea4503fc379cf"
+  },
+  "bribie/tiles/15/30329/18945.jpg": {
+   "size": 21575,
+   "sha256": "d52121b2a33b5299f0f6fe9f020eec82ed8b0d53a15f3958017c7168815716a6"
+  },
+  "bribie/tiles/15/30329/18946.jpg": {
+   "size": 22417,
+   "sha256": "3d646fdbd15c8a741863fbb99d61479e5aea249f28ea7a61238462002c9271e5"
+  },
+  "bribie/tiles/15/30329/18947.jpg": {
+   "size": 9555,
+   "sha256": "ac2cd5e5f5be2534b125e524ff152215c0be828bb6358e835425d628afd426dd"
   },
   "churches/agatha-city.glb": {
    "size": 454520,
@@ -313,6 +1137,222 @@
   "coottha/trees.bin": {
    "size": 502926,
    "sha256": "7e064e8c2bdb09f1c87569a30c55933018021d35bab05b98ee8d0eafacdf3b1c"
+  },
+  "daguilar/CREDITS.md": {
+   "size": 4140,
+   "sha256": "42f8b250d48d30b95c8cef7a78adb001c14018c8c6a973a4798e637f5a709b60"
+  },
+  "daguilar/Range.js": {
+   "size": 11969,
+   "sha256": "b140093c5f34daf4ade5d63ee94cab6a6f3e85c780e445116bbe53eacd45fb71"
+  },
+  "daguilar/THREE-LICENSE.txt": {
+   "size": 1081,
+   "sha256": "852e0e8699169bf9f6fdc6bda3e682d078dcbc738b5d33e74df594721bff271d"
+  },
+  "daguilar/place.json": {
+   "size": 54557,
+   "sha256": "f6f54e7af3342b4b35d8a46c0130a62051c8de86dc0532d2849f342513371707"
+  },
+  "daguilar/tiles/-10_-1.rg": {
+   "size": 600813,
+   "sha256": "9b887bd6eae966cf1220a3eceb04cde1218e19f283fbffbd425550c35ee6bf60"
+  },
+  "daguilar/tiles/-10_-2.rg": {
+   "size": 911427,
+   "sha256": "3433b812480906a95fb568f44c08b37410e5160cd2fcd5e120ca27f667ea1289"
+  },
+  "daguilar/tiles/-10_-3.rg": {
+   "size": 867302,
+   "sha256": "a2ff35c9012115d1f50d5e042c96e7a73caf4bf83356e4428332537397a43533"
+  },
+  "daguilar/tiles/-10_-4.rg": {
+   "size": 858825,
+   "sha256": "bcf7bc4b0890968b213fc401e8139fa05d6699fd7a81e4af1cd91183459beaa3"
+  },
+  "daguilar/tiles/-10_-5.rg": {
+   "size": 434848,
+   "sha256": "218995b1c5c13f78e25afe7758633bbb68c25e34b3d12006178e8f6411d56bb2"
+  },
+  "daguilar/tiles/-11_-1.rg": {
+   "size": 775314,
+   "sha256": "bba33618fbb2ab5cb56f14476fd1335227c52ee1b4f2f3e9079dee958dc240c7"
+  },
+  "daguilar/tiles/-11_-2.rg": {
+   "size": 613614,
+   "sha256": "4b4ef74bbdc5f12a94ed4d1518ed248a2a9dd0b0764e3d1fba6cb2642b9a39af"
+  },
+  "daguilar/tiles/-11_-3.rg": {
+   "size": 760057,
+   "sha256": "8b07eea2ac0a7d512185eb937344454385275220c368feb75b691863740429f4"
+  },
+  "daguilar/tiles/-11_-4.rg": {
+   "size": 508981,
+   "sha256": "37312fe9633415afcfea38d1c5af4cacd22df1c0ba58c855d61595b3fc08117c"
+  },
+  "daguilar/tiles/-11_-5.rg": {
+   "size": 24245,
+   "sha256": "2aff39f08b2703eba1bb9f6ca06aea16d1dec57ad4d2061803d725b3677cb247"
+  },
+  "daguilar/tiles/-12_-1.rg": {
+   "size": 220299,
+   "sha256": "59069483d9f3d857169710db01d78cba5bdeed1cb38b95833228ca3d0f68a0b0"
+  },
+  "daguilar/tiles/-12_-2.rg": {
+   "size": 564462,
+   "sha256": "f3a5e48e89b5bd41f12601dbdccf91d867f14252c3978efaacb106d5a2b442dc"
+  },
+  "daguilar/tiles/-12_-3.rg": {
+   "size": 198639,
+   "sha256": "ea44f8bafe116a2d1528c5415794a746079fb6e965977613dc2c9c395bc6fa0c"
+  },
+  "daguilar/tiles/-3_-1.rg": {
+   "size": 49032,
+   "sha256": "0b696eb72a1bda3234270f03c3f38f338677792a6e0da7b688c47f132d52d960"
+  },
+  "daguilar/tiles/-4_-1.rg": {
+   "size": 1050222,
+   "sha256": "d675cdac7a067af77a9af4ddea5996dcb6ca369809225e1b3414127280e963c7"
+  },
+  "daguilar/tiles/-4_-2.rg": {
+   "size": 246036,
+   "sha256": "d65a864cc847bccbb84a8eee4069b057fc4bc2b896b061a2b5f205fe5cca3439"
+  },
+  "daguilar/tiles/-4_-3.rg": {
+   "size": 538806,
+   "sha256": "3ebaaa7478f3be992e960bb801a948964bb645aac814010df1a37458de721af4"
+  },
+  "daguilar/tiles/-4_-4.rg": {
+   "size": 391953,
+   "sha256": "a9d9985e898c364c18686a615f56fb5d3519d8e499b0f98b0da93cedc3107a48"
+  },
+  "daguilar/tiles/-4_0.rg": {
+   "size": 161994,
+   "sha256": "10851660b9cf098022978267cf47ae9f8c1a9fb2454fa537a684cde2a8c3f940"
+  },
+  "daguilar/tiles/-5_-1.rg": {
+   "size": 995187,
+   "sha256": "64f1689cbe52e85f1c36a99407eba33e59da60fa37e9337acb0940ea1f9c8ddd"
+  },
+  "daguilar/tiles/-5_-2.rg": {
+   "size": 1560017,
+   "sha256": "bc624ac705ee744ee286df3dd2e3e68bf9594d0fccc4a28f1267a1461fe92a2c"
+  },
+  "daguilar/tiles/-5_-3.rg": {
+   "size": 3803937,
+   "sha256": "ad2c1b8360a3a3f4ef95802516ca83f5bf391d5c795fd7875af885e263d4ad0f"
+  },
+  "daguilar/tiles/-5_-4.rg": {
+   "size": 1882873,
+   "sha256": "034b009af78c9222a97aa031ac8e5d20f14a6e52154337e2d6c4831ab6c5b186"
+  },
+  "daguilar/tiles/-5_0.rg": {
+   "size": 59032,
+   "sha256": "8c8d35604f712f2a48b83aa6fe87ed2091e512d72d78151a70d9bdb9f9942864"
+  },
+  "daguilar/tiles/-6_-1.rg": {
+   "size": 634136,
+   "sha256": "7c56d3cf1ad8a61220f4057dbbdf5d747f8972ce67ca743bf0ba3f42fc2a1bd4"
+  },
+  "daguilar/tiles/-6_-2.rg": {
+   "size": 1543643,
+   "sha256": "6331896cdfab106bfa3418da3ebeafd1a9b176ce35f9607ccb044a71ea116ce4"
+  },
+  "daguilar/tiles/-6_-3.rg": {
+   "size": 3034899,
+   "sha256": "80bf203dc58de574ab5e700b91df403d2b6c7175fe7b5df7c6fe54b07daae36e"
+  },
+  "daguilar/tiles/-6_-4.rg": {
+   "size": 2473567,
+   "sha256": "e6930db5006326c35a81ea2cf6fdf718d505fbfc4788be49cb4ffb1a946a251b"
+  },
+  "daguilar/tiles/-6_-5.rg": {
+   "size": 584187,
+   "sha256": "e0a282a2fbf17c593711db9171a198996c57cb92a8fd6cd9dbe099e0db9e39aa"
+  },
+  "daguilar/tiles/-7_-1.rg": {
+   "size": 144861,
+   "sha256": "2d166ebcf4e22e8ae6920fe17de64a6ede9cba4df1d7caefecdd706c5296a43e"
+  },
+  "daguilar/tiles/-7_-2.rg": {
+   "size": 1049699,
+   "sha256": "b7070b7263e011f63c906d9cbf4fcc8074083525c9fabe2b53cba1a778bc1a16"
+  },
+  "daguilar/tiles/-7_-3.rg": {
+   "size": 2519228,
+   "sha256": "010f118126db80354a1484c7226e12d1fa41d9fb9ea7cc6294e64159d9d52186"
+  },
+  "daguilar/tiles/-7_-4.rg": {
+   "size": 1162803,
+   "sha256": "4d9f8483d89df4ecec5383cdd0d4db6f85e7feef18eb57d9b23d337fcfd4aafe"
+  },
+  "daguilar/tiles/-7_-5.rg": {
+   "size": 1000737,
+   "sha256": "f44cd90a66adda26fe1aac1060c43764552d40ae7123368308fcf0f7e72e8465"
+  },
+  "daguilar/tiles/-7_-6.rg": {
+   "size": 138966,
+   "sha256": "8f326b73742c3051695e79df21d88d2a337699740ca38641ba81c4fba5e40cf5"
+  },
+  "daguilar/tiles/-8_-2.rg": {
+   "size": 547225,
+   "sha256": "cee1d8811ed0b2b301c21b55bd28e3bc41fc319ecfe0f49930cdf813594f10aa"
+  },
+  "daguilar/tiles/-8_-3.rg": {
+   "size": 1629351,
+   "sha256": "63f866257fb8173e888869333382e9f1d0f49f09785bb2ff01d17841ce4c9258"
+  },
+  "daguilar/tiles/-8_-4.rg": {
+   "size": 1369838,
+   "sha256": "7962bcfc127cc317da61eb305f18965fafe3d0c9a900b5ed1cd014e396657c98"
+  },
+  "daguilar/tiles/-8_-5.rg": {
+   "size": 1359344,
+   "sha256": "ef2a6f0d2d6334c28ae970ebe2a6a8f5d85ef79602b60e1c1f4ae541bc2ab27c"
+  },
+  "daguilar/tiles/-8_-6.rg": {
+   "size": 396518,
+   "sha256": "d1e25a4efb66a82f1a18e383f3b11ac95aeec247ae09d8aba132a7995f1be652"
+  },
+  "daguilar/tiles/-9_-1.rg": {
+   "size": 114549,
+   "sha256": "22a7ffdcf21cbfbae3b9a953d7d8d3cb9da7607bd2b6af35e7d1b14a71cf309c"
+  },
+  "daguilar/tiles/-9_-2.rg": {
+   "size": 482736,
+   "sha256": "887bb8ca6e516b050980b94e9e5e33b3824ee51d00569d020e5965a5bcec551e"
+  },
+  "daguilar/tiles/-9_-3.rg": {
+   "size": 779596,
+   "sha256": "94cedc023c36ff7f8ae356d8fb804d1918ea005d89f4c4a4e2d852e3d01b51e9"
+  },
+  "daguilar/tiles/-9_-4.rg": {
+   "size": 951960,
+   "sha256": "8090eeee758dd6eb8616b58c4032df7c1b4927b5c06cab733cb1eddacdef10b8"
+  },
+  "daguilar/tiles/-9_-5.rg": {
+   "size": 1272104,
+   "sha256": "435fc34f22141c86909eac5d283002259b1395b2cd79bcdd21c708b909b05ef9"
+  },
+  "daguilar/tiles/-9_-6.rg": {
+   "size": 325580,
+   "sha256": "09b4b7e95d5870f535d23907de15fbd0ef8ed1b8bfef45152b91f72ec74d6d5a"
+  },
+  "daguilar/tiles/grove.png": {
+   "size": 1729611,
+   "sha256": "b9e7939b18e91a68997cc3198c055cd7f026308ce2412ef3c0ba908db25b001c"
+  },
+  "daguilar/tiles/index.bin": {
+   "size": 14392,
+   "sha256": "e69b3aaa9485c21e3b576ffa6bc6328465d0d517f7c853b69ac70154f256957b"
+  },
+  "daguilar/tiles/trees.bin": {
+   "size": 19827,
+   "sha256": "6a4a3df6451307e948049bbfe7d2321b5af0ba8bc2ce0a561f6808d41c35fc70"
+  },
+  "daguilar/tiles/vista.bin": {
+   "size": 1505295,
+   "sha256": "4002da79ba4f7bcf15cdcfc36c1c8ff7d61a5c6a84787c4f6e616106fafc4b66"
   },
   "data/airfield.json": {
    "size": 1388228,
@@ -4131,8 +5171,8 @@
    "sha256": "0522478465c0acf49fa7dbbe99dd01449cab650eb125249454d5b733f017043c"
   },
   "index.html": {
-   "size": 17473,
-   "sha256": "bb68846024502ef598815740f1753e9787d2bebf2831f9e52f7be585ef59d095"
+   "size": 17567,
+   "sha256": "e975124daf337835f866798730e21689495e19955438bbea47552b9b671f426b"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -6071,8 +7111,8 @@
    "sha256": "8cfb3ab5d24058df06de5f4a6d2c867289475ebcbfe78fbc6cf4fcb29269fbb0"
   },
   "src/busy.js": {
-   "size": 3640,
-   "sha256": "50d8c56105e4d8219ac0cad66e3edf2865d9ad63a6a39a4bd29cfb48e9db8e26"
+   "size": 3754,
+   "sha256": "7ef41585882a5260eb41da2cd6c33ab8b7ec08532fcc3a789943b5b9e108f152"
   },
   "src/cabdesk.js": {
    "size": 38499,
@@ -6150,6 +7190,10 @@
    "size": 1180,
    "sha256": "5b6fb2fe42fd392ef41d7453d59234ba9e7f015c863e59b82352577c0caea134"
   },
+  "src/daguilar.js": {
+   "size": 6513,
+   "sha256": "652091618366234ef52a5bcd46d542fd3de1824e51f0165df9c1d00edc2b4811"
+  },
   "src/dash.js": {
    "size": 27437,
    "sha256": "7f4b7c304af9b78280f310f64c1b28bb70fc183e8bac90bb32cf77573790f581"
@@ -6163,8 +7207,8 @@
    "sha256": "77c0c667dfe1830750dc61d1d3229cb6cad5bbd03460575177dc625804a66d07"
   },
   "src/dock.js": {
-   "size": 20796,
-   "sha256": "19f9b061b39e523d6c09661e62197a558297f6384322e38c30e2027f2356017d"
+   "size": 21144,
+   "sha256": "8800154ee1072d3bd7fa9afedac56a357c03d95684ec36308dff1d5d61f85366"
   },
   "src/doorskin.js": {
    "size": 11138,
@@ -6199,8 +7243,8 @@
    "sha256": "0a181867269ff77d8b7815dbb4fcdb780969c2531fc03a7cd1f63f51501b0ada"
   },
   "src/farground.js": {
-   "size": 9346,
-   "sha256": "20da3271ca57af5d74e4b30e4d0b18eee2c3772ce4daa7845bef4a861adcce4e"
+   "size": 10234,
+   "sha256": "c9ca70519f2ad583eeb4cc2e840ee932a4b915f1f53220411164cfc864c8b005"
   },
   "src/ferries.js": {
    "size": 21326,
@@ -6323,8 +7367,8 @@
    "sha256": "f8982c31aa290d85cfc22ee587a473282c3635f6a79379a15c0dc1bf11bc315a"
   },
   "src/litter.js": {
-   "size": 6213,
-   "sha256": "399b297190e0022b5d152598243948113a9e3d759443023d63a22f5bf53dde53"
+   "size": 7503,
+   "sha256": "38636aebedd1ea935ec0273b42b14fafa84830bf3941642b84427dbc23a95ec2"
   },
   "src/livery.js": {
    "size": 22156,
@@ -6335,8 +7379,8 @@
    "sha256": "c812a6e87207b01781d6f261eb2762e707489e1390a8dad05cc1c7e58e381fad"
   },
   "src/main.js": {
-   "size": 52321,
-   "sha256": "5cf0e9acad255b0d571cc11474fefb949dd0fa1f2ca9c77aec0c744cc88cbba1"
+   "size": 52810,
+   "sha256": "adbd3846430af94e5cee336e5f2556cd2036baf963821e122945b2e41a7ad2f6"
   },
   "src/mall.js": {
    "size": 18498,
@@ -6387,8 +7431,8 @@
    "sha256": "68a21b4b524f4851ff0cfd7995563555391713c0b15683002a655f6890db40fe"
   },
   "src/packs.js": {
-   "size": 7197,
-   "sha256": "4da1d2d8c80a6d620d2d88ba05d81aaa7dc902cac6d097c02c48559d6b4fa140"
+   "size": 7650,
+   "sha256": "dc4df13a3a00651c2ce83ca536802c1686d504aed407ad25a79a23b9380c57b1"
   },
   "src/packwork.js": {
    "size": 8462,
@@ -6471,8 +7515,8 @@
    "sha256": "946aa61ef5f7e1bb17dbdcbba6b9ea09b797b3b081e5bbe93f5b66386c2e8095"
   },
   "src/region.js": {
-   "size": 28801,
-   "sha256": "98d0c546121dcbbb665b25d3dd5d0854093af9b1e38c0a701cc9a19c477bd4ba"
+   "size": 28959,
+   "sha256": "4998679908b7492fe335e732996883bc0c424363fbb4be8902dd74f109cfb2cc"
   },
   "src/regionroads.js": {
    "size": 20716,
@@ -6573,6 +7617,10 @@
   "src/spread.js": {
    "size": 5918,
    "sha256": "6bb371c319f9fca33dc6287f0437cb9d9b62a12e4d6f9983a1a306871cc23ca2"
+  },
+  "src/sqfade.js": {
+   "size": 3793,
+   "sha256": "68788ac9764e58f0c7a877ebad07c8cd40f3183ca3af8a5b573efe4d2fe78038"
   },
   "src/squares.js": {
    "size": 6489,
@@ -6699,16 +7747,1604 @@
    "sha256": "7f837d9a4df668b0f063221c24fd47dcf624b31e9c52b31faff0a2d3b6b70af4"
   },
   "src/wildwood.js": {
-   "size": 22903,
-   "sha256": "02f8f979a04f764f94f1e23d35b6faf59baabd6a7295ee35191373ce6bfa8053"
+   "size": 22954,
+   "sha256": "787f69c74db1073c7a6d17e8acda7148a5822c11dca2a3a43f1072c655b463a8"
   },
   "src/windows.js": {
    "size": 7867,
    "sha256": "96ca63bd6d20092f4b816aec9fd17408559e55c841e4555424b4ebbde4cd117b"
   },
   "src/world.js": {
-   "size": 58720,
-   "sha256": "b677a702ec995b62bc78da3268250214fc732f9f2b1693ac81736550cc4cf420"
+   "size": 58975,
+   "sha256": "46c1ec10a1b8118812f9dbf4be3fe5e09dadec40465cb312e96288169d2462c5"
+  },
+  "straddie/FROM.txt": {
+   "size": 142,
+   "sha256": "291ba0702a4255422511f3706f7e2f62c9a874c31e7ccb69c934381646a80335"
+  },
+  "straddie/assets/albedo.jpg": {
+   "size": 1534252,
+   "sha256": "d79211226f8fb6a8204297e345a3f40b86ef4afc69d64d99b9f4d9ed15b42588"
+  },
+  "straddie/assets/features.json": {
+   "size": 555352,
+   "sha256": "a080ef7737ead3cfad16df970d86d8f6c5c15740acef4953a97a8e0bf8a0baa3"
+  },
+  "straddie/assets/height.png": {
+   "size": 7561718,
+   "sha256": "6478270f5b7ee5c8a9097c84ff3f3b10ee3c0c964e4276a8855db35ab9294344"
+  },
+  "straddie/assets/land.png": {
+   "size": 1877,
+   "sha256": "541be563324c49979a9b3dcbbc9d815c50417196c5436596b2cf6b5aac007356"
+  },
+  "straddie/assets/mask.png": {
+   "size": 2098637,
+   "sha256": "3aed7f07e96314b278059224f3d214af2f7c25f289106b7e19332bbb4c91822c"
+  },
+  "straddie/assets/noise.png": {
+   "size": 498108,
+   "sha256": "ea26a85213271af4444f9ca13ed3b4b44892a8929ced7831fb9d275960fd03af"
+  },
+  "straddie/assets/water.png": {
+   "size": 569886,
+   "sha256": "79c59e6dcbb9c380250a7a134eeff98df0026d76bd04a6520c1499df2062cf81"
+  },
+  "straddie/src/avatar.js": {
+   "size": 11409,
+   "sha256": "6ca827ac39d10d5e20b18975cffe89a09c1a72bed5e591f86868214f3e78f681"
+  },
+  "straddie/src/boats.js": {
+   "size": 55198,
+   "sha256": "bdacf46e05dabfc8bbff2c6cb9dce27c1c35b57a958845515f6848692b7142ea"
+  },
+  "straddie/src/bodies.js": {
+   "size": 23466,
+   "sha256": "9c9db90141e302d79bcf88903e369514a519e0903becb2d5e76c61d72e77a9c9"
+  },
+  "straddie/src/common.js": {
+   "size": 60796,
+   "sha256": "ebafddbadd4b0321549759603698a15a7c3f753254096d585581726dc4abb6bd"
+  },
+  "straddie/src/creatures.js": {
+   "size": 51495,
+   "sha256": "5977b412521aa9f714c335692905afd7b46a76bdc1e3b635bea905f65822e873"
+  },
+  "straddie/src/detail.js": {
+   "size": 3029,
+   "sha256": "b8704b055a1b7ca9138e5e92f5b1cab6491a304fc3f12e2084ab512f71f9a63a"
+  },
+  "straddie/src/drive.js": {
+   "size": 37527,
+   "sha256": "9e885550bb2f9ae2dee6023d77fd2f3098527428186c59e8d0f716aa5dc1921e"
+  },
+  "straddie/src/features.js": {
+   "size": 141918,
+   "sha256": "524c1f2c49d24119073979a2b9d8169f11b572718d3311c68a697b8a224024ed"
+  },
+  "straddie/src/folk.js": {
+   "size": 41763,
+   "sha256": "0f764867196b40b00aaed25590c643486a495393c4650fdfa33290a08896ecfe"
+  },
+  "straddie/src/geo.js": {
+   "size": 6371,
+   "sha256": "cd38df019f3dc2f1b55cce15ffb2df9f931c33cbc16ce871acf3d31637dc6180"
+  },
+  "straddie/src/life.js": {
+   "size": 175837,
+   "sha256": "5df34c05960299406b1ddb2722c2d60146c076ce7c0ab7a482bdd0c0942afaac"
+  },
+  "straddie/src/plane.js": {
+   "size": 19476,
+   "sha256": "bd3cdeaf949255bddd5ac5e5d0ec786be2615ee92fc9a019512d9e4587ec0d7d"
+  },
+  "straddie/src/seabed.js": {
+   "size": 35160,
+   "sha256": "9fad653104c9b704cd1004b2dd4037293d85d1d74e1c36e958c8adfa54d6444c"
+  },
+  "straddie/src/sky.js": {
+   "size": 10407,
+   "sha256": "860f85555563bf65180fb145b5f5e412e8738085f2b83fa89b8b1fcf6fa2ae49"
+  },
+  "straddie/src/spot.js": {
+   "size": 6982,
+   "sha256": "0e92b3ce31f66ae385d3465919aacd4fef3a0524aa3da11a868235645083a808"
+  },
+  "straddie/src/terrain.js": {
+   "size": 60078,
+   "sha256": "1347af914bda2ec1fe48dd5e54646e8625825a79ac59ddf16efa832495e2428f"
+  },
+  "straddie/src/traveller.js": {
+   "size": 13436,
+   "sha256": "c4dc4ffda6229e6ae79644d2441d0d03216945cb2372e429bf51b65177c3cbf7"
+  },
+  "straddie/src/walk.js": {
+   "size": 9343,
+   "sha256": "1838e19f1ff0fab4d9918166e6159005d485baf8c4c5d6b73281affad140e672"
+  },
+  "straddie/src/water.js": {
+   "size": 16149,
+   "sha256": "b610d29eb04cd16ecf07c53c788ec32981d2cd7a43957ec1aff6540bd6f4a754"
+  },
+  "straddie/src/weather.js": {
+   "size": 15081,
+   "sha256": "a1a1149d83c5bfee8626034263115abaed6e140087f6630847d9805ba7ce47bc"
+  },
+  "straddie/src/wildbirds.js": {
+   "size": 35346,
+   "sha256": "c75f7fbf576a0927c79247ffbfd1cf5564ebc7ade8160a2ce6958207ce48d3b3"
+  },
+  "straddie/src/wildland.js": {
+   "size": 32689,
+   "sha256": "73a0f23af04a66c4423354a94fc8e9b28b39dbd1dca3298f1782787c32b67178"
+  },
+  "straddie/src/wildlife.js": {
+   "size": 19609,
+   "sha256": "a0224d57547d589f2c3edcb4aa63efd26e6e745389a63925f3902911552ed9d0"
+  },
+  "straddie/src/wildplants.js": {
+   "size": 25406,
+   "sha256": "c05686bf71a6d00a66a43412b7ecf14316d99aaff9bddcad445b6ec42ca5c36d"
+  },
+  "straddie/tiles/15/30345/19010.jpg": {
+   "size": 34002,
+   "sha256": "f21661cef3c49fd9f17f2e6d02f62bc46e35d3935a15c4c042a7a7ad57edff32"
+  },
+  "straddie/tiles/15/30346/18988.jpg": {
+   "size": 24590,
+   "sha256": "96d4c2d02bd2c489886db18971dc86afcd1a29ea37ca3657a1c3d308cd048cc4"
+  },
+  "straddie/tiles/15/30346/18989.jpg": {
+   "size": 25396,
+   "sha256": "0e5f559550aa722c1ece98b39e5a5555128e7a3973e9836ce452ced990c9ddef"
+  },
+  "straddie/tiles/15/30346/19005.jpg": {
+   "size": 29531,
+   "sha256": "20423d9cd6085b6dab2532f62bfa32b0fce33a3f342c6e607773871925768317"
+  },
+  "straddie/tiles/15/30346/19006.jpg": {
+   "size": 25895,
+   "sha256": "97d1dc69a5324b6384d00e4f30739ce43cb34798bcbf322184861928e51f831c"
+  },
+  "straddie/tiles/15/30346/19007.jpg": {
+   "size": 35346,
+   "sha256": "9deb6e447c7442d3d44838f89df9e4780d3b25d50ba0b24b1e4a979f8c8905d9"
+  },
+  "straddie/tiles/15/30346/19008.jpg": {
+   "size": 32656,
+   "sha256": "78284efa4c2897514cf9dee9df6e581caee538e2feb6a11a01cb0a5dd0613064"
+  },
+  "straddie/tiles/15/30346/19009.jpg": {
+   "size": 30238,
+   "sha256": "2a875ab59d693519227576671005500e299e2b71616e6c1aa2a56f45ace582d3"
+  },
+  "straddie/tiles/15/30346/19010.jpg": {
+   "size": 30582,
+   "sha256": "8fd82575e9eb31f905703ae5222d7d41f0199ea1be9198448ec86e065b970dd3"
+  },
+  "straddie/tiles/15/30346/19011.jpg": {
+   "size": 28963,
+   "sha256": "86e7a491f028ec3dc0577b3e1380cae82604adbf01a1febb6945d1fb1d38d8fb"
+  },
+  "straddie/tiles/15/30347/18986.jpg": {
+   "size": 29477,
+   "sha256": "175969f216a89fac880e5b928292c4907cd99b8a96c6acd6b2d8f7b340ea03f9"
+  },
+  "straddie/tiles/15/30347/18987.jpg": {
+   "size": 40392,
+   "sha256": "ebc94a7640f734ae3e91271c67a8b18e1e9bea84642211a4e3a5632dbe4fc6ff"
+  },
+  "straddie/tiles/15/30347/18988.jpg": {
+   "size": 53863,
+   "sha256": "b19baa11ed3a941564ea1cacad32651520d8196c8344714e337e8f191954bc46"
+  },
+  "straddie/tiles/15/30347/18989.jpg": {
+   "size": 47812,
+   "sha256": "2bc87260465065cd1191386d1c91a47d7e1ab018d562e37df2f10d29677dd880"
+  },
+  "straddie/tiles/15/30347/18990.jpg": {
+   "size": 28816,
+   "sha256": "7481413e8ebb29544b84f6e7ab4a77050279c25294c620a18f540d7fe4a859e2"
+  },
+  "straddie/tiles/15/30347/18991.jpg": {
+   "size": 35137,
+   "sha256": "c964fce9c43be4e00108ccea73b51b09fc2a2ed9469f2dfbf0c9b53b23626d6d"
+  },
+  "straddie/tiles/15/30347/18992.jpg": {
+   "size": 33083,
+   "sha256": "279f1b8103fd76cfe8847a340be51f3f93d5b384dd49b5da127e021c4bfcb9d0"
+  },
+  "straddie/tiles/15/30347/18993.jpg": {
+   "size": 32744,
+   "sha256": "f4eebf9a1555db6638310bf21e56b9c0b93378552598f11eec0356fc961ec006"
+  },
+  "straddie/tiles/15/30347/18994.jpg": {
+   "size": 25069,
+   "sha256": "aae965f9df95f01d959c3609d3203dc3750713ae391df7499bdbba7e33fc7242"
+  },
+  "straddie/tiles/15/30347/18995.jpg": {
+   "size": 32391,
+   "sha256": "14e536721d82a13ed45c9442fe74c43bbc765a29ff6254ff1c7081669ada32ee"
+  },
+  "straddie/tiles/15/30347/18996.jpg": {
+   "size": 26489,
+   "sha256": "dde9d225ae329f65eee666029efc9e86b87f8f3be30cbe068b41135eb1bfd209"
+  },
+  "straddie/tiles/15/30347/18997.jpg": {
+   "size": 21653,
+   "sha256": "11fe0d189dee29196a8512f79bac77f376c9e8ed9304d6bcd4af8d9f1812028d"
+  },
+  "straddie/tiles/15/30347/18998.jpg": {
+   "size": 25048,
+   "sha256": "1b1bd1655ce2574e0440ddae28e292cbf3925a1ee53651d9eacc13c90f4b8053"
+  },
+  "straddie/tiles/15/30347/18999.jpg": {
+   "size": 22880,
+   "sha256": "8bc850681fdc5042881653770ec4b10ee63dda32d79c9d38c8412c2540f6f3f0"
+  },
+  "straddie/tiles/15/30347/19000.jpg": {
+   "size": 30879,
+   "sha256": "9a84b7bf4765a4ccd573628eacc1896d2b0ded10d147660ee976a1d3def4f761"
+  },
+  "straddie/tiles/15/30347/19001.jpg": {
+   "size": 25757,
+   "sha256": "035497f6997e013f271ea00acd7a97e82264005fd5214e518ab5dbacc02ea9b0"
+  },
+  "straddie/tiles/15/30347/19002.jpg": {
+   "size": 21255,
+   "sha256": "4279b96303be3c54bf329e44a6a64df5dc85e2af6ab5ed82c67c7d23960ae671"
+  },
+  "straddie/tiles/15/30347/19004.jpg": {
+   "size": 26734,
+   "sha256": "e483adc08b24a91ef13cb670b687eb222644c0f71976c7ed77cbe76d4f5fc29f"
+  },
+  "straddie/tiles/15/30347/19005.jpg": {
+   "size": 42127,
+   "sha256": "c56f89e72f0ae7fa5dd1f3e481618bce03ea79dc29444ebccb45a21cde752121"
+  },
+  "straddie/tiles/15/30347/19006.jpg": {
+   "size": 46532,
+   "sha256": "eb18bb754786d9a78e68a5c4f79fb53273a3a1166b1cdf733cad41e8fe4df606"
+  },
+  "straddie/tiles/15/30347/19007.jpg": {
+   "size": 45958,
+   "sha256": "50024f604a2da0f485e342ae9082a6c1e84057d1b4d252d9fa5c5c7e4e734fbd"
+  },
+  "straddie/tiles/15/30347/19008.jpg": {
+   "size": 49127,
+   "sha256": "a06d638492b6f63dbdffd1d70971854cce84ad2565303dfb347e602340c7270b"
+  },
+  "straddie/tiles/15/30347/19009.jpg": {
+   "size": 48638,
+   "sha256": "54cf4fa3509c4d97b9e14029950f2982ce674bf8853374a3f1b7a37406739fa6"
+  },
+  "straddie/tiles/15/30347/19010.jpg": {
+   "size": 45984,
+   "sha256": "8aa5f8d0f4de9499a7f0cfe6be2e58d05d17d1836d12b26e9a48b761434b913b"
+  },
+  "straddie/tiles/15/30347/19011.jpg": {
+   "size": 46825,
+   "sha256": "ac9190182b40056b3205ba1afd8979935b90278445d5625ac0e6edc0648bd498"
+  },
+  "straddie/tiles/15/30347/19012.jpg": {
+   "size": 34082,
+   "sha256": "3e69353543d9982072a4b539a5ce763c7bc3d07b20b75312f25cb1469a6a5a88"
+  },
+  "straddie/tiles/15/30347/19013.jpg": {
+   "size": 28010,
+   "sha256": "e5a05a4db665a0957b5f2d2c484251d10eb09caaaefaeeefb2867729fee34d2c"
+  },
+  "straddie/tiles/15/30347/19021.jpg": {
+   "size": 22897,
+   "sha256": "a6ec8d09a9ed224a949bab198a062eb7b71abd9b5a770bb18d45aeed601a7f7a"
+  },
+  "straddie/tiles/15/30347/19022.jpg": {
+   "size": 33456,
+   "sha256": "34d815227215a39fa771a9cbefbbdbf62f02b9daf4ec8a8bfca573b8519b4fba"
+  },
+  "straddie/tiles/15/30347/19023.jpg": {
+   "size": 31712,
+   "sha256": "39bc81a26261fa4bdc8c396de5e73adf5cafda3d9bc94596d50126f0f22f179a"
+  },
+  "straddie/tiles/15/30347/19024.jpg": {
+   "size": 30296,
+   "sha256": "4ca52052442706addceaf0b80bc1bb56b54e8370e1da3348abdd285d0b4689bf"
+  },
+  "straddie/tiles/15/30347/19025.jpg": {
+   "size": 23748,
+   "sha256": "3041aa6bc2f3d875a24923be2afddf982a23a6a60e03b08a6afd8dd93974ce26"
+  },
+  "straddie/tiles/15/30347/19026.jpg": {
+   "size": 17477,
+   "sha256": "f1619e66fa6efaef9399f3cb1283790a610cbf9c06b07e0dd4e27be92e61104d"
+  },
+  "straddie/tiles/15/30348/18985.jpg": {
+   "size": 27784,
+   "sha256": "93257857fbdfd0bfa996b5c995e50ff21d172ada1da14d1ce356107290cb77b0"
+  },
+  "straddie/tiles/15/30348/18986.jpg": {
+   "size": 40795,
+   "sha256": "d1fa5f223c025b07936ce65876999c31fd8da0ef49767e8e9a141a16cfc34a5e"
+  },
+  "straddie/tiles/15/30348/18987.jpg": {
+   "size": 51007,
+   "sha256": "17bd0ad35ef4949be36dc4010b28f5948187aa97992da80e29ed1b50656862b4"
+  },
+  "straddie/tiles/15/30348/18988.jpg": {
+   "size": 55345,
+   "sha256": "aeffdd2999934a29cc2d8618a85c3fbd39b872237f552173f04972a0d749e4d1"
+  },
+  "straddie/tiles/15/30348/18989.jpg": {
+   "size": 55122,
+   "sha256": "3f2d04de4a7b95b2de60b5ea47cd941dc207cd3f14ea28e5134aa170a799f230"
+  },
+  "straddie/tiles/15/30348/18990.jpg": {
+   "size": 55616,
+   "sha256": "58c384c1e0a1a3bf4db947377b88f2b38d340e185fbb9bfa92f459d78fe55d89"
+  },
+  "straddie/tiles/15/30348/18991.jpg": {
+   "size": 58134,
+   "sha256": "0c63671d0308b38ae373282dd6629efa5a5275e0b9a32df1265112d52e7186b8"
+  },
+  "straddie/tiles/15/30348/18992.jpg": {
+   "size": 58159,
+   "sha256": "18a0795f7992961584e20dcc965aa7bf314302268c2a3a7671618a71cb76e299"
+  },
+  "straddie/tiles/15/30348/18993.jpg": {
+   "size": 54251,
+   "sha256": "48afe5bf2c3a1c0b3e0d7ee01ad23a0721309bd86f83b3f0873480eef675ca3b"
+  },
+  "straddie/tiles/15/30348/18994.jpg": {
+   "size": 52063,
+   "sha256": "f7981c03718581907863857f2d3b459cb34378ce1e114252f035075c655f6120"
+  },
+  "straddie/tiles/15/30348/18995.jpg": {
+   "size": 54902,
+   "sha256": "7a0db4e5983610febf1a4cb4588468686f431b1308048e9cf66aeab111b19f11"
+  },
+  "straddie/tiles/15/30348/18996.jpg": {
+   "size": 54115,
+   "sha256": "fadc8538410dc055c4eae69f2f6522ee103976f5b5f1dbad617f31ead67be9e0"
+  },
+  "straddie/tiles/15/30348/18997.jpg": {
+   "size": 52416,
+   "sha256": "faa46922754aba6faa7cffb769ce943a6369c3e5c96c4e77c34080ca3b956f05"
+  },
+  "straddie/tiles/15/30348/18998.jpg": {
+   "size": 51778,
+   "sha256": "97e3a62f94dcb133211f3c6577f41d57adb10cc025099bbc6f80e7ff0bfbb40d"
+  },
+  "straddie/tiles/15/30348/18999.jpg": {
+   "size": 54127,
+   "sha256": "43ce175d292bb0c416c0ffe053620298f8fb9d55f8362b4e832612e5eef64776"
+  },
+  "straddie/tiles/15/30348/19000.jpg": {
+   "size": 48177,
+   "sha256": "5c4050c3f416d6f3c27164a6a159c7d2de08f73dc5dff9700d12d77027f0f6c3"
+  },
+  "straddie/tiles/15/30348/19001.jpg": {
+   "size": 48092,
+   "sha256": "4f609fe50b2f36ea3827ccfced3db9cdc0229ca3b3fc08c3649cf113a412d605"
+  },
+  "straddie/tiles/15/30348/19002.jpg": {
+   "size": 39981,
+   "sha256": "ebf39f177d72955653812a490e9fac1fb7c5657733781b2b09d872cc77c4f4c0"
+  },
+  "straddie/tiles/15/30348/19003.jpg": {
+   "size": 33117,
+   "sha256": "e145d829be07049b6fabdbf0ed3906a32ebde862e2a8139d587c9a16971ddf1c"
+  },
+  "straddie/tiles/15/30348/19004.jpg": {
+   "size": 35940,
+   "sha256": "9c37cb2448dc2584f7d0d6cb3492ef9fcd888c6f0b4269ccd30eea137e825fe8"
+  },
+  "straddie/tiles/15/30348/19005.jpg": {
+   "size": 48943,
+   "sha256": "afdf0393af8e3402c28d978930272792643a20f900e0bc7282413cbfb7ca0c02"
+  },
+  "straddie/tiles/15/30348/19006.jpg": {
+   "size": 48959,
+   "sha256": "cc3cac590feb81532a49fc287144ba0bb2cb3f99866f7076ef65da0cc506f9df"
+  },
+  "straddie/tiles/15/30348/19007.jpg": {
+   "size": 46636,
+   "sha256": "96800658d69a46e97a6ebeda11123ada068b851f348668d523cb2db0ccb75a3e"
+  },
+  "straddie/tiles/15/30348/19008.jpg": {
+   "size": 49085,
+   "sha256": "2358ac32214437d3b53ba272dadd78a129a13abca1bad541db782e3de7f92a6b"
+  },
+  "straddie/tiles/15/30348/19009.jpg": {
+   "size": 47548,
+   "sha256": "4d394d8f10caf94aae074c0eef7482b70554ee9452bbe2965247969b9d0be038"
+  },
+  "straddie/tiles/15/30348/19010.jpg": {
+   "size": 44977,
+   "sha256": "e9f86ed5e2b1df26f20054a9f8a057c5d25a5766665231ee04bed019ac1c00ca"
+  },
+  "straddie/tiles/15/30348/19011.jpg": {
+   "size": 47848,
+   "sha256": "e2ed065e8370846365833d0445776f439733dea94494064600564b4838a732cf"
+  },
+  "straddie/tiles/15/30348/19012.jpg": {
+   "size": 44898,
+   "sha256": "20f67eedf5021fa20911a2fd1974cc73e5f38ca92d0895068e7dfa34a7073a10"
+  },
+  "straddie/tiles/15/30348/19013.jpg": {
+   "size": 41119,
+   "sha256": "e7bef194f732c0c6f99fdaf02cfff14d405d9c579fc2e90e9855226e6b581ad1"
+  },
+  "straddie/tiles/15/30348/19014.jpg": {
+   "size": 27447,
+   "sha256": "654307755d0de424b69b17548b2312dddcc89bdb4e87200b4eea42c8a3a6b755"
+  },
+  "straddie/tiles/15/30348/19020.jpg": {
+   "size": 30043,
+   "sha256": "a4d7b119b91361904d9742a74fae5d2e447a721127a9475d3a9664ecf5ae8ac8"
+  },
+  "straddie/tiles/15/30348/19021.jpg": {
+   "size": 33514,
+   "sha256": "491dd9c56f9b704a309a6965f9a6b99adbbce8d3b8362e42808dd780743bd29a"
+  },
+  "straddie/tiles/15/30348/19022.jpg": {
+   "size": 51777,
+   "sha256": "55bd8aacd5f4eef8c0b8c9884476cf44d07c5a8a8238d9067bd3cdc235d2eb5c"
+  },
+  "straddie/tiles/15/30348/19023.jpg": {
+   "size": 48118,
+   "sha256": "d21b73d164c6230334a3bb5c6f232e46a7e31cc89052ded9c0ccd4d45c73edd5"
+  },
+  "straddie/tiles/15/30348/19024.jpg": {
+   "size": 48282,
+   "sha256": "1f449ecf654047bc1ea155067adf36d5835e9939b90c972c7434ae744037c5ca"
+  },
+  "straddie/tiles/15/30348/19025.jpg": {
+   "size": 46365,
+   "sha256": "bfbc8518c28285461797cede7381110d9d87583d9b02eacc2e4d669462d39bfa"
+  },
+  "straddie/tiles/15/30348/19026.jpg": {
+   "size": 37320,
+   "sha256": "49790e62b4bb9f8d373a1c8976125d3c3c19b4a426db561ecf94ff3a49830e81"
+  },
+  "straddie/tiles/15/30348/19027.jpg": {
+   "size": 27569,
+   "sha256": "b7856cd03ef39510562f07a254b1a8efe710f2aa9e5546fd9ea00147053b67ca"
+  },
+  "straddie/tiles/15/30348/19028.jpg": {
+   "size": 34251,
+   "sha256": "947fb17d4bcd26027509338809064fff343609f79498f7fc40963f8fc84da2c6"
+  },
+  "straddie/tiles/15/30348/19029.jpg": {
+   "size": 32800,
+   "sha256": "5c4f3ba55c17035d3a006fecda3dbf8693955952df80582f53316655d4e4f750"
+  },
+  "straddie/tiles/15/30348/19030.jpg": {
+   "size": 29009,
+   "sha256": "9a9ef85e95a2535d7ab1215a86d5b0e50810714b49c9f3f3e245fb21c68e0170"
+  },
+  "straddie/tiles/15/30348/19031.jpg": {
+   "size": 30720,
+   "sha256": "b93c83549dc07972e106fe5cefb427f83a13a6b1add821787d7b826479bd3b1d"
+  },
+  "straddie/tiles/15/30348/19032.jpg": {
+   "size": 33852,
+   "sha256": "245459274be6ab787c743954f71f20e957894f7a29143418299b29c178e73586"
+  },
+  "straddie/tiles/15/30348/19033.jpg": {
+   "size": 32115,
+   "sha256": "ac458dac25ea6dc11b035d9c40257f8f5ebdc7803a42628b26dd435cf9c690a7"
+  },
+  "straddie/tiles/15/30349/18978.jpg": {
+   "size": 18394,
+   "sha256": "bf0868ce53801a22c03714167c101517a17b8f21384a23fc061fbcb742a842e3"
+  },
+  "straddie/tiles/15/30349/18979.jpg": {
+   "size": 13468,
+   "sha256": "6150bd9ca4b22552c82a4e62542582fed8722a76a2638d183eb44dadf6c25179"
+  },
+  "straddie/tiles/15/30349/18980.jpg": {
+   "size": 14470,
+   "sha256": "37bb4a6b96bb53822bc3809f09ab088a585fb841eba0e760032ef1cb8296a645"
+  },
+  "straddie/tiles/15/30349/18981.jpg": {
+   "size": 22311,
+   "sha256": "6ceba17aea40d247e05a690be932a1f5780500e86654b624825ca5f8d8a0eb52"
+  },
+  "straddie/tiles/15/30349/18982.jpg": {
+   "size": 29656,
+   "sha256": "332ffcf26df57cf63013efb06569b8c29c927a050897b5bdd0a56a5c8c4e5231"
+  },
+  "straddie/tiles/15/30349/18983.jpg": {
+   "size": 33373,
+   "sha256": "a9827a5f93ace0ef47592cca014229ddd574bb542beca9885fbd7eb4b9102567"
+  },
+  "straddie/tiles/15/30349/18984.jpg": {
+   "size": 38238,
+   "sha256": "ef4c4fec99f7998f6df118c29ca17dd0c144693f70d93095bc8ca0d2748d5c3c"
+  },
+  "straddie/tiles/15/30349/18985.jpg": {
+   "size": 46887,
+   "sha256": "710dc704c6b79b45c2d54fc6a658d31f6927768c8c7c0307df232333a488122f"
+  },
+  "straddie/tiles/15/30349/18986.jpg": {
+   "size": 48629,
+   "sha256": "290b669def3d9281eccbdbdc04aabba48484573dd2727cbbc08f8e691d5bc9d7"
+  },
+  "straddie/tiles/15/30349/18987.jpg": {
+   "size": 49238,
+   "sha256": "0f92702a4517ef66dfa73bbb8b282bd5d8d86c9d856e01579769046c37b9afa2"
+  },
+  "straddie/tiles/15/30349/18988.jpg": {
+   "size": 47711,
+   "sha256": "039048fba75e32dbe1a59356ab28fc40138d160023a3abb7066b86071bf3b2aa"
+  },
+  "straddie/tiles/15/30349/18989.jpg": {
+   "size": 55360,
+   "sha256": "9a7964f6120a97ecd00cf5ad710a17540d6eed88a06a107606b486ed4b29c4d1"
+  },
+  "straddie/tiles/15/30349/18990.jpg": {
+   "size": 53008,
+   "sha256": "a159099b7fc8ac24b0c86b6bfbd1129f2593c0c99f64334e3101f37420c9735e"
+  },
+  "straddie/tiles/15/30349/18991.jpg": {
+   "size": 50218,
+   "sha256": "a9772d74b8be3048a8be1de50742119f835898b1330527bf95d820dae0b9a79a"
+  },
+  "straddie/tiles/15/30349/18992.jpg": {
+   "size": 51500,
+   "sha256": "f8042ef016a4e2b1c9101ab943b101885422d7d3de6fcbfb7425de932356e23d"
+  },
+  "straddie/tiles/15/30349/18993.jpg": {
+   "size": 50171,
+   "sha256": "f87d4a3866797fd7fa30546a33de107d532072a44b9f79ddd126f8f9e9ec1b60"
+  },
+  "straddie/tiles/15/30349/18994.jpg": {
+   "size": 48792,
+   "sha256": "f2534e9462e712cb1b23a2d439dd20a0fb13131bcdbcd23129d3d581ec7cf22e"
+  },
+  "straddie/tiles/15/30349/18995.jpg": {
+   "size": 50797,
+   "sha256": "52a3b21fe4d78e6af343300d52867b27905c0818292fc09a030f1789310415a6"
+  },
+  "straddie/tiles/15/30349/18996.jpg": {
+   "size": 46360,
+   "sha256": "4969ba0398ffc69079fa5a9436cf6890d80f4f16be4c650397e21c276509a18a"
+  },
+  "straddie/tiles/15/30349/18997.jpg": {
+   "size": 46435,
+   "sha256": "a68e05b345d0bc27487cbfe76a42c858d7da532d641cce46413203cca07fc049"
+  },
+  "straddie/tiles/15/30349/18998.jpg": {
+   "size": 46867,
+   "sha256": "6f934ddcaf9b7bcfeff1caa17d66beac34133e4277c9a135b4cb1bf8ca615614"
+  },
+  "straddie/tiles/15/30349/18999.jpg": {
+   "size": 50519,
+   "sha256": "8608e824b886de148fa1d79721195e1e5bde642f611792d286502fa55df01168"
+  },
+  "straddie/tiles/15/30349/19000.jpg": {
+   "size": 41321,
+   "sha256": "8f4115199b6be6c3021cfc34c1eb1e24b3ec1c6247271be76985b9898919e0ce"
+  },
+  "straddie/tiles/15/30349/19001.jpg": {
+   "size": 50890,
+   "sha256": "4c00231e4bb745438e2322e5307f5375d7ba1ba3d980a27c24c30e2e7ee061ee"
+  },
+  "straddie/tiles/15/30349/19002.jpg": {
+   "size": 52672,
+   "sha256": "5b111758318e6063f683628e1342e2bd70c06b7cfee6bba49d4d62f78d702d86"
+  },
+  "straddie/tiles/15/30349/19003.jpg": {
+   "size": 51688,
+   "sha256": "2958988039ce644f78e7956a1c3614a59b4dd04183dfa2a3355cf0da7c1980e2"
+  },
+  "straddie/tiles/15/30349/19004.jpg": {
+   "size": 47112,
+   "sha256": "2ef13d159fd24b0159ca18e9e8926fa01a644b5ba60aa3d7d6ed47d80e1d26ea"
+  },
+  "straddie/tiles/15/30349/19005.jpg": {
+   "size": 47654,
+   "sha256": "6e4213a43b140f2873e0efb2c03a3a6c726b20a87fd49428ea82c15f5661693c"
+  },
+  "straddie/tiles/15/30349/19006.jpg": {
+   "size": 48213,
+   "sha256": "6e77df4e40179c6eb61483076d44f2bb96d9cffa48aea579ee5389ee86cf4b6b"
+  },
+  "straddie/tiles/15/30349/19007.jpg": {
+   "size": 47144,
+   "sha256": "3f9d70007dab7d579810ca63f28d5e037ceafa19fd66e5402e67d7ae75bc748b"
+  },
+  "straddie/tiles/15/30349/19008.jpg": {
+   "size": 48406,
+   "sha256": "b7d59a59e4f2722c643b8f8778474e1a33c1d7315223758315b5829d60a1cc6c"
+  },
+  "straddie/tiles/15/30349/19009.jpg": {
+   "size": 45624,
+   "sha256": "333d8f2ebb6fc111199d109cba36af4be9c8504dc4e1d35b67759846e6e82093"
+  },
+  "straddie/tiles/15/30349/19010.jpg": {
+   "size": 44476,
+   "sha256": "b28a8cdc0b5790a75a58ef28a3d16119fac8c18b1f91c29eb0144abf31502955"
+  },
+  "straddie/tiles/15/30349/19011.jpg": {
+   "size": 46773,
+   "sha256": "a4912ecda7532e0ad4b875e434c1610d87159e53923446269dc356613dd46bc6"
+  },
+  "straddie/tiles/15/30349/19012.jpg": {
+   "size": 43040,
+   "sha256": "8ec85ea84e81f995809bc503af01c78626a1f614594894fdf70338bb67f80921"
+  },
+  "straddie/tiles/15/30349/19013.jpg": {
+   "size": 31640,
+   "sha256": "f98902d6f69b7a985e49b1f3f31b754e8be54f3bd904122b3418c3fbbc4102bc"
+  },
+  "straddie/tiles/15/30349/19014.jpg": {
+   "size": 23557,
+   "sha256": "6cd1b7f7ed90cc4ea003bb856e321296838e4453899cb2e8665b025cdf0658db"
+  },
+  "straddie/tiles/15/30349/19016.jpg": {
+   "size": 24859,
+   "sha256": "c9aab64c91cb1161d630afe94e1d0655c9aad6801eafb47bdcfa57586338c53c"
+  },
+  "straddie/tiles/15/30349/19017.jpg": {
+   "size": 22557,
+   "sha256": "5b95cae55d91a763f7b3ec95ec7b58fb68e7a606b0a5170a68cd245e617f3daf"
+  },
+  "straddie/tiles/15/30349/19018.jpg": {
+   "size": 25624,
+   "sha256": "46e44fbf6220906d9e65ddbd1fcfe4e93c34c0c66750dbce13153baa2f6ed987"
+  },
+  "straddie/tiles/15/30349/19019.jpg": {
+   "size": 32255,
+   "sha256": "5b2008eb1a8c550f7de00b6f4fcae788178ec3bd630b98538f202062471738ec"
+  },
+  "straddie/tiles/15/30349/19020.jpg": {
+   "size": 43672,
+   "sha256": "8d9cb53a1fbc8d6d0da2b3e78035039149055021fa5f3cca0170c4075a87a10a"
+  },
+  "straddie/tiles/15/30349/19021.jpg": {
+   "size": 47902,
+   "sha256": "0946474c89cb1f7c388288793cc9e6b7ee54b400b4abb0aa839830fa37e4d6e4"
+  },
+  "straddie/tiles/15/30349/19022.jpg": {
+   "size": 44729,
+   "sha256": "e061c481035277e24e1a3bdeb43792ecd7be9e15c8b7a89445f6e26c5ef5ac49"
+  },
+  "straddie/tiles/15/30349/19023.jpg": {
+   "size": 44168,
+   "sha256": "043a4d2ad472ae0d12ef149cb73e539b192af1596ce8a818dc47acfda57d33ba"
+  },
+  "straddie/tiles/15/30349/19024.jpg": {
+   "size": 40411,
+   "sha256": "a3846ca787e56177e027ff620251523a48930dce403af09fb928f6131aacd4f3"
+  },
+  "straddie/tiles/15/30349/19025.jpg": {
+   "size": 37579,
+   "sha256": "99f692dcab4e0621a930bb3ee64d2129a0e9b1858fabd97ccb102f9be968c800"
+  },
+  "straddie/tiles/15/30349/19026.jpg": {
+   "size": 36673,
+   "sha256": "62f1233a8afe3224897ee389197295ef9888ddbc0ab304b6a4e72dfd2f3a8ce8"
+  },
+  "straddie/tiles/15/30349/19027.jpg": {
+   "size": 33371,
+   "sha256": "b06ff239a2a08232739c51a11b8fcbd9217f8a53061d8ae56df500dc21052af1"
+  },
+  "straddie/tiles/15/30349/19028.jpg": {
+   "size": 32813,
+   "sha256": "bed83258c96f581064f8b44a9d9b4f2a6190d73667e6237b01277ed914807db1"
+  },
+  "straddie/tiles/15/30349/19029.jpg": {
+   "size": 32146,
+   "sha256": "840c4f8dd6d44fe95e92af464968775555eb198d7bdb40c63da82b02fd69f9ef"
+  },
+  "straddie/tiles/15/30349/19030.jpg": {
+   "size": 30877,
+   "sha256": "abe79c8d5ea89aec833c43a796b321264b2ffce31869a4543180209b340e9fbe"
+  },
+  "straddie/tiles/15/30349/19031.jpg": {
+   "size": 32588,
+   "sha256": "88984aeee5201398c01430d7fa6fbba43aa2aa3415373f66eb1db7f6f4452c77"
+  },
+  "straddie/tiles/15/30349/19032.jpg": {
+   "size": 34547,
+   "sha256": "f4bf8ef5513dadedeccc82c3a7b3ca637b4b7c94f5b4c77e123c5c3cf138e357"
+  },
+  "straddie/tiles/15/30349/19033.jpg": {
+   "size": 28831,
+   "sha256": "517d5331c5e0fd612c80bb74021a0a624d961162f259f9e0be81e064a76fcda6"
+  },
+  "straddie/tiles/15/30349/19034.jpg": {
+   "size": 36819,
+   "sha256": "1222a5c6874ce0babb1cfeed27a247686e1a5f8dd34dc3927f88c5d418892847"
+  },
+  "straddie/tiles/15/30350/18977.jpg": {
+   "size": 26457,
+   "sha256": "432efe28d890921ed0516be7d607839f5536b20e69297bf1316d11702cb118bc"
+  },
+  "straddie/tiles/15/30350/18978.jpg": {
+   "size": 49720,
+   "sha256": "6d201653056152a77d4efacecfcee1882df3a8abdf7811113bb00137d1bad6cb"
+  },
+  "straddie/tiles/15/30350/18979.jpg": {
+   "size": 48514,
+   "sha256": "0a56be32758fc3e22cba6e808498fb2852e037690d6a39e0f2876ee4d0563c0b"
+  },
+  "straddie/tiles/15/30350/18980.jpg": {
+   "size": 41591,
+   "sha256": "073c11d5bd5da5fdb4fa1fb6f9b890f877c85da51dc6ad43b25e2a692269601d"
+  },
+  "straddie/tiles/15/30350/18981.jpg": {
+   "size": 42805,
+   "sha256": "29e3d9abad0de6963deb734a9bb99bdefdf05008c868492da451db3bff0e345b"
+  },
+  "straddie/tiles/15/30350/18982.jpg": {
+   "size": 38990,
+   "sha256": "ead79f44649215af2e9377634d6edff298f00566217641eafbdc40e6432a9968"
+  },
+  "straddie/tiles/15/30350/18983.jpg": {
+   "size": 38817,
+   "sha256": "8e0185dee349c1cbdad51d185a59916042518f3248abf896188988dbfdd6a4b5"
+  },
+  "straddie/tiles/15/30350/18984.jpg": {
+   "size": 44133,
+   "sha256": "cc8141f78eb935c5b8c5125ad7e2446f1ddf670f8a71caaf7a7861cd3bd5b662"
+  },
+  "straddie/tiles/15/30350/18985.jpg": {
+   "size": 47289,
+   "sha256": "3608f7a21ec5e28d25b3886b89bad9837e30261c442ddd7c19e7a67b7a3554d7"
+  },
+  "straddie/tiles/15/30350/18986.jpg": {
+   "size": 51657,
+   "sha256": "d37a6c2ecf1a176281713cc6afe8e6b166743d4ed373754cb210ffdefe32e973"
+  },
+  "straddie/tiles/15/30350/18987.jpg": {
+   "size": 49830,
+   "sha256": "fc00d8e5fe259019a6f30538c31ee7d8a804fdf8d8813e43d7bd639b468e3be9"
+  },
+  "straddie/tiles/15/30350/18988.jpg": {
+   "size": 51892,
+   "sha256": "ad6795b70113fe3a4df8f7713b25a73a0abc3b3e9f752106e680118e3c510279"
+  },
+  "straddie/tiles/15/30350/18989.jpg": {
+   "size": 50886,
+   "sha256": "b1903cc1a8593acd8cab9a208aaed3e99177f97c291a6698914c7d20b84211b4"
+  },
+  "straddie/tiles/15/30350/18990.jpg": {
+   "size": 52077,
+   "sha256": "df0f321b769df404fba458cf1ce74fcb01922f8bd4b28649e60096f8ef6779bb"
+  },
+  "straddie/tiles/15/30350/18991.jpg": {
+   "size": 48519,
+   "sha256": "f21a829810db708e24e229ff9d56c7b84aff40e469dd70a2555365aa43a04332"
+  },
+  "straddie/tiles/15/30350/18992.jpg": {
+   "size": 44362,
+   "sha256": "8893f23982d533062dae490205dfcde88139ac5fb9646a98fa043ab794ef5797"
+  },
+  "straddie/tiles/15/30350/18993.jpg": {
+   "size": 45558,
+   "sha256": "4658c4c9f5d31abaa7770d3cdd6d274c092eb8398ab15e82340879f36d02adba"
+  },
+  "straddie/tiles/15/30350/18994.jpg": {
+   "size": 46503,
+   "sha256": "ad5476eed85809dda947c90fdb59f6ce4ca52afc0ea9d93fc5392b60e966eda9"
+  },
+  "straddie/tiles/15/30350/18995.jpg": {
+   "size": 49667,
+   "sha256": "c345fba6f4432fdc10b97e619535daed90825db8f9f0f4bf00d9c1e9f024ac8f"
+  },
+  "straddie/tiles/15/30350/18996.jpg": {
+   "size": 48895,
+   "sha256": "8dbf95206d3ef1a626974c51b20b928591b9025cc8f7239449c0110ea9c38f4e"
+  },
+  "straddie/tiles/15/30350/18997.jpg": {
+   "size": 48369,
+   "sha256": "84f447689a2bf505eb5669b98b294a670f844525ae356cfdf4d84f42b6ff5309"
+  },
+  "straddie/tiles/15/30350/18998.jpg": {
+   "size": 46404,
+   "sha256": "41e90e8fc4ae4c96b544578d42b3f2c05d4ad59687b799d39d1932abb7085e44"
+  },
+  "straddie/tiles/15/30350/18999.jpg": {
+   "size": 54553,
+   "sha256": "20923f735284ef5bf57c3de2ec27e0d10c92b3765823f5b7684443d72ce2b217"
+  },
+  "straddie/tiles/15/30350/19000.jpg": {
+   "size": 58511,
+   "sha256": "4dd5be92088bf3b019bfaba8e38e59c55437bfc78a5ec66d351b9478f54fb9b0"
+  },
+  "straddie/tiles/15/30350/19001.jpg": {
+   "size": 53426,
+   "sha256": "53c5d64a657dc9523f9fa2805a03eac8cfc7668bff0b5c779717d3a9db27e8d9"
+  },
+  "straddie/tiles/15/30350/19002.jpg": {
+   "size": 51622,
+   "sha256": "ebc724700aade6eafda328f21f3d26faf527db3494c6868d25b7036aef794a79"
+  },
+  "straddie/tiles/15/30350/19003.jpg": {
+   "size": 50613,
+   "sha256": "c2ad0e1318b38b6e24b89bc32e27fd579bdefd23aa00d548d9937e9255e062d6"
+  },
+  "straddie/tiles/15/30350/19004.jpg": {
+   "size": 46993,
+   "sha256": "0d14a55ad989ce527cb01909a68d57177e58d2557505422b21930830b2d6c820"
+  },
+  "straddie/tiles/15/30350/19005.jpg": {
+   "size": 46277,
+   "sha256": "31669c41dce5f2d0961decfbf49f7eb7bc3b2fc37d1e88b4f2686ff518a2061b"
+  },
+  "straddie/tiles/15/30350/19006.jpg": {
+   "size": 46855,
+   "sha256": "27d88249392bd6892857de8c4d4c88129422c3106f74bcfca90ed93b29b02d32"
+  },
+  "straddie/tiles/15/30350/19007.jpg": {
+   "size": 42585,
+   "sha256": "b5acaae6f561803173674f96ecd9570b9dbdc0603c2249e64ec0c8213d37510c"
+  },
+  "straddie/tiles/15/30350/19008.jpg": {
+   "size": 32086,
+   "sha256": "df2a913ec046b2b8fdefbd49e99c417152eeb639a32e5978138d837257b3a07f"
+  },
+  "straddie/tiles/15/30350/19009.jpg": {
+   "size": 40441,
+   "sha256": "3c4fe29a1e60ed0b2f931c2800af28dc4fd6542191073848b3fbe109e69fdac6"
+  },
+  "straddie/tiles/15/30350/19010.jpg": {
+   "size": 48660,
+   "sha256": "b37c57ae911c6b24387724a80f937bb9553eabaf680817d010816ab339a75f01"
+  },
+  "straddie/tiles/15/30350/19011.jpg": {
+   "size": 33303,
+   "sha256": "5158c9b03939503955c500ecc6637288330bf769c73d9026cefcbdf59732866f"
+  },
+  "straddie/tiles/15/30350/19012.jpg": {
+   "size": 24017,
+   "sha256": "e8dbcdc06331ba8022be49cd9fb111e9b8d2a8c41d0cf57f1a1a37e0c0db350a"
+  },
+  "straddie/tiles/15/30350/19013.jpg": {
+   "size": 20474,
+   "sha256": "427ae26c7e34b44ea54bf4909a988a77f3c68d77366318cfb6be406d45679764"
+  },
+  "straddie/tiles/15/30350/19014.jpg": {
+   "size": 21813,
+   "sha256": "721ee57fd92bfc3432b28a39eecfc7a60c202d41e29df80217e4f01d278c9f3e"
+  },
+  "straddie/tiles/15/30350/19015.jpg": {
+   "size": 29701,
+   "sha256": "8a63a25521bfc39d079b54021af0afa8915d7e5dbc4fc869309e3ceed3882daa"
+  },
+  "straddie/tiles/15/30350/19016.jpg": {
+   "size": 36072,
+   "sha256": "ec1ebd2865b2c58975d4b298762f6b723298e63695f7ea2a261fe2dba226930d"
+  },
+  "straddie/tiles/15/30350/19017.jpg": {
+   "size": 29138,
+   "sha256": "532cb0e192313bc5b0e1cdf10824689f57886131e8e88d034fd26a3b31d86e02"
+  },
+  "straddie/tiles/15/30350/19018.jpg": {
+   "size": 29166,
+   "sha256": "09649d9c95bc2284e794440f39f881b9943347e0e93e345e276d84d3fc897680"
+  },
+  "straddie/tiles/15/30350/19019.jpg": {
+   "size": 24319,
+   "sha256": "d7f731692bc1928596b316f18b14e7f7a30cc8f1a0d139c0e03de5320f6b61b9"
+  },
+  "straddie/tiles/15/30350/19020.jpg": {
+   "size": 19242,
+   "sha256": "2062aaffb5c969a911b4f4e9dde28aa180de4da48a9fa6e609d4dd1919933641"
+  },
+  "straddie/tiles/15/30350/19021.jpg": {
+   "size": 13788,
+   "sha256": "550f1215ab66ef28a2e3400f961974eaf8ab397aa405033ccfe11b6fe3a7d29f"
+  },
+  "straddie/tiles/15/30350/19022.jpg": {
+   "size": 8424,
+   "sha256": "5b49754e1dfb90e1e237490dd73a71007ff968ac0b7a2b11368557dc144179ba"
+  },
+  "straddie/tiles/15/30350/19023.jpg": {
+   "size": 7928,
+   "sha256": "3b68eaa7de930936717768a5c055e9c1b0834c37201b96e38111cd9333098e5b"
+  },
+  "straddie/tiles/15/30351/18977.jpg": {
+   "size": 32108,
+   "sha256": "9e4d7beb26ad72b1b56ab9af084dc31146b4f3326a6b3bec0e8436fd038d2e50"
+  },
+  "straddie/tiles/15/30351/18978.jpg": {
+   "size": 53816,
+   "sha256": "be74569d71ebd6ec8a1f097ccbd9ab56e0a58aa73327412ff545ad2f5e91d9c9"
+  },
+  "straddie/tiles/15/30351/18979.jpg": {
+   "size": 53114,
+   "sha256": "79621a14b30fed960c7f3a1552affe3fe6d7928742ff7f2a914068f9f25e581d"
+  },
+  "straddie/tiles/15/30351/18980.jpg": {
+   "size": 50875,
+   "sha256": "b5e18a50bbe541e7441b02e10cb6bc678451a7cd2748516009dd09826b7a3516"
+  },
+  "straddie/tiles/15/30351/18981.jpg": {
+   "size": 54162,
+   "sha256": "b3f3474f86cb67329138410b4568fcce63cb5a9dd36b482de56d7004e28c3f0b"
+  },
+  "straddie/tiles/15/30351/18982.jpg": {
+   "size": 45487,
+   "sha256": "8994172d025618f5225641861d34bdbfb3157f6b1eb49991a5f1d0d3383c2a68"
+  },
+  "straddie/tiles/15/30351/18983.jpg": {
+   "size": 47143,
+   "sha256": "bcdd664d1f437028c4dc68f7738a184a232b5986d6af1423bb334308c5d19f31"
+  },
+  "straddie/tiles/15/30351/18984.jpg": {
+   "size": 45964,
+   "sha256": "4becb10ae90438352b577a55ed9c51b75618575a2fa242eb6d23b8714a8418b0"
+  },
+  "straddie/tiles/15/30351/18985.jpg": {
+   "size": 43384,
+   "sha256": "1fc054c009d067289a74181fd677eff811fa93e268192d0da25850cf301317dd"
+  },
+  "straddie/tiles/15/30351/18986.jpg": {
+   "size": 45803,
+   "sha256": "5bbdd33cb157a32a1f9b81cec636a31e54b6c44058ebd6210d1f5863e7a0e639"
+  },
+  "straddie/tiles/15/30351/18987.jpg": {
+   "size": 47955,
+   "sha256": "f66344d31108d24bf1c188c8c8984a406590dfe2fd0f49dca9b9848fc02e0f79"
+  },
+  "straddie/tiles/15/30351/18988.jpg": {
+   "size": 49834,
+   "sha256": "ba7bbba8c457ec93b6bac092ae20354760600cd6e89bb46320f5a084a7cd9dcd"
+  },
+  "straddie/tiles/15/30351/18989.jpg": {
+   "size": 49018,
+   "sha256": "e1eb643b6dfe18d51162f9d8e6fee03c3e505f27c2ba5c9dc323071e12045be4"
+  },
+  "straddie/tiles/15/30351/18990.jpg": {
+   "size": 51431,
+   "sha256": "85f33a9818057e34e1e53be71dfb5349ee7bb2c282b622e4e5331fe8717f6077"
+  },
+  "straddie/tiles/15/30351/18991.jpg": {
+   "size": 47154,
+   "sha256": "f2d38d059a9ff9763ff4f7b40a86d70ed97cf7df9725e3c633fec8cbef736b23"
+  },
+  "straddie/tiles/15/30351/18992.jpg": {
+   "size": 43973,
+   "sha256": "addf5b511b7dd9bf46ebc6f0751a94ee3f288e214aa8b47d2d5bdcd3141186fa"
+  },
+  "straddie/tiles/15/30351/18993.jpg": {
+   "size": 47518,
+   "sha256": "fbfeae81987bfe74913f957216f5e069c92ab0d39f751bfc4dae7b8f1ba5fb22"
+  },
+  "straddie/tiles/15/30351/18994.jpg": {
+   "size": 50996,
+   "sha256": "31ad1a8f3c10115fa730b1da4703896dbc4a486f6d5bb4c6c95d165b0b27b5c4"
+  },
+  "straddie/tiles/15/30351/18995.jpg": {
+   "size": 50691,
+   "sha256": "7e84273e0b996aeca5dff926a31e0b10c9ce40cb4a627def0c1618fa1942d305"
+  },
+  "straddie/tiles/15/30351/18996.jpg": {
+   "size": 49021,
+   "sha256": "e3611e4887fbf435d52f7fb9c5c637b23af6ecf7a2d630e098b77a10d2e44019"
+  },
+  "straddie/tiles/15/30351/18997.jpg": {
+   "size": 45080,
+   "sha256": "6d2bf28214b99c4b7adcd50767fc32cea6840b793f64e787994f03175df1cd98"
+  },
+  "straddie/tiles/15/30351/18998.jpg": {
+   "size": 37058,
+   "sha256": "1a65e1b8b6ed509f0b49e127c14e2b76d43d030d0115eb189e7325940a3fd90e"
+  },
+  "straddie/tiles/15/30351/18999.jpg": {
+   "size": 40679,
+   "sha256": "cc5241c4bad344069e419a390283120926cc7c108eada4ec97bf41cddd782874"
+  },
+  "straddie/tiles/15/30351/19000.jpg": {
+   "size": 50408,
+   "sha256": "a21bd6f02ef36cbb14d78b2c32803e8cbb2776dbcc17253f7ec3f11aac0bf981"
+  },
+  "straddie/tiles/15/30351/19001.jpg": {
+   "size": 47551,
+   "sha256": "95cdfd2352af1d3f2961a4ce15d24c047fc151b387cbcfb255fa04497a83b79c"
+  },
+  "straddie/tiles/15/30351/19002.jpg": {
+   "size": 43954,
+   "sha256": "150100b8e876742aa5b7a30b6e07a32b2990c54258a163fbd442d625011abb85"
+  },
+  "straddie/tiles/15/30351/19003.jpg": {
+   "size": 42477,
+   "sha256": "482cd5ac428a789c4727aa1a03406af619d93f7cfcecb028f0a2cbcb46780b22"
+  },
+  "straddie/tiles/15/30351/19004.jpg": {
+   "size": 39431,
+   "sha256": "76fdaf7fbd6813f0aa54b7f145fbf7ef2e78246f2e8c6f65e3426765994301a5"
+  },
+  "straddie/tiles/15/30351/19005.jpg": {
+   "size": 35694,
+   "sha256": "17b5a98609be4237d0c1e383df70d40d18a49d3242fc7765e68d1c3051014203"
+  },
+  "straddie/tiles/15/30351/19006.jpg": {
+   "size": 35351,
+   "sha256": "e05fe83de55453fec0477590324c9c57c504ec419fa2e6ec7f29160cf69eeb6a"
+  },
+  "straddie/tiles/15/30351/19007.jpg": {
+   "size": 38002,
+   "sha256": "457beeaad7b2c6ea0b85aea7a991b11e2769e3a678b6c36b8881b047aa9bf04e"
+  },
+  "straddie/tiles/15/30351/19008.jpg": {
+   "size": 38581,
+   "sha256": "d6488148d4786b3feb36b0a79a8f5e4ab33fc5b403b1676ccf7276a5f578350e"
+  },
+  "straddie/tiles/15/30351/19009.jpg": {
+   "size": 40609,
+   "sha256": "396daba348b7eb5c6e5d6b6c9ceb5076bd4a610b9da1545579fe42e6461fcbc2"
+  },
+  "straddie/tiles/15/30351/19010.jpg": {
+   "size": 38784,
+   "sha256": "91578c289d90dc3ca70d1393f5b921c093bc14ef2a16b2f3b4afacea860f02bc"
+  },
+  "straddie/tiles/15/30351/19011.jpg": {
+   "size": 32642,
+   "sha256": "1519582b30a314c9adb2e2c7e51aa7a6d1fee52e1b2f4f08016401c320bc5325"
+  },
+  "straddie/tiles/15/30351/19012.jpg": {
+   "size": 31054,
+   "sha256": "6b919a076e1b44da26d1720a67f5a915d6051911eb07ed1946fe30a0980b50fb"
+  },
+  "straddie/tiles/15/30351/19013.jpg": {
+   "size": 22483,
+   "sha256": "09b9bffb6c3304bac66d9d07afddec18ac82016b7420edb73347972b1d9d689f"
+  },
+  "straddie/tiles/15/30351/19014.jpg": {
+   "size": 27099,
+   "sha256": "a2af21d00758ddb52b53bea6c7710e2168c1ac629796b55ecbf2b13d8e749767"
+  },
+  "straddie/tiles/15/30351/19015.jpg": {
+   "size": 19231,
+   "sha256": "20fd59d4213b6fc990da0682000c08d23a8266737b2a0b93cab16ba0ca7236d1"
+  },
+  "straddie/tiles/15/30351/19016.jpg": {
+   "size": 9719,
+   "sha256": "71c54586dab77724f4b2fc84703162b8aeedf15eeac7e04d20cdfc1ec670fc11"
+  },
+  "straddie/tiles/15/30352/18977.jpg": {
+   "size": 25233,
+   "sha256": "3aa279f2242da22d3e873608c1ed599683b13be40e41983ec154c8eedff0f54d"
+  },
+  "straddie/tiles/15/30352/18978.jpg": {
+   "size": 42664,
+   "sha256": "0dfd600195861732497dac7c7f2585d5de89aca52b26156472d735523fa730a4"
+  },
+  "straddie/tiles/15/30352/18979.jpg": {
+   "size": 55069,
+   "sha256": "0efdb4d60f76bbdfedbc8c6a55d17797e4a4a8a1e7628108006c99e1f33fc588"
+  },
+  "straddie/tiles/15/30352/18980.jpg": {
+   "size": 45894,
+   "sha256": "1a7c6d70f053014005b7eb1035983e03ef14dc55ec717f3909c000223964a105"
+  },
+  "straddie/tiles/15/30352/18981.jpg": {
+   "size": 51598,
+   "sha256": "624a9be5d9fb16aab79e73ad89d28d6d82ab8290629e31f15ad8e2900489863e"
+  },
+  "straddie/tiles/15/30352/18982.jpg": {
+   "size": 48464,
+   "sha256": "9ceda9a5cc5430c2f54ab76bcda9b67c1443892f7570154e379f47a3066dcccc"
+  },
+  "straddie/tiles/15/30352/18983.jpg": {
+   "size": 43464,
+   "sha256": "d8a4dd18469574232263a4979041f5c3e779168b3404fea0d6269668a1fde098"
+  },
+  "straddie/tiles/15/30352/18984.jpg": {
+   "size": 44142,
+   "sha256": "f5d6ad833ed09dcd273c432a9dd229c4b67f98228890b753fb85ff0f358b694d"
+  },
+  "straddie/tiles/15/30352/18985.jpg": {
+   "size": 42119,
+   "sha256": "1c4e76b26be46de374cfed953a3c174a9e2b4725bd4d0fa156560800c64ed9de"
+  },
+  "straddie/tiles/15/30352/18986.jpg": {
+   "size": 42543,
+   "sha256": "9c7fe6c00447cefb166a67d83bcb9824c5de033d9835c0de9e26299a89cb6f05"
+  },
+  "straddie/tiles/15/30352/18987.jpg": {
+   "size": 46128,
+   "sha256": "3a8942302b91eab08ad97862a72693767085dca758d246613d7540dedc00269e"
+  },
+  "straddie/tiles/15/30352/18988.jpg": {
+   "size": 46398,
+   "sha256": "8acb63c5fedf710da55efc6ad9c1d1962ecb8b0b4fa6aa46513a8f433a92f646"
+  },
+  "straddie/tiles/15/30352/18989.jpg": {
+   "size": 44686,
+   "sha256": "41cbebf5c8d61cd86418d879763a06d61898d4e4cf0634d2b8606f38ac06935f"
+  },
+  "straddie/tiles/15/30352/18990.jpg": {
+   "size": 47091,
+   "sha256": "e7849af16baa5f896766477586acf3a74795bc927041ee3d5b2c38f2fa09d23c"
+  },
+  "straddie/tiles/15/30352/18991.jpg": {
+   "size": 44478,
+   "sha256": "17804f6eacbb8c76aaca25f01a36662f400986a51348334e1af6098ca91b4b74"
+  },
+  "straddie/tiles/15/30352/18992.jpg": {
+   "size": 49095,
+   "sha256": "4ff3b2e73dec2cdae72ce54a42b97374f242781d6c53d11875df47c52d321eb7"
+  },
+  "straddie/tiles/15/30352/18993.jpg": {
+   "size": 45915,
+   "sha256": "07d90a8c1ee4701180d3fe1cd252461dcf538da76097114bc31bd348352d6f2c"
+  },
+  "straddie/tiles/15/30352/18994.jpg": {
+   "size": 51611,
+   "sha256": "57dc63dfb2bee3ca9dce1c821442e317a6ef4ee8f9cfbf8e9cc2b24af10844eb"
+  },
+  "straddie/tiles/15/30352/18995.jpg": {
+   "size": 53414,
+   "sha256": "a91f803ba625a1162e6cf384f0213bf6efd2f83732a5c9b440208b477966e36f"
+  },
+  "straddie/tiles/15/30352/18996.jpg": {
+   "size": 51029,
+   "sha256": "049c828f979085868c0e1698f75b0b9796063ac63d65ae0757d159c93be3263e"
+  },
+  "straddie/tiles/15/30352/18997.jpg": {
+   "size": 50553,
+   "sha256": "220e402b1cfe79fe2b20f44fc03968d73f1cb1bf174558bce7a98fd9122f7ca0"
+  },
+  "straddie/tiles/15/30352/18998.jpg": {
+   "size": 41459,
+   "sha256": "dc099bd0e814d2ce7c8c1171785b3d813bc283ddf0499fce2df45e8900249c81"
+  },
+  "straddie/tiles/15/30352/18999.jpg": {
+   "size": 40384,
+   "sha256": "37a220e67d06ac8a6abc4ed18dd970e28646f1f9dfc5c939719634092ac64a1a"
+  },
+  "straddie/tiles/15/30352/19000.jpg": {
+   "size": 37866,
+   "sha256": "40b8628c5f662bd0893bf8a339bd06ec9d2db559bf9e384656e2d095ba5819f1"
+  },
+  "straddie/tiles/15/30352/19001.jpg": {
+   "size": 38911,
+   "sha256": "4d3f8cb2a9039125919c45f01c248f3e28d871e08a595a28b0b71bd3727589de"
+  },
+  "straddie/tiles/15/30352/19002.jpg": {
+   "size": 34124,
+   "sha256": "ec3d313a3901214af39ff85f270adb5886ee0d77e54a6731e5a26e9439905a22"
+  },
+  "straddie/tiles/15/30352/19003.jpg": {
+   "size": 43836,
+   "sha256": "36b28461610f4c40d187b312d26fa8b382d0659e29561c17a1881f81d057d614"
+  },
+  "straddie/tiles/15/30352/19004.jpg": {
+   "size": 36817,
+   "sha256": "d69c2fc437ca37892f48e720a0c7aa96a3a0d6f20a7832f85f3dbb704b34d2f0"
+  },
+  "straddie/tiles/15/30352/19005.jpg": {
+   "size": 28996,
+   "sha256": "b901e5c5e6e5b0b269d5116cc869d983220fe5d053d1af5bb6f8b280896cbefe"
+  },
+  "straddie/tiles/15/30352/19006.jpg": {
+   "size": 21732,
+   "sha256": "f1319ea98b8e9c34eb4f16b9690347b554dae50f9906df842dd883c2c3bf53a4"
+  },
+  "straddie/tiles/15/30352/19007.jpg": {
+   "size": 16199,
+   "sha256": "810a65f60016e610b71d5ab789465f016f791f260ce98d1bfaf6b7dcc53498ff"
+  },
+  "straddie/tiles/15/30352/19008.jpg": {
+   "size": 18580,
+   "sha256": "9f395bd99f3a51db67b117fc799e53c27d5abc06c72b2679fe0f18dee10b9731"
+  },
+  "straddie/tiles/15/30352/19009.jpg": {
+   "size": 13440,
+   "sha256": "245cce7aa5c193f37f3e1478ddb2f4279d1427b2ec6aacebf115a9359cae02cd"
+  },
+  "straddie/tiles/15/30352/19010.jpg": {
+   "size": 7342,
+   "sha256": "1e81f9db1acfc0d90d7485c5fcd4a0287716c333a6a5b54e6182534e879d7159"
+  },
+  "straddie/tiles/15/30352/19011.jpg": {
+   "size": 12226,
+   "sha256": "487f678a7a9c77d28312df9d405f51d309ba089cf04ae9d37e3fbab91f0b740e"
+  },
+  "straddie/tiles/15/30352/19012.jpg": {
+   "size": 17814,
+   "sha256": "54e67a6d0b8fb4928a5fe65914531f2758e826fa2de6833a60df5a57935755a2"
+  },
+  "straddie/tiles/15/30353/18978.jpg": {
+   "size": 19309,
+   "sha256": "9d9faca618034f9fbddba78d5913c1ad21ee2b4f5d968770e64165fceb4e0c5c"
+  },
+  "straddie/tiles/15/30353/18979.jpg": {
+   "size": 33690,
+   "sha256": "de37bf33d03b479f1704592fc847b69abf97c738f1f59f9cd19e1885df4b10b8"
+  },
+  "straddie/tiles/15/30353/18980.jpg": {
+   "size": 44168,
+   "sha256": "f77f21ec6b5012625f6269d4458b194adb52320a863aa34ee22a4f3a95120378"
+  },
+  "straddie/tiles/15/30353/18981.jpg": {
+   "size": 49167,
+   "sha256": "f44ca2e67615444d94deef022703640f471fb701d31ae74a08a1d2b0160a0ab0"
+  },
+  "straddie/tiles/15/30353/18982.jpg": {
+   "size": 46986,
+   "sha256": "b65cff9f19e9733712e10c487032c8d6fe6f344a9f9a5e55ea21da89f0c88860"
+  },
+  "straddie/tiles/15/30353/18983.jpg": {
+   "size": 40103,
+   "sha256": "d93d336f106b1606f3bf3671a47af95164f4dc70e13a906f55a1e0b827cf0cd5"
+  },
+  "straddie/tiles/15/30353/18984.jpg": {
+   "size": 38482,
+   "sha256": "ca8972d9c5eaf701f0aef1d47787f1b4f353feb96875c37ff71ff925c960bc74"
+  },
+  "straddie/tiles/15/30353/18985.jpg": {
+   "size": 39532,
+   "sha256": "a17eb51e60196766b47234399af4f5d91507ba134ecc8f6943063200a2c86018"
+  },
+  "straddie/tiles/15/30353/18986.jpg": {
+   "size": 44999,
+   "sha256": "d9371e688bfa49c3f4c1c1b14837ca578122101fb03f9d39eaf485b661b9771f"
+  },
+  "straddie/tiles/15/30353/18987.jpg": {
+   "size": 44639,
+   "sha256": "7a501339193c6f8a72952fda9c13182e9c01e832ac9d5b41bec606dc0a84497b"
+  },
+  "straddie/tiles/15/30353/18988.jpg": {
+   "size": 47827,
+   "sha256": "9fc88116735f9ea060b5197d2ce3b047b3b28d0a5c08d85a4e7c5f4ad68aa529"
+  },
+  "straddie/tiles/15/30353/18989.jpg": {
+   "size": 51653,
+   "sha256": "e8fdb8d7ac78cb364071a1e70e6bb42c6854e3c2f3e1ebc2ce930dc90a201f88"
+  },
+  "straddie/tiles/15/30353/18990.jpg": {
+   "size": 52722,
+   "sha256": "e672a3f17411d52909c7b719d5a1f7589d46569fc7ff7b4a04198aa9b1ce0f6a"
+  },
+  "straddie/tiles/15/30353/18991.jpg": {
+   "size": 51348,
+   "sha256": "24b4c62944340b9eacd51d34948f1dfdfa2fdb7e0d0ecccaf02f6d653cde480c"
+  },
+  "straddie/tiles/15/30353/18992.jpg": {
+   "size": 48162,
+   "sha256": "c4c4a29754bb5099c29f28e00502242347556bf001e113e0adab188e7e1e566a"
+  },
+  "straddie/tiles/15/30353/18993.jpg": {
+   "size": 50131,
+   "sha256": "897357c62252c37c333aa3998b882886065d32711747f6a9d0102f1783598188"
+  },
+  "straddie/tiles/15/30353/18994.jpg": {
+   "size": 53971,
+   "sha256": "8b5cd87ed18bef0d744bcba3e5f2449e67156cad57cd589f93a6a3a143b593ea"
+  },
+  "straddie/tiles/15/30353/18995.jpg": {
+   "size": 48939,
+   "sha256": "9cde24606c40fe7d7575a1f582681f3d9ca821a5c905d7148f1708f33c7fab63"
+  },
+  "straddie/tiles/15/30353/18996.jpg": {
+   "size": 40063,
+   "sha256": "e648ec8377e989d7e900b97333a86d9d635f033406663dcc6eb62b397e0ae13f"
+  },
+  "straddie/tiles/15/30353/18997.jpg": {
+   "size": 41933,
+   "sha256": "364c04c9b0e7eb4917e9dcac7ed27e13867181cbd2628faa5db76f5f26fc46de"
+  },
+  "straddie/tiles/15/30353/18998.jpg": {
+   "size": 43136,
+   "sha256": "70c2907fed77d382b68d326039d2db82d1206ccf0ef99ae4343b03e0c879ed79"
+  },
+  "straddie/tiles/15/30353/18999.jpg": {
+   "size": 32043,
+   "sha256": "f837b01a4e020c38265db2dc3760a8f196e78b1304d241e6757e565cbdebe667"
+  },
+  "straddie/tiles/15/30353/19000.jpg": {
+   "size": 29679,
+   "sha256": "598834d4ddb6416f41f983e48eb1045f653d04654aa20602312ed716ee436190"
+  },
+  "straddie/tiles/15/30353/19001.jpg": {
+   "size": 29806,
+   "sha256": "cfc06c1b17dd05d98993638781de0c3b10c724086b5109603d7f96571e633401"
+  },
+  "straddie/tiles/15/30353/19002.jpg": {
+   "size": 19276,
+   "sha256": "e0f8a40299de3c45ed4285788329978856c8adee0d432cdc5e217bce876a408e"
+  },
+  "straddie/tiles/15/30353/19003.jpg": {
+   "size": 27634,
+   "sha256": "892ea6f6e0172517bbf0365e626a36110757c048f658304cfcea03aabed2d454"
+  },
+  "straddie/tiles/15/30354/18979.jpg": {
+   "size": 13616,
+   "sha256": "281ddec51539043e5c0b69c83c24a9919130c7af45e132a80de7479f71cd4103"
+  },
+  "straddie/tiles/15/30354/18980.jpg": {
+   "size": 36110,
+   "sha256": "19e51d128e9eb1ef5493a11f751ebb9a4d8928ac0c4ecab0cf4b9318ae3e5d7d"
+  },
+  "straddie/tiles/15/30354/18981.jpg": {
+   "size": 41378,
+   "sha256": "049976aa48f71316a76c97a73c6d0c76c6a7f9a6c82398e14eca03bec7153361"
+  },
+  "straddie/tiles/15/30354/18982.jpg": {
+   "size": 46758,
+   "sha256": "00304009cdd510beb97003b36a99a89ab0e0b076deded0a13964357c2839ef06"
+  },
+  "straddie/tiles/15/30354/18983.jpg": {
+   "size": 43252,
+   "sha256": "c69c4b266c00cca3564adafa4c7313ba2d1dde4af395a7c8d95e6df15624dc8b"
+  },
+  "straddie/tiles/15/30354/18984.jpg": {
+   "size": 41023,
+   "sha256": "b6460c66d331917f859ed3f13155b506c9ee700074ace763809debac294ce23b"
+  },
+  "straddie/tiles/15/30354/18985.jpg": {
+   "size": 42916,
+   "sha256": "3d499de3d6ee8ca0a24b1fe52bb0f5843b450b166c7d3ab0e60999751880a5f5"
+  },
+  "straddie/tiles/15/30354/18986.jpg": {
+   "size": 47119,
+   "sha256": "a1ea8500df27b99ffc6ec1aec6bed58856cbe283a5309651ef5cd96bd322b973"
+  },
+  "straddie/tiles/15/30354/18987.jpg": {
+   "size": 45869,
+   "sha256": "8676317caf088d2f7e356618366bc0338db3233809a3a48f2c64d30575f5ac73"
+  },
+  "straddie/tiles/15/30354/18988.jpg": {
+   "size": 48834,
+   "sha256": "c809096097ef24699c4b0aeee33f0bb8f0e130d141205c2e59dca0ca581207e5"
+  },
+  "straddie/tiles/15/30354/18989.jpg": {
+   "size": 49095,
+   "sha256": "211681dc1ddb9839639f99196b37e9da517095ea8abd88c04a217f5213724cee"
+  },
+  "straddie/tiles/15/30354/18990.jpg": {
+   "size": 51933,
+   "sha256": "b5d44daa2f456198057b824b07511c7af98ea6e2eea261b3d0886d4de624b502"
+  },
+  "straddie/tiles/15/30354/18991.jpg": {
+   "size": 50589,
+   "sha256": "f09b29bd584b534667d3b030a4eaba683c42b75684e3ed2ade29c89701221ba8"
+  },
+  "straddie/tiles/15/30354/18992.jpg": {
+   "size": 50201,
+   "sha256": "3c045e050a840b7466242451607e0ef65c95517de6d5ed011b222dcc97190f75"
+  },
+  "straddie/tiles/15/30354/18993.jpg": {
+   "size": 46602,
+   "sha256": "440da1d0f21900b7488d517e193c09a4dbe7cf53a3c219b663af61688f3b1218"
+  },
+  "straddie/tiles/15/30354/18994.jpg": {
+   "size": 40402,
+   "sha256": "10244d2d51afba7e3d29f6fa8cd7d5c211a347c46e5a46bce56c22f8eb934667"
+  },
+  "straddie/tiles/15/30354/18995.jpg": {
+   "size": 44643,
+   "sha256": "2f20446016cb08f4e3c717d22f5d5cd0bce018c4abf53625c63266271a52e7d9"
+  },
+  "straddie/tiles/15/30354/18996.jpg": {
+   "size": 34477,
+   "sha256": "cccd8830e051e1a235f0ee7c5ac6b16729cae8a5ceeba2ea2308fa3cca10729e"
+  },
+  "straddie/tiles/15/30354/18997.jpg": {
+   "size": 21311,
+   "sha256": "d0ada608134bb26039430ea2bfe57274e90ff957db15e34c63eba9c663895481"
+  },
+  "straddie/tiles/15/30354/18998.jpg": {
+   "size": 30015,
+   "sha256": "9313f7807b16614d1522a22c0a1d8ad7b27444f8e3a24854f387f70f9399086e"
+  },
+  "straddie/tiles/15/30354/18999.jpg": {
+   "size": 15772,
+   "sha256": "305d1f81f1212e9816dacd8d34c199ab16ececeb411d8a8dc3f98392ecfd605e"
+  },
+  "straddie/tiles/15/30355/18980.jpg": {
+   "size": 14058,
+   "sha256": "000dd036d23142866d99973f68ae42a133a4ce6ed8a93202dd9a380ce4b2e5ad"
+  },
+  "straddie/tiles/15/30355/18981.jpg": {
+   "size": 39930,
+   "sha256": "02e703ff41c798cbb487c88f48da34712a1d700a303b42980058611842214e2c"
+  },
+  "straddie/tiles/15/30355/18982.jpg": {
+   "size": 46484,
+   "sha256": "430da61514bc13d21ad8d0a239db3f316c76fb7daa0632ba73b55fe819cdfb4c"
+  },
+  "straddie/tiles/15/30355/18983.jpg": {
+   "size": 45580,
+   "sha256": "6e7c7970b8ea6e1f21c0c4119fb8443118c3bfdabd1ccf993f5d4dcb77fc56dd"
+  },
+  "straddie/tiles/15/30355/18984.jpg": {
+   "size": 47304,
+   "sha256": "9cb9a2061ddf850fdd19c8d8af5e946aea1180ad78485b8942823e01562ea662"
+  },
+  "straddie/tiles/15/30355/18985.jpg": {
+   "size": 51380,
+   "sha256": "98721dfa323dc3511a0d28576eef4586f76e13db1e8f3275fca2bb1723687989"
+  },
+  "straddie/tiles/15/30355/18986.jpg": {
+   "size": 54131,
+   "sha256": "0000d748766fcfdd609889171e12efa44350f2cc7c7f2d32a5b8ab484da76318"
+  },
+  "straddie/tiles/15/30355/18987.jpg": {
+   "size": 51054,
+   "sha256": "4635f45cd8c8a40de14016b7c1d5a2c8b9a07b7ab0ece905b0d82fd62da81622"
+  },
+  "straddie/tiles/15/30355/18988.jpg": {
+   "size": 51074,
+   "sha256": "2614c5abb26cb5d1eb70d37fe2d0b689a9b6c5841991fb9774cd234162f4e7f4"
+  },
+  "straddie/tiles/15/30355/18989.jpg": {
+   "size": 50471,
+   "sha256": "2b964b114565e093a70e114df16c2e55b4dce971affce722959ce9c9ffb35ce5"
+  },
+  "straddie/tiles/15/30355/18990.jpg": {
+   "size": 49993,
+   "sha256": "fed86bda846641540231e86f9e5a591fd142a00c5cfe57dfebcfd13110e82aa7"
+  },
+  "straddie/tiles/15/30355/18991.jpg": {
+   "size": 44379,
+   "sha256": "b97bc77ac44acf8f2e89e41235f29befa86ba941f4458899d4ce6e3a5a117f94"
+  },
+  "straddie/tiles/15/30355/18992.jpg": {
+   "size": 37786,
+   "sha256": "ad4d048dca51bb07299e355354c8a83a4f5445acdab07e2c6cf9c70e639e72ed"
+  },
+  "straddie/tiles/15/30355/18993.jpg": {
+   "size": 36956,
+   "sha256": "1e2987a94b86a375937ba20b41455b42cafc50008cb18168380b31d72f45fcc8"
+  },
+  "straddie/tiles/15/30355/18994.jpg": {
+   "size": 20466,
+   "sha256": "dfa2934539e074dfae33e4086a1ca3b84ef1a61c569620f2acae3ea75ca92e1c"
+  },
+  "straddie/tiles/15/30355/18995.jpg": {
+   "size": 21800,
+   "sha256": "aa9d7ae8591d2d325bd36a90d1fad474e7fd52cc39989dda7a2bbbb19d2dbede"
+  },
+  "straddie/tiles/15/30356/18980.jpg": {
+   "size": 9626,
+   "sha256": "6079b243cf4d3cc293ece982dbff345f6e3c84f350698bd6bda79365f7244d3d"
+  },
+  "straddie/tiles/15/30356/18981.jpg": {
+   "size": 40074,
+   "sha256": "4f9f1465e353e983cfc902e26866f0bea58f4d6319ed909be9afcc1896b9f853"
+  },
+  "straddie/tiles/15/30356/18982.jpg": {
+   "size": 47594,
+   "sha256": "4ad3ce605b21a4bbbbfab6023578fa1924601f04e436e7c3a32cc6b8ccbf6cd2"
+  },
+  "straddie/tiles/15/30356/18983.jpg": {
+   "size": 44488,
+   "sha256": "c69de6cf3fec25a917aaa21ddd089eb1c1fbc77a6d24aa111aab66c9c814f1df"
+  },
+  "straddie/tiles/15/30356/18984.jpg": {
+   "size": 46498,
+   "sha256": "72056ce76f8350f2d206a152c0bcfeb97cb490ccc757497b11f05f0af0eec4a1"
+  },
+  "straddie/tiles/15/30356/18985.jpg": {
+   "size": 54791,
+   "sha256": "bbb47e93a43748cf97f34796f4831005f436068070a136d0c7f6901f71c9ee7f"
+  },
+  "straddie/tiles/15/30356/18986.jpg": {
+   "size": 53200,
+   "sha256": "189b5bb00e70b231dad5168728de1b8ea80fdaf0c783a2c875c02843b74facd4"
+  },
+  "straddie/tiles/15/30356/18987.jpg": {
+   "size": 47462,
+   "sha256": "837a7c21bf76d7db43bd2f1667e3f4bacc3ac0c853b41316e5045311d1865940"
+  },
+  "straddie/tiles/15/30356/18988.jpg": {
+   "size": 48484,
+   "sha256": "746c5df0fb8987e3ecd2e639b5260281d2a75a9436d556af2997ea9537da38af"
+  },
+  "straddie/tiles/15/30356/18989.jpg": {
+   "size": 39631,
+   "sha256": "2913ef5ad64e144725ff96eab633b9bc276faa733d98329a8812f1574ccb952a"
+  },
+  "straddie/tiles/15/30356/18990.jpg": {
+   "size": 35037,
+   "sha256": "23e60b8d1241cc7e84c2d40bbcb508a26970d91bea6f899f32cc213a9057c40c"
+  },
+  "straddie/tiles/15/30356/18991.jpg": {
+   "size": 20774,
+   "sha256": "77957a9a5f7baa62bb66e512820b443bbc0c3d02b702f0e37034251aad7243a4"
+  },
+  "straddie/tiles/15/30356/18992.jpg": {
+   "size": 16992,
+   "sha256": "603e1975b5c384cd30ce03f5aa6aaa546a0ee62fd8515f28d72220e2fb2f84f3"
+  },
+  "straddie/tiles/15/30357/18980.jpg": {
+   "size": 12956,
+   "sha256": "d484aab44749231ef99c1ed48bc06eb8d3ab6d415abff6888ca8c2ffb5e14b2c"
+  },
+  "straddie/tiles/15/30357/18981.jpg": {
+   "size": 46728,
+   "sha256": "31f937183c16ff101089067a9e4c2ee15cdee835ed3a3f1667256f802462f743"
+  },
+  "straddie/tiles/15/30357/18982.jpg": {
+   "size": 44291,
+   "sha256": "767c194ef11ff7b9532220378686952c67283f3c80a9fd58b3355d494cd1fbf3"
+  },
+  "straddie/tiles/15/30357/18983.jpg": {
+   "size": 44777,
+   "sha256": "a63e5bb5ac923a226ba08ffd5b08b93ffac83e449071345484c2443bba718524"
+  },
+  "straddie/tiles/15/30357/18984.jpg": {
+   "size": 46907,
+   "sha256": "3be1f910be5f7964c4c84a30215b28e5d7ef0aa47b1c857f163697b71c4d5699"
+  },
+  "straddie/tiles/15/30357/18985.jpg": {
+   "size": 49149,
+   "sha256": "08cef8941f3401b300a1c3275af54d692caf084208bc55a4c69f843a86843de1"
+  },
+  "straddie/tiles/15/30357/18986.jpg": {
+   "size": 46652,
+   "sha256": "bcf836bd8b9255f2e043992a46e8d513e55af91f7c470febdb716fd0f056922a"
+  },
+  "straddie/tiles/15/30357/18987.jpg": {
+   "size": 40530,
+   "sha256": "da0f399f8501a6b5d4902d82eaf7c6beae8bf46a4ad6b88a0b2c2ac8e8dfd255"
+  },
+  "straddie/tiles/15/30357/18988.jpg": {
+   "size": 25807,
+   "sha256": "a251b968fc4fd9e4bee40a9fb58c9a84b57114005933fc435134aa0bacb34b09"
+  },
+  "straddie/tiles/15/30357/18989.jpg": {
+   "size": 17741,
+   "sha256": "f7f731ff5ab90d86c71583f9c9a459452ce47486d64f40f738f76fce05196b29"
+  },
+  "straddie/tiles/15/30358/18981.jpg": {
+   "size": 37252,
+   "sha256": "4f368d65be5dcd9e83889f063203948d94475f6fd738edb409d5d4ec5c572f08"
+  },
+  "straddie/tiles/15/30358/18982.jpg": {
+   "size": 47930,
+   "sha256": "c0df5b11f1a3e663e5092b5c5745c063590fcdae5c630e751f4c84bfb6addb03"
+  },
+  "straddie/tiles/15/30358/18983.jpg": {
+   "size": 44604,
+   "sha256": "8e3b7224c87f8210b69243e7c0045a8903479db70c43cf14b08a347761afde80"
+  },
+  "straddie/tiles/15/30358/18984.jpg": {
+   "size": 43056,
+   "sha256": "dbc1c90bf410ce51f652b3ee9729b6c11d96a43c980534b9aa4178318f42bb49"
+  },
+  "straddie/tiles/15/30358/18985.jpg": {
+   "size": 38619,
+   "sha256": "735aa72468b8eb6f9cdd95005bf1d1ec7defdfce6f1908ee75eec2dbdb487038"
+  },
+  "straddie/tiles/15/30358/18986.jpg": {
+   "size": 25671,
+   "sha256": "62bc6167cfe39542e8f249d5d952c6255cf2031b198bfa6b9e46dea776d371b6"
+  },
+  "straddie/tiles/15/30358/18987.jpg": {
+   "size": 15651,
+   "sha256": "f3fde14c66526237ca132ed286b4d849bcf46cf438ad926d8fed722d0366e938"
+  },
+  "straddie/tiles/15/30359/18981.jpg": {
+   "size": 45543,
+   "sha256": "670913fc3872ac294f52f5d6f3ec2383b71229c2efddf2b79829200301b3c24d"
+  },
+  "straddie/tiles/15/30359/18982.jpg": {
+   "size": 47837,
+   "sha256": "cbbcd860a2275c249a4debd26b37cf05c66696f9ec0779f0ab80c0d8e7007277"
+  },
+  "straddie/tiles/15/30359/18983.jpg": {
+   "size": 39843,
+   "sha256": "cbaebc794615469fab5f27044147288a5cae21d0108c48053d531bf787a7302c"
+  },
+  "straddie/tiles/15/30359/18984.jpg": {
+   "size": 25730,
+   "sha256": "eed1716463b6adf1dd1fab61a0291d98323dfc1a600d770734158db2416209c3"
+  },
+  "straddie/tiles/15/30360/18981.jpg": {
+   "size": 36197,
+   "sha256": "2b2131857cacf082661c0a53bc8d2299531c6212c93606043333743aadba7232"
+  },
+  "straddie/tiles/15/30360/18982.jpg": {
+   "size": 21424,
+   "sha256": "a9802935be2808befb58ab61dbae743f0feac4955296cb90175ba24cd178721c"
   },
   "style.css": {
    "size": 38026,

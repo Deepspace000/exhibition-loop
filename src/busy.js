@@ -3,6 +3,7 @@
 import { portGap } from './port.js';
 import { nudgeeGap } from './nudgee.js';
 import { bardonGap } from './bardon.js';
+import { daguilarGap } from './daguilar.js';
 import { cootGap } from './coottha.js';
 import { islandGap, ISLES } from './moreton.js';
 
@@ -28,7 +29,7 @@ const rest = () => new Promise(r => { let k = 0; const go = () => { if (!k++) r(
 const FAR = 1200, AREA = 1300, WAIT = 25000;      // a jump is this far in one picture; what must be ready lies within AREA of the new place
 export function watchJumps(APP) {
   const { camera, controls, hooks } = APP, last = camera.position.clone(); let job = null;
-  const isleGap = C => (x, z) => Math.hypot(Math.max(0, Math.abs(x - C.OX) - C.HX), Math.max(0, Math.abs(z - C.OZ) - C.HZ)), models = [['moreton', islandGap], ...ISLES.filter(C => C.cut).map(C => [C.dir, isleGap(C)]), ['port', portGap], ['nudgee', nudgeeGap], ['bardon', bardonGap], ['coottha', cootGap]];
+  const isleGap = C => (x, z) => Math.hypot(Math.max(0, Math.abs(x - C.OX) - C.HX), Math.max(0, Math.abs(z - C.OZ) - C.HZ)), models = [['moreton', islandGap], ...ISLES.filter(C => C.cut).map(C => [C.dir, isleGap(C)]), ['port', portGap], ['nudgee', nudgeeGap], ['bardon', bardonGap], ['daguilar', daguilarGap], ['coottha', cootGap]];
   const left = () => { const T = controls.target; let n = APP.packs?.left(AREA) || 0; n += (APP.farGround?.left(400) || 0) * 4; for (const [k, gap] of models) if (APP[k]?.state === 'loading' && gap(T.x, T.z) < 300) n += 12; return n; };
   hooks.tick.push(() => {
     const now = performance.now(), jump = last.distanceTo(camera.position) > FAR; last.copy(camera.position);

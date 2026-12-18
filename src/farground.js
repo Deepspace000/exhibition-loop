@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { W, grounds, hAt, cutSquare, crossRow, paintSteps, railMask, groundMaterial, nightGlow } from './world.js';
 import { slim, pick } from './device.js';
+import { aheadPoint } from './sqfade.js';
 import { applyCut } from './extras.js';
 import { SQ } from './squares.js'; import { buildCanopy } from './canopy.js'; import { cliffsOf, cliffSquare, cliffNormals, buildCliffs } from './cliffs.js';
 
@@ -42,13 +43,13 @@ export async function buildFarGround(scene, S, camera, controls, v = '') {
   const near = SQ.later ? pick(3000, 2200, 1500) : 1e9, keep = near + 1000, T = controls.target, C = camera.position, GI = grounds();
   const L = await Promise.all(W.more.map(async g => {
     const m = g.meta, s = Math.max(1, Math.round(40 / m.cell)), inside = insideOf(m), [map, glow] = await Promise.all([picture(`data/far/${g.id}.webp${v}`), picture(`data/far/${g.id}-night.webp${v}`)]);
-    const mat = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0, color: map ? 0xffffff : 0x5f7a41 }); if (glow) { mat.emissiveMap = glow; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0; nightGlow.push([mat, 0.55]); }
+    const mat = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0, color: map ? 0xffffff : 0x5f7a41, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });      // (a little behind the near ground while that fades in over it) if (glow) { mat.emissiveMap = glow; mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 0; nightGlow.push([mat, 0.55]); }
     const far = new THREE.Group(), geo = piece(g, S, 0, inside, 0, m.nx - 1, 0, m.nz - 1, s); if (geo) { const o = ground(geo, mat); slim(geo); far.add(o); } far.name = 'far-ground ' + g.id; far.matrixAutoUpdate = false; scene.add(far);
     return { g, id: g.id, far, gi: GI.indexOf(g), on: false, real: null };
   }));
   // how far a place is from the section's outline (0 = inside)
   const away = (m, x, z) => { const P = m.poly; let c = false, d = 1e9; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[j], b = P[i]; if ((b[1] > z) !== (a[1] > z) && x < (a[0] - b[0]) * (z - b[1]) / (a[1] - b[1]) + b[0]) c = !c; const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return c ? 0 : d; };
-  const dist = q => Math.min(away(q.g.meta, T.x, T.z), away(q.g.meta, C.x, C.z));
+  const dist = q => Math.min(away(q.g.meta, T.x, T.z), away(q.g.meta, C.x, C.z), away(q.g.meta, A.x, A.z) + 300), A = aheadPoint();      // also where the view is heading
   function* make(q) {
     const m = q.g.meta, root = new THREE.Group(); root.name = 'ground ' + q.id; root.matrixAutoUpdate = false;
     const inside = insideOf(m); yield; const [map, glow] = yield* paintSteps(S, m); yield; const rail = railMask(S, m); yield; const mat = groundMaterial(m, map, glow, rail, !!cliffsOf(q.g)); applyCut(mat); const ch = Math.max(32, Math.round(CH * 5 / m.cell));
@@ -56,17 +57,21 @@ export async function buildFarGround(scene, S, camera, controls, v = '') {
     return { root, mat, tex: [map, glow, rail], ready: map.userData.ready };
   }
   buildCliffs(scene, W.more); buildCanopy(scene, new Set(W.more.map(g => g.id))); const st = { near, sections: L, loaded: 0, builds: 0, removes: 0, worst: 0, slow: [0, '', 0] }; let cur = null, tick = 0;
-  const show = (q, r) => { q.real = r; r.glow = [r.mat, 0.55]; nightGlow.push(r.glow); scene.add(r.root); q.far.visible = false; st.loaded++; st.builds++; };
-  const drop = q => { const r = q.real; q.real = null; q.on = false; q.far.visible = true; scene.remove(r.root); for (const o of r.root.children) o.geometry.dispose(); for (const t of r.tex) t.dispose(); r.mat.dispose(); nightGlow.splice(nightGlow.indexOf(r.glow), 1); st.loaded--; st.removes++; };
+  // the near ground fades in over the far one, which goes only when it is whole (no flick)
+  const fading = new Set(); let tf = performance.now();
+  const show = (q, r) => { q.real = r; r.glow = [r.mat, 0.55]; nightGlow.push(r.glow); scene.add(r.root); const f = r.mat.userData.fade; if (f && !st.instant) { f.value = 0; fading.add(q); } else q.far.visible = false; st.loaded++; st.builds++; };
+  const drop = q => { fading.delete(q); const r = q.real; q.real = null; q.on = false; q.far.visible = true; scene.remove(r.root); for (const o of r.root.children) o.geometry.dispose(); for (const t of r.tex) t.dispose(); r.mat.dispose(); nightGlow.splice(nightGlow.indexOf(r.glow), 1); st.loaded--; st.removes++; };
   const next = () => { let b = null, bd = near; for (const q of L) if (!q.on) { const d = dist(q); if (d < bd) { bd = d; b = q; } } if (b) { b.on = true; cur = { q: b, d: bd, it: make(b) }; } return cur; };
   st.update = () => {
+    { const now = performance.now(), dt = Math.min(0.1, (now - tf) / 1000); tf = now; for (const q of fading) { const f = q.real.mat.userData.fade; f.value = Math.min(1, f.value + dt / 0.9); if (f.value >= 1) { q.far.visible = false; fading.delete(q); } } }
     if (!cur && tick++ % 15 === 0) { for (const q of L) if (q.real && dist(q) > keep) { drop(q); break; } next(); }
     if (!cur || cur.wait) return; const t = performance.now(), max = cur.d < 400 ? globalThis.APP?.rush ? 45 : 24 : 6;      // a place right under the view: hurry
     do { const s0 = performance.now(), r = cur.it.next(), ms = performance.now() - s0; cur.n = (cur.n || 0) + 1; if (ms > st.slow[0]) st.slow = [Math.round(ms), cur.q.id, cur.n]; if (!r.done && r.value?.then) { const c = cur, go = () => { c.wait = false; }; c.wait = true; r.value.then(go, go); break; }      // a picture is still on its way
       if (r.done) { const c = cur, v = r.value; c.wait = true; Promise.resolve(v.ready).then(() => { show(c.q, v); cur = null; }); break; } } while (performance.now() - t < max);
     st.worst = Math.max(st.worst, performance.now() - t);
   };
-  st.now = async () => { while (next()) { const c = cur; let r; do { r = c.it.next(); if (!r.done && r.value?.then) await r.value.catch(() => {}); } while (!r.done); cur = null; await r.value.ready; show(c.q, r.value); } };      // behind the loading screen: everything that is near, at once
+  st.now = async () => { st.instant = true; try { await now0(); } finally { st.instant = false; } };
+  const now0 = async () => { while (next()) { const c = cur; let r; do { r = c.it.next(); if (!r.done && r.value?.then) await r.value.catch(() => {}); } while (!r.done); cur = null; await r.value.ready; show(c.q, r.value); } };      // behind the loading screen: everything that is near, at once
   st.busy = () => !!cur && cur.d < 900; st.left = r => L.filter(q => !q.real && dist(q) < r).length;
   st.bake = id => { const it = paintSteps(S, L.find(q => q.id === id).g.meta, true); let r; do r = it.next(); while (!r.done); return r.value; };      // for tools/bake_far.py: the two drawings themselves
   return st;
