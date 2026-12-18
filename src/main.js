@@ -360,6 +360,7 @@ async function boot() {
   try { (await import('./themeparks.js')).buildThemeParks(APP); } catch (e) { console.error('parks of the Gold Coast not set up', e); }
   try { (await import('./fuel.js')).buildFuel(APP); } catch (e) { console.error('petrol stations not built', e); }
   try { (await import('./schools.js')).buildSchools(APP); } catch (e) { console.error('schools not built', e); }
+  try { (await import('./redbeach.js')).buildRedBeach(APP); } catch (e) { console.error('Red Beach not built', e); }
   try { (await import('./coastcity.js')).buildCoastCity(APP); } catch (e) { console.error('Gold Coast buildings not set up', e); }
   try { (await import('./fittings.js')).buildFittings(APP); } catch (e) { console.error('street fittings not set up', e); }
   try { (await import('./goldcoastlife.js')).buildGoldCoastLife(APP); } catch (e) { console.error('Gold Coast life not set up', e); }

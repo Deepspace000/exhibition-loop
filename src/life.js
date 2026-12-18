@@ -482,7 +482,7 @@ export function buildPeople(scene, S, stationOf, green) {
       const D = w.p.D, nD = D.length; let lo = w.i | 0; while (lo < nD - 2 && D[lo + 1] <= w.d) lo++; while (lo > 0 && D[lo] > w.d) lo--; w.i = lo; const hi = lo + 1;
       const a = w.p.pts[lo], b = w.p.pts[hi], f = (w.d - w.p.D[lo]) / Math.max(1e-6, w.p.D[hi] - w.p.D[lo]), tx = b[0] - a[0], tz = b[1] - a[1], L = Math.hypot(tx, tz) || 1;
       w.x = a[0] + tx * f + tz / L * w.off; w.zz = a[1] + tz * f - tx / L * w.off; const sh = step.aside(w, i, w.x, w.zz, tx / L * w.dir, tz / L * w.dir); if (sh) { w.x += tz / L * sh; w.zz -= tx / L * sh; } if (Math.abs(w.x - cx) > NEAR || Math.abs(w.zz - cz) > NEAR || cam && !seen(w.x, w.y || cam.y - 2, w.zz) && (w.y || 0)) { w.hid = true; continue; } let gy = hAt(w.x, w.zz); { const pt = platTop(w.x, w.zz, gy); if (pt !== null) gy = pt - 0.28; else { const dk = deckAt(w.x, w.zz, gy); if (dk !== null && dk > gy + 0.28) gy = dk - 0.28; } } w.y = gy;      /* a street laid above the ground (a smoothed road): stand on its surface */
-      if (folk.n < MAX) { const L = LOOKS[w.z][i % 300]; folk.add(L, w.x, gy + 0.28, w.zz, Math.atan2(tx * w.dir, tz * w.dir) + (go && sh !== w.to ? Math.sign(w.to - sh) * w.dir * 0.5 : 0), go ? 1 : 0, w.d * w.dir * 4.8 / L.h + i + 6283.19); }
+      if (folk.n < MAX) { const L = LOOKS[w.z][i % 300]; folk.add(L, w.x, gy + (w.p.low ? 0.03 : 0.28), w.zz, Math.atan2(tx * w.dir, tz * w.dir) + (go && sh !== w.to ? Math.sign(w.to - sh) * w.dir * 0.5 : 0), go ? 1 : 0, w.d * w.dir * 4.8 / L.h + i + 6283.19); }
     }
     step.end();
     if (standing.length !== stoodN || ++stoodT > 900) {      // everybody who stands still, by squares of 200 m, so only those close by are looked at

@@ -1,5 +1,5 @@
 {
- "version": "0.51.5",
+ "version": "0.51.6",
  "shell": 2,
  "files": {
   "bardon/Bardon.js": {
@@ -63,12 +63,12 @@
    "sha256": "926e143b900f4a9fa6068777f3a1b8a225b417a921bee6476c52b361ea2b491c"
   },
   "bribie/assets/land.png": {
-   "size": 1244,
-   "sha256": "76910243fc4b5c04ab15799888cd524ae76259bf0fd470bbdcfa850fc33ba0ba"
+   "size": 1228,
+   "sha256": "424f8cbaa8480f2e27bec11ed3a2bad965751af6c5caac400d4501662dc79b33"
   },
   "bribie/assets/mask.png": {
-   "size": 856475,
-   "sha256": "da11ac06b14bf867fb4a5b5ca2a73d4f9f0e8eb1a42ab676c439354892148038"
+   "size": 853644,
+   "sha256": "4ba28501f73a22be27dfbdeaaef59afe1d5cb680f507ec24a279e93ef37c4d0e"
   },
   "bribie/assets/noise.png": {
    "size": 498108,
@@ -5191,8 +5191,8 @@
    "sha256": "0522478465c0acf49fa7dbbe99dd01449cab650eb125249454d5b733f017043c"
   },
   "index.html": {
-   "size": 17808,
-   "sha256": "6bea84a813bda5916d8e5a6412f21533d6020c63ce5cd49140ce7f9327ae7019"
+   "size": 17857,
+   "sha256": "2864cf3a3eeccd85f0392045f27fdee7439c557b16faf6cd1635e215143da9df"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -7383,8 +7383,8 @@
    "sha256": "4392a36fd32094589330710ecaba2c6fb48a5e1c3e5350a67efd38a3c9724077"
   },
   "src/life.js": {
-   "size": 71219,
-   "sha256": "1afb36dc8f03fc41e2236e18572cea0973e5e7216b0219d6892829aa9e0ff67b"
+   "size": 71238,
+   "sha256": "1e2c874091571c4848a8eb7e1c8a7277f80c2148acda2b0104d3a41e93803aef"
   },
   "src/lines.js": {
    "size": 6781,
@@ -7407,8 +7407,8 @@
    "sha256": "c812a6e87207b01781d6f261eb2762e707489e1390a8dad05cc1c7e58e381fad"
   },
   "src/main.js": {
-   "size": 53040,
-   "sha256": "00f6a151fee169831a655b9851788e8d5265b00d7c53006afe4f2c5196d9c94f"
+   "size": 53158,
+   "sha256": "f3adabaae332e318e80035c0c0403337463a58f1c5d86a9fdbd61b1151d54e5a"
   },
   "src/mall.js": {
    "size": 18498,
@@ -7537,6 +7537,10 @@
   "src/redair.js": {
    "size": 7569,
    "sha256": "83e8c8a49996dcd9f963f7e93b841d1ce03a566b6d8e47bfe7076d316597caf2"
+  },
+  "src/redbeach.js": {
+   "size": 9065,
+   "sha256": "c6e4eb6ceba69fe0839952a6775ff0db37f9397b8398b81a844c0ad26b577553"
   },
   "src/redheights.js": {
    "size": 4104,
