@@ -43,8 +43,9 @@ export async function buildWildwood(APP) {
   const gap = (m, x, z) => Math.hypot(Math.max(0, m.x - x, x - m.x1), Math.max(0, m.z - z, z - m.z1));
   const K = APP.wildwood = { root, count: 0, made: 0, get waiting() { return jobs.length; }, at: (x, z) => kindAt(x, z) }, jobs = [], asked = {};
   const kindAt = (x, z) => { for (const n in M) { const m = M[n]; if (!m) continue; const i = Math.floor((x - m.x) / m.a), j = Math.floor((z - m.z) / m.b); if (i >= 0 && j >= 0 && i < m.w && j < m.h) { const k = m.d[j * m.w + i]; if (k) return k; } } return 0; };
-  const coast = (x, z) => z > 28000 && (APP.stradbroke?.bed(x, z) ?? null) === null; // the mainland of the Gold Coast
-  const high = (x, z) => { if (x > 30000 && !coast(x, z)) { const y = APP.stradbroke?.bed(x, z); return y ?? null; } return landAt(x, z); };
+  await APP.sandReady;      // the sand islands made like Moreton (src/moreton.js) have their own bush: none of these trees there
+  const coast = (x, z) => z > 28000 && !APP.sandLand?.(x, z); // the mainland of the Gold Coast
+  const high = (x, z) => APP.sandLand?.(x, z) ? null : landAt(x, z);
   // ---- the models
   const mats = {}, G = {}, get = k => G[k] ||= (() => { const [sp, s, l] = k.split(':'); if (sp === 'palm' || sp === 'norfolk') return (sp === 'palm' ? palmGeo : pineGeo)(+s, l === '0'); if (l === '0' || l === '1') { const g = treeGeo(sp, +s + 1, l === '0'); return g; } const g = treeLow(get(sp + ':' + s + ':1'), l === '3'); g.computeBoundingSphere(); return g; })(), mat = sp => mats[sp] ||= sp === 'palm' || sp === 'norfolk' ? new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }) : treeMat(sp);
   // a tuft: thin leaves that arch out from one foot (sedge, grass and young bracken)

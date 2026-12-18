@@ -4,7 +4,7 @@ import { portGap } from './port.js';
 import { nudgeeGap } from './nudgee.js';
 import { bardonGap } from './bardon.js';
 import { cootGap } from './coottha.js';
-import { islandGap } from './moreton.js';
+import { islandGap, ISLES } from './moreton.js';
 
 let el = null, bar, pct, txt, open = 0;
 function make() {
@@ -28,8 +28,8 @@ const rest = () => new Promise(r => { let k = 0; const go = () => { if (!k++) r(
 const FAR = 1200, AREA = 1300, WAIT = 25000;      // a jump is this far in one picture; what must be ready lies within AREA of the new place
 export function watchJumps(APP) {
   const { camera, controls, hooks } = APP, last = camera.position.clone(); let job = null;
-  const models = [['moreton', islandGap], ['port', portGap], ['nudgee', nudgeeGap], ['bardon', bardonGap], ['coottha', cootGap]];
-  const left = () => { const T = controls.target; let n = APP.packs?.left(AREA) || 0; n += (APP.farGround?.left(400) || 0) * 4; for (const [k, gap] of models) if (APP[k]?.state === 'loading' && gap(T.x, T.z) < 300) n += 12; if (APP.stradbroke?.state === 'loading') n += 12; n += APP.stradbroke?.busy || 0; return n; };
+  const isleGap = C => (x, z) => Math.hypot(Math.max(0, Math.abs(x - C.OX) - C.HX), Math.max(0, Math.abs(z - C.OZ) - C.HZ)), models = [['moreton', islandGap], ...ISLES.filter(C => C.cut).map(C => [C.dir, isleGap(C)]), ['port', portGap], ['nudgee', nudgeeGap], ['bardon', bardonGap], ['coottha', cootGap]];
+  const left = () => { const T = controls.target; let n = APP.packs?.left(AREA) || 0; n += (APP.farGround?.left(400) || 0) * 4; for (const [k, gap] of models) if (APP[k]?.state === 'loading' && gap(T.x, T.z) < 300) n += 12; return n; };
   hooks.tick.push(() => {
     const now = performance.now(), jump = last.distanceTo(camera.position) > FAR; last.copy(camera.position);
     if (jump && !(APP.highUp?.level > 1) && camera.position.y < 5000) { if (job?.up) busy.hide(); job = { t: now, all: 0, best: 0, ok: 0, up: false }; }

@@ -1,0 +1,1 @@
+Moreton Island Simulator, release 177, by Mirko (Bickering Goat Studios). Copied by tools/make_moreton.py; change the island there, not here.

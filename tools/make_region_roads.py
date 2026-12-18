@@ -1,13 +1,16 @@
 # Every street, road and highway of the region outside the built suburbs -> data/regionroads.bin (read by src/regionroads.js).
 # Run after tools/fetch_region_roads.py:  python tools/make_region_roads.py
-import json, glob, math, struct, re, collections, numpy as np
+# North of Caboolture up to Gympie (after tools/fetch_region_north.py):    python tools/make_region_roads.py north  -> data/regionroadsnorth.bin, a little coarser and without service lanes
+import json, glob, math, struct, re, sys, collections, numpy as np
 from shapely.geometry import LineString, box
-X = lambda lon: (lon - 153.027) * 98782.386; Z = lambda lat: -(lat + 27.455) * 110750; BOX = box(-57000, -54750, 52500, 80250)
+X = lambda lon: (lon - 153.027) * 98782.386; Z = lambda lat: -(lat + 27.455) * 110750; NORTH = sys.argv[1:] == ['north']; BOX = box(-57000, -152250, 52500, -54750) if NORTH else box(-57000, -54750, 52500, 80250)
 CLS = ['service', 'living_street', 'residential', 'unclassified', 'road', 'busway', 'tertiary_link', 'tertiary', 'secondary_link', 'secondary', 'primary_link', 'primary', 'trunk_link', 'trunk', 'motorway_link', 'motorway']
 W = {}
-for f in sorted(glob.glob('data/region/roads/*.json')):
+for f in sorted(glob.glob('data/region/north/roads/*.json' if NORTH else 'data/region/roads/*.json')):
     for e in json.load(open(f, encoding='utf8'))['elements']:
         if len(e.get('geometry') or []) > 1: W[e['id']] = e
+if NORTH:      # a way that the older download already has is in regionroads.bin
+    have = {e['id'] for f in glob.glob('data/region/roads/*.json') for e in json.load(open(f, encoding='utf8'))['elements']}; W = {k: e for k, e in W.items() if k not in have and e['tags']['highway'] != 'service'}
 def num(s, d):
     m = re.match(r'[\d.]+', s or ''); return float(m[0]) if m else d
 def info(t):
@@ -31,7 +34,7 @@ print(len(W), 'ways,', tun, 'in tunnels or left out')
 # a bridge over a road or a railway stands clear of it; the roads that lead to it climb up to it at 1 in 18
 import heapq
 from shapely import STRtree
-RAIL = [LineString([(X(q['lon']), Z(q['lat'])) for q in e['geometry']]) for f_ in ('rail', 'rail_s') for e in json.load(open(f'data/region/{f_}.json', encoding='utf8'))['elements'] if len(e.get('geometry') or []) > 1 and e['tags'].get('bridge') in (None, 'no') and e['tags'].get('tunnel') in (None, 'no')]
+RAIL = [LineString([(X(q['lon']), Z(q['lat'])) for q in e['geometry']]) for f_ in (('north/rail',) if NORTH else ('rail', 'rail_s')) for e in json.load(open(f'data/region/{f_}.json', encoding='utf8'))['elements'] if len(e.get('geometry') or []) > 1 and e['tags'].get('bridge') in (None, 'no') and e['tags'].get('tunnel') in (None, 'no')]
 low = [LineString(p) for k, p in R if not k[3] & 2] + RAIL; T = STRtree(low); lift = {}; seg = collections.defaultdict(list); G = 1 / 18; nb = 0
 for k, p in R:
     if not k[3] & 2:
@@ -74,7 +77,7 @@ for k, p in sorted(out, key=lambda r: r[0][0]):
     for a in [i for i in range(1, len(p)) if j[i] or i == len(p) - 1]:      # simplify from junction to junction
         s = keep[-1]
         if a - s > 1:
-            c = list(LineString(p[s:a + 1]).simplify(0.35).coords)[1:-1]; m = s
+            c = list(LineString(p[s:a + 1]).simplify(2.5 if NORTH else 0.35).coords)[1:-1]; m = s
             for q in c:
                 m = p.index(q, m + 1); keep.append(m)
         keep.append(a)
@@ -91,5 +94,5 @@ for k, p in sorted(out, key=lambda r: r[0][0]):
     u = [(round(x * 4), round(z * 4)) for x, z in P]; fl = k[3] | (16 if deg[p[0]] == 1 else 0) | (32 if deg[p[-1]] == 1 else 0)
     rec += struct.pack('<BBBBHHii', k[0], k[1], k[2] | (max(0, min(7, k[5])) << 4), fl, names[nm], len(u), *u[0]); pts.append([(b[0] - a[0], b[1] - a[1]) for a, b in zip([u[0]] + u, u)]); js += Jn; hs += [min(255, round(v * 8)) for v in U]; n += 1; l = LineString(P).length / 1000; km += l; kc[CLS[k[0]]] += l
 A = np.array([c for r in pts for c in r], '<i2'); nb = '\n'.join(N).encode()
-open('data/regionroads.bin', 'wb').write(struct.pack('<4i', n, len(A), len(nb), 0) + bytes(rec) + A.tobytes() + np.array(js, 'u1').tobytes() + np.array(hs, 'u1').tobytes() + nb)
+open('data/regionroadsnorth.bin' if NORTH else 'data/regionroads.bin', 'wb').write(struct.pack('<4i', n, len(A), len(nb), 0) + bytes(rec) + A.tobytes() + np.array(js, 'u1').tobytes() + np.array(hs, 'u1').tobytes() + nb)
 print(n, 'roads', len(A), 'points', len(N), 'names', round(km), 'km', {k: round(v) for k, v in kc.items()})

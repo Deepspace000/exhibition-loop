@@ -12,7 +12,7 @@ import { cootGap } from './coottha.js';
 import { bardonGap } from './bardon.js';
 import { CHURCHES } from './churchlist.js';
 import { nudgeeGap } from './nudgee.js';
-import { straddieGap, STRADDIE } from './stradbroke.js';
+import { sandGap, STRADDIE } from './moreton.js';
 import { BENDS } from './riverbends.js';
 
 // places on Moreton Island, measured from its middle: name, x, z, how far away to look from, and from which side
@@ -28,7 +28,7 @@ export function buildDock(APP) {
   const pic = id => { const m = ISLE.findIndex(k => k[0] === id); if (m >= 0) return `<i class="dk-pic" style="background-image:url(icons/island.webp?v=${window.BTEL_V || ''});background-size:100% ${ISLE.length * 100}%;background-position:0 ${m / (ISLE.length - 1) * 100}%"></i>`; const i = PICS.indexOf(id); return `<i class="dk-pic" style="background-image:url(${src});background-size:${COLS * 100}% ${ROWS * 100}%;background-position:${(i % COLS) / (COLS - 1) * 100}% ${(i / COLS | 0) / (ROWS - 1) * 100}%"></i>`; };
   const take = re => [...box.querySelectorAll('button')].find(b => re.test(b.textContent));
   // ---- every place that GO TO offers: the stations and suburbs of the whole region, and the places people visit
-  const J = region.data, lines = J?.lines || [], clean = s => s.replace(/ (railway )?station$/i, ''), isle = (x, z) => islandGap(x, z) === 0, port = (x, z) => portGap(x, z) === 0, xg = extraGround(APP), model = (x, z) => !inMap(x, z, 10) && (cootGap(x, z) === 0 || bardonGap(x, z) === 0 || nudgeeGap(x, z) === 0 || straddieGap(x, z) === 0), built = (x, z) => inMap(x, z, 10) || xg(x, z) !== null, real = new Map(sim.stations.map(s => [clean(s.n), s]));
+  const J = region.data, lines = J?.lines || [], clean = s => s.replace(/ (railway )?station$/i, ''), isle = (x, z) => islandGap(x, z) === 0, port = (x, z) => portGap(x, z) === 0, xg = extraGround(APP), model = (x, z) => !inMap(x, z, 10) && (cootGap(x, z) === 0 || bardonGap(x, z) === 0 || nudgeeGap(x, z) === 0 || sandGap(x, z) === 0), built = (x, z) => inMap(x, z, 10) || xg(x, z) !== null, real = new Map(sim.stations.map(s => [clean(s.n), s]));
   const ALL = []; for (const [n, x, z, L] of J?.stations || []) { const s = real.get(clean(n)); ALL.push({ k: 's', n: clean(n), x: s ? s.p.x : x, z: s ? s.p.z : z, y: s ? s.p.y + 2 : null, L, d: s ? 170 : 2200, on: !!s }); real.delete(clean(n)); }
   for (const [n, s] of real) ALL.push({ k: 's', n, x: s.p.x, z: s.p.z, y: s.p.y + 2, L: [], d: 170, on: true });
   for (const [n, x, z, ha, L] of J?.suburbs || P.subs.map(q => [q[0], q[1], q[2], 200, []])) { const on = built(x, z) || model(x, z) || isle(x, z) || n === 'Port of Brisbane'; ALL.push({ k: 'u', n, x, z, L, on, d: built(x, z) ? 480 : on ? 900 : Math.max(2200, Math.min(9000, Math.sqrt(ha * 1e4) * 1.2)) }); }
