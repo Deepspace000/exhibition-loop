@@ -1,6 +1,6 @@
 {
- "version": "0.50.1",
- "shell": 1,
+ "version": "0.50.2",
+ "shell": 2,
  "files": {
   "bardon/Bardon.js": {
    "size": 3282,
@@ -4132,7 +4132,7 @@
   },
   "index.html": {
    "size": 17473,
-   "sha256": "3f0ee4e0da5de88429170c2ca5f9f83d179551c2c59e79fb074e0c4f6519985f"
+   "sha256": "bb68846024502ef598815740f1753e9787d2bebf2831f9e52f7be585ef59d095"
   },
   "lib/LICENSE": {
    "size": 1081,

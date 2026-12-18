@@ -1,10 +1,10 @@
-// Updates the game files of the Windows app from the public website. The app itself (Electron) stays as installed.
+// Updates the game files of the Windows app from the public repository on GitHub. The app itself (Electron) stays as installed.
 // win-manifest.json on the website lists every game file with its size and SHA-256. A newer version is downloaded into the
 // user data folder, every file is checked, and only then is it used.
 const { app, net } = require('electron');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const SHELL = 1;                 // raise this, and "shell" in tools/make_manifest.js, when the game needs a newer app than the installed one
-const BASE = (!app.isPackaged && process.env.BTEL_UPDATE_BASE) || 'https://deepspace000.github.io/exhibition-loop/';
+const SHELL = 2;                 // raise this, and "shell" in tools/make_manifest.js, when the game needs a newer app than the installed one
+const BASE = (!app.isPackaged && process.env.BTEL_UPDATE_BASE) || 'https://raw.githubusercontent.com/Deepspace000/exhibition-loop/main/';      // the files of the repository itself: GitHub Pages holds at most 1 GB, so since 0.48.1 Pages only tells older apps (shell 1) to get the new one
 const BUILTIN = path.join(__dirname, '..'), dir = () => path.join(app.getPath('userData'), 'update'), mark = () => path.join(dir(), 'current.json');
 const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 const okPath = p => /^[\w-][\w. -]*(\/[\w-][\w. -]*)*$/.test(p) && !p.includes('..'), okVer = v => /^\d+\.\d+\.\d+$/.test(v), sha = b => crypto.createHash('sha256').update(b).digest('hex');
