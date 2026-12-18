@@ -445,13 +445,13 @@ export function buildBuildings(scene, S) {
           float bc = h21(vec2(seed, 9.1)); vec3 tone = bc < 0.6 ? vec3(1.0, 0.68, 0.34) : bc < 0.82 ? vec3(1.0, 0.86, 0.62) : bc < 0.92 ? vec3(0.78, 0.9, 1.0) : vec3(0.84, 1.0, 0.9);
           if (bKind > 0.5) { tone = k < 0.08 ? vec3(0.45, 0.6, 1.0) : mix(vec3(1.0, 0.7, 0.4), vec3(1.0, 0.86, 0.66), k); if (k < 0.08) tone *= 0.75 + 0.5 * h21(cell + floor(uClock * 18.0)); }      // a television flickers
           bLitC = tone * (0.16 + 0.95 * k * k); bLit = bGlass * on * smoothstep(0.02, 0.22, uNight);
-          if (bFh > 0.0 && shop < 0.5 && bGlass > 0.01 && uNight > 0.02) {
+          if (bFh > 0.0 && shop < 0.5 && bGlass > 0.01 && (uNight > 0.02 || bKind < 0.5)) {
             // An office floor: the glass shows the room behind it. The look goes in through the glass to the ceiling, the floor or the back wall;
             // what it meets is as bright as the ceiling lights make it there, and a fitting that is on is seen as itself.
             vec3 Pv = -vViewPosition, dv = normalize(Pv), Nv = normalize(vNormal); if (dot(Nv, dv) > 0.0) Nv = -Nv;
             vec3 Uv = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), Tv = normalize(cross(Uv, Nv)); if (dFdx(u) * dot(Tv, dFdx(Pv)) + dFdy(u) * dot(Tv, dFdy(Pv)) < 0.0) Tv = -Tv;
             vec3 d = vec3(dot(dv, Tv), dot(dv, Uv), max(0.05, dot(dv, -Nv)));
-            if (bKind > 0.5) {      // a flat: one room behind each window, with its own ceiling light; some have the curtains drawn
+            if (bKind > 0.5 && uNight <= 0.02) { } else if (bKind > 0.5) {      // a flat: one room behind each window, with its own ceiling light; some have the curtains drawn
               float ch = bFh - 0.6, D = 4.4, lx = u - cell.x * bCw, fy = min(bFy, ch - 0.02), L = 0.38, sharp = aa(1.5, u); vec2 c = vec2(bCw * 0.5, 2.0);
               if (sharp > 0.01) {
                 float tz = D / d.z, ty = d.y > 0.0 ? (ch - fy) / d.y : fy / max(1e-4, -d.y), tx = d.x > 0.0 ? (bCw - lx) / d.x : lx / max(1e-4, -d.x), t = min(tz, min(ty, tx)); vec3 q3 = vec3(lx, fy, 0.0) + d * t;
@@ -466,18 +466,30 @@ export function buildBuildings(scene, S) {
             } else {
             float F = cell.y, ch = bFh - 0.95, D = 9.0, fm = h21(vec2(F * 1.31, seed * 1.3 + 2.0)), f2 = h21(vec2(F * 0.77 + 5.0, seed));
             float mode = (e > 17.3 + 2.6 * f2 && e < 28.6 + 1.5 * f2) ? (fm < 0.3 ? 0.0 : fm < 0.52 ? 1.0 : fm < 0.6 ? 2.0 : 3.0) : 3.0;
-            float L = 0.0, fy = min(bFy, ch - 0.02), sharp = aa(1.5, u);
+            // L: the light of the lamps on what is seen; A: its own colour; dayL: what daylight through the glass shows of it
+            float L = 0.0, fy = min(bFy, ch - 0.02), sharp = aa(1.5, u), dayL = 0.0; vec3 A = vec3(1.0);
             if (sharp > 0.01) {
               float tz = D / d.z, ty = d.y > 0.0 ? (ch - fy) / d.y : fy / max(1e-4, -d.y), t = min(tz, ty); vec3 p = vec3(u, fy, 0.0) + d * t;
-              if (ty < tz && d.y > 0.0) {      // the ceiling: tiles, and the fittings themselves
+              float furn = step(h21(vec2(F * 0.61 + 3.0, seed * 2.3)), 0.7);      // most floors are furnished, some are empty
+              float td = (d.y < 0.0 && fy > 0.74) ? (fy - 0.74) / -d.y : 1e9; vec3 pd = vec3(u, fy, 0.0) + d * td; vec2 dc = floor(pd.xz / vec2(3.0, 2.25)), dl = abs(pd.xz - (dc + 0.5) * vec2(3.0, 2.25));      // desk tops, 74 cm up
+              if (td < t && pd.z > 0.5 && furn > 0.5 && dl.x < 0.85 && dl.y < 0.4 && h21(dc + vec2(F, seed * 1.9)) < 0.72) {
+                p = pd; A = mix(vec3(0.62, 0.6, 0.56), vec3(0.5, 0.36, 0.22), step(0.5, h21(vec2(F, seed * 3.1)))); float scr = step(dl.x, 0.3) * step(abs(dl.y - 0.22), 0.05); A = mix(A, vec3(0.05, 0.06, 0.08), scr);      // the desk, and the back of a screen on it
+                L = roomE(p, ch, F, seed, bld, e, mode);
+              } else if (ty < tz && d.y > 0.0) {      // the ceiling: tiles, and the fittings themselves
                 vec2 id = floor(p.xz / 3.0), lc = abs(p.xz - (id + 0.5) * 3.0); float lamp = step(lc.x, 0.6) * step(lc.y, 0.15) * ceilOn(id, F, seed, bld, e, mode);
-                L = mix(0.1 * roomE(vec3(p.x, ch - 1.2, p.z), ch, F, seed, bld, e, mode), 3.2, lamp);
-              } else if (ty < tz) L = roomE(p, ch, F, seed, bld, e, mode) * (0.2 + 0.16 * h21(floor(p.xz / vec2(1.6, 0.8)) + seed));      // the floor: carpet and desks
-              else L = roomE(vec3(p.x, p.y, D - 0.3), ch, F, seed, bld, e, mode) * (0.34 + 0.12 * h21(vec2(floor(p.x / 2.4), F) + seed));      // the back wall: the core, doors and partitions
-              if (bFy > ch) L *= 0.35;      // above the ceiling: the edge of the slab behind the glass
+                L = mix(0.1 * roomE(vec3(p.x, ch - 1.2, p.z), ch, F, seed, bld, e, mode), 3.2, lamp); A = vec3(0.8);
+              } else if (ty < tz) { L = roomE(p, ch, F, seed, bld, e, mode); A = vec3(0.2 + 0.16 * h21(floor(p.xz / vec2(1.6, 0.8)) + seed)) * vec3(0.9, 0.95, 1.05); }      // the floor: carpet
+              else {      // the back wall: the core, doors and partitions, and shelves of files and books
+                L = roomE(vec3(p.x, p.y, D - 0.3), ch, F, seed, bld, e, mode); A = vec3(0.34 + 0.12 * h21(vec2(floor(p.x / 2.4), F) + seed));
+                float bay = floor(p.x / 1.2); if (furn > 0.5 && p.y < 2.1 && h21(vec2(floor(bay / 3.0), F * 1.7 + seed)) < 0.45) { float row = floor(p.y / 0.38), bk = h21(vec2(floor(p.x / 0.09), row + F * 7.0)); A = mix(vec3(0.16, 0.13, 0.1), 0.25 + 0.6 * hue3(bk * 3.0 + seed) * vec3(0.9, 0.8, 0.7), step(0.06, fract(p.y / 0.38)) * step(0.02, fract(p.x / 1.2)) * step(bk, 0.85)); }
+              }
+              if (bFy > ch) { L *= 0.35; A *= 0.5; }      // above the ceiling: the edge of the slab behind the glass
+              dayL = exp(-p.z / 4.5) * sharp;
             }
-            if (sharp < 0.99) L = mix(0.3 * roomE(vec3((floor(u / 1.5) + 0.5) * 1.5, 0.8, 2.2), ch, F, seed, bld, e, mode), L, sharp);      // far off: the average of what the window shows
-            bLitC = tone * L; bLit = bGlass * smoothstep(0.02, 0.22, uNight) * (0.5 + 0.5 * d.z);      // less comes out through glass seen at a slant
+            vec3 Lc = A * L;
+            if (sharp < 0.99) Lc = mix(vec3(0.3 * roomE(vec3((floor(u / 1.5) + 0.5) * 1.5, 0.8, 2.2), ch, F, seed, bld, e, mode)), Lc, sharp);      // far off: the average of what the window shows
+            float nt = smoothstep(0.02, 0.22, uNight);
+            bLitC = tone * Lc * 1.3 * nt + A * dayL * 0.2 * (1.0 - nt); bLit = bGlass * (0.72 + 0.28 * d.z);      // clear glass: a little less comes out when it is seen at a slant; by day the room shows faintly in the daylight that falls in
             }
           }
           if (abs(seed - 777.0) < 0.5) { bLitC = vec3(1.0, 0.9, 0.72) * (0.5 + 0.35 * k); bLit = bGlass * uNight; }      // the airport terminals stay lit all night

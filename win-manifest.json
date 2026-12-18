@@ -1,5 +1,5 @@
 {
- "version": "0.51.3",
+ "version": "0.51.4",
  "shell": 2,
  "files": {
   "bardon/Bardon.js": {
@@ -5192,7 +5192,7 @@
   },
   "index.html": {
    "size": 17808,
-   "sha256": "c0046e681c946c6ad73b9cd76406458fddd04c1a57182380208a6fee1923944d"
+   "sha256": "da913d15edd541599eb46bcde0c200d00c3890bcbf23cbd2416c836e14aedcbd"
   },
   "lib/LICENSE": {
    "size": 1081,
@@ -7119,8 +7119,8 @@
    "sha256": "f7c15c07861d6295bcf1ad483b0746321cd104f16ef78d132e07b000d4f4a1c6"
   },
   "src/buildings.js": {
-   "size": 58618,
-   "sha256": "7a6543f635b75cfabc18d7c173429be87df06da1617c2b3537b1bbd9befdfc1d"
+   "size": 60392,
+   "sha256": "6ac3f3778232b07cc771b27ed8a1141015b2691a072c3732ae448a26045264f4"
   },
   "src/buses.js": {
    "size": 23845,
@@ -7179,8 +7179,8 @@
    "sha256": "994fbed8fc44001624198b5e12ebe3214a34af8bb2e1486bb9923d463b108c53"
   },
   "src/coastcity.js": {
-   "size": 1978,
-   "sha256": "dce50619f814606a2a4c346bd7478dc9766c45aca93f5ceccaf7a19292e926a6"
+   "size": 4417,
+   "sha256": "6455db00c8f38fbab3003a906bcb49bc13a965211ed64957ccba0a0c313b651c"
   },
   "src/cockpit.js": {
    "size": 16672,
